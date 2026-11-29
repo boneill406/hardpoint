@@ -1,7 +1,9 @@
-import type { PadScheme } from './bindings';
+import { STICK_AIM, type PadScheme } from './bindings';
 import { gamepadIntent } from './gamepadMapping';
 import type { InputDevice } from './InputDevice';
 import { hasInput, NO_INTENT, type PlayerIntent } from './PlayerIntent';
+import { StickAim } from './StickAim';
+import { Vec2 } from '../sim/core/Vec2';
 
 /**
  * Xbox (or any "standard" mapping) gamepad, polled each frame (architecture.md
@@ -11,6 +13,8 @@ import { hasInput, NO_INTENT, type PlayerIntent } from './PlayerIntent';
 export class GamepadDevice implements InputDevice {
   readonly name = 'gamepad';
   private activityMs = Number.NEGATIVE_INFINITY;
+  private readonly aim = new StickAim(STICK_AIM);
+  private lastReadMs: number | undefined;
 
   constructor(private readonly scheme: PadScheme) {}
 
@@ -23,14 +27,22 @@ export class GamepadDevice implements InputDevice {
     if (pad === undefined || pad === null) {
       return NO_INTENT;
     }
-    const intent = gamepadIntent(
+    const raw = gamepadIntent(
       { axes: pad.axes, buttons: pad.buttons.map((button) => button.value) },
       this.scheme,
     );
-    if (hasInput(intent)) {
+    // Activity from the raw sticks, so a held aim doesn't keep the pad "in use" forever.
+    if (hasInput(raw)) {
       this.activityMs = nowMs;
     }
-    return intent;
+    const seconds = this.lastReadMs === undefined ? 0 : (nowMs - this.lastReadMs) / 1000;
+    this.lastReadMs = nowMs;
+    const stick = raw.aim.kind === 'direction' ? raw.aim.direction : Vec2.ZERO;
+    const direction = this.aim.update(stick, seconds);
+    return {
+      ...raw,
+      aim: direction === undefined ? { kind: 'none' } : { kind: 'direction', direction },
+    };
   }
 
   dispose(): void {

@@ -19,7 +19,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | Idea, undecided: barrel bob (elevation only, render-only) when the turret starts and stops traversing; maybe a tiny yaw settle | — | Brendan decides, at the latest in M6 | M3-1 |
 | Point-blank shots are on screen for at most one frame (flight shorter than a tick); reassess once M6 adds muzzle flash and recoil, and if still odd add a render-only minimum visible flight (~3 frames, impact flash delayed to match) | — | M6 | M3-7 |
 | Playtest: drive with keyboard and Xbox pad; pick a `?pad=` scheme; judge reverse steering (T-53) and handling values | T-53 | Brendan's feedback; values go to `defs/vehicles.ts` and GDD §3 | M2-2 |
-| Gamepad run-through of the full loop: start from the title with A, pause / resume with Start, menus with D-pad / stick, A and B, one win and one loss (GDD §11: both input methods play the full run) | — | Brendan plays it; required before slice sign-off (M7) | M5 |
+| Gamepad run-through of the full loop (2026-11-29: Brendan played with the Xbox pad; right-stick aim was too twitchy, fixed in M5-7; a full win and loss still to confirm): start from the title with A, pause / resume with Start, menus with D-pad / stick, A and B, one win and one loss (GDD §11: both input methods play the full run) | — | Brendan plays it; required before slice sign-off (M7) | M5 |
 | No `CHANGELOG.md` | T-28 | First shareable build (slice sign-off, M7) | M0 |
 
 ## Known environment issues
@@ -40,6 +40,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+## 2026-11-29 · M5-7 · Gentler right-stick aim; crosshair
+- **Report (Brendan, Xbox pad):** aiming with the right stick is hard; asked for lower sensitivity and a crosshair.
+- **Why it was hard:** the stick's direction *was* the aim, and the turret chased it at 4 rad/s, so every wobble retargeted it, and the stick springing back to centre passed through odd directions above the deadzone and flicked the aim on release.
+- **`StickAim`** (`src/input`, pure, tested): the aim follows the stick only when pushed past half way; it swings toward the stick's direction at up to 3 rad/s × push (a partial push is slower, for fine control), and holds otherwise. Used by `GamepadDevice`; device activity still comes from the raw stick, so a held aim doesn't keep the pad "active". `STICK_AIM` in bindings.ts.
+- **`Crosshair`** (`src/ui`): while playing, a reticle on the ground at the aim point (mouse or stick) and a small dot where the barrel points at the same distance, from the interpolated tank and turret (`Renderer.drawnTransformOf`). The system cursor is hidden over the game while playing.
+- **Tests:** `StickAim` (first push aims, capped swing, slower partial push, holds through the release flick, short way round).
 
 ## 2026-11-25 · M6-4 · Crate chunks, tread marks, MG heat glow; cannon case at 0.3 s
 - **Cannon case delay** 0.4 → 0.3 s (Brendan).

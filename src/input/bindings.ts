@@ -84,3 +84,12 @@ export const MENU_KEYS: MenuKeyBindings = {
 
 /** The left stick moves the menu highlight once it passes this (then must return first). */
 export const MENU_STICK_THRESHOLD = 0.5;
+
+/**
+ * Right-stick aim (M5-7, Brendan: "aiming is hard with the right joystick").
+ * The aim only follows the stick once it is pushed past `followFrom` (so the
+ * stick springing back to centre doesn't flick it), and then swings toward the
+ * stick's direction at up to `turnRate` rad/s × how far it's pushed (lower
+ * sensitivity; small pushes are fine control). Below `followFrom` the aim holds.
+ */
+export const STICK_AIM = { followFrom: 0.5, turnRate: 3 } as const;

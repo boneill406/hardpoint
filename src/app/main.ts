@@ -10,13 +10,16 @@ import type { MenuAction } from '../input/menuMapping';
 import { CAMERA_PRESETS } from '../render/camera/SliceCamera';
 import { Renderer } from '../render/Renderer';
 import { Arena } from '../sim/arena/Arena';
+import { lerpAngle } from '../sim/core/angles';
 import { FixedClock } from '../sim/core/FixedClock';
+import { Vec2 } from '../sim/core/Vec2';
 import { SLICE_ARENA } from '../sim/defs/arenas';
 import { SLICE_WAVES } from '../sim/defs/waves';
 import { Vehicle } from '../sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type PlayerId } from '../sim/vehicles/VehicleCommand';
 import { amountLabel } from '../ui/amountLabel';
 import { Banner } from '../ui/Banner';
+import { Crosshair } from '../ui/Crosshair';
 import { Hud } from '../ui/Hud';
 import { MenuScreen, type MenuContent } from '../ui/MenuScreen';
 import { waveHudState } from '../ui/waveHud';
@@ -36,6 +39,9 @@ import { formatAccuracy, formatRunTime, type RunStatsSummary } from './RunStats'
 
 /** Hit-stop on the player's kills (GDD §8: ~60 ms). */
 const HIT_STOP_SECONDS = 0.06;
+
+/** With no aim point yet, the barrel dot sits this far out (u), like stick aim. */
+const STICK_AIM_REACH = 8;
 
 /** The one local player in the slice. */
 const PLAYER_ID: PlayerId = 1;
@@ -227,6 +233,31 @@ async function start(): Promise<void> {
     }
   };
 
+  const crosshair = new Crosshair(document.body);
+  /**
+   * The crosshair (M5-7): a reticle at the aim point and a dot where the barrel
+   * points at the same distance, from the tank as drawn this frame. The system
+   * cursor is hidden over the game while playing (the reticle replaces it).
+   */
+  const showCrosshair = (aimPoint: Vec2 | undefined): void => {
+    canvas.style.cursor = flow.state === 'playing' ? 'none' : '';
+    const tank = session.playerTank;
+    const drawn = renderer.drawnTransformOf(tank.id);
+    if (flow.state !== 'playing' || drawn === undefined) {
+      crosshair.update(undefined, undefined);
+      return;
+    }
+    const aim = aimPoint ?? lastAim;
+    lastAim = aim;
+    const reach = aim === undefined ? STICK_AIM_REACH : aim.distanceTo(drawn.position);
+    const heading = lerpAngle(tank.turret.previousHeading, tank.turret.heading, clock.alpha);
+    const barrel = drawn.position.add(Vec2.fromHeading(heading).scale(reach));
+    crosshair.update(
+      aim === undefined ? undefined : renderer.groundToScreen(aim, 0),
+      renderer.groundToScreen(barrel, 0),
+    );
+  };
+  let lastAim: Vec2 | undefined;
   const fireLatch = new FireLatch();
   const frameGate = createFrameGate(debug.fps);
   let lastFrameMs: number | undefined;
@@ -298,6 +329,7 @@ async function start(): Promise<void> {
     const inPlay = flow.state === 'playing' || flow.state === 'ending';
     banner.update(run === undefined || !inPlay ? undefined : waveHudState(run).banner);
     session.updateOverlays(elapsedSeconds);
+    showCrosshair(steadyPlay ? command.aimPoint : undefined);
   };
   requestAnimationFrame(frame);
 }

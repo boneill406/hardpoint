@@ -60,7 +60,7 @@ Escalation uses **count, timing (staggered or together), clustering (one gate or
 |---|---|---|
 | Throttle / reverse | W / S | RT / LT (analog) |
 | Turn hull | A / D | Left stick X |
-| Aim turret | Mouse (ground point) | Right stick |
+| Aim turret | Mouse (ground point) | Right stick (smoothed: follows once pushed past half way, swings at up to 3 rad/s) |
 | Fire cannon (primary) | LMB / Space | RB |
 | Fire machine gun (secondary) | RMB / F (hold) | LB (hold) |
 | Pause | P or Esc (in fullscreen the browser also exits fullscreen on Esc) | Start |

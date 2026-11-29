@@ -12,6 +12,7 @@ import {
 import type { NavGrid } from '../sim/ai/NavGrid';
 import type { Arena } from '../sim/arena/Arena';
 import type { Entity, EntityId } from '../sim/core/Entity';
+import type { Transform } from '../sim/core/Transform';
 import { Vec2 } from '../sim/core/Vec2';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
 import { SliceCamera, type CameraPreset } from './camera/SliceCamera';
@@ -232,6 +233,11 @@ export class Renderer {
   screenPositionOf(id: EntityId, height: number): ScreenPoint | undefined {
     const drawn = this.bridge.drawnTransform(id);
     return drawn === undefined ? undefined : this.groundToScreen(drawn.position, height);
+  }
+
+  /** Where entity `id` was drawn this frame (interpolated), for overlays that need world positions. */
+  drawnTransformOf(id: EntityId): Transform | undefined {
+    return this.bridge.drawnTransform(id);
   }
 
   /** Like `screenPositionOf`, for a fixed ground-plane point (e.g. where a shot hit). */
