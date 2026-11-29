@@ -45,6 +45,11 @@ export class GamepadDevice implements InputDevice {
     };
   }
 
+  /** Aim assist (M5-8): turn the held stick aim by `radians`; returns the new aim direction. */
+  nudgeAim(radians: number): Vec2 | undefined {
+    return this.aim.nudge(radians);
+  }
+
   dispose(): void {
     // Polled, no listeners to remove.
   }

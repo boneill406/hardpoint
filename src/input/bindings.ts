@@ -93,3 +93,10 @@ export const MENU_STICK_THRESHOLD = 0.5;
  * sensitivity; small pushes are fine control). Below `followFrom` the aim holds.
  */
 export const STICK_AIM = { followFrom: 0.5, turnRate: 3 } as const;
+
+/**
+ * Controller aim assist (M5-8): a visible enemy within `cone` rad of the aim
+ * and `range` u pulls it at up to `pullRate` rad/s (the stick turns at 3, so
+ * you can always pull away). `?assist=off` turns it off.
+ */
+export const AIM_ASSIST = { cone: (8 * Math.PI) / 180, range: 22, pullRate: 1 } as const;

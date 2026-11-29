@@ -41,6 +41,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-11-29 · M5-8 · Controller crosshair on the aim line; aim assist
+- **Crosshair (Brendan's idea):** with the controller, the reticle now sits on the first thing along the aim line (enemy, crate, pillar, wall) instead of 8 u out. New read-only query `SimQueries.firstHitPoint(from, to, radius, ignore)` (a swept circle of a shell's radius, through physics, so it matches where a shot goes); `Simulation.queries` now exposes the controllers' read-only view to the app (the field became `worldQueries`). If the hit is off-screen, `clipToView` (pure, tested) stops the reticle at the screen edge (24 px in) along the line from the tank. Mouse aim unchanged.
+- **Aim assist (Brendan: hard to track an enemy):** `aimAssistTurn` (pure, tested): among enemies in line of sight, within 22 u and 8° of the aim, the one nearest the aim line pulls it at up to 1 rad/s (exactly closing small gaps, no overshoot), applied to the held stick aim (`StickAim.nudge` via `GamepadDevice.nudgeAim`) so it keeps tracking as they move. Controller only; `?assist=off`.
+- **Slip while editing:** dropped a doc comment's closing `*/` in `Simulation.ts` (swallowed `tickCount`); typecheck caught it.
+- **Tests:** `clipToView` (on screen, edges, corner), `aimAssistTurn` (capped pull, no overshoot, cone / range / cover, nearest wins), `?assist=`.
+
 ## 2026-11-29 · M5-7 · Gentler right-stick aim; crosshair
 - **Report (Brendan, Xbox pad):** aiming with the right stick is hard; asked for lower sensitivity and a crosshair.
 - **Why it was hard:** the stick's direction *was* the aim, and the turret chased it at 4 rad/s, so every wobble retargeted it, and the stick springing back to centre passed through odd directions above the deadzone and flicked the aim on release.

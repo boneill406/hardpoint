@@ -91,6 +91,11 @@ export class FakeWorld implements SimQueries {
     return first?.vehicle;
   }
 
+  /** No cover or walls in the fake: only what `firstVehicleHit` would find matters to the AI. */
+  firstHitPoint(): Vec2 | undefined {
+    return undefined;
+  }
+
   /** Straight to the goal: these tests are about decisions, not routes. */
   findPath(_from: Vec2, to: Vec2): readonly Vec2[] | undefined {
     return [to];

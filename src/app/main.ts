@@ -1,6 +1,8 @@
 import { FireLatch } from '../input/FireLatch';
 import { GamepadDevice } from '../input/GamepadDevice';
-import { PAD_SCHEMES } from '../input/bindings';
+import { AIM_ASSIST, PAD_SCHEMES } from '../input/bindings';
+import { aimAssistTurn } from '../input/aimAssist';
+import type { AimIntent, PlayerIntent } from '../input/PlayerIntent';
 import { InputGate } from '../input/InputGate';
 import { InputManager } from '../input/InputManager';
 import { intentToCommand } from '../input/intentToCommand';
@@ -19,6 +21,7 @@ import { Vehicle } from '../sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type PlayerId } from '../sim/vehicles/VehicleCommand';
 import { amountLabel } from '../ui/amountLabel';
 import { Banner } from '../ui/Banner';
+import { clipToView } from '../ui/clipToView';
 import { Crosshair } from '../ui/Crosshair';
 import { Hud } from '../ui/Hud';
 import { MenuScreen, type MenuContent } from '../ui/MenuScreen';
@@ -42,6 +45,13 @@ const HIT_STOP_SECONDS = 0.06;
 
 /** With no aim point yet, the barrel dot sits this far out (u), like stick aim. */
 const STICK_AIM_REACH = 8;
+
+/** The controller crosshair's aim line (M5-8): how far it reaches (u), its thickness (u, a shell's), and the height it's drawn at (u, where shells fly). */
+const CROSSHAIR_RAY_LENGTH = 70;
+const CROSSHAIR_RAY_RADIUS = 0.07;
+const CROSSHAIR_HEIGHT = 0.87;
+/** Inset (px) from the screen edge where an off-screen controller crosshair stops. */
+const CROSSHAIR_EDGE_MARGIN = 24;
 
 /** The one local player in the slice. */
 const PLAYER_ID: PlayerId = 1;
@@ -143,9 +153,10 @@ async function start(): Promise<void> {
   });
   window.addEventListener('resize', () => renderer.resize());
 
+  const gamepad = new GamepadDevice(PAD_SCHEMES[debug.pad]);
   const input = new InputManager([
     new KeyboardMouseDevice(canvas, (x, y) => renderer.screenToGround(x, y)),
-    new GamepadDevice(PAD_SCHEMES[debug.pad]),
+    gamepad,
   ]);
   const menuInput = new MenuInput();
   const hud = new Hud(document.body);
@@ -239,7 +250,7 @@ async function start(): Promise<void> {
    * points at the same distance, from the tank as drawn this frame. The system
    * cursor is hidden over the game while playing (the reticle replaces it).
    */
-  const showCrosshair = (aimPoint: Vec2 | undefined): void => {
+  const showCrosshair = (aimIntent: AimIntent | undefined, aimPoint: Vec2 | undefined): void => {
     canvas.style.cursor = flow.state === 'playing' ? 'none' : '';
     const tank = session.playerTank;
     const drawn = renderer.drawnTransformOf(tank.id);
@@ -247,15 +258,79 @@ async function start(): Promise<void> {
       crosshair.update(undefined, undefined);
       return;
     }
+    if (aimIntent?.kind === 'direction') {
+      showStickCrosshair(aimIntent.direction, drawn.position);
+      return;
+    }
     const aim = aimPoint ?? lastAim;
     lastAim = aim;
     const reach = aim === undefined ? STICK_AIM_REACH : aim.distanceTo(drawn.position);
-    const heading = lerpAngle(tank.turret.previousHeading, tank.turret.heading, clock.alpha);
-    const barrel = drawn.position.add(Vec2.fromHeading(heading).scale(reach));
     crosshair.update(
       aim === undefined ? undefined : renderer.groundToScreen(aim, 0),
-      renderer.groundToScreen(barrel, 0),
+      renderer.groundToScreen(barrelPoint(drawn.position, reach), 0),
     );
+  };
+  /** Where the barrel points, `reach` u out from the drawn tank (interpolated turret heading). */
+  const barrelPoint = (from: Vec2, reach: number): Vec2 => {
+    const { turret } = session.playerTank;
+    const heading = lerpAngle(turret.previousHeading, turret.heading, clock.alpha);
+    return from.add(Vec2.fromHeading(heading).scale(reach));
+  };
+  /**
+   * Controller crosshair (M5-8, Brendan): the reticle rides the aim line and
+   * sits on the first thing it touches (enemy, cover, wall), using the game's
+   * own shapes so it matches where a shot goes; if that's off-screen it stops
+   * at the screen edge along the line.
+   */
+  const showStickCrosshair = (direction: Vec2, drawnPosition: Vec2): void => {
+    const tank = session.playerTank;
+    const from = tank.turretPivot();
+    const far = from.add(direction.scale(CROSSHAIR_RAY_LENGTH));
+    const hit =
+      session.simulation.queries.firstHitPoint(from, far, CROSSHAIR_RAY_RADIUS, tank.id) ?? far;
+    const tankOnScreen = renderer.groundToScreen(drawnPosition, CROSSHAIR_HEIGHT);
+    const hitOnScreen = renderer.groundToScreen(hit, CROSSHAIR_HEIGHT);
+    const reticle =
+      tankOnScreen === undefined || hitOnScreen === undefined
+        ? undefined
+        : clipToView(
+            tankOnScreen,
+            hitOnScreen,
+            canvas.clientWidth,
+            canvas.clientHeight,
+            CROSSHAIR_EDGE_MARGIN,
+          );
+    const reach = hit.distanceTo(from);
+    crosshair.update(
+      reticle,
+      renderer.groundToScreen(barrelPoint(drawnPosition, reach), CROSSHAIR_HEIGHT),
+    );
+  };
+  /**
+   * Controller aim assist (M5-8): while the stick is aiming, visible enemies
+   * near the aim line pull it toward them (`aimAssistTurn`). The mouse is never
+   * assisted. `?assist=off`.
+   */
+  const assistAim = (intent: PlayerIntent, playing: boolean, seconds: number): PlayerIntent => {
+    if (!debug.assist || !playing || intent.aim.kind !== 'direction') {
+      return intent;
+    }
+    const tank = session.playerTank;
+    const from = tank.turretPivot();
+    const { queries } = session.simulation;
+    const targets = queries
+      .vehicles()
+      .filter((vehicle) => vehicle.faction !== tank.faction)
+      .map((vehicle) => ({
+        position: vehicle.transform.position,
+        visible: queries.lineOfSight(from, vehicle.transform.position, {
+          viewer: tank.id,
+          target: vehicle.id,
+        }),
+      }));
+    const turn = aimAssistTurn(intent.aim.direction.heading(), from, targets, AIM_ASSIST, seconds);
+    const direction = turn === 0 ? undefined : gamepad.nudgeAim(turn);
+    return direction === undefined ? intent : { ...intent, aim: { kind: 'direction', direction } };
   };
   let lastAim: Vec2 | undefined;
   const fireLatch = new FireLatch();
@@ -286,8 +361,8 @@ async function start(): Promise<void> {
     if (before !== 'playing' && flow.state === 'playing') {
       gate.block(); // just started or resumed: wait for the starting key to be let go
     }
-    const intent = gate.filter(input.read(nowMs));
     const steadyPlay = before === 'playing' && flow.state === 'playing';
+    const intent = assistAim(gate.filter(input.read(nowMs)), steadyPlay, elapsedSeconds);
     const command = steadyPlay
       ? fireLatch.apply(intentToCommand(intent, session.playerTank.transform))
       : IDLE_COMMAND;
@@ -329,7 +404,7 @@ async function start(): Promise<void> {
     const inPlay = flow.state === 'playing' || flow.state === 'ending';
     banner.update(run === undefined || !inPlay ? undefined : waveHudState(run).banner);
     session.updateOverlays(elapsedSeconds);
-    showCrosshair(steadyPlay ? command.aimPoint : undefined);
+    showCrosshair(steadyPlay ? intent.aim : undefined, steadyPlay ? command.aimPoint : undefined);
   };
   requestAnimationFrame(frame);
 }

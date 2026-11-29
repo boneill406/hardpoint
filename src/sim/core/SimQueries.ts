@@ -38,6 +38,13 @@ export interface SimQueries {
     shooter?: EntityId,
   ): VehicleView | undefined;
   /**
+   * Where a circle of `radius` swept from `from` to `to` first touches
+   * anything (wall, cover, tank, barrel), or undefined if nothing is in the
+   * way. `ignore`'s own hull and barrels don't count. For the controller
+   * crosshair (M5-8): it lands where a shot along that line would.
+   */
+  firstHitPoint(from: Vec2, to: Vec2, radius: number, ignore?: EntityId): Vec2 | undefined;
+  /**
    * Waypoints from `from` to `to` (see `Pathfinder.findPath`). With `forVehicle`,
    * cells near every *other* vehicle cost extra, so tanks route around each
    * other (plan D6). Undefined if there is no way.

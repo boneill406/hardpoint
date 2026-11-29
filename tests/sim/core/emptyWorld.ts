@@ -6,6 +6,7 @@ export const EMPTY_WORLD: SimQueries = {
   vehicle: () => undefined,
   lineOfSight: () => true,
   firstVehicleHit: () => undefined,
+  firstHitPoint: () => undefined,
   findPath: (_from, to) => [to],
   navGrid: undefined,
 };

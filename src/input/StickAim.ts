@@ -39,4 +39,13 @@ export class StickAim {
     }
     return this.angle === undefined ? undefined : Vec2.fromHeading(this.angle);
   }
+
+  /** Turns the held aim by `radians` (aim assist, M5-8) and returns the new direction. */
+  nudge(radians: number): Vec2 | undefined {
+    if (this.angle === undefined) {
+      return undefined;
+    }
+    this.angle = wrapAngle(this.angle + radians);
+    return Vec2.fromHeading(this.angle);
+  }
 }

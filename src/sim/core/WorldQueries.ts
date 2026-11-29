@@ -59,6 +59,11 @@ export class WorldQueries implements SimQueries {
     return entity instanceof Vehicle ? entity : undefined;
   }
 
+  firstHitPoint(from: Vec2, to: Vec2, radius: number, ignore?: EntityId): Vec2 | undefined {
+    const body = ignore === undefined ? undefined : this.bodies.bodyOf(ignore);
+    return this.physics.castCircle(from, to, radius, body)?.point;
+  }
+
   findPath(from: Vec2, to: Vec2, forVehicle?: EntityId): readonly Vec2[] | undefined {
     const grid = this.navGrid;
     if (grid === undefined) {
