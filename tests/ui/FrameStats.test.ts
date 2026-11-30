@@ -15,6 +15,13 @@ describe('FrameStats', () => {
     expect(reading).toBeUndefined();
   });
 
+  it('averages our own per-frame CPU time over the window', () => {
+    const stats = new FrameStats(0.09);
+    let reading;
+    for (let i = 0; i < 6; i++) reading = stats.add(1 / 60, i % 2 === 0 ? 0.004 : 0.008);
+    expect(reading?.cpuMs).toBeCloseTo(6, 9);
+  });
+
   it('ignores zero or negative frame times', () => {
     expect(new FrameStats(0.01).add(0)).toBeUndefined();
   });

@@ -2,6 +2,7 @@ import {
   Color3,
   Color4,
   DirectionalLight,
+  SceneInstrumentation,
   ShadowGenerator,
   Engine,
   HemisphericLight,
@@ -100,6 +101,7 @@ export class Renderer {
   private readonly arenaView: ArenaView;
   private readonly vfx: Vfx;
   private readonly shaker = new CameraShake(SHAKE);
+  private readonly instrumentation: SceneInstrumentation;
   private readonly shakeOn: boolean;
   private readonly navView: NavGridView | undefined;
   private readonly aiView: AiDebugView | undefined;
@@ -135,6 +137,7 @@ export class Renderer {
 
     this.bridge = new RenderBridge(this.scene, options);
     this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.shell);
+    this.instrumentation = new SceneInstrumentation(this.scene);
     // Groups after the arena keep its depth buffer: silhouettes test against it,
     // tanks and effects depth-sort against everything before them (RENDER_GROUP).
     for (const group of [RENDER_GROUP.silhouettes, RENDER_GROUP.tanks, RENDER_GROUP.effects]) {
@@ -203,6 +206,11 @@ export class Renderer {
       }
     }
     return shells;
+  }
+
+  /** Draw calls in the last rendered frame (M7 performance, shown by the FPS counter). */
+  get drawCalls(): number {
+    return this.instrumentation.drawCallsCounter.current;
   }
 
   /**

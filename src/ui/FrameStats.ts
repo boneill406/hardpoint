@@ -3,6 +3,8 @@ export interface FrameReading {
   readonly fps: number;
   /** The longest single frame in the window (ms): stutters hide in averages. */
   readonly worstMs: number;
+  /** Average time our own code took per frame (ms): sim, effects, sending draw calls. */
+  readonly cpuMs: number;
 }
 
 /**
@@ -13,24 +15,34 @@ export class FrameStats {
   private elapsed = 0;
   private frames = 0;
   private worst = 0;
+  private cpu = 0;
 
   constructor(private readonly windowSeconds = 0.5) {}
 
-  /** Adds one frame; returns a fresh reading when a window completes, else undefined. */
-  add(frameSeconds: number): FrameReading | undefined {
+  /**
+   * Adds one frame (and how long our code took during it); returns a fresh
+   * reading when a window completes, else undefined.
+   */
+  add(frameSeconds: number, cpuSeconds = 0): FrameReading | undefined {
     if (!(frameSeconds > 0)) {
       return undefined;
     }
     this.elapsed += frameSeconds;
     this.frames++;
     this.worst = Math.max(this.worst, frameSeconds);
+    this.cpu += Math.max(0, cpuSeconds);
     if (this.elapsed < this.windowSeconds) {
       return undefined;
     }
-    const reading = { fps: this.frames / this.elapsed, worstMs: this.worst * 1000 };
+    const reading = {
+      fps: this.frames / this.elapsed,
+      worstMs: this.worst * 1000,
+      cpuMs: (this.cpu / this.frames) * 1000,
+    };
     this.elapsed = 0;
     this.frames = 0;
     this.worst = 0;
+    this.cpu = 0;
     return reading;
   }
 }

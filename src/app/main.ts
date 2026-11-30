@@ -354,6 +354,8 @@ async function start(): Promise<void> {
   let lastFrameMs: number | undefined;
   let shownState: FlowState | undefined;
 
+  /** How long the previous frame's own work took (sim, effects, draw submission): for the FPS counter. */
+  let lastCpuSeconds = 0;
   const frame = (nowMs: number): void => {
     requestAnimationFrame(frame);
     if (!frameGate(nowMs)) {
@@ -361,7 +363,8 @@ async function start(): Promise<void> {
     }
     const elapsedSeconds = lastFrameMs === undefined ? 0 : (nowMs - lastFrameMs) / 1000;
     lastFrameMs = nowMs;
-    fpsCounter.update(elapsedSeconds);
+    fpsCounter.update(elapsedSeconds, lastCpuSeconds, renderer.drawCalls);
+    const cpuStarted = performance.now();
 
     // While a new run is being built nothing is drawn: the old run is disposed, and its
     // views must not be matched to the new run's entities (ids restart at 1).
@@ -423,6 +426,7 @@ async function start(): Promise<void> {
     banner.update(run === undefined || !inPlay ? undefined : waveHudState(run).banner);
     session.updateOverlays(elapsedSeconds);
     showCrosshair(steadyPlay ? intent.aim : undefined, steadyPlay ? command.aimPoint : undefined);
+    lastCpuSeconds = (performance.now() - cpuStarted) / 1000;
   };
   requestAnimationFrame(frame);
 }
