@@ -4,12 +4,13 @@ import { heatGlow } from './tankMotion';
 import {
   Color3,
   DynamicTexture,
+  Mesh,
   MeshBuilder,
   StandardMaterial,
   Texture,
   TransformNode,
 } from '@babylonjs/core';
-import type { Mesh, Scene } from '@babylonjs/core';
+import type { Material, Scene } from '@babylonjs/core';
 import type { Faction } from '../../../sim/vehicles/Faction';
 import type { WeaponDef } from '../../../sim/combat/WeaponDef';
 import type { HardpointDef, HullDef, VehicleDef } from '../../../sim/vehicles/VehicleDef';
@@ -119,10 +120,49 @@ export class PrimitiveTankModel implements TankModel {
         this.guns[hardpoint.id] = this.buildGun(hardpoint, weapon, palette);
       }
     }
+    // Fewer, bigger meshes: one per (moving part, material) instead of ~40 small ones (M7
+    // performance: draw calls were most of the frame's CPU, and shadows and silhouettes
+    // draw every mesh again). Each part keeps moving on its own node.
+    for (const node of [this.root, this.hull, this.turret, ...Object.values(this.guns)]) {
+      this.mergeByMaterial(node);
+    }
     for (const mesh of this.root.getChildMeshes()) {
       castShadow(mesh);
       // Drawn after silhouettes, over them (see RENDER_GROUP).
       mesh.renderingGroupId = RENDER_GROUP.tanks;
+    }
+  }
+
+  /**
+   * Merges `node`'s direct child meshes that share a material into one mesh
+   * each, still parented to `node` (so it moves with it). Materials survive, so
+   * flash, heat glow and tread scrolling (all material-based) are unaffected;
+   * each tread has its own material, so it stays a mesh of its own.
+   */
+  private mergeByMaterial(node: TransformNode): void {
+    const groups = new Map<Material, Mesh[]>();
+    for (const mesh of node.getChildMeshes(true)) {
+      if (!(mesh instanceof Mesh) || mesh.material === null) {
+        continue;
+      }
+      const group = groups.get(mesh.material) ?? [];
+      group.push(mesh);
+      groups.set(mesh.material, group);
+    }
+    // Merged vertices come out in world space; bring them back into the node's own space.
+    const toNode = node.computeWorldMatrix(true).clone().invert();
+    for (const [material, meshes] of groups) {
+      if (meshes.length < 2) {
+        continue;
+      }
+      const merged = Mesh.MergeMeshes(meshes, true, true);
+      if (merged === null) {
+        continue;
+      }
+      merged.name = `${this.name}-${node.name}-${material.name}`;
+      merged.bakeTransformIntoVertices(toNode);
+      merged.parent = node;
+      merged.material = material;
     }
   }
 

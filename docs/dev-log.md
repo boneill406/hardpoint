@@ -41,6 +41,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-11-30 · M7 performance · Merged tank meshes; instanced casings
+- **Brendan's reading (wave 5, everything on, MG firing):** 38 fps, cpu 16.7 ms = **sim 0.4** + **rest 16.3**, 452 draws. The simulation is negligible; the CPU goes to effects, overlays and draw submission.
+- **Tank meshes merged:** `PrimitiveTankModel.mergeByMaterial` merges each moving node's (root, hull, turret, each gun) direct child meshes that share a material (`Mesh.MergeMeshes`, then `bakeTransformIntoVertices` with the node's inverse world matrix and re-parent), before shadows and silhouettes see them. **27 → 14 meshes per tank** (my earlier "~40" was an overestimate), so roughly half the tank draws in the main, shadow and silhouette passes. Materials are unchanged, so hit flash, heat glow and tread scroll still work; checked pixel-identical against the unmerged model (turned turret, pitched hull, hot coax).
+- **Casings instanced:** each casing was its own mesh (a long MG burst left ~50 out, each a draw call). Now one mesh per kind with thin instances (matrix + colour alpha per casing, parked below the floor when unused, never culled): one draw call per kind. Flight, bounces and the no-snap settle unchanged (checked in a test page).
+- Brendan to re-measure. Remaining candidates if needed: pillars and crates (one mesh and material each, drawn again for shadows), and the ~90 pooled particle systems.
+
 ## 2026-11-30 · M7 performance · CPU-bound: sim vs render split; pointer picking off; arena frozen
 - **Brendan's readings, wave 5, everything on:** res 1.5: 41 fps, cpu 15.3 ms, 463 draws. res 1: 46 fps, cpu 16.1 ms, 506 draws. Cutting ~45 % of the pixels gained only 5 fps, and our own frame code takes ~15–16 ms of a 16.7 ms budget: **CPU-bound now**. Prime suspect: ~460–500 draw calls (Babylon's per-mesh CPU work), i.e. mesh merging.
 - **Counter now splits cpu** into `sim` (the ticks: physics, AI, pathfinding) and `rest` (effects, overlays, render submission), to confirm before the merge refactor.

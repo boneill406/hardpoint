@@ -1,4 +1,11 @@
-import { Color3, MeshBuilder, Quaternion, StandardMaterial, Vector3 } from '@babylonjs/core';
+import {
+  Color3,
+  Matrix,
+  MeshBuilder,
+  Quaternion,
+  StandardMaterial,
+  Vector3,
+} from '@babylonjs/core';
 import type { Mesh, Scene } from '@babylonjs/core';
 import { Vec2 } from '../../sim/core/Vec2';
 import { toBabylonPosition } from '../coords';
@@ -16,8 +23,9 @@ import {
 export type CasingKind = 'mg' | 'cannon';
 
 interface Casing {
-  readonly mesh: Mesh;
+  active: boolean;
   state: CasingState;
+  rotation: Quaternion;
   /** Tumble rate (rad/s) about a random axis; slows at each bounce. */
   spin: number;
   readonly spinAxis: Vector3;
@@ -30,22 +38,35 @@ interface Pool {
   readonly def: CasingKindDef;
   readonly physics: CasingPhysics;
   readonly casings: Casing[];
+  /** One mesh for the whole pool: each casing is a GPU thin instance (matrix + colour). */
+  readonly mesh: Mesh;
+  readonly matrices: Float32Array;
+  readonly colours: Float32Array;
   next: number;
 }
+
+/** Where an unused casing is parked (below the floor, fully transparent). */
+const PARKED = Matrix.Translation(0, -100, 0);
 
 /**
  * Spent shell casings (M6-2b, plan D11): the MG pours small brass out to its
  * left (the coax's side), the cannon pops a big case out of the back of the
- * turret a moment after firing. Each casing
- * flies and tumbles, bounces on the floor (`stepCasing`; MG twice, cannon
- * three times) with its spin slowing each time, then eases into lying flat
- * pointing the way it was already pointing (no snap), lies a while and fades.
- * Pooled per kind and reused oldest-first. Render-only: casings don't collide.
+ * turret a moment after firing. Each casing flies and tumbles, bounces on the
+ * floor (`stepCasing`; MG twice, cannon three times) with its spin slowing
+ * each time, then eases into lying flat pointing the way it was already
+ * pointing (no snap), lies a while and fades. Render-only: casings don't
+ * collide.
+ *
+ * Drawn as GPU thin instances, one mesh per kind (M7 performance): a long MG
+ * burst left ~50 casings out, each a draw call of its own; now a whole kind is
+ * one draw call. Each casing is reused oldest-first.
  */
 export class Casings {
   private readonly pools: Record<CasingKind, Pool>;
   /** Render-side randomness (spread and tumble of each ejection): fine here, not the sim. */
   private readonly random = Math.random;
+  private readonly position = new Vector3();
+  private readonly matrix = new Matrix();
 
   constructor(scene: Scene) {
     this.pools = {
@@ -90,73 +111,78 @@ export class Casings {
     casing.settle = undefined;
     casing.age = 0;
     // Leaves the breech lying across the gun, as a spent case does.
-    casing.mesh.rotationQuaternion = Quaternion.RotationYawPitchRoll(heading, Math.PI / 2, 0);
-    casing.mesh.visibility = 1;
-    casing.mesh.setEnabled(true);
+    casing.rotation = Quaternion.RotationYawPitchRoll(heading, Math.PI / 2, 0);
+    casing.active = true;
   }
 
   update(frameSeconds: number): void {
     for (const pool of Object.values(this.pools)) {
-      for (const casing of pool.casings) {
-        if (casing.mesh.isEnabled()) {
-          this.updateCasing(casing, frameSeconds, pool.physics);
+      pool.casings.forEach((casing, i) => {
+        if (casing.active) {
+          this.updateCasing(pool, casing, i, frameSeconds);
         }
-      }
+      });
+      pool.mesh.thinInstanceBufferUpdated('matrix');
+      pool.mesh.thinInstanceBufferUpdated('color');
     }
   }
 
   clear(): void {
     for (const pool of Object.values(this.pools)) {
-      for (const casing of pool.casings) {
-        casing.mesh.setEnabled(false);
-      }
+      pool.casings.forEach((casing, i) => this.park(pool, casing, i));
+      pool.mesh.thinInstanceBufferUpdated('matrix');
+      pool.mesh.thinInstanceBufferUpdated('color');
     }
   }
 
   dispose(): void {
     for (const pool of Object.values(this.pools)) {
-      for (const casing of pool.casings) {
-        casing.mesh.dispose();
-      }
+      pool.mesh.dispose(false, true);
     }
   }
 
-  private updateCasing(casing: Casing, frameSeconds: number, physics: CasingPhysics): void {
+  private updateCasing(pool: Pool, casing: Casing, index: number, frameSeconds: number): void {
     casing.age += frameSeconds;
     const before = casing.state;
-    casing.state = stepCasing(before, frameSeconds, physics);
-    const { mesh, state } = casing;
-    mesh.position.set(state.x, state.y, state.z);
+    casing.state = stepCasing(before, frameSeconds, pool.physics);
+    const { state } = casing;
     if (state.bounces > before.bounces) {
       casing.spin *= CASINGS.spinKept;
     }
     if (state.resting && !before.resting) {
-      casing.settle = { from: this.orientation(mesh), to: this.lyingFlat(mesh), t: 0 };
+      casing.settle = { from: casing.rotation.clone(), to: this.lyingFlat(casing.rotation), t: 0 };
     }
     if (casing.settle !== undefined) {
       casing.settle.t = Math.min(1, casing.settle.t + frameSeconds / CASINGS.settle);
-      mesh.rotationQuaternion = Quaternion.Slerp(
+      casing.rotation = Quaternion.Slerp(
         casing.settle.from,
         casing.settle.to,
         settleEase(casing.settle.t),
       );
     } else {
       const turn = Quaternion.RotationAxis(casing.spinAxis, casing.spin * frameSeconds);
-      mesh.rotationQuaternion = turn.multiply(this.orientation(mesh));
+      casing.rotation = turn.multiply(casing.rotation);
     }
-    mesh.visibility = casingOpacity(casing.age, CASINGS.lie, CASINGS.fade);
-    if (mesh.visibility === 0) {
-      mesh.setEnabled(false);
+    const opacity = casingOpacity(casing.age, CASINGS.lie, CASINGS.fade);
+    if (opacity === 0) {
+      this.park(pool, casing, index);
+      return;
     }
+    this.position.set(state.x, state.y, state.z);
+    Matrix.ComposeToRef(Vector3.OneReadOnly, casing.rotation, this.position, this.matrix);
+    this.matrix.copyToArray(pool.matrices, index * 16);
+    pool.colours.set([1, 1, 1, opacity], index * 4);
   }
 
-  private orientation(mesh: Mesh): Quaternion {
-    return mesh.rotationQuaternion?.clone() ?? Quaternion.Identity();
+  private park(pool: Pool, casing: Casing, index: number): void {
+    casing.active = false;
+    PARKED.copyToArray(pool.matrices, index * 16);
+    pool.colours.set([1, 1, 1, 0], index * 4);
   }
 
   /** Lying on its side along the floor, pointing the way its long axis points now. */
-  private lyingFlat(mesh: Mesh): Quaternion {
-    const axis = Vector3.Up().rotateByQuaternionToRef(this.orientation(mesh), new Vector3());
+  private lyingFlat(rotation: Quaternion): Quaternion {
+    const axis = Vector3.Up().rotateByQuaternionToRef(rotation, new Vector3());
     const yaw = lyingYaw(axis, this.random() * Math.PI * 2);
     return Quaternion.RotationYawPitchRoll(yaw, Math.PI / 2, 0);
   }
@@ -166,39 +192,37 @@ export class Casings {
     material.diffuseColor = new Color3(...def.colour);
     material.specularColor = new Color3(0.6, 0.5, 0.3);
     material.specularPower = 24;
-    const casings = Array.from({ length: def.pool }, (_, i): Casing => {
-      const mesh = MeshBuilder.CreateCylinder(
-        `casing-${kind}-${i}`,
-        { height: def.length, diameter: def.diameter, tessellation: 8 },
-        scene,
-      );
-      mesh.material = material;
-      mesh.isPickable = false;
-      mesh.rotationQuaternion = Quaternion.Identity();
-      // Effects group: drawn after tanks, so a casing flying over a tank never counts as cover for its silhouette.
-      mesh.renderingGroupId = RENDER_GROUP.effects;
-      mesh.setEnabled(false);
-      const state: CasingState = {
-        x: 0,
-        y: 0,
-        z: 0,
-        vx: 0,
-        vy: 0,
-        vz: 0,
-        bounces: 0,
-        resting: true,
-      };
-      return {
-        mesh,
-        state,
-        spin: 0,
-        spinAxis: new Vector3(1, 0, 0),
-        settle: undefined,
-        age: Number.POSITIVE_INFINITY,
-      };
-    });
+    // Below 1 so Babylon blends; each casing's colour alpha does the fading.
+    material.alpha = 0.999;
+    const mesh = MeshBuilder.CreateCylinder(
+      `casings-${kind}`,
+      { height: def.length, diameter: def.diameter, tessellation: 8 },
+      scene,
+    );
+    mesh.material = material;
+    mesh.isPickable = false;
+    mesh.hasVertexAlpha = true;
+    // Casings are scattered and parked below the floor: the mesh's own bounds mean nothing.
+    mesh.alwaysSelectAsActiveMesh = true;
+    // Effects group: drawn after tanks, so a casing flying over a tank never counts as cover for its silhouette.
+    mesh.renderingGroupId = RENDER_GROUP.effects;
+    const matrices = new Float32Array(def.pool * 16);
+    const colours = new Float32Array(def.pool * 4);
+    const casings = Array.from({ length: def.pool }, (): Casing => ({
+      active: false,
+      state: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, bounces: 0, resting: true },
+      rotation: Quaternion.Identity(),
+      spin: 0,
+      spinAxis: new Vector3(1, 0, 0),
+      settle: undefined,
+      age: Number.POSITIVE_INFINITY,
+    }));
     const physics = { ...CASINGS.physics, maxBounces: def.bounces, restHeight: def.diameter / 2 };
-    return { def, physics, casings, next: 0 };
+    const pool: Pool = { def, physics, casings, mesh, matrices, colours, next: 0 };
+    casings.forEach((casing, i) => this.park(pool, casing, i));
+    mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+    mesh.thinInstanceSetBuffer('color', colours, 4, false);
+    return pool;
   }
 
   private between([low, high]: readonly [number, number]): number {
