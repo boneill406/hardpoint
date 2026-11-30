@@ -115,6 +115,9 @@ export class Renderer {
       1 / Math.min(window.devicePixelRatio || 1, options.renderScale),
     );
     this.scene = new Scene(this.engine);
+    // We never use Babylon's own pointer picking (aim casts its own ray at the floor), and by
+    // default it tests every mesh under the mouse on each move: wasted CPU (M7 performance).
+    this.scene.skipPointerMovePicking = true;
     this.scene.clearColor = new Color4(0.07, 0.08, 0.09, 1);
 
     this.createLights(options.shadows);

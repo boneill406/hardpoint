@@ -18,8 +18,9 @@ describe('FrameStats', () => {
   it('averages our own per-frame CPU time over the window', () => {
     const stats = new FrameStats(0.09);
     let reading;
-    for (let i = 0; i < 6; i++) reading = stats.add(1 / 60, i % 2 === 0 ? 0.004 : 0.008);
+    for (let i = 0; i < 6; i++) reading = stats.add(1 / 60, i % 2 === 0 ? 0.004 : 0.008, 0.002);
     expect(reading?.cpuMs).toBeCloseTo(6, 9);
+    expect(reading?.simMs).toBeCloseTo(2, 9);
   });
 
   it('ignores zero or negative frame times', () => {

@@ -39,6 +39,10 @@ export class ArenaView {
     if (showGrid) {
       this.createGrid(scene, arena);
     }
+    // The arena never moves: stop Babylon recomputing these matrices every frame (M7 performance).
+    for (const mesh of this.meshes) {
+      mesh.freezeWorldMatrix();
+    }
   }
 
   /** A spawn group is coming out of `gate` in `seconds` (`GateWarning`): blink its panel until then. */

@@ -356,6 +356,8 @@ async function start(): Promise<void> {
 
   /** How long the previous frame's own work took (sim, effects, draw submission): for the FPS counter. */
   let lastCpuSeconds = 0;
+  /** ...and how much of that was the sim's ticks (physics, AI, pathfinding). */
+  let lastSimSeconds = 0;
   const frame = (nowMs: number): void => {
     requestAnimationFrame(frame);
     if (!frameGate(nowMs)) {
@@ -363,8 +365,9 @@ async function start(): Promise<void> {
     }
     const elapsedSeconds = lastFrameMs === undefined ? 0 : (nowMs - lastFrameMs) / 1000;
     lastFrameMs = nowMs;
-    fpsCounter.update(elapsedSeconds, lastCpuSeconds, renderer.drawCalls);
+    fpsCounter.update(elapsedSeconds, lastCpuSeconds, lastSimSeconds, renderer.drawCalls);
     const cpuStarted = performance.now();
+    let simSeconds = 0;
 
     // While a new run is being built nothing is drawn: the old run is disposed, and its
     // views must not be matched to the new run's entities (ids restart at 1).
@@ -391,9 +394,11 @@ async function start(): Promise<void> {
     // Hit-stop holds the sim like pause does; the frame still renders (M6-1b).
     if (flow.ticking && !hitStop.frozen) {
       const steps = clock.advance(elapsedSeconds);
+      const simStarted = performance.now();
       for (let i = 0; i < steps; i++) {
         simulation.tick(new Map([[PLAYER_ID, command]]));
       }
+      simSeconds = (performance.now() - simStarted) / 1000;
       if (steps > 0) {
         fireLatch.consumed();
       }
@@ -427,6 +432,7 @@ async function start(): Promise<void> {
     session.updateOverlays(elapsedSeconds);
     showCrosshair(steadyPlay ? intent.aim : undefined, steadyPlay ? command.aimPoint : undefined);
     lastCpuSeconds = (performance.now() - cpuStarted) / 1000;
+    lastSimSeconds = simSeconds;
   };
   requestAnimationFrame(frame);
 }

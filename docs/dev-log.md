@@ -41,6 +41,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-11-30 · M7 performance · CPU-bound: sim vs render split; pointer picking off; arena frozen
+- **Brendan's readings, wave 5, everything on:** res 1.5: 41 fps, cpu 15.3 ms, 463 draws. res 1: 46 fps, cpu 16.1 ms, 506 draws. Cutting ~45 % of the pixels gained only 5 fps, and our own frame code takes ~15–16 ms of a 16.7 ms budget: **CPU-bound now**. Prime suspect: ~460–500 draw calls (Babylon's per-mesh CPU work), i.e. mesh merging.
+- **Counter now splits cpu** into `sim` (the ticks: physics, AI, pathfinding) and `rest` (effects, overlays, render submission), to confirm before the merge refactor.
+- **Two cheap CPU fixes:** `scene.skipPointerMovePicking` (Babylon picked every mesh under the mouse on each move; we never use it, aim casts its own ray), and the arena's static meshes `freezeWorldMatrix()`.
+
 ## 2026-11-30 · M7 performance · CPU time and draw calls on the FPS counter
 - **After the quick wins (Brendan):** everything on, ~40 fps average, dips to 37 (was 32 / 25).
 - To decide the next step (mesh merging vs more pixel savings), the counter now also shows **cpu ms**: the average time our own frame code takes (sim ticks, effects, overlays, submitting draws), and **draws**: Babylon's draw calls last frame (`SceneInstrumentation`, `Renderer.drawCalls`). CPU time near the frame time means the CPU is the limit (merging meshes helps); well under it means the GPU is (pixels: resolution, shadows, bloom).

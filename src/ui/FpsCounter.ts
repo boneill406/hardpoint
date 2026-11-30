@@ -30,12 +30,12 @@ export class FpsCounter {
    * frame, and the draw calls it made. CPU time close to the frame time means
    * the CPU is the limit; well under it means the GPU is (M7 performance).
    */
-  update(frameSeconds: number, cpuSeconds: number, drawCalls: number): void {
-    const reading = this.stats.add(frameSeconds, cpuSeconds);
+  update(frameSeconds: number, cpuSeconds: number, simSeconds: number, drawCalls: number): void {
+    const reading = this.stats.add(frameSeconds, cpuSeconds, simSeconds);
     if (reading === undefined) {
       return;
     }
-    this.element.textContent = `${Math.round(reading.fps)} fps · worst ${reading.worstMs.toFixed(1)} ms · cpu ${reading.cpuMs.toFixed(1)} ms · ${drawCalls} draws`;
+    this.element.textContent = `${Math.round(reading.fps)} fps · worst ${reading.worstMs.toFixed(1)} ms · cpu ${reading.cpuMs.toFixed(1)} ms (sim ${reading.simMs.toFixed(1)}, rest ${(reading.cpuMs - reading.simMs).toFixed(1)}) · ${drawCalls} draws`;
     this.element.style.color = reading.fps < 50 ? '#ff6a50' : '#e6e6dc';
   }
 

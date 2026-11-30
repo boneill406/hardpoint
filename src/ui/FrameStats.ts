@@ -5,6 +5,8 @@ export interface FrameReading {
   readonly worstMs: number;
   /** Average time our own code took per frame (ms): sim, effects, sending draw calls. */
   readonly cpuMs: number;
+  /** The part of `cpuMs` spent in the sim's ticks (ms); the rest is effects, overlays and rendering. */
+  readonly simMs: number;
 }
 
 /**
@@ -16,6 +18,7 @@ export class FrameStats {
   private frames = 0;
   private worst = 0;
   private cpu = 0;
+  private sim = 0;
 
   constructor(private readonly windowSeconds = 0.5) {}
 
@@ -23,7 +26,7 @@ export class FrameStats {
    * Adds one frame (and how long our code took during it); returns a fresh
    * reading when a window completes, else undefined.
    */
-  add(frameSeconds: number, cpuSeconds = 0): FrameReading | undefined {
+  add(frameSeconds: number, cpuSeconds = 0, simSeconds = 0): FrameReading | undefined {
     if (!(frameSeconds > 0)) {
       return undefined;
     }
@@ -31,6 +34,7 @@ export class FrameStats {
     this.frames++;
     this.worst = Math.max(this.worst, frameSeconds);
     this.cpu += Math.max(0, cpuSeconds);
+    this.sim += Math.max(0, simSeconds);
     if (this.elapsed < this.windowSeconds) {
       return undefined;
     }
@@ -38,11 +42,13 @@ export class FrameStats {
       fps: this.frames / this.elapsed,
       worstMs: this.worst * 1000,
       cpuMs: (this.cpu / this.frames) * 1000,
+      simMs: (this.sim / this.frames) * 1000,
     };
     this.elapsed = 0;
     this.frames = 0;
     this.worst = 0;
     this.cpu = 0;
+    this.sim = 0;
     return reading;
   }
 }
