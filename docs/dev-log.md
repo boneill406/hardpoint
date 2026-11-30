@@ -41,6 +41,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-11-30 · M7 quick wins · Render resolution cap, FXAA, smaller shadow map
+- **Brendan's measurements** (wave 4–5, his Mac): everything on ~32 fps (low 25); silhouettes off 33–36 (30); bloom off ~40 (35); shadows off ~42 (33 when the cannon destroys a tank). Shadows and bloom cost most, and both scale with pixel count: fill-bound, made worse by rendering at full Retina density.
+- **Changes (each undoable):** render density capped at **1.5×** (`engine.setHardwareScalingLevel`, `?res=1|1.5|2` in the dev panel; ~56 % of full Retina's pixels); bloom uses **FXAA instead of 4× MSAA** (MSAA multiplied every pixel's cost in the pipeline's buffer); shadow map **2048² → 1024²**. Picking and overlays are unaffected (Babylon converts pointer and screen positions using the same scaling level).
+- Checked headless that the game renders at 2× device scale with the new settings (headless fps isn't meaningful). Brendan to re-measure. Next if still short of 60: merge each tank's ~40 meshes into a few (cuts main, shadow and silhouette draw calls together).
+- This is early M7-3 (performance) work.
+
 ## 2026-11-29 · M6-7c · Flat silhouettes, FPS counter, casings out of the silhouette pass
 - **Silhouette style:** Brendan prefers `flat`: now the default (`outline` stays selectable in the dev panel).
 - **Casings had silhouettes (Brendan):** a casing flying over a tank was in front of it, so the silhouette pass treated it as cover and drew a tank-coloured patch in its shape. Casings and crate chunks now draw in the effects group, after silhouettes and tanks.

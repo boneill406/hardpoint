@@ -155,6 +155,7 @@ async function start(): Promise<void> {
     shadows: debug.shadows,
     bloom: debug.bloom,
     silhouette: debug.silhouette,
+    renderScale: debug.res,
   });
   window.addEventListener('resize', () => renderer.resize());
 

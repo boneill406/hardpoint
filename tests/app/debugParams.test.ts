@@ -4,7 +4,7 @@ import { DEBUG_PARAM_SPECS, readDebugParams } from '../../src/app/debugParams';
 describe('readDebugParams', () => {
   it('reads valid parameters with no warnings', () => {
     const params = readDebugParams(
-      '?fps=20&interp=off&pad=direct&grid=on&cam=proto&armor=struck&hp=off&enemies=3&dummies=on&ai=on&nav=on&mode=sandbox&wave=4&seed=42&shake=off&hitstop=off&shadows=off&assist=off&bloom=off&silhouette=outline',
+      '?fps=20&interp=off&pad=direct&grid=on&cam=proto&armor=struck&hp=off&enemies=3&dummies=on&ai=on&nav=on&mode=sandbox&wave=4&seed=42&shake=off&hitstop=off&shadows=off&assist=off&bloom=off&silhouette=outline&res=2',
     );
     expect(params).toEqual({
       fps: 20,
@@ -27,6 +27,7 @@ describe('readDebugParams', () => {
       assist: false,
       bloom: false,
       silhouette: 'outline',
+      res: 2,
       warnings: [],
     });
   });
@@ -53,6 +54,7 @@ describe('readDebugParams', () => {
       assist: true,
       bloom: true,
       silhouette: 'flat',
+      res: 1.5,
       warnings: [],
     });
   });

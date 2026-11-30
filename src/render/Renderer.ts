@@ -56,6 +56,8 @@ export interface RendererOptions extends RenderBridgeOptions {
   readonly shake: boolean;
   /** Sun shadows on (`?shadows=off` turns them off, for the M7 performance check). */
   readonly shadows: boolean;
+  /** Highest pixel density to render at (`?res=1|1.5|2`; screens below it render at their own). */
+  readonly renderScale: number;
   /** Bloom on (`?bloom=off` turns it off, M6-5). */
   readonly bloom: boolean;
 }
@@ -63,12 +65,13 @@ export interface RendererOptions extends RenderBridgeOptions {
 /**
  * The sun (M6-7a): high, in front of the camera and to the right, so shadows
  * fall up-screen and to the left, short enough not to hide tanks behind cover.
- * 2048² over a ~48 u arena is ~2.3 cm per texel.
+ * 1024² over a ~48 u arena is ~4.7 cm per texel; PCF softens the edges
+ * (2048² cost ~10 fps on Brendan's machine, M7 quick wins).
  */
 const SUN = {
   direction: new Vector3(-0.4, -1, 0.6).normalize(),
   distance: 60,
-  mapSize: 2048,
+  mapSize: 1024,
   bias: 0.004,
   normalBias: 0.02,
   /** 0 = black shadows, 1 = none: keep them soft so tanks in shade stay readable. */
@@ -104,6 +107,11 @@ export class Renderer {
   constructor(canvas: HTMLCanvasElement, options: RendererOptions) {
     // antialias on; adaptToDeviceRatio so it renders crisply on Retina screens.
     this.engine = new Engine(canvas, true, undefined, true);
+    // Cap the render resolution (M7 quick wins): on a Retina screen full density is 4× the
+    // pixels, and shadows, bloom and silhouettes all pay per pixel. `?res=`.
+    this.engine.setHardwareScalingLevel(
+      1 / Math.min(window.devicePixelRatio || 1, options.renderScale),
+    );
     this.scene = new Scene(this.engine);
     this.scene.clearColor = new Color4(0.07, 0.08, 0.09, 1);
 

@@ -49,6 +49,8 @@ export interface DebugParams {
   readonly shake: boolean;
   /** Bloom (M6-5); `?bloom=off` for comparing and the performance check. */
   readonly bloom: boolean;
+  /** Highest pixel density to render at (`?res=1|1.5|2`, default 1.5): fewer pixels, more fps. */
+  readonly res: number;
   /** How tanks show through cover (M6-7b): `flat` (default, Brendan's pick), `outline`, or `off`. */
   readonly silhouette: SilhouetteStyle;
   /** Controller aim assist (M5-8); `?assist=off` to compare. */
@@ -198,6 +200,15 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     help: 'Glow on bright things',
   },
   {
+    name: 'res',
+    label: 'Render resolution',
+    group: 'Feel',
+    kind: 'choice',
+    options: ['1.5', '1', '2'],
+    default: '1.5',
+    help: 'Pixel density cap: lower is faster, 2 is full Retina',
+  },
+  {
     name: 'silhouette',
     label: 'Silhouettes through cover',
     group: 'Feel',
@@ -315,6 +326,12 @@ export function readDebugParams(search: string): DebugParams {
     warn('pad', pad, Object.keys(PAD_SCHEMES).join(' | '));
   }
 
+  const resText = params.get('res');
+  const resValid = resText !== null && RESOLUTIONS.includes(resText);
+  if (resText !== null && !resValid) {
+    warn('res', resText, RESOLUTIONS.join(' | '));
+  }
+
   const silhouette = params.get('silhouette');
   const silhouetteValid = silhouette !== null && isSilhouetteStyle(silhouette);
   if (silhouette !== null && !silhouetteValid) {
@@ -401,6 +418,7 @@ export function readDebugParams(search: string): DebugParams {
     assist: params.get('assist') !== 'off',
     bloom: params.get('bloom') !== 'off',
     silhouette: silhouetteValid ? silhouette : 'flat',
+    res: resValid ? Number(resText) : DEFAULT_RES,
     warnings,
   };
 }
@@ -427,3 +445,7 @@ const SILHOUETTE_STYLES: readonly SilhouetteStyle[] = ['outline', 'flat', 'off']
 function isSilhouetteStyle(value: string): value is SilhouetteStyle {
   return (SILHOUETTE_STYLES as readonly string[]).includes(value);
 }
+
+const RESOLUTIONS: readonly string[] = ['1', '1.5', '2'];
+/** Default render density cap (M7 quick wins): sharp, at ~56 % of full Retina's pixels. */
+const DEFAULT_RES = 1.5;
