@@ -1,6 +1,7 @@
 import { PAD_SCHEMES, type PadSchemeName } from '../input/bindings';
 import { CAMERA_PRESETS, type CameraPresetName } from '../render/camera/SliceCamera';
 import type { FaceRule } from '../sim/combat/ArmorDef';
+import type { SilhouetteStyle } from '../render/views/tank/TankSilhouette';
 
 /** Debug switches read from the page URL, e.g. `http://localhost:5173/?fps=20&interp=off&pad=direct`. */
 export interface DebugParams {
@@ -48,6 +49,8 @@ export interface DebugParams {
   readonly shake: boolean;
   /** Bloom (M6-5); `?bloom=off` for comparing and the performance check. */
   readonly bloom: boolean;
+  /** How tanks show through cover (M6-7b): `outline` (default), `flat`, or `off`. */
+  readonly silhouette: SilhouetteStyle;
   /** Controller aim assist (M5-8); `?assist=off` to compare. */
   readonly assist: boolean;
   /** Sun shadows (M6-7a); `?shadows=off` for the performance check. */
@@ -195,6 +198,15 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     help: 'Glow on bright things',
   },
   {
+    name: 'silhouette',
+    label: 'Silhouettes through cover',
+    group: 'Feel',
+    kind: 'choice',
+    options: ['outline', 'flat', 'off'],
+    default: 'outline',
+    help: 'You always; enemies only while you can see them',
+  },
+  {
     name: 'hp',
     label: 'Health bars + damage numbers',
     group: 'Debug views',
@@ -303,6 +315,12 @@ export function readDebugParams(search: string): DebugParams {
     warn('pad', pad, Object.keys(PAD_SCHEMES).join(' | '));
   }
 
+  const silhouette = params.get('silhouette');
+  const silhouetteValid = silhouette !== null && isSilhouetteStyle(silhouette);
+  if (silhouette !== null && !silhouetteValid) {
+    warn('silhouette', silhouette, SILHOUETTE_STYLES.join(' | '));
+  }
+
   const cam = params.get('cam');
   const camValid = cam !== null && isCameraPresetName(cam);
   if (cam !== null && !camValid) {
@@ -382,6 +400,7 @@ export function readDebugParams(search: string): DebugParams {
     shadows: params.get('shadows') !== 'off',
     assist: params.get('assist') !== 'off',
     bloom: params.get('bloom') !== 'off',
+    silhouette: silhouetteValid ? silhouette : 'outline',
     warnings,
   };
 }
@@ -401,4 +420,10 @@ function isFaceRule(value: string): value is FaceRule {
 
 function isGameModeName(value: string): value is GameModeName {
   return (MODES as readonly string[]).includes(value);
+}
+
+const SILHOUETTE_STYLES: readonly SilhouetteStyle[] = ['outline', 'flat', 'off'];
+
+function isSilhouetteStyle(value: string): value is SilhouetteStyle {
+  return (SILHOUETTE_STYLES as readonly string[]).includes(value);
 }

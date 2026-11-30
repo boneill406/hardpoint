@@ -10,6 +10,7 @@ import type { Projectile } from '../../sim/combat/Projectile';
 import type { WeaponDef } from '../../sim/combat/WeaponDef';
 import type { Transform } from '../../sim/core/Transform';
 import { Vec2 } from '../../sim/core/Vec2';
+import { RENDER_GROUP } from '../renderGroups';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { EntityView } from './EntityView';
 
@@ -143,6 +144,10 @@ export class ProjectileView implements EntityView {
     this.streak.isPickable = false;
     fadeTowardTail(this.streak);
     this.streak.parent = this.root;
+    // Shots draw with the effects, after tanks (RENDER_GROUP), so they show in front of them.
+    for (const mesh of this.root.getChildMeshes()) {
+      mesh.renderingGroupId = RENDER_GROUP.effects;
+    }
   }
 
   update(transform: Transform): void {

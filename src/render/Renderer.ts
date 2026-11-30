@@ -23,6 +23,7 @@ import { NavGridView } from './debug/NavGridView';
 import { ArenaView } from './views/ArenaView';
 import { impactEffects, SHAKE, type ImpactLook, type ImpactSurface } from './vfx/effects';
 import { CameraShake } from './camera/CameraShake';
+import { RENDER_GROUP } from './renderGroups';
 import { castsShadow } from './shadows';
 import { createBloom } from './bloom';
 import type { CasingKind } from './vfx/Casings';
@@ -126,6 +127,11 @@ export class Renderer {
 
     this.bridge = new RenderBridge(this.scene, options);
     this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.shell);
+    // Groups after the arena keep its depth buffer: silhouettes test against it,
+    // tanks and effects depth-sort against everything before them (RENDER_GROUP).
+    for (const group of [RENDER_GROUP.silhouettes, RENDER_GROUP.tanks, RENDER_GROUP.effects]) {
+      this.scene.setRenderingAutoClearDepthStencil(group, false, false, false);
+    }
     this.shakeOn = options.shake;
     this.navView = options.nav ? new NavGridView(this.scene) : undefined;
     this.aiView = options.ai ? new AiDebugView(this.scene) : undefined;
@@ -284,6 +290,20 @@ export class Renderer {
    */
   explode(id: EntityId, fallback: Vec2): void {
     this.vfx.explode(this.bridge.drawnTransform(id)?.position ?? fallback);
+  }
+
+  /**
+   * Which tanks show through cover this frame (M6-7b, GDD §7): `visible` holds
+   * the player and the enemies the player can see; every other tank's
+   * silhouette is hidden, so cover still hides enemies.
+   */
+  setSilhouettes(visible: ReadonlySet<EntityId>, entities: readonly Entity[]): void {
+    for (const entity of entities) {
+      const view = this.bridge.viewOf(entity.id);
+      if (view instanceof TankView) {
+        view.setSilhouetteVisible(visible.has(entity.id));
+      }
+    }
   }
 
   /** A crate was destroyed (M6-4): it breaks into chunks, dust and splinters. */

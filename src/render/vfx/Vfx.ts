@@ -2,6 +2,7 @@ import { ParticleSystem, Vector3 } from '@babylonjs/core';
 import type { Scene, Texture } from '@babylonjs/core';
 import { Vec2 } from '../../sim/core/Vec2';
 import { toBabylonPosition } from '../coords';
+import { RENDER_GROUP } from '../renderGroups';
 import {
   EFFECTS,
   EXPLOSION_BURSTS,
@@ -198,6 +199,7 @@ export class Vfx {
     if (def.stretched) {
       system.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED;
     }
+    system.renderingGroupId = RENDER_GROUP.effects;
     system.start();
     return system;
   }

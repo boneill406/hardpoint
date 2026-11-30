@@ -3,6 +3,7 @@ import type { Scene, Texture } from '@babylonjs/core';
 import type { EntityId } from '../../sim/core/Entity';
 import { Vec2 } from '../../sim/core/Vec2';
 import { toBabylonPosition } from '../coords';
+import { RENDER_GROUP } from '../renderGroups';
 import type { TrailDef } from './effects';
 import { pointsAlong } from './firingMotion';
 import { addFade } from './particleFade';
@@ -64,6 +65,7 @@ export class ShellTrails {
         position.copyFrom(next);
       }
     };
+    system.renderingGroupId = RENDER_GROUP.effects;
     system.start();
     this.system = system;
   }

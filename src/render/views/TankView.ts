@@ -8,6 +8,7 @@ import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { EntityView, FrameTiming } from './EntityView';
 import { PrimitiveTankModel } from './tank/PrimitiveTankModel';
 import type { TankModel } from './tank/TankModel';
+import { TankSilhouette, type SilhouetteStyle } from './tank/TankSilhouette';
 import { HIT_FLASH, RECOIL } from '../vfx/effects';
 import { hitFlash, recoilOffset } from '../vfx/firingMotion';
 import type { TransformNode } from '@babylonjs/core';
@@ -41,13 +42,19 @@ export class TankView implements EntityView {
   /** Per gun: its resting position along the barrel, its recoil, and seconds since it last fired. */
   private readonly guns = new Map<string, GunRecoil>();
   private flashAge = Number.POSITIVE_INFINITY;
+  private readonly silhouette: TankSilhouette | undefined;
 
   constructor(
     scene: Scene,
     name: string,
     private readonly vehicle: Vehicle,
+    silhouette: SilhouetteStyle = 'off',
   ) {
     this.model = new PrimitiveTankModel(scene, name, vehicle.def, vehicle.faction);
+    this.silhouette =
+      silhouette === 'off'
+        ? undefined
+        : new TankSilhouette(scene, this.model.root, silhouette, vehicle.faction);
     for (const mount of vehicle.mounts) {
       const node = this.model.guns[mount.hardpoint.id];
       if (node !== undefined) {
@@ -115,7 +122,13 @@ export class TankView implements EntityView {
     }
   }
 
+  /** Show this tank through cover this frame (M6-7b): the player always, enemies in the player's sight. */
+  setSilhouetteVisible(visible: boolean): void {
+    this.silhouette?.setVisible(visible);
+  }
+
   dispose(): void {
+    this.silhouette?.dispose();
     this.model.dispose();
   }
 

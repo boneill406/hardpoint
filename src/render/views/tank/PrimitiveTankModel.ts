@@ -1,4 +1,5 @@
 import { castShadow } from '../../shadows';
+import { RENDER_GROUP } from '../../renderGroups';
 import { heatGlow } from './tankMotion';
 import {
   Color3,
@@ -120,6 +121,8 @@ export class PrimitiveTankModel implements TankModel {
     }
     for (const mesh of this.root.getChildMeshes()) {
       castShadow(mesh);
+      // Drawn after silhouettes, over them (see RENDER_GROUP).
+      mesh.renderingGroupId = RENDER_GROUP.tanks;
     }
   }
 

@@ -2,6 +2,7 @@ import { ParticleSystem, Vector3 } from '@babylonjs/core';
 import type { Scene, Texture } from '@babylonjs/core';
 import { Vec2 } from '../../sim/core/Vec2';
 import { toBabylonPosition } from '../coords';
+import { RENDER_GROUP } from '../renderGroups';
 import type { SmokeColumnDef } from './effects';
 import { emissionThisFrame } from './firingMotion';
 import { addFade } from './particleFade';
@@ -56,6 +57,7 @@ export class SmokeColumns {
         position.copyFrom(next);
       }
     };
+    system.renderingGroupId = RENDER_GROUP.effects;
     system.start();
     this.system = system;
   }

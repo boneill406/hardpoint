@@ -41,6 +41,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-11-29 · M6-7b · Silhouettes through cover
+- **`TankSilhouette`:** a copy of every tank mesh (shared geometry, same parents, so it moves, turns and recoils with the tank), one shared material per style and faction: emissive colour (player blue, enemies red), lighting off, `depthFunction = GREATER`, no depth write. Styles: `outline` (fresnel: opaque bright rim, clear middle; default) and `flat` (55 % see-through colour). `?silhouette=outline|flat|off`, in the dev panel's Feel group, so Brendan can pick in play.
+- **Draw order (`RENDER_GROUP`):** a reversed depth test alone would also fire where a tank's own turret covers its hull. So: arena in group 0, silhouettes in 1 (testing only the arena's depth), tank models in 2 (drawn normally over their silhouettes), particles and projectiles in 3 (so smoke and fire still draw in front of tanks); groups 1–3 keep the depth buffer.
+- **Who shows (GDD §7):** `GameSession.silhouetted()` each frame: the player always; an enemy only while the player's tank has line of sight to it (the AI's `lineOfSight`), so cover still hides enemies; `Renderer.setSilhouettes` turns each tank's copy on or off.
+- Checked in a test page: a tank half behind a pillar shows through it in both styles; a tank in the open shows nothing on itself. Cost: doubles tank draw calls; part of the M7 performance check.
+
 ## 2026-11-29 · Dev panel
 - **Request (Brendan):** too many query options to keep track of; a way to toggle them easily.
 - **`DEBUG_PARAM_SPECS`** (`app/debugParams.ts`): every option once, with label, group (Game, Feel, Debug views, Camera and controls), kind (toggle, choice, text), default and a one-line help. The parser's known names now come from it; tests check the list and the parser agree (every parsed field has a spec, every listed value parses cleanly, every choice's default is an option).

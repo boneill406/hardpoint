@@ -122,6 +122,28 @@ export class GameSession {
     this.subscribe();
   }
 
+  /**
+   * Which tanks may show through cover this frame (M6-7b, GDD §7): the player
+   * always; an enemy only while the player's tank has line of sight to it
+   * (the AI's own query), so cover still hides enemies from you.
+   */
+  silhouetted(): Set<EntityId> {
+    const tank = this.playerTank;
+    const shown = new Set<EntityId>([tank.id]);
+    const { queries } = this.simulation;
+    const from = tank.turretPivot();
+    for (const vehicle of queries.vehicles()) {
+      if (vehicle.faction === tank.faction) {
+        continue;
+      }
+      const sight = { viewer: tank.id, target: vehicle.id };
+      if (queries.lineOfSight(from, vehicle.transform.position, sight)) {
+        shown.add(vehicle.id);
+      }
+    }
+    return shown;
+  }
+
   /** The wave run's status for the HUD; undefined in the sandbox. */
   get status(): WaveStatus | undefined {
     return this.waves?.status;

@@ -9,10 +9,13 @@ import type { EntityView } from './views/EntityView';
 import { ProjectileView } from './views/ProjectileView';
 import { PropView } from './views/PropView';
 import { TankView } from './views/TankView';
+import type { SilhouetteStyle } from './views/tank/TankSilhouette';
 
 export interface RenderBridgeOptions {
   /** false draws the latest tick as is (debug `?interp=off`), to show the stutter interpolation hides. */
   readonly interpolate: boolean;
+  /** How tanks show through cover (M6-7b; `?silhouette=`). */
+  readonly silhouette: SilhouetteStyle;
 }
 
 /**
@@ -95,7 +98,7 @@ export class RenderBridge {
       return new PropView(this.scene, `${entity.kind}-${entity.id}`, entity);
     }
     if (entity instanceof Vehicle) {
-      return new TankView(this.scene, `tank-${entity.id}`, entity);
+      return new TankView(this.scene, `tank-${entity.id}`, entity, this.options.silhouette);
     }
     throw new Error(`No view for entity ${entity.id} (${entity.constructor.name})`);
   }
