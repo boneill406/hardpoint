@@ -40,7 +40,7 @@ export class HealthOverlay {
   private readonly tags = new Map<EntityId, Tag>();
   private readonly floaters: Floater[] = [];
 
-  constructor(parent: HTMLElement, armorRule: string) {
+  constructor(parent: HTMLElement) {
     this.layer = document.createElement('div');
     Object.assign(this.layer.style, {
       position: 'fixed',
@@ -50,10 +50,6 @@ export class HealthOverlay {
       color: '#f2f2f2',
       textShadow: '0 1px 2px #000',
     });
-    const rule = document.createElement('div');
-    rule.textContent = `armor rule: ${armorRule}`;
-    Object.assign(rule.style, { position: 'absolute', left: '12px', top: '10px', opacity: '0.8' });
-    this.layer.append(rule);
     parent.append(this.layer);
   }
 

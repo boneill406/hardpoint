@@ -41,6 +41,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-11-29 · M6-7c · Flat silhouettes, FPS counter, casings out of the silhouette pass
+- **Silhouette style:** Brendan prefers `flat`: now the default (`outline` stays selectable in the dev panel).
+- **Casings had silhouettes (Brendan):** a casing flying over a tank was in front of it, so the silhouette pass treated it as cover and drew a tank-coloured patch in its shape. Casings and crate chunks now draw in the effects group, after silhouettes and tanks.
+- **FPS counter** top-left (`ui/FpsCounter`, `FrameStats` pure and tested): average fps and the slowest frame of each half second; red below 50. The "armor rule" label is gone from the health overlay (the dev panel shows the rule).
+- **Performance (Brendan: some cost with everything on):** not changed yet; measured next with the counter and the dev panel's toggles. Likely suspects: rendering at the Retina pixel ratio (4× the pixels) with 4× MSAA in the bloom pipeline, the 2048² PCF shadow map, and silhouettes doubling tank draw calls (each tank is ~40 small meshes).
+
 ## 2026-11-29 · M6-7b · Silhouettes through cover
 - **`TankSilhouette`:** a copy of every tank mesh (shared geometry, same parents, so it moves, turns and recoils with the tank), one shared material per style and faction: emissive colour (player blue, enemies red), lighting off, `depthFunction = GREATER`, no depth write. Styles: `outline` (fresnel: opaque bright rim, clear middle; default) and `flat` (55 % see-through colour). `?silhouette=outline|flat|off`, in the dev panel's Feel group, so Brendan can pick in play.
 - **Draw order (`RENDER_GROUP`):** a reversed depth test alone would also fire where a tank's own turret covers its hull. So: arena in group 0, silhouettes in 1 (testing only the arena's depth), tank models in 2 (drawn normally over their silhouettes), particles and projectiles in 3 (so smoke and fire still draw in front of tanks); groups 1–3 keep the depth buffer.

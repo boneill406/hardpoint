@@ -1,0 +1,36 @@
+/** One reading of the frame rate: the average over a window and its slowest frame. */
+export interface FrameReading {
+  readonly fps: number;
+  /** The longest single frame in the window (ms): stutters hide in averages. */
+  readonly worstMs: number;
+}
+
+/**
+ * Collects frame times and reports every `windowSeconds` (pure, tested). The
+ * FPS counter shows the latest reading, so the number is steady enough to read.
+ */
+export class FrameStats {
+  private elapsed = 0;
+  private frames = 0;
+  private worst = 0;
+
+  constructor(private readonly windowSeconds = 0.5) {}
+
+  /** Adds one frame; returns a fresh reading when a window completes, else undefined. */
+  add(frameSeconds: number): FrameReading | undefined {
+    if (!(frameSeconds > 0)) {
+      return undefined;
+    }
+    this.elapsed += frameSeconds;
+    this.frames++;
+    this.worst = Math.max(this.worst, frameSeconds);
+    if (this.elapsed < this.windowSeconds) {
+      return undefined;
+    }
+    const reading = { fps: this.frames / this.elapsed, worstMs: this.worst * 1000 };
+    this.elapsed = 0;
+    this.frames = 0;
+    this.worst = 0;
+    return reading;
+  }
+}

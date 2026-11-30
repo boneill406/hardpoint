@@ -7,12 +7,12 @@
  * fire still draw in front of tanks. Groups 1–3 keep the depth buffer.
  */
 export const RENDER_GROUP = {
-  /** Floor, walls, props, decals, casings, debug views (the default group). */
+  /** Floor, walls, props, decals, debug views (the default group). */
   arena: 0,
   /** Tank silhouettes through cover. */
   silhouettes: 1,
   /** Tank models. */
   tanks: 2,
-  /** Particles and projectiles (transparent, drawn last). */
+  /** Particles, projectiles, casings and crate chunks: drawn last, so they never count as cover for a silhouette. */
   effects: 3,
 } as const;

@@ -2,6 +2,7 @@ import { Color3, MeshBuilder, Quaternion, StandardMaterial, Vector3 } from '@bab
 import type { Mesh, Scene } from '@babylonjs/core';
 import { Vec2 } from '../../sim/core/Vec2';
 import { toBabylonPosition } from '../coords';
+import { RENDER_GROUP } from '../renderGroups';
 import { CASINGS, type CasingKindDef } from './effects';
 import {
   casingOpacity,
@@ -174,6 +175,8 @@ export class Casings {
       mesh.material = material;
       mesh.isPickable = false;
       mesh.rotationQuaternion = Quaternion.Identity();
+      // Effects group: drawn after tanks, so a casing flying over a tank never counts as cover for its silhouette.
+      mesh.renderingGroupId = RENDER_GROUP.effects;
       mesh.setEnabled(false);
       const state: CasingState = {
         x: 0,

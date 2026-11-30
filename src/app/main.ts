@@ -23,6 +23,7 @@ import { amountLabel } from '../ui/amountLabel';
 import { Banner } from '../ui/Banner';
 import { clipToView } from '../ui/clipToView';
 import { Crosshair } from '../ui/Crosshair';
+import { FpsCounter } from '../ui/FpsCounter';
 import { DevPanel } from '../ui/DevPanel';
 import { Hud } from '../ui/Hud';
 import { MenuScreen, type MenuContent } from '../ui/MenuScreen';
@@ -163,6 +164,7 @@ async function start(): Promise<void> {
     gamepad,
   ]);
   const menuInput = new MenuInput();
+  const fpsCounter = new FpsCounter(document.body);
   // Every URL option in one place (` or the DEV tab); applying rewrites the URL and reloads.
   new DevPanel(
     document.body,
@@ -358,6 +360,7 @@ async function start(): Promise<void> {
     }
     const elapsedSeconds = lastFrameMs === undefined ? 0 : (nowMs - lastFrameMs) / 1000;
     lastFrameMs = nowMs;
+    fpsCounter.update(elapsedSeconds);
 
     // While a new run is being built nothing is drawn: the old run is disposed, and its
     // views must not be matched to the new run's entities (ids restart at 1).

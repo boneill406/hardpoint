@@ -8,7 +8,6 @@ import { Prop } from '../sim/arena/Prop';
 import type { EntityId } from '../sim/core/Entity';
 import { Simulation } from '../sim/core/Simulation';
 import { Vec2 } from '../sim/core/Vec2';
-import { TANK_ARMOR } from '../sim/defs/armor';
 import { SLICE_ARENA } from '../sim/defs/arenas';
 import { SLICE_WAVES } from '../sim/defs/waves';
 import type { RunOutcome } from '../sim/modes/GameMode';
@@ -114,9 +113,7 @@ export class GameSession {
       this.playerTank.mounts.map((mount) => mount.weapon.def.name),
     );
     this.telegraphs = new TelegraphSigns(document.body);
-    this.overlay = debug.hp
-      ? new HealthOverlay(document.body, debug.armor ?? `per def (${TANK_ARMOR.faceRule})`)
-      : undefined;
+    this.overlay = debug.hp ? new HealthOverlay(document.body) : undefined;
     this.aiLabels = debug.ai ? new AiStateLabels(document.body) : undefined;
     this.edges = new EdgeIndicators(document.body);
     this.subscribe();

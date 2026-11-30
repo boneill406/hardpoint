@@ -49,7 +49,7 @@ export interface DebugParams {
   readonly shake: boolean;
   /** Bloom (M6-5); `?bloom=off` for comparing and the performance check. */
   readonly bloom: boolean;
-  /** How tanks show through cover (M6-7b): `outline` (default), `flat`, or `off`. */
+  /** How tanks show through cover (M6-7b): `flat` (default, Brendan's pick), `outline`, or `off`. */
   readonly silhouette: SilhouetteStyle;
   /** Controller aim assist (M5-8); `?assist=off` to compare. */
   readonly assist: boolean;
@@ -202,8 +202,8 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     label: 'Silhouettes through cover',
     group: 'Feel',
     kind: 'choice',
-    options: ['outline', 'flat', 'off'],
-    default: 'outline',
+    options: ['flat', 'outline', 'off'],
+    default: 'flat',
     help: 'You always; enemies only while you can see them',
   },
   {
@@ -400,7 +400,7 @@ export function readDebugParams(search: string): DebugParams {
     shadows: params.get('shadows') !== 'off',
     assist: params.get('assist') !== 'off',
     bloom: params.get('bloom') !== 'off',
-    silhouette: silhouetteValid ? silhouette : 'outline',
+    silhouette: silhouetteValid ? silhouette : 'flat',
     warnings,
   };
 }

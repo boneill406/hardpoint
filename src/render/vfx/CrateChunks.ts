@@ -1,5 +1,6 @@
 import { Color3, MeshBuilder, Quaternion, StandardMaterial, Vector3 } from '@babylonjs/core';
 import type { Mesh, Scene } from '@babylonjs/core';
+import { RENDER_GROUP } from '../renderGroups';
 import { CRATE_CHUNKS } from './effects';
 import { casingOpacity, stepCasing, type CasingState } from './casingMotion';
 
@@ -32,6 +33,8 @@ export class CrateChunks {
       mesh.material = material;
       mesh.isPickable = false;
       mesh.rotationQuaternion = Quaternion.Identity();
+      // Effects group: drawn after tanks, so a casing flying over a tank never counts as cover for its silhouette.
+      mesh.renderingGroupId = RENDER_GROUP.effects;
       mesh.setEnabled(false);
       return {
         mesh,
