@@ -24,6 +24,7 @@ import { ArenaView } from './views/ArenaView';
 import { impactEffects, SHAKE, type ImpactLook, type ImpactSurface } from './vfx/effects';
 import { CameraShake } from './camera/CameraShake';
 import { castsShadow } from './shadows';
+import { createBloom } from './bloom';
 import type { CasingKind } from './vfx/Casings';
 import type { TrailedShell } from './vfx/ShellTrails';
 import type { TrackedTank } from './vfx/TreadMarks';
@@ -54,6 +55,8 @@ export interface RendererOptions extends RenderBridgeOptions {
   readonly shake: boolean;
   /** Sun shadows on (`?shadows=off` turns them off, for the M7 performance check). */
   readonly shadows: boolean;
+  /** Bloom on (`?bloom=off` turns it off, M6-5). */
+  readonly bloom: boolean;
 }
 
 /**
@@ -117,6 +120,9 @@ export class Renderer {
       edgeHeight: arena.def.wall.height,
     });
     this.measureCameraView();
+    if (options.bloom) {
+      createBloom(this.scene, this.sliceCamera.camera);
+    }
 
     this.bridge = new RenderBridge(this.scene, options);
     this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.shell);

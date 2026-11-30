@@ -46,6 +46,8 @@ export interface DebugParams {
   readonly nav: boolean;
   /** Screen shake (M6-1b); `?shake=off` turns it off. */
   readonly shake: boolean;
+  /** Bloom (M6-5); `?bloom=off` for comparing and the performance check. */
+  readonly bloom: boolean;
   /** Controller aim assist (M5-8); `?assist=off` to compare. */
   readonly assist: boolean;
   /** Sun shadows (M6-7a); `?shadows=off` for the performance check. */
@@ -80,6 +82,7 @@ const KNOWN = [
   'hitstop',
   'shadows',
   'assist',
+  'bloom',
 ];
 const MODES: readonly GameModeName[] = ['waves', 'sandbox'];
 /** Must match the number of waves in `defs/waves.ts` (a test checks). */
@@ -171,6 +174,7 @@ export function readDebugParams(search: string): DebugParams {
     'hitstop',
     'shadows',
     'assist',
+    'bloom',
   ]) {
     const value = params.get(name);
     if (value !== null && !ON_OFF.includes(value)) {
@@ -197,6 +201,7 @@ export function readDebugParams(search: string): DebugParams {
     hitstop: params.get('hitstop') !== 'off',
     shadows: params.get('shadows') !== 'off',
     assist: params.get('assist') !== 'off',
+    bloom: params.get('bloom') !== 'off',
     warnings,
   };
 }

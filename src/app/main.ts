@@ -150,6 +150,7 @@ async function start(): Promise<void> {
     ai: debug.ai,
     shake: debug.shake,
     shadows: debug.shadows,
+    bloom: debug.bloom,
   });
   window.addEventListener('resize', () => renderer.resize());
 
