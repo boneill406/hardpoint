@@ -63,27 +63,207 @@ export type GameModeName = 'waves' | 'sandbox';
 /** Brendan's pick after trying all three in play (M2 close). */
 const DEFAULT_PAD_SCHEME: PadSchemeName = 'triggers';
 
-const KNOWN = [
-  'fps',
-  'interp',
-  'pad',
-  'grid',
-  'cam',
-  'armor',
-  'hp',
-  'enemies',
-  'dummies',
-  'ai',
-  'nav',
-  'mode',
-  'wave',
-  'seed',
-  'shake',
-  'hitstop',
-  'shadows',
-  'assist',
-  'bloom',
+/** One URL option, described for the dev panel (`ui/DevPanel`). Values are URL strings. */
+export type DebugParamSpec =
+  | {
+      readonly name: string;
+      readonly label: string;
+      readonly group: DebugParamGroup;
+      readonly kind: 'toggle';
+      /** The value when the option isn't in the URL. */
+      readonly default: 'on' | 'off';
+      readonly help: string;
+    }
+  | {
+      readonly name: string;
+      readonly label: string;
+      readonly group: DebugParamGroup;
+      readonly kind: 'choice';
+      /** Allowed values; `''` means "not set" (the default behaviour). */
+      readonly options: readonly string[];
+      readonly default: string;
+      readonly help: string;
+    }
+  | {
+      readonly name: string;
+      readonly label: string;
+      readonly group: DebugParamGroup;
+      readonly kind: 'text';
+      readonly default: '';
+      readonly placeholder: string;
+      readonly help: string;
+    };
+
+export type DebugParamGroup = 'Game' | 'Feel' | 'Debug views' | 'Camera and controls';
+
+/**
+ * Every URL option, in one list: the dev panel is built from it and the parser
+ * accepts exactly these names (a test keeps them in step). Add new options here.
+ */
+export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
+  {
+    name: 'mode',
+    label: 'Mode',
+    group: 'Game',
+    kind: 'choice',
+    options: ['waves', 'sandbox'],
+    default: 'waves',
+    help: 'Wave run, or the test scene (sandbox)',
+  },
+  {
+    name: 'wave',
+    label: 'Start at wave',
+    group: 'Game',
+    kind: 'choice',
+    options: ['1', '2', '3', '4', '5'],
+    default: '1',
+    help: 'Waves only',
+  },
+  {
+    name: 'seed',
+    label: 'Seed',
+    group: 'Game',
+    kind: 'text',
+    default: '',
+    placeholder: 'new each run',
+    help: 'Pin a run to replay it',
+  },
+  {
+    name: 'enemies',
+    label: 'Sandbox enemies',
+    group: 'Game',
+    kind: 'choice',
+    options: ['0', '1', '2', '3'],
+    default: '1',
+    help: 'Sandbox only: hunters from the gates',
+  },
+  {
+    name: 'dummies',
+    label: 'Armor dummies',
+    group: 'Game',
+    kind: 'toggle',
+    default: 'off',
+    help: 'Sandbox only: three still targets',
+  },
+  {
+    name: 'armor',
+    label: 'Armor face rule',
+    group: 'Game',
+    kind: 'choice',
+    options: ['', 'struck', 'direction'],
+    default: '',
+    help: "Blank = each tank's own (struck)",
+  },
+  {
+    name: 'shake',
+    label: 'Screen shake',
+    group: 'Feel',
+    kind: 'toggle',
+    default: 'on',
+    help: 'Camera shake on hits and kills',
+  },
+  {
+    name: 'hitstop',
+    label: 'Hit-stop',
+    group: 'Feel',
+    kind: 'toggle',
+    default: 'on',
+    help: '60 ms freeze on your kills',
+  },
+  {
+    name: 'assist',
+    label: 'Aim assist',
+    group: 'Feel',
+    kind: 'toggle',
+    default: 'on',
+    help: 'Controller only',
+  },
+  {
+    name: 'shadows',
+    label: 'Shadows',
+    group: 'Feel',
+    kind: 'toggle',
+    default: 'on',
+    help: 'Sun shadows',
+  },
+  {
+    name: 'bloom',
+    label: 'Bloom',
+    group: 'Feel',
+    kind: 'toggle',
+    default: 'on',
+    help: 'Glow on bright things',
+  },
+  {
+    name: 'hp',
+    label: 'Health bars + damage numbers',
+    group: 'Debug views',
+    kind: 'toggle',
+    default: 'on',
+    help: 'Over damaged tanks',
+  },
+  {
+    name: 'ai',
+    label: 'AI paths and states',
+    group: 'Debug views',
+    kind: 'toggle',
+    default: 'off',
+    help: 'Enemy paths, firing spots, state labels',
+  },
+  {
+    name: 'nav',
+    label: 'Nav grid',
+    group: 'Debug views',
+    kind: 'toggle',
+    default: 'off',
+    help: "Tints cells enemies can't drive on",
+  },
+  {
+    name: 'grid',
+    label: 'Floor grid',
+    group: 'Debug views',
+    kind: 'toggle',
+    default: 'off',
+    help: '2 u grid, to judge distance and speed',
+  },
+  {
+    name: 'interp',
+    label: 'Interpolation',
+    group: 'Debug views',
+    kind: 'toggle',
+    default: 'on',
+    help: 'Off draws raw 60 Hz ticks',
+  },
+  {
+    name: 'fps',
+    label: 'Frame rate cap',
+    group: 'Debug views',
+    kind: 'choice',
+    options: ['', '20', '30', '60'],
+    default: '',
+    help: 'Mimic a slow machine (blank = no cap)',
+  },
+  {
+    name: 'cam',
+    label: 'Camera',
+    group: 'Camera and controls',
+    kind: 'choice',
+    options: ['slice', 'proto'],
+    default: 'slice',
+    help: "Slice framing or the prototype's",
+  },
+  {
+    name: 'pad',
+    label: 'Pad scheme',
+    group: 'Camera and controls',
+    kind: 'choice',
+    options: ['triggers', 'tank', 'direct'],
+    default: 'triggers',
+    help: 'Xbox driving controls',
+  },
 ];
+
+const KNOWN = DEBUG_PARAM_SPECS.map((spec) => spec.name);
 const MODES: readonly GameModeName[] = ['waves', 'sandbox'];
 /** Must match the number of waves in `defs/waves.ts` (a test checks). */
 export const MAX_WAVE = 5;

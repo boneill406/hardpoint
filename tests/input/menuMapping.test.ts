@@ -15,6 +15,7 @@ describe('keyMenuActions', () => {
     expect(keyMenuActions('Escape')).toEqual(['any', 'back']);
     expect(keyMenuActions('KeyP')).toEqual(['any', 'back']);
     expect(keyMenuActions('KeyQ')).toEqual(['any']);
+    expect(keyMenuActions('Backquote')).toEqual([]); // the dev panel key
   });
 });
 

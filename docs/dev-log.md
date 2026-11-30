@@ -41,6 +41,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-11-29 · Dev panel
+- **Request (Brendan):** too many query options to keep track of; a way to toggle them easily.
+- **`DEBUG_PARAM_SPECS`** (`app/debugParams.ts`): every option once, with label, group (Game, Feel, Debug views, Camera and controls), kind (toggle, choice, text), default and a one-line help. The parser's known names now come from it; tests check the list and the parser agree (every parsed field has a spec, every listed value parses cleanly, every choice's default is an option).
+- **`devQuery` / `currentDevValues`** (`app/devQuery.ts`, pure, tested): the URL for the panel's values, listing only non-defaults in panel order; and the current values from the URL.
+- **`DevPanel`** (`ui/DevPanel.ts`): ` (or a small DEV tab bottom-right) opens it; rows per option with a "changed" dot; "Apply & reload" / "Reset all". Options are applied by reloading, since most are read once at startup (renderer, physics, mode). Key and pointer events inside it are stopped so they never drive the tank or start the run; `DEV_PANEL_KEY` is excluded from "press any key".
+- Checked in a test page (layout, current values, changed marker).
+
 ## 2026-11-29 · M6-5 · Bloom
 - **`createBloom`** (`render/bloom.ts`): a `DefaultRenderingPipeline` on the game camera with only bloom on: threshold 0.72 (luminance), weight 0.35, kernel 48 px, glow pass at half resolution. The pipeline renders to its own target, bypassing the canvas's antialiasing, so it gets 4× MSAA; FXAA and image processing stay off. `BLOOM` holds the numbers. `?bloom=off`.
 - Checked in the explosion test page, with and without: the fireball and muzzle flash glow hot orange-yellow with bloom (and read more like fire than without); a bright but non-glowing white box stays crisp, so the threshold keeps the arena sharp. Cost not yet measured with wave 5 (M7 performance check, alongside `?shadows=off`).

@@ -1,4 +1,4 @@
-import { MENU_KEYS, MENU_STICK_THRESHOLD, PAD } from './bindings';
+import { DEV_PANEL_KEY, MENU_KEYS, MENU_STICK_THRESHOLD, PAD } from './bindings';
 
 /**
  * What menu input means (M5-4). `back` is Esc or B; `pause` is the pad's
@@ -15,6 +15,9 @@ export interface PadMenuSnapshot {
 
 /** Actions for one key press (`KeyboardEvent.code`). */
 export function keyMenuActions(code: string): MenuAction[] {
+  if (code === DEV_PANEL_KEY) {
+    return []; // the dev panel's key never starts or steers a menu
+  }
   const actions: MenuAction[] = ['any'];
   if (MENU_KEYS.up.includes(code)) actions.push('up');
   if (MENU_KEYS.down.includes(code)) actions.push('down');

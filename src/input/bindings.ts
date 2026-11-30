@@ -100,3 +100,6 @@ export const STICK_AIM = { followFrom: 0.5, turnRate: 3 } as const;
  * you can always pull away). `?assist=off` turns it off.
  */
 export const AIM_ASSIST = { cone: (8 * Math.PI) / 180, range: 22, pullRate: 1 } as const;
+
+/** Opens and closes the dev panel (the key left of 1). Never counts as "press any key". */
+export const DEV_PANEL_KEY = 'Backquote';

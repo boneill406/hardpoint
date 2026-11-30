@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readDebugParams } from '../../src/app/debugParams';
+import { DEBUG_PARAM_SPECS, readDebugParams } from '../../src/app/debugParams';
 
 describe('readDebugParams', () => {
   it('reads valid parameters with no warnings', () => {
@@ -69,12 +69,38 @@ describe('readDebugParams', () => {
       '?fsp=20&fps=-3&grid=yes&pad=toString&armor=angle&enemies=4',
     );
     expect(warnings).toEqual([
-      'Unknown debug parameter "fsp" (known: fps, interp, pad, grid, cam, armor, hp, enemies, dummies, ai, nav, mode, wave, seed, shake, hitstop, shadows, assist, bloom)',
+      `Unknown debug parameter "fsp" (known: ${DEBUG_PARAM_SPECS.map((spec) => spec.name).join(', ')})`,
       'Ignoring ?fps=-3: expected a positive number',
       'Ignoring ?pad=toString: expected tank | direct | triggers',
       'Ignoring ?armor=angle: expected direction | struck',
       'Ignoring ?enemies=4: expected a whole number 0–3',
       'Ignoring ?grid=yes: expected on | off',
     ]);
+  });
+});
+
+describe("DEBUG_PARAM_SPECS (the dev panel's list)", () => {
+  it('describes every option the parser reads, once each', () => {
+    const names = DEBUG_PARAM_SPECS.map((spec) => spec.name);
+    expect(new Set(names).size).toBe(names.length);
+    const parsed = Object.keys(readDebugParams('')).filter((key) => key !== 'warnings');
+    // Parsed field names differ from URL names in one place: `interpolate` is `?interp=`.
+    const urlNames = parsed.map((key) => (key === 'interpolate' ? 'interp' : key));
+    expect(new Set(names)).toEqual(new Set(urlNames));
+  });
+
+  it("every choice's default is one of its options, and every listed value parses without a warning", () => {
+    for (const spec of DEBUG_PARAM_SPECS) {
+      const values =
+        spec.kind === 'toggle' ? ['on', 'off'] : spec.kind === 'choice' ? spec.options : ['42'];
+      if (spec.kind === 'choice') {
+        expect(spec.options).toContain(spec.default);
+      }
+      for (const value of values.filter((v) => v !== '')) {
+        expect(readDebugParams(`?${spec.name}=${value}`).warnings, `${spec.name}=${value}`).toEqual(
+          [],
+        );
+      }
+    }
   });
 });

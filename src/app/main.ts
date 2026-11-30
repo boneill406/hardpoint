@@ -23,10 +23,12 @@ import { amountLabel } from '../ui/amountLabel';
 import { Banner } from '../ui/Banner';
 import { clipToView } from '../ui/clipToView';
 import { Crosshair } from '../ui/Crosshair';
+import { DevPanel } from '../ui/DevPanel';
 import { Hud } from '../ui/Hud';
 import { MenuScreen, type MenuContent } from '../ui/MenuScreen';
 import { waveHudState } from '../ui/waveHud';
-import { readDebugParams, type DebugParams } from './debugParams';
+import { DEBUG_PARAM_SPECS, readDebugParams, type DebugParams } from './debugParams';
+import { currentDevValues, devQuery } from './devQuery';
 import { GameFlow, type FlowState } from './GameFlow';
 import { GameSession } from './GameSession';
 import { HitStop } from './HitStop';
@@ -160,6 +162,15 @@ async function start(): Promise<void> {
     gamepad,
   ]);
   const menuInput = new MenuInput();
+  // Every URL option in one place (` or the DEV tab); applying rewrites the URL and reloads.
+  new DevPanel(
+    document.body,
+    DEBUG_PARAM_SPECS,
+    currentDevValues(window.location.search, DEBUG_PARAM_SPECS),
+    (values) => {
+      window.location.search = devQuery(values, DEBUG_PARAM_SPECS);
+    },
+  );
   const hud = new Hud(document.body);
   const banner = new Banner(document.body);
   // The sandbox has no run to start or end: straight into play.
