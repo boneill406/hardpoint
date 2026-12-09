@@ -112,6 +112,7 @@ Crosshair indicators and face-coloured hit markers can come earlier: they help t
 ## 9. Open questions
 
 - Reactor pool details (§3).
+- Finite ammo and fuel: every weapon reloads or recovers forever today. A fuel limiter for flamers (and ammo for others) may come later.
 - Medium hardpoint size; which weapons are primary-only and which secondary-only.
 - How enemies use the new weapons (which insurgent variants get which families).
 - How strong in-run picks are, and whether a run's picks carry over to anything.
@@ -302,6 +303,38 @@ Mods that fit (upgrade cards):
 - **Overcharge:** hold past full for +30% damage, then it vents and the recharge is longer.
 - **Tungsten slugs:** the gauss gun pierces 2.
 - **Rapid cycle:** the gauss gun gets a bigger magazine and less damage.
+
+### Flamers (2026-12-09)
+
+**Decided:** the **flamethrower is the base**.
+
+Shared: short range, continuous fire while held, damage every tick to everything in a **cone**. Flames don't go round corners: each target needs line of sight from the nozzle. **Crates stop flames and burn** (decided; they take damage once crates have health). The family answers enemies rushing you or hugging nearby cover.
+
+**Fuel (decided):** a `HeatLimiter` for now, so fuel recovers on its own like the MG's heat. Every weapon can fire forever today; a finite **fuel limiter** (like an `AmmoLimiter`) may come later, together with any decision about finite ammo.
+
+| | Flamethrower (base) | Flame projector | Napalm launcher |
+|---|---|---|---|
+| Identity | Wide, short gout of fire | Narrow, longer stream | Leaves burning ground behind |
+| Range | 6 u | 11 u | Lobbed glob, 4–12 u (launcher arc) |
+| Cone | 35° | 12° | |
+| Damage | ~30/s to each target in the cone | ~22/s | Splash 10 on landing, then a 2 u fire patch for 4 s at ~12/s |
+| Fuel | ~3 s of fire from full, recovers in ~2.5 s | ~4 s, slower recovery | 3 globs, reload ~3 s |
+| While firing | | Turret slowed | |
+| Hardpoint | Medium | Large | Medium |
+
+**Burning (decided):** a tank set alight keeps burning for 1.5 s after leaving the flame, at ~8/s, with flames on it. **Napalm patches hurt your own tank too** (decided): the risk that pays for the area denial.
+
+To build:
+- **Cone weapon:** a new delivery. Each tick, gather vehicles and crates within range and angle, check line of sight, deal `damage × dt`. A `FlameTick` event (or a flag on `Hit`) so the HUD, damage numbers and stats don't count 60 hits a second.
+- **Burn status:** a small timed-effect list on `Vehicle`, ticked in the sim; napalm patches reuse it.
+- **Fire patches:** a lingering damage area. Either a non-moving `Projectile` or a new `Hazard` entity (an architecture change; ask at build time; lean: new entity). The AI adds path cost for patches, like it does for other tanks.
+- **Render:** particle flame streams, flames on burning tanks, lit ground-fire decals.
+
+Mods that fit (upgrade cards):
+- **Pressurised tank:** +30% range.
+- **Wide nozzle:** wider cone, shorter range.
+- **Sticky fuel:** burning lasts twice as long.
+- **Fuel recycler:** faster fuel recovery.
 
 ## Playground (now)
 
