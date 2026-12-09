@@ -190,6 +190,49 @@ Mods that fit (upgrade cards):
 - **Belt feed:** more rounds before overheating.
 - **AP rounds:** the heavy MG chips cover faster.
 
+### Rockets and missiles (2026-12-09)
+
+**Decided:** the **rocket pod is the base** (built on `spike/walker`).
+
+Shared: self-propelled (pop, coast, kick), splash, smoke trails. Cover blocks splash; direct hits damage cover. **Counterplay (decided):** homing missiles have a capped turn rate, so sharp moves can shake them and cover catches them. How well this works depends on missile vs vehicle speed; tune in play.
+
+| | Rocket pod (base) | Heavy rocket, guided | Swarm launcher |
+|---|---|---|---|
+| Identity | Volleys that blanket an area | One slow, devastating shot you steer in yourself | Paint a group, release, micro-rockets home in: pressure on many |
+| Trigger | Tap = 1; hold = proportional volley | **Steers toward the crosshair while held** (decided: trial); release, it flies straight | Hold and sweep to paint; release fires |
+| Rounds | 6, each reloading 4 s | 1, reload ~3.5 s | 18 micro-rockets, whole rack reloads in ~6 s |
+| Damage | 10 direct + 8 splash (1.5 u) | ~40 direct + ~25 splash (3 u), knockback | 4 each + 1.5 splash (0.5 u); 72 if all hit one target |
+| Flight | 5 → 38 u/s | 3 → 25 u/s, turns up to ~2 rad/s while guided; big trail, enemies see it coming | 4 → 30 u/s, homing at up to 4 rad/s, 1.6 s flight |
+| Cover | Splash blocked by cover | Big blast damages crates in the radius (with crate health) | Rockets fly into cover if the target ducks |
+| HUD | Pips | Single pip / reload | Paint markers on targets; rack pips |
+
+**Swarm launcher (Brendan's idea; numbers by Claude):**
+- An enemy is **painted** after ~0.25 s inside a ~6° cone around the aim line, with line of sight. Up to **6** painted.
+- **Release** ripples the 18 rockets over ~0.55 s, split evenly between painted targets (18 on one, 3 each on six).
+- With nothing painted, they fire unguided toward the aim point in a spread.
+
+**Proposed:**
+- **Single-target lock-on as a swarm mod**, not a fourth variant ("Hunter warheads": 4 bigger missiles, one target, faster lock).
+- **Area painting with rockets arcing over cover** stays out of the missile family (going over cover is the launchers' job). Parked as a possible launcher mod, "barrage".
+
+Fallback: if guiding the heavy rocket doesn't play well, it becomes a dumb heavy rocket (a def change).
+
+To build:
+- **Painting / targeting step in the sim:** while held, test enemies against the aim cone with line of sight; paint timers; up to N targets; reset when the trigger is released.
+- **Homing projectiles:** a target id and a capped turn rate, steered in `Projectile.step`. Deterministic.
+- **Guided projectiles:** each tick, read the shooter's aim point while its trigger is held.
+- **Knockback** (shared with the heavy cannon).
+- Bigger blast effect for the heavy rocket.
+- **HUD:** paint markers over targets (placed like the telegraph signs), rack pips.
+- **Later:** a "missile lock" warning when enemies get lock-on weapons.
+
+Mods that fit (upgrade cards):
+- **More tubes:** a bigger magazine.
+- **Thermobaric:** bigger splash, less direct damage.
+- **Quick reload.**
+- **Tandem warhead:** heavy rocket, more damage to the struck face.
+- **Hunter warheads:** the swarm's single-target mode (above).
+
 ## Playground (now)
 
 On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now.
