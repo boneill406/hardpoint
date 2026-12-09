@@ -273,6 +273,36 @@ Mods that fit (upgrade cards):
 - **Sticky grenades.**
 - **Airburst:** explodes above, ignoring cover for splash.
 
+### Penetrators (2026-12-09)
+
+**Decided:** the **gauss gun is the base**.
+
+Shared: kinetic slugs that **pierce**, damaging each thing they pass through. **Crates and tanks are pierced; pillars and walls stop them** (decided), so hard cover still works. Each hit is judged by armor face, and damage drops with each thing pierced.
+
+| | Gauss gun (base) | Railgun |
+|---|---|---|
+| Identity | Fast, precise slugs that punch through one thing | Charge, then an instant line through everything in it |
+| Delivery | Very fast projectile (~160 u/s) | **Hitscan**: resolved in the tick it fires |
+| Trigger | Semi-auto | Hold to charge ~1.2 s, release to fire. **Released early: nothing fires** (decided); the charge is lost |
+| Rate | Magazine of 4, 0.35 s between, reload ~2.5 s | One shot, then ~2 s to recharge |
+| Damage | 22; pierces **1** crate or tank, continuing at 60% | 70; through every crate and tank in the line (100% → 70% → 50%…) |
+| Extras | Small knockback | Turret turns slower while charging; bright beam that lingers ~0.4 s, big flash, strong shake |
+| Telegraph | | A **visible aim line** while charging, yours and enemies'. **For readability only** (decided): the AI doesn't react to it |
+| HUD | Pips | Charge ring at the crosshair |
+
+To build:
+- **Pierce (gauss):** the projectile carries on after a hit, with a pierce count and damage falloff. It must skip what it already passed through: `PhysicsWorld.castCircle` ignores only one body today, so either an ignore list in the cast (a listed-interface change; ask at build time) or re-cast from just beyond each hit, as the splash line-of-sight check does.
+- **Hitscan (railgun):** walk a thin cast along the line, piercing, applying `Hit`s with falloff; a new `BeamFired` event (from, to, hits) for the beam effect.
+- **Charge-and-release limiter:** fires on release only if fully charged; otherwise resets.
+- **Charging aim line:** render-only, from the weapon's charge state.
+- **Turret slow while charging:** the same traverse-factor hook as the chain gun.
+
+Mods that fit (upgrade cards):
+- **Capacitor:** faster charge.
+- **Overcharge:** hold past full for +30% damage, then it vents and the recharge is longer.
+- **Tungsten slugs:** the gauss gun pierces 2.
+- **Rapid cycle:** the gauss gun gets a bigger magazine and less damage.
+
 ## Playground (now)
 
 On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now.
