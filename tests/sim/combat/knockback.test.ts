@@ -78,8 +78,8 @@ describe('knockback (real Rapier)', () => {
   });
 
   it('a knockback hit slides the target along the shot, then it stops', async () => {
-    // 90 / mass 20 = 4.5 u/s, fading over 0.3 s: about 4.5 × 0.3 / 2 ≈ 0.68 u.
-    const position = await targetAfterOneHit(cannonWith({ impulse: 90, seconds: 0.3 }));
+    // 90 / mass 20 = 4.5 u/s, slowing at 15 u/s²: 4.5² / 30 ≈ 0.68 u.
+    const position = await targetAfterOneHit(cannonWith({ impulse: 90, deceleration: 15 }));
     expect(position.z - 8).toBeGreaterThan(0.5);
     expect(position.z - 8).toBeLessThan(0.8);
     expect(Math.abs(position.x)).toBeLessThan(0.05);

@@ -389,9 +389,8 @@ export interface TrailDef {
 
 /**
  * A missile's trail (walker spike, Brendan): a rocket motor's exhaust, so
- * thick, dark and billowing, lasting well behind the salvo. Darker than the
- * floor (0.32 grey, lit) so it reads against it, and nothing like the cannon's
- * near-white wisp; it lightens a little as it thins, as real smoke does.
+ * thick, grey and billowing, lasting well behind the salvo; nothing like the
+ * cannon's near-white wisp. It lightens a little as it thins, as real smoke does.
  */
 export const MISSILE_TRAIL: TrailDef = {
   spacing: 0.2,
@@ -400,7 +399,8 @@ export const MISSILE_TRAIL: TrailDef = {
   growth: 3,
   drift: [0.1, 0.4],
   rise: 0.4,
-  colour: { start: [0.16, 0.15, 0.14, 0.7], end: [0.26, 0.25, 0.24, 0] },
+  // Lightened from 0.16 (Brendan: read too dark); still far from the cannon's near-white.
+  colour: { start: [0.34, 0.33, 0.31, 0.65], end: [0.44, 0.43, 0.41, 0] },
   fadeFrom: 0.4,
 };
 
@@ -410,10 +410,11 @@ export const MISSILE_TRAIL: TrailDef = {
  * (`visualScale`), so the heavy cannon's is a little bigger.
  */
 export const SHELL_TRAIL: TrailDef = {
-  spacing: 0.3,
+  // Puffs closer than their size, so they join into a line (0.3 apart at 0.18 looked dotted).
+  spacing: 0.12,
   lifetime: [0.35, 0.55],
-  size: [0.18, 0.25],
-  growth: 1.6,
+  size: [0.24, 0.32],
+  growth: 1.8,
   drift: [0.02, 0.12],
   rise: 0.1,
   colour: { start: [0.97, 0.97, 0.95, 0.25], end: [0.9, 0.9, 0.88, 0] },

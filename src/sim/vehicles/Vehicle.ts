@@ -152,11 +152,11 @@ export class Vehicle extends Entity implements VehicleView {
 
   /**
    * A heavy hit shoves this vehicle (`WeaponDef.knockback`): `velocity` u/s
-   * on top of its own driving, fading over `seconds`. Applied from the next
-   * tick's drive.
+   * on top of its own driving, slowing by `deceleration` u/s². Applied from
+   * the next tick's drive.
    */
-  shove(velocity: Vec2, seconds: number): void {
-    this.knockback.shove(velocity, seconds);
+  shove(velocity: Vec2, deceleration: number): void {
+    this.knockback.shove(velocity, deceleration);
   }
 
   /**

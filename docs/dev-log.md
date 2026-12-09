@@ -41,6 +41,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-09 · Walker spike · Knockback slows like friction; trail tuning (branch `spike/walker`)
+**Built (Brendan):** knockback's push now slows at a fixed rate (`knockback.deceleration`, 15 u/s² on the heavy cannon) instead of fading over a fixed time, so a heavier target starts slower *and* stops sooner: the slide falls with the square of its mass (insurgent ~0.68 u, player tank ~0.3 u, walker ~0.17 u). Cannon trail puffs 0.12 u apart (were 0.3; read as a dotted line) and a little bigger (0.24–0.32); missile smoke lightened (0.16 → 0.34 grey; read too dark). Tests: slide ∝ speed², fixed-rate slowdown.
+**Trade-offs:** T-132 updated.
+**Issues:** none.
+
 ## 2026-12-09 · Walker spike · Cannon and missile trails made distinct (branch `spike/walker`)
 **Built (Brendan: the cannon's trail looked too missile-like):** `SHELL_TRAIL` is now a faint near-white wisp (0.18–0.25 puffs, 0.25 opacity, gone in ~0.5 s; still scaled per gun). `MISSILE_TRAIL` is rocket exhaust: thick, dark (0.16 grey, below the floor's 0.32 so it reads against it), 0.7 opacity, puffs that grow 3× and rise, lasting 1.2–1.8 s.
 **Trade-offs:** none new.

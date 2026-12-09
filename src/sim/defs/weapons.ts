@@ -127,8 +127,8 @@ export const HEAVY_CANNON: WeaponDef = {
   spread: 0,
   breaksCover: true,
   limiters: [{ kind: 'reload', seconds: 1.8 }],
-  // 3 u/s on the player's tank (mass 30), 4.5 on an insurgent (20): ~0.5–0.7 u of slide.
-  knockback: { impulse: 90, seconds: 0.3 },
+  // Slides (speed² / 2 × 15): insurgent (mass 20) 4.5 u/s → ~0.68 u; player tank (30) ~0.3 u; walker (40) ~0.17 u.
+  knockback: { impulse: 90, deceleration: 15 },
   visualScale: 1.3,
 };
 

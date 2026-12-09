@@ -426,7 +426,7 @@ export class Simulation {
       const push = Vec2.fromHeading(projectile.transform.heading).scale(
         knockback.impulse / target.def.mass,
       );
-      target.shove(push, knockback.seconds);
+      target.shove(push, knockback.deceleration);
     }
   }
 

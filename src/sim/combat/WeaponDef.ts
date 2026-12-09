@@ -52,13 +52,16 @@ export interface WeaponDef {
   readonly limiters: readonly LimiterDef[];
   /**
    * A direct hit shoves the vehicle along the shot (the heavy cannon): its
-   * velocity jumps by `impulse / mass` (u/s), and that push fades to nothing
-   * over `seconds`, on top of whatever its locomotion does. Splash doesn't push.
+   * velocity jumps by `impulse / mass` (u/s), on top of whatever its
+   * locomotion does, and that push slows at `deceleration` u/s², like
+   * friction. So a vehicle's slide (`(impulse / mass)² / 2 × deceleration`)
+   * falls with the square of its mass. Splash doesn't push.
    */
   readonly knockback?: {
     /** mass × u/s: a 30-mass tank is pushed at `impulse / 30` u/s. */
     readonly impulse: number;
-    readonly seconds: number;
+    /** u/s²; the same for every target for now (later perhaps per chassis: grip, braced legs). */
+    readonly deceleration: number;
   };
   /**
    * Render only (the sim ignores it): how big this weapon's shells, trails,
