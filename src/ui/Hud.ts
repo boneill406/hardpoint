@@ -198,13 +198,16 @@ export class Hud {
         return;
       }
       pip.fill.style.width = percent(round);
-      pip.root.classList.toggle('loaded', round >= 1 - 1e-6);
+      pip.root.classList.toggle('loaded', !gauge.reloading && round >= 1 - 1e-6);
       pip.root.classList.toggle('armed', gauge.armed[i] === true);
     });
-    row.value.textContent =
-      gauge.phase === 'idle'
-        ? `${gauge.loaded} / ${gauge.rounds.length}`
-        : `Volley ${gauge.volley}`;
+    if (gauge.reloading) {
+      row.value.textContent = 'Reloading';
+    } else if (gauge.phase === 'idle') {
+      row.value.textContent = `${gauge.loaded} / ${gauge.rounds.length}`;
+    } else {
+      row.value.textContent = `Volley ${gauge.volley}`;
+    }
   }
 
   private addRow(label: string, kind: string, pipCount = 0): Row {

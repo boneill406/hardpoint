@@ -40,6 +40,11 @@ export interface ChargeGauge {
   /** Per round: part of the volley being charged or fired. */
   readonly armed: readonly boolean[];
   readonly loaded: number;
+  /**
+   * A magazine reloading as a whole (the autocannon): its pips fill but stay
+   * muted, and the label says "Reloading", until the whole magazine is back.
+   */
+  readonly reloading: boolean;
 }
 
 export interface ReloadGauge {
@@ -90,6 +95,7 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
         armed: armedRounds(rounds, status.phase === 'idle' ? 0 : status.volley),
         rounds,
         loaded,
+        reloading: false,
       };
     }
     if (status.kind === 'magazine') {
@@ -112,6 +118,7 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
         armed: rounds.map(() => false),
         rounds,
         loaded: status.loaded,
+        reloading: status.reloading,
       };
     }
     if (status.kind === 'heat') {
