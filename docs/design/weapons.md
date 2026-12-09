@@ -41,13 +41,9 @@ Serves pillar 3 (**few weapons, each distinct**) and pillar 4 (**your machine, y
 
 ## 3. Energy weapons and the reactor pool
 
-**Decided in principle; details to discuss (Brendan).** Energy weapons don't use ammo or heat of their own. They all draw on one **reactor pool** on the chassis, which refills over time. Fitting two energy weapons is then a real build choice, because they compete for the same power.
+**Decided; first-version details in §10 Energy.** Energy weapons don't use ammo or heat of their own. They all draw on one **reactor pool** on the chassis, which refills over time. Fitting two energy weapons is then a real build choice, because they compete for the same power.
 
-Open questions:
-- Does anything else draw power (shields, a boost, the stomp)?
-- What happens at zero: weapons stop, or the chassis slows?
-- Is reactor size a chassis stat, a part, or an upgrade?
-- Should the HUD show it as one shared bar, or per weapon?
+Answered for the first version (§10 Energy): weapons lock at zero until 30%; size is a chassis stat raised by upgrades; one shared HUD bar. Still open: whether anything else (shields, a boost, the stomp) draws power.
 
 ## 4. Slots and hardpoints
 
@@ -111,7 +107,7 @@ Crosshair indicators and face-coloured hit markers can come earlier: they help t
 
 ## 9. Open questions
 
-- Reactor pool details (§3).
+- Reactor: other draws (§3).
 - Finite ammo and fuel: every weapon reloads or recovers forever today. A fuel limiter for flamers (and ammo for others) may come later.
 - Medium hardpoint size; which weapons are primary-only and which secondary-only.
 - How enemies use the new weapons (which insurgent variants get which families).
@@ -335,6 +331,41 @@ Mods that fit (upgrade cards):
 - **Wide nozzle:** wider cone, shorter range.
 - **Sticky fuel:** burning lasts twice as long.
 - **Fuel recycler:** faster fuel recovery.
+
+### Energy (2026-12-09)
+
+**Decided:** the **laser is the base**.
+
+Shared: no ammo or heat of their own; every energy weapon draws on the chassis **reactor** (§3). They answer armor and tracking: the laser rewards staying on a target, plasma ignores armor faces.
+
+**Reactor (decided):**
+- **Pool:** 100 energy; refills at 25/s, starting 0.5 s after you stop drawing.
+- **At zero:** weapons **lock** until it's back to 30%, like the MG overheating. The chassis never slows (pillar 1).
+- **Size:** a chassis stat, raised by upgrade cards.
+- **Other draws** (shields, boost, stomp): not now; the pool is built so they can draw later.
+- **HUD:** one shared bar, with a tick showing what each fitted energy weapon costs.
+
+| | Laser (base) | Plasma caster |
+|---|---|---|
+| Identity | Continuous beam; the longer you hold it on one target, the harder it burns | Slow glowing bolts that ignore armor faces |
+| Delivery | Instant beam, 20 u, **stopped by all cover** (decided) | Bolt at ~25 u/s (dodgeable), 0.4 s apart |
+| Damage | Ramps 10/s → 40/s over 1.5 s on one target; resets on a new target or a break | 30 per bolt, **always ×1.0** (decided), whatever face it hits |
+| Draw | 30/s while firing (~4 s from full) | 20 per bolt (5 from full) |
+| Crates | Burn slowly (with crate health) | Heavy damage, small splash |
+| Look | Thin bright beam that thickens and shifts colour as it ramps | Glowing bolts that light the floor as they pass |
+
+To build:
+- **`Reactor` on `Vehicle`:** one shared pool, ticked once per vehicle tick.
+- **`ReactorLimiter`** per energy weapon, holding the vehicle's reactor; `createLimiter` is passed it. The `FireLimiter` interface doesn't change.
+- **Beam delivery:** per-tick hitscan, sharing the railgun's cast and the flamer's per-tick damage (`FlameTick` becomes a general continuous-damage event); tracks the ramp target.
+- **`ignoresFaces`** on the weapon def; `DamageResolver` uses ×1.0.
+- **Render:** beam mesh (shared with the railgun), glowing plasma bolts with a light.
+
+Mods that fit (upgrade cards):
+- **Capacitor bank:** +40 reactor.
+- **Focusing lens:** the laser ramps twice as fast.
+- **Overcharged plasma:** bigger bolts with splash, costing more.
+- **Efficient coils:** −25% draw.
 
 ## Playground (now)
 
