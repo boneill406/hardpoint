@@ -156,6 +156,40 @@ Mods that fit (upgrade cards):
 - **Autoloader:** faster reload, lower damage.
 - **Tiers:** Mk II/III raise damage and reload speed.
 
+### Machine guns (2026-12-09)
+
+**Decided:** the **light MG is the base** (today's coax).
+
+Shared: a stream of bullets, heat-gated, tracers, damage by armor face. Stopped by cover; never breaks it outright.
+
+| | Light MG (base) | Heavy MG (.50 cal) | Chain gun (Apache) |
+|---|---|---|---|
+| Identity | Chip damage and finishing off damaged targets; always available | Slower, punchier, wears down cover | Spin up, then a wall of fire; plant and hose |
+| Damage per round | 3 | 6 | 3 |
+| Rate | 12/s | **8/s** (decided) | Spins up from 6 to 20/s over ~1 s of holding |
+| Damage per second | 36 | 48 | Up to 60 at full spin |
+| Rounds to overheat | 30 | 36 | ~70 (about 3–4 s at full spin) |
+| Spread | 1° | 1.5° | 1.5° at low spin, widening to 3° at full spin |
+| Cover (with crate health) | Barely scratches it | Chips crates (~20 rounds) | Scratches it |
+| Hardpoint size | Small | **Medium** (decided) | **Medium** (decided) |
+| Extras | | Bigger tracer, slower thump, bigger casings, slight shake on firing | Spin falls off over ~0.5 s after release, so a quick re-press fires at once. **Slows the turret while spun up** (decided) |
+| HUD | Heat bar | Heat bar | Heat bar + spin indicator |
+
+To build:
+- Heavy MG: a def change (the spike's `HEAVY_MG` moves to 8/s, 6 damage), plus the per-weapon look scale (see cannons). Chipping waits for crate health.
+- Chain gun:
+  - **`SpinLimiter`:** spin rises while held and falls after release; the gap between rounds shrinks as spin rises; no fire below a minimum spin.
+  - **Spread from the limiter:** the weapon asks its limiters for the current spread (the same hook as tap vs volley spread).
+  - **Turret slow:** the weapon reports a traverse factor while spun up, and the turret's traverse rate is multiplied by the lowest factor among the vehicle's weapons.
+  - Render: a barrel cluster spinning at the sim's spin rate.
+- Medium hardpoint size (§4).
+
+Mods that fit (upgrade cards):
+- **Incendiary rounds:** targets burn (needs flamers' burning status).
+- **Long barrel:** tighter spread, slower heat.
+- **Belt feed:** more rounds before overheating.
+- **AP rounds:** the heavy MG chips cover faster.
+
 ## Playground (now)
 
 On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now.
