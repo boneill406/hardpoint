@@ -48,7 +48,7 @@ Answered for the first version (§10 Energy): weapons lock at zero until 30%; si
 ## 4. Slots and hardpoints
 
 - **Today:** hardpoints have a size (small or large), sit on the turret or the hull, and are fired by a trigger (primary or secondary). `createVehicle` rejects weapons that don't fit.
-- **Proposed:** a third trigger, **utility** (mines, smoke, repair; the walker's stomp could go here).
+- **Decided:** a third trigger, **utility** (E / pad X): mines, smoke, later a sentry; the walker's stomp could go here.
 - **Proposed:** a **medium** size between small and large, so that autocannons, heavy MGs and missile pods have a home and swaps can be constrained.
 - **Later:** which weapons are allowed as primary or secondary (Brendan: "eventually it will be constrained"). The debug picker ignores both sizes and triggers for now.
 
@@ -366,6 +366,33 @@ Mods that fit (upgrade cards):
 - **Focusing lens:** the laser ramps twice as fast.
 - **Overcharged plasma:** bigger bolts with splash, costing more.
 - **Efficient coils:** −25% draw.
+
+### Deployables (2026-12-09)
+
+**Decided:** **mines are the base**, and deployables get a third trigger, **utility** (E / pad X; decided; §4).
+
+Shared: placed, not fired; they control chokepoints and gates. Gated by **charges** that recover one at a time (close to the `AmmoLimiter` in the architecture diagram, with recovery).
+
+| | Mines (base) | Smoke launcher | Sentry turret (later) |
+|---|---|---|---|
+| Identity | Drop behind you; punish whoever follows | Block sight lines to cross open ground or break a fight | A second gun that holds a spot |
+| Placement | Dropped at the hull's rear | Lobbed ~6 u ahead (launcher arc) | Placed in front |
+| Effect | Arms after 1 s; triggers when a tank is within 1.2 u; 40 splash, 2 u. **Hurts you too** (decided) | 4 u cloud for 6 s; **blocks sight only** (decided): nobody sees or aims through it, shots pass | Light MG, 60 health, 15 s, one at a time |
+| Charges | 3, one back every 6 s; at most 4 on the field | 2, one back every 10 s | 1, back 20 s after it dies or expires |
+| Readability | A light that blinks faster as a tank nears | | |
+
+To build:
+- **Utility trigger:** a third trigger on `VehicleCommand`, `PlayerIntent` and the bindings.
+- **`Hazard` entity:** mines, napalm patches and smoke clouds sit in the world and react to what enters them; one new entity type for all three (architecture change; ask once, at build time).
+- **Smoke and sight:** `lineOfSight` and `firstVehicleHit` treat clouds as blocking; projectiles ignore them. The silhouette rule follows.
+- **AI:** avoids mines it can see (path cost, like napalm patches); its aim stops at smoke. Later, an insurgent variant that drops mines while retreating.
+- **Sentry:** a `Vehicle` with no locomotion and an aim-and-fire-only `AiController`; possible with today's classes, so it can wait.
+
+Mods that fit (upgrade cards):
+- **Extra charge.**
+- **Shaped charge:** mines hit harder, smaller radius.
+- **Thick smoke:** lasts longer.
+- **Sentry ammo:** heavy MG on the sentry.
 
 ## Playground (now)
 
