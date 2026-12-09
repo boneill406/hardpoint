@@ -107,6 +107,14 @@ export class Hud {
     });
   }
 
+  /** The player's weapons changed (a debug refit, or a new run with another loadout): rebuild their rows. */
+  resetWeapons(): void {
+    for (const row of this.weapons) {
+      row.root.remove();
+    }
+    this.weapons.length = 0;
+  }
+
   /** Hidden on the title screen (M5-4). */
   setVisible(visible: boolean): void {
     this.root.hidden = !visible;

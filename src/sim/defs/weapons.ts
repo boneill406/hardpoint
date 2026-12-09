@@ -108,3 +108,15 @@ export const MISSILE_POD: WeaponDef = {
     },
   ],
 };
+
+/**
+ * Every weapon by id (walker spike weapon picker; later builds and upgrade
+ * cards reference weapons by these ids). Labels come from each def's `name`.
+ */
+export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
+  cannon: CANNON,
+  'machine-gun': MACHINE_GUN,
+  'heavy-mg': HEAVY_MG,
+  'missile-pod': MISSILE_POD,
+  'insurgent-cannon': INSURGENT_CANNON,
+};

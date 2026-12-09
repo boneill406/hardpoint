@@ -18,6 +18,12 @@ export interface SimEvents {
   EntitySpawned: { readonly id: EntityId };
   /** An entity was removed from the world at the end of this tick. */
   EntityDestroyed: { readonly id: EntityId };
+  /** A debug refit swapped a vehicle's weapon (walker spike weapon picker): views and HUD rebuild. */
+  VehicleRefitted: {
+    readonly vehicle: EntityId;
+    readonly hardpoint: string;
+    readonly weapon: string;
+  };
   /**
    * Two vehicles started touching this tick (once per impact, not every tick
    * they keep pushing). `impulse` (mass × u/s) is how hard; drives the clash

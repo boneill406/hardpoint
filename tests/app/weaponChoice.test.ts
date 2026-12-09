@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { fittedWeaponId, refitsFor, refitsForChoice } from '../../src/app/weaponChoice';
+import { Vec2 } from '../../src/sim/core/Vec2';
+import { EventBus } from '../../src/sim/core/EventBus';
+import type { SimEvents } from '../../src/sim/core/SimEvents';
+import { World } from '../../src/sim/core/World';
+import { ScriptedController } from '../../src/sim/debug/ScriptedController';
+import { PLAYER_TANK, WALKER } from '../../src/sim/defs/vehicles';
+import { MISSILE_POD } from '../../src/sim/defs/weapons';
+import { IDLE_COMMAND } from '../../src/sim/vehicles/VehicleCommand';
+import type { Vehicle } from '../../src/sim/vehicles/Vehicle';
+import type { VehicleDef } from '../../src/sim/vehicles/VehicleDef';
+import { createVehicle } from '../../src/sim/vehicles/VehicleFactory';
+
+function build(def: VehicleDef): Vehicle {
+  const vehicle = createVehicle(def, {
+    transform: { position: Vec2.ZERO, heading: 0 },
+    faction: 'player',
+    controller: new ScriptedController(() => IDLE_COMMAND),
+  });
+  new World(new EventBus<SimEvents>()).add(vehicle); // gives it an id
+  return vehicle;
+}
+
+describe('weapon picker choices (walker spike)', () => {
+  it("targets the hardpoint each trigger fires: the tank's main and coax, the walker's arms", () => {
+    const tank = build(PLAYER_TANK);
+    expect(refitsFor(tank, 'primary', 'missile-pod')).toEqual([
+      { kind: 'refit', vehicle: tank.id, hardpoint: 'main', weapon: MISSILE_POD },
+    ]);
+    const walker = build(WALKER);
+    expect(refitsFor(walker, 'secondary', 'cannon').map((refit) => refit.hardpoint)).toEqual([
+      'left-arm',
+    ]);
+  });
+
+  it('ignores an unknown weapon id', () => {
+    expect(refitsFor(build(PLAYER_TANK), 'primary', 'death-ray')).toEqual([]);
+  });
+
+  it('replays the whole choice on a fresh vehicle, and reads back what is fitted', () => {
+    const tank = build(PLAYER_TANK);
+    expect(refitsForChoice(tank, { primary: 'heavy-mg', secondary: 'cannon' })).toHaveLength(2);
+    expect(fittedWeaponId(tank, 'primary')).toBe('cannon');
+    expect(fittedWeaponId(tank, 'secondary')).toBe('machine-gun');
+  });
+});

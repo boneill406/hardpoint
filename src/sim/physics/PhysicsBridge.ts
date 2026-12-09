@@ -63,6 +63,25 @@ export class PhysicsBridge {
     }
   }
 
+  /**
+   * Drops an entity's body and barrel colliders now; the next `sync` builds
+   * them again from the entity as it is (walker spike: a refit changes which
+   * barrels collide and how long they are).
+   */
+  rebuild(id: EntityId): void {
+    const handle = this.bodies.get(id);
+    if (handle === undefined) {
+      return;
+    }
+    this.physics.removeBody(handle);
+    this.bodies.delete(id);
+    this.owners.delete(handle);
+    for (const collider of this.barrels.get(id)?.values() ?? []) {
+      this.barrelColliders.delete(collider);
+    }
+    this.barrels.delete(id);
+  }
+
   /** Hands each vehicle's locomotion velocities, and its barrels' current poses, to physics. */
   pushVelocities(vehicles: readonly Vehicle[]): void {
     for (const vehicle of vehicles) {

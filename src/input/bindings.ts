@@ -114,3 +114,6 @@ export const AIM_ASSIST = { cone: (8 * Math.PI) / 180, range: 22, pullRate: 1 } 
 
 /** Opens and closes the dev panel (the key left of 1). Never counts as "press any key". */
 export const DEV_PANEL_KEY = 'Backquote';
+
+/** Opens the debug weapon picker (walker spike): swap the player's two weapons mid-run. */
+export const WEAPON_PICKER_KEY = 'KeyL';

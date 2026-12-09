@@ -1,0 +1,122 @@
+# Weapons, upgrades and weapon HUD — design draft
+
+_Draft, 2026-12-09. Post-slice (vision pillar 4; GDD §10 keeps upgrades out of the slice). Written from a design talk with Brendan; decisions marked **Decided**, the rest are proposals to settle before building. Prototyping happens on `spike/walker` (missile pod, heavy MG, the debug weapon picker)._
+
+Serves pillar 3 (**few weapons, each distinct**) and pillar 4 (**your machine, your build**), and has to keep pillar 1 (**position is power**) intact.
+
+## 1. Families and variants
+
+**Decided:** weapons come in **families** and **variants**.
+
+- A **family** is a behaviour: how the weapon fires, travels and deals damage. A new family usually needs new sim code (a limiter, a projectile option, a status effect).
+- A **variant** is a family's numbers: a new def in `src/sim/defs/weapons.ts`, no new code (CLAUDE.md rule 8).
+
+**Variant rule (proposed):** a variant has to change *how you play*, not just the numbers. Light MG vs heavy MG passes (heat, stopping power, how long you can hold the trigger). A missile pod that is 10% faster fails. The vision rules out "large weapon catalogs", so families come first and variants arrive slowly.
+
+**Each family has its own relationship to cover and position.** This is what keeps them distinct:
+
+| Family | Behaviour | Cover and position | Gated by |
+|---|---|---|---|
+| Cannons | Single shells, direct fire | Breaks crates; rewards side and rear shots | Reload (magazine for the autocannon) |
+| Machine guns | Bullet stream | Stopped by cover; finishes damaged targets | Heat (spin-up for the chain gun) |
+| Rockets and missiles | Self-propelled, splash | Hits groups; cover blocks splash | Magazine and charge, or lock-on |
+| Launchers | Lobbed arc | Goes **over** cover; the landing spot is telegraphed | Reload; mortar has a minimum range |
+| Penetrators | Kinetic slug that pierces | Goes **through** crates and lines of enemies | Charge (railgun) or magazine (gauss) |
+| Flamers | Short cone, sets targets burning | Forces you to close in and flank | Fuel or heat |
+| Energy | Draws on the chassis reactor | Beam rewards tracking; plasma ignores armor faces | Shared reactor pool (§3) |
+| Deployables | Placed, not fired | Controls chokepoints and gates | Ammo (utility slot) |
+
+## 2. Variants (Brendan's list)
+
+| Family | Variants | Notes |
+|---|---|---|
+| Cannons | **Heavy high-velocity cannon** (the tank's), **light cannon** (less damage, faster reload), **autocannon** | Autocannon: **cannon family**, the light end. Its identity is explosive shells in short magazine bursts, not a heat-gated stream. Small splash; chips crates |
+| Machine guns | **Light MG** (the coax), **heavy MG** (.50 cal style; the walker's), **chain gun** (Apache style) | Chain gun: spin-up limiter. The rate ramps up while held, then it's the highest rate in the game |
+| Rockets and missiles | **Dumb rocket cluster** (today's pod: magazine, proportional charge), **heavy rocket** (slow, big blast, single), **lock-on missiles** | Lock-on: hold the reticle on a target briefly (lock ring on the HUD), then missiles steer. AI can use it too, which gives the player something to dodge |
+| Launchers | **Mortar** (long range, minimum range, landing marker), **grenade launcher or cannon** (short range, bounces, fuse) | |
+| Penetrators | **Railgun** (charge, instant line, pierces everything, visible aim line while charging), **gauss gun** (no charge, fast slug, magazine, pierces one) | |
+| Flamers | Short and wide, long and narrow | Varying range (Brendan) |
+| Energy | **Laser beam** (instant; damage climbs the longer you stay on one target), **plasma** (slow glowing bolts that ignore armor faces) | Needs the reactor discussion (§3) |
+| Deployables | **Mines**; later smoke, a drone or turret | |
+
+## 3. Energy weapons and the reactor pool
+
+**Decided in principle; details to discuss (Brendan).** Energy weapons don't use ammo or heat of their own. They all draw on one **reactor pool** on the chassis, which refills over time. Fitting two energy weapons is then a real build choice, because they compete for the same power.
+
+Open questions:
+- Does anything else draw power (shields, a boost, the stomp)?
+- What happens at zero: weapons stop, or the chassis slows?
+- Is reactor size a chassis stat, a part, or an upgrade?
+- Should the HUD show it as one shared bar, or per weapon?
+
+## 4. Slots and hardpoints
+
+- **Today:** hardpoints have a size (small or large), sit on the turret or the hull, and are fired by a trigger (primary or secondary). `createVehicle` rejects weapons that don't fit.
+- **Proposed:** a third trigger, **utility** (mines, smoke, repair; the walker's stomp could go here).
+- **Proposed:** a **medium** size between small and large, so that autocannons, heavy MGs and missile pods have a home and swaps can be constrained.
+- **Later:** which weapons are allowed as primary or secondary (Brendan: "eventually it will be constrained"). The debug picker ignores both sizes and triggers for now.
+
+## 5. Upgrades
+
+**Decided:** start with **(a) in-run picks**. In each breather between waves, the player chooses **1 of 3 cards**. A garage with credits between runs may come later, on top.
+
+Card kinds:
+- **Tier up:** Mk I → II → III. Data changes to the def (damage, reload, heat, spread).
+- **Mod:** changes behaviour; 1–2 per weapon. This is where variety comes from. Examples:
+  - Cannon: explosive shell (splash) or armor-piercing (pierces a crate).
+  - MG: incendiary rounds (burning) or a longer barrel (tighter spread, slower heat).
+  - Missiles: tighter volley or proximity fuses.
+- **Swap:** replace a weapon with another that fits the hardpoint ("replace your MG with a chain gun"). Swaps give runs the Robokill loot feeling.
+- **Chassis:** armor plates per face (more front armor, less speed: ties into pillar 1), engine, turret drive. Uses the mass/power budget in the backlog.
+
+## 6. Architecture
+
+- **Builds stay data.** The backlog's pure `resolveBuild(build, parts) → VehicleDef` applies tiers, mods and swaps to defs, so `Vehicle`, the factory and the sim don't change. Tiers and mods are **serializable modifiers** (for save data and co-op), not code.
+- **New behaviour is contained.** The missile pod already showed the pattern: `ChargeLimiter`, `projectile.launchSpeed` / `ignition` / `acceleration`, `WeaponDef.splash`. Each new family should be one more piece like these:
+
+| Mechanic | Where it lives | Families |
+|---|---|---|
+| Spin-up | New `FireLimiter` | Chain gun |
+| Magazine and burst | New `FireLimiter` (or a generalised `ChargeLimiter`) | Autocannon, gauss |
+| Homing and lock-on | Projectile steering, plus a lock step on the weapon | Lock-on missiles |
+| Lobbed arc | Projectile option: no collision in flight, lands at the aim point; render draws the arc | Mortar, grenades |
+| Pierce | Projectile option: carries on through N hits | Railgun, gauss, AP mod |
+| Instant line (hitscan) | A weapon that resolves its shot in the same tick, no projectile | Railgun, laser |
+| Continuous beam | Hitscan every tick while held | Laser |
+| Burning | Status effect on `Health` (damage over time), shown on the target | Flamer, incendiary |
+| Reactor | Chassis resource shared by energy weapons | Energy |
+| Deployables | A placed entity (a `Prop`-like mine) | Mines |
+
+- **The sim is flat.** "Over cover" has to be modelled. A lobbed shell ignores collisions in flight and lands at its target point; the height only exists in the render layer. That keeps it deterministic, and the landing marker keeps it readable (pillar 2).
+
+## 7. HUD
+
+- **Indicators at the crosshair:** reload ring (primary), heat arc (MG), charge or lock ring (missiles). Your eyes stay on the aim instead of the bottom-left corner.
+- **Hit markers coloured by armor face** (front dull, side normal, rear bright). This teaches pillar 1 without text.
+- **Damage direction on your own hull:** a small top-down hull icon that flashes the face you were hit on, plus an arrow toward the shooter.
+- **Weapon panel per slot:** icon, button glyph (keyboard or pad), and state (pips, heat, reload, charge). Mods show as small chips.
+- **Breather cards:** the 1-of-3 pick (§5).
+
+## 8. Build order (proposed)
+
+1. Breather upgrade cards with tiers and swaps, using only existing behaviour (cannon, light cannon, autocannon, light and heavy MG, rocket pod), to prove the loop.
+2. Launchers (mortar): the biggest new tactical effect on cover.
+3. Penetrators (railgun, gauss).
+4. Lock-on missiles.
+5. Flamers and burning.
+6. Energy weapons and the reactor.
+7. Deployables and the utility slot.
+
+Crosshair indicators and face-coloured hit markers can come earlier: they help the slice too.
+
+## 9. Open questions
+
+- Reactor pool details (§3).
+- Medium hardpoint size; which weapons are primary-only and which secondary-only.
+- How enemies use the new weapons (which insurgent variants get which families).
+- How strong in-run picks are, and whether a run's picks carry over to anything.
+- Where card choices come from: fully random, or weighted by what you already have?
+
+## Playground (now)
+
+On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now.

@@ -14,6 +14,7 @@ Solo hobby project by Brendan (software engineer). He wants Claude to do most of
 - `docs/dev-log.md`: per-task log of what was built, issues and resolutions; open follow-ups; known environment issues
 - `docs/tradeoffs.md`: register of every deliberate trade-off (`T-nn`), with what was given up and when to revisit
 - `docs/plans/`: approved plan per milestone (decisions, build order, task status). Read the current one before starting a task
+- `docs/design/`: design drafts beyond the slice (`weapons.md`: weapon families, upgrades, weapon HUD)
 - `docs/pending.md`: playtests, decisions and downloads parked while Brendan is away from testing; ask him about them
 
 @docs/architecture.md

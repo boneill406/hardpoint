@@ -41,6 +41,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-09 · Walker spike · Debug weapon picker; weapons design draft (branch `spike/walker`)
+**Built:** [`design/weapons.md`](design/weapons.md) (families vs variants, upgrades as in-run breather picks, reactor pool for energy weapons, weapon HUD, build order). Weapon picker: **L** opens `ui/WeaponPicker` (primary and secondary from `WEAPONS`, the new id → def registry). A pick becomes a `SimDebugAction` refit passed to `Simulation.tick(commands, debug)` and applied first thing in the tick (rule 3 kept): `Vehicle.refit` (no size check, debug), `PhysicsBridge.rebuild` (body and barrel colliders built again next sync), `VehicleRefitted` event → `Renderer.rebuildView` and `Hud.resetWeapons`. Picks are kept on restart (`app/weaponChoice`). Tests: refit order and errors, refit in Rapier (fires the new gun at once), barrels rebuilt, picker helpers.
+**Trade-offs:** T-131.
+**Issues:** none.
+
 ## 2026-12-09 · Walker spike, step 4b · Missile pod rework (branch `spike/walker`)
 **Built (Brendan's feedback):** `ChargeLimiter` rewritten: magazine of 6, each round reloading on its own; a held trigger adds loaded rounds to a volley (half the 3 s charge = 3), release fires it, a full magazine fires by itself; a tap fires 1. Rockets coast 0.12 s at 5 u/s before the motor lights (`projectile.ignition`, `Projectile.motorLit`), then 150 u/s² to 38 u/s. Missiles get their own thinner trail (second `ShellTrails`, `MISSILE_TRAIL`), starting when the motor lights, as does the flame. Bigger blasts (fireball, sparks, hanging smoke, brighter light, more shake). HUD: per-round pips. Tapped and charged shots both stay at 8° (Brendan).
 **Follow-up (playtest):** pop-kick, 4 s reload and trail confirmed. Pips now stay in place (`ChargeGauge.armed`, the pod fires loaded rounds from the left); spread 8° → 6°; the tube glows only for salvos, holding its glow while one fires; blasts a little bigger.

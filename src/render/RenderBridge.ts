@@ -68,6 +68,12 @@ export class RenderBridge {
     return this.drawn.get(id);
   }
 
+  /** Drops one entity's view; the next `sync` builds it again from the entity as it is now (a refit). */
+  rebuild(id: EntityId): void {
+    this.views.get(id)?.dispose();
+    this.views.delete(id);
+  }
+
   /** Drops every view (a new run starts); the bridge keeps working with the next world. */
   clear(): void {
     for (const view of this.views.values()) {

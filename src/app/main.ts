@@ -17,6 +17,8 @@ import { FixedClock } from '../sim/core/FixedClock';
 import { Vec2 } from '../sim/core/Vec2';
 import { SLICE_ARENA } from '../sim/defs/arenas';
 import { SLICE_WAVES } from '../sim/defs/waves';
+import { WEAPONS } from '../sim/defs/weapons';
+import type { SimDebugAction } from '../sim/core/SimDebugAction';
 import { Vehicle } from '../sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type PlayerId } from '../sim/vehicles/VehicleCommand';
 import { amountLabel } from '../ui/amountLabel';
@@ -26,12 +28,14 @@ import { Crosshair } from '../ui/Crosshair';
 import { FpsCounter } from '../ui/FpsCounter';
 import { DevPanel } from '../ui/DevPanel';
 import { Hud } from '../ui/Hud';
+import { WeaponPicker } from '../ui/WeaponPicker';
 import { MenuScreen, type MenuContent } from '../ui/MenuScreen';
 import { waveHudState } from '../ui/waveHud';
 import { DEBUG_PARAM_SPECS, readDebugParams, type DebugParams } from './debugParams';
 import { currentDevValues, devQuery } from './devQuery';
 import { GameFlow, type FlowState } from './GameFlow';
 import { GameSession } from './GameSession';
+import { fittedWeaponId, refitsFor, refitsForChoice, type WeaponChoice } from './weaponChoice';
 import { HitStop } from './HitStop';
 import { formatAccuracy, formatRunTime, type RunStatsSummary } from './RunStats';
 
@@ -194,6 +198,23 @@ async function start(): Promise<void> {
   // Physics loads asynchronously; the first session must exist before the first frame.
   let session = await GameSession.create(seedFor(debug), deps);
   let clock = new FixedClock();
+  // Debug weapon picker (walker spike): picks become refits, applied on the next tick and kept on restart.
+  const weaponChoice: WeaponChoice = {};
+  const pendingDebug: SimDebugAction[] = [];
+  const weaponPicker = new WeaponPicker(
+    document.body,
+    Object.entries(WEAPONS).map(([id, def]) => ({ id, name: def.name })),
+    (slot, weaponId) => {
+      weaponChoice[slot] = weaponId;
+      pendingDebug.push(...refitsFor(session.playerTank, slot, weaponId));
+    },
+  );
+  const showFitted = (): void =>
+    weaponPicker.show({
+      primary: fittedWeaponId(session.playerTank, 'primary'),
+      secondary: fittedWeaponId(session.playerTank, 'secondary'),
+    });
+  showFitted();
   const gate = new InputGate();
   /** True while a new session is being built: input is ignored, nothing ticks. */
   let switching = false;
@@ -205,6 +226,10 @@ async function start(): Promise<void> {
     renderer.resetWorld();
     session = await GameSession.create(seedFor(debug), deps);
     clock = new FixedClock();
+    pendingDebug.length = 0;
+    pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
+    hud.resetWeapons();
+    showFitted();
     flow.newRun(next);
     gate.block(); // the Enter / A / click that chose Restart may still be held
     switching = false;
@@ -398,7 +423,7 @@ async function start(): Promise<void> {
       const steps = clock.advance(elapsedSeconds);
       const simStarted = performance.now();
       for (let i = 0; i < steps; i++) {
-        simulation.tick(new Map([[PLAYER_ID, command]]));
+        simulation.tick(new Map([[PLAYER_ID, command]]), i === 0 ? pendingDebug.splice(0) : []);
       }
       simSeconds = (performance.now() - simStarted) / 1000;
       if (steps > 0) {

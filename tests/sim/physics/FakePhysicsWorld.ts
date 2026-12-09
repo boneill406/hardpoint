@@ -78,9 +78,13 @@ export class FakePhysicsWorld implements PhysicsWorld {
   /** Barrel segments as last set, by collider handle. */
   readonly barrels = new Map<ColliderHandle, Segment>();
 
-  addBarrel(_body: BodyHandle, segment: Segment): ColliderHandle {
+  /** Which body each barrel is on: removing a body removes its barrels, as in Rapier. */
+  private readonly barrelBodies = new Map<ColliderHandle, BodyHandle>();
+
+  addBarrel(body: BodyHandle, segment: Segment): ColliderHandle {
     const handle = this.nextHandle++;
     this.barrels.set(handle, segment);
+    this.barrelBodies.set(handle, body);
     return handle;
   }
 
@@ -105,6 +109,12 @@ export class FakePhysicsWorld implements PhysicsWorld {
   removeBody(handle: BodyHandle): void {
     this.removed.push(handle);
     this.vehicles.delete(handle);
+    for (const [barrel, body] of this.barrelBodies) {
+      if (body === handle) {
+        this.barrels.delete(barrel);
+        this.barrelBodies.delete(barrel);
+      }
+    }
   }
 
   dispose(): void {

@@ -13,6 +13,7 @@ import type { Locomotion, LocomotionSnapshot } from './locomotion/Locomotion';
 import { Turret, type TurretSnapshot } from './Turret';
 import { IDLE_COMMAND, type VehicleCommand } from './VehicleCommand';
 import type { VehicleDef } from './VehicleDef';
+import type { WeaponDef } from '../combat/WeaponDef';
 import type { VehicleView } from './VehicleView';
 
 /** Vehicle state worth comparing in determinism checks, on top of the transform. */
@@ -38,8 +39,8 @@ export interface VehicleSnapshot extends EntitySnapshot {
 export class Vehicle extends Entity implements VehicleView {
   /** Aims independently of the hull (stabilised). */
   readonly turret: Turret;
-  /** Guns on the turret, in def order. */
-  readonly mounts: readonly WeaponMount[];
+  /** Guns fitted, in hardpoint order; replaced only by `refit`. */
+  private mountList: WeaponMount[];
   /** Hit points; at 0 the simulation removes the vehicle (M3-4). */
   readonly health: Health;
   /** Which face a hit counts against, and its multiplier. */
@@ -60,10 +61,37 @@ export class Vehicle extends Entity implements VehicleView {
     this.turret = new Turret(def.turret, transform.heading);
     this.health = new Health(def.health);
     this.armor = new ArmorProfile(def.armor);
-    this.mounts = def.hardpoints.flatMap((hardpoint) => {
+    this.mountList = def.hardpoints.flatMap((hardpoint) => {
       const weapon = def.loadout[hardpoint.id];
       return weapon === undefined ? [] : [new WeaponMount(hardpoint, weapon)];
     });
+  }
+
+  /** The weapons fitted, in hardpoint order (the order they update and fire). */
+  get mounts(): readonly WeaponMount[] {
+    return this.mountList;
+  }
+
+  /**
+   * Debug weapon swap (walker spike weapon picker): fits `weapon` to
+   * `hardpointId`, replacing what was there, ready to fire. Skips the size
+   * check `createVehicle` makes, so any weapon can be tried anywhere. Only
+   * `Simulation` calls it, inside a tick (CLAUDE.md rule 3).
+   */
+  refit(hardpointId: string, weapon: WeaponDef): void {
+    const hardpoint = this.def.hardpoints.find((candidate) => candidate.id === hardpointId);
+    if (hardpoint === undefined) {
+      throw new RangeError(`${this.def.name} has no hardpoint "${hardpointId}"`);
+    }
+    const mount = new WeaponMount(hardpoint, weapon);
+    this.mountList = [
+      ...this.mountList.filter((existing) => existing.hardpoint.id !== hardpointId),
+      mount,
+    ].sort((a, b) => this.hardpointIndex(a) - this.hardpointIndex(b));
+  }
+
+  private hardpointIndex(mount: WeaponMount): number {
+    return this.def.hardpoints.indexOf(mount.hardpoint);
   }
 
   /** World-space velocity, u/s. */

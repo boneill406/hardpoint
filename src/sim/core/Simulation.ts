@@ -16,6 +16,7 @@ import type { PlayerId, VehicleCommand } from '../vehicles/VehicleCommand';
 import type { EntityId, EntitySnapshot } from './Entity';
 import { EventBus } from './EventBus';
 import { Rng } from './Rng';
+import type { SimDebugAction } from './SimDebugAction';
 import type { SimEvents } from './SimEvents';
 import type { Vec2 } from './Vec2';
 import { TICK_SECONDS } from './time';
@@ -121,12 +122,17 @@ export class Simulation {
   /**
    * Advances the game by one fixed step. `commands` holds each human player's
    * input for this tick; controllers pick out their own (`PlayerController`, M2-2).
-   * The phase order is the tick order in architecture.md §5.
+   * The phase order is the tick order in architecture.md §5. `debug` holds
+   * debug changes (walker spike weapon picker), applied first.
    */
-  tick(commands: ReadonlyMap<PlayerId, VehicleCommand>): void {
+  tick(
+    commands: ReadonlyMap<PlayerId, VehicleCommand>,
+    debug: readonly SimDebugAction[] = [],
+  ): void {
     for (const entity of this.world.all()) {
       entity.saveTransform();
     }
+    this.applyDebug(debug);
     const vehicles = this.world.ofType(Vehicle);
     for (const vehicle of vehicles) {
       vehicle.applyCommand(
@@ -180,6 +186,23 @@ export class Simulation {
     }
     this.mode?.update(this.modeContext());
     this.ticks++;
+  }
+
+  /** Debug actions (walker spike weapon picker), first thing in the tick. */
+  private applyDebug(actions: readonly SimDebugAction[]): void {
+    for (const action of actions) {
+      const vehicle = this.world.get(action.vehicle);
+      if (!(vehicle instanceof Vehicle)) {
+        continue;
+      }
+      vehicle.refit(action.hardpoint, action.weapon);
+      this.bodies.rebuild(vehicle.id);
+      this.events.emit('VehicleRefitted', {
+        vehicle: vehicle.id,
+        hardpoint: action.hardpoint,
+        weapon: action.weapon.name,
+      });
+    }
   }
 
   private modeContext(): ModeContext {

@@ -361,6 +361,12 @@ export class GameSession {
       this.feelHit(hit);
     });
     events.on('BreatherStarted', ({ repaired }) => hud.flashRepair(repaired));
+    events.on('VehicleRefitted', ({ vehicle }) => {
+      renderer.rebuildView(vehicle);
+      if (vehicle === this.playerTank.id) {
+        hud.resetWeapons();
+      }
+    });
     events.on('WaveCleared', () => this.stats.onWaveCleared());
     events.on('RunEnded', ({ outcome }) => {
       this.stats.setTicks(this.simulation.tickCount);

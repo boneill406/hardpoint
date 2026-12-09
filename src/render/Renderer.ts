@@ -343,6 +343,11 @@ export class Renderer {
     this.vfx.blast(point, FLIGHT_HEIGHT.missile);
   }
 
+  /** A vehicle's weapons changed (`VehicleRefitted`): rebuild its model with the new guns. */
+  rebuildView(id: EntityId): void {
+    this.bridge.rebuild(id);
+  }
+
   /** A crate was destroyed (M6-4): it breaks into chunks, dust and splinters. */
   breakCrate(point: Vec2, width: number, depth: number): void {
     this.vfx.breakCrate(point, width, depth, CRATE_HEIGHT);
