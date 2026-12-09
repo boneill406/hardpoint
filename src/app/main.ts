@@ -1,6 +1,6 @@
 import { FireLatch } from '../input/FireLatch';
 import { GamepadDevice } from '../input/GamepadDevice';
-import { AIM_ASSIST, PAD_SCHEMES } from '../input/bindings';
+import { AIM_ASSIST, PAD_SCHEMES, WALKER_PAD_SCHEME } from '../input/bindings';
 import { aimAssistTurn } from '../input/aimAssist';
 import type { AimIntent, PlayerIntent } from '../input/PlayerIntent';
 import { InputGate } from '../input/InputGate';
@@ -159,7 +159,9 @@ async function start(): Promise<void> {
   });
   window.addEventListener('resize', () => renderer.resize());
 
-  const gamepad = new GamepadDevice(PAD_SCHEMES[debug.pad]);
+  // Walker spike: twin-stick driving and its own pad layout, whatever `?pad=` says.
+  const twinStick = debug.chassis === 'walker';
+  const gamepad = new GamepadDevice(twinStick ? WALKER_PAD_SCHEME : PAD_SCHEMES[debug.pad]);
   const input = new InputManager([
     new KeyboardMouseDevice(canvas, (x, y) => renderer.screenToGround(x, y)),
     gamepad,
@@ -387,7 +389,7 @@ async function start(): Promise<void> {
     const steadyPlay = before === 'playing' && flow.state === 'playing';
     const intent = assistAim(gate.filter(input.read(nowMs)), steadyPlay, elapsedSeconds);
     const command = steadyPlay
-      ? fireLatch.apply(intentToCommand(intent, session.playerTank.transform))
+      ? fireLatch.apply(intentToCommand(intent, session.playerTank.transform, twinStick))
       : IDLE_COMMAND;
     const { simulation } = session;
     hitStop.update(elapsedSeconds);

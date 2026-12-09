@@ -1,7 +1,7 @@
 import { degToRad } from '../core/angles';
 import type { HardpointDef, VehicleDef } from '../vehicles/VehicleDef';
 import { TANK_ARMOR } from './armor';
-import { CANNON, INSURGENT_CANNON, MACHINE_GUN } from './weapons';
+import { CANNON, HEAVY_MG, INSURGENT_CANNON, MACHINE_GUN, MISSILE_POD } from './weapons';
 
 // Vehicle tuning (GDD §3, §5; M2 plan D3, D4). Starting values: edit and save,
 // and Vite reloads the game with the new numbers.
@@ -84,4 +84,55 @@ export const INSURGENT_TANK: VehicleDef = {
   },
   hardpoints: [MAIN_GUN],
   loadout: { main: INSURGENT_CANNON },
+};
+
+/** Walker spike: heavy MG on the right arm (primary), fixed to the torso, which turns with the aim. */
+const RIGHT_ARM: HardpointDef = {
+  id: 'right-arm',
+  on: 'turret',
+  at: { forward: 0.35, right: 0.85 },
+  size: 'small',
+  trigger: 'primary',
+  height: 0,
+};
+
+/** Walker spike: missile pod on the left arm (secondary). */
+const LEFT_ARM: HardpointDef = {
+  id: 'left-arm',
+  on: 'turret',
+  at: { forward: 0.35, right: -0.85 },
+  size: 'large',
+  trigger: 'secondary',
+  height: 0.1,
+};
+
+/**
+ * Walker spike (branch `spike/walker`, not in the slice): a heavy two-legged
+ * mech, twin-stick. The legs walk any way the left stick says and the hips
+ * follow; the torso (the "turret") carries both arms and turns with the aim.
+ * Round hull so it strafes and turns without catching corners. Placeholder tuning.
+ */
+export const WALKER: VehicleDef = {
+  name: 'Walker',
+  mass: 40,
+  hull: { length: 2, width: 2, shape: 'circle' },
+  health: 140,
+  armor: TANK_ARMOR,
+  locomotion: {
+    kind: 'legged',
+    topSpeed: 4.5,
+    accelTime: 0.5,
+    stopTime: 0.35,
+    turnRate: 2.5,
+    turnAccelTime: 0.15,
+  },
+  turret: {
+    traverseRate: 3,
+    spinUpTime: 0.05,
+    snapAngle: degToRad(1),
+    minAimDistance: 1.5,
+    pivotForward: 0,
+  },
+  hardpoints: [RIGHT_ARM, LEFT_ARM],
+  loadout: { 'right-arm': HEAVY_MG, 'left-arm': MISSILE_POD },
 };

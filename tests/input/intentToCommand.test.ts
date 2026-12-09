@@ -82,3 +82,26 @@ describe('intentToCommand', () => {
     });
   });
 });
+
+describe('intentToCommand, twin-stick (walker spike)', () => {
+  it('keys become a screen direction: W up the screen (+z), D right (+x)', () => {
+    const command = intentToCommand(withDrive({ kind: 'tank', throttle: 1, turn: 0 }), TANK, true);
+    expect(command.move?.x).toBe(0);
+    expect(command.move?.z).toBe(1);
+    expect(command.throttle).toBe(0);
+    expect(command.turn).toBe(0);
+  });
+
+  it('a diagonal walks no faster than straight', () => {
+    const command = intentToCommand(withDrive({ kind: 'tank', throttle: 1, turn: 1 }), TANK, true);
+    expect(command.move?.length()).toBeCloseTo(1, 9);
+    expect(command.move?.x).toBeCloseTo(Math.SQRT1_2, 9);
+  });
+
+  it('the stick direction passes straight through, however the walker faces', () => {
+    const facingAway = { ...TANK, heading: Math.PI };
+    const direction = new Vec2(-0.5, 0);
+    const command = intentToCommand(withDrive({ kind: 'direct', direction }), facingAway, true);
+    expect(command.move).toEqual(direction);
+  });
+});

@@ -3,7 +3,8 @@ import { Vec2 } from '../sim/core/Vec2';
 import { ScriptedController } from '../sim/debug/ScriptedController';
 import { INSURGENT_AI } from '../sim/defs/ai';
 import { SLICE_ARENA } from '../sim/defs/arenas';
-import { INSURGENT_TANK, PLAYER_TANK } from '../sim/defs/vehicles';
+import { INSURGENT_TANK } from '../sim/defs/vehicles';
+import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import { AiController } from '../sim/vehicles/controllers/AiController';
 import { PlayerController } from '../sim/vehicles/controllers/PlayerController';
 import { createVehicle } from '../sim/vehicles/VehicleFactory';
@@ -15,6 +16,8 @@ export interface DebugSceneOptions {
   readonly enemies: number;
   /** The M3 armor dummies (`?dummies=on`). */
   readonly dummies: boolean;
+  /** The player's vehicle (the tank, or the walker spike's mech). */
+  readonly player: VehicleDef;
 }
 
 /** Gate order for `?enemies=N`. */
@@ -39,7 +42,7 @@ const DUMMIES = [
  */
 export function populateDebugScene(simulation: Simulation, options: DebugSceneOptions): void {
   simulation.world.add(
-    createVehicle(PLAYER_TANK, {
+    createVehicle(options.player, {
       transform: SLICE_ARENA.playerStart,
       faction: 'player',
       controller: new PlayerController(options.playerId),

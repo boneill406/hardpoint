@@ -32,6 +32,8 @@ export interface DebugParams {
   readonly mode: GameModeName;
   /** `?wave=N` starts the run at wave N (1–5), for testing later waves. */
   readonly wave: number;
+  /** The player's vehicle (`?chassis=tank|walker`): the walker spike, twin-stick. */
+  readonly chassis: ChassisName;
   /**
    * `?seed=N` pins every run's seed, to replay one (M5 plan D9); without it
    * each run gets a new random seed (shown on the summary).
@@ -64,6 +66,7 @@ export interface DebugParams {
 }
 
 export type GameModeName = 'waves' | 'sandbox';
+export type ChassisName = 'tank' | 'walker';
 
 /** Brendan's pick after trying all three in play (M2 close). */
 const DEFAULT_PAD_SCHEME: PadSchemeName = 'triggers';
@@ -123,6 +126,15 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     options: ['1', '2', '3', '4', '5'],
     default: '1',
     help: 'Waves only',
+  },
+  {
+    name: 'chassis',
+    label: 'Player vehicle',
+    group: 'Game',
+    kind: 'choice',
+    options: ['tank', 'walker'],
+    default: 'tank',
+    help: 'Walker spike: twin-stick mech',
   },
   {
     name: 'seed',
@@ -288,6 +300,7 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
 
 const KNOWN = DEBUG_PARAM_SPECS.map((spec) => spec.name);
 const MODES: readonly GameModeName[] = ['waves', 'sandbox'];
+const CHASSIS: readonly ChassisName[] = ['tank', 'walker'];
 /** Must match the number of waves in `defs/waves.ts` (a test checks). */
 export const MAX_WAVE = 5;
 const DEFAULT_ENEMIES = 1;
@@ -364,6 +377,12 @@ export function readDebugParams(search: string): DebugParams {
     warn('mode', mode, MODES.join(' | '));
   }
 
+  const chassis = params.get('chassis');
+  const chassisValid = chassis !== null && isChassisName(chassis);
+  if (chassis !== null && !chassisValid) {
+    warn('chassis', chassis, CHASSIS.join(' | '));
+  }
+
   const waveText = params.get('wave');
   const wave = Number(waveText);
   const waveValid = waveText !== null && Number.isInteger(wave) && wave >= 1 && wave <= MAX_WAVE;
@@ -407,6 +426,7 @@ export function readDebugParams(search: string): DebugParams {
     hp: params.get('hp') !== 'off',
     mode: modeValid ? mode : 'waves',
     wave: waveValid ? wave : 1,
+    chassis: chassisValid ? chassis : 'tank',
     seed: seedValid ? seed : undefined,
     enemies: enemiesValid ? enemies : DEFAULT_ENEMIES,
     dummies: params.get('dummies') === 'on',
@@ -438,6 +458,10 @@ function isFaceRule(value: string): value is FaceRule {
 
 function isGameModeName(value: string): value is GameModeName {
   return (MODES as readonly string[]).includes(value);
+}
+
+function isChassisName(value: string): value is ChassisName {
+  return (CHASSIS as readonly string[]).includes(value);
 }
 
 const SILHOUETTE_STYLES: readonly SilhouetteStyle[] = ['outline', 'flat', 'off'];

@@ -9,6 +9,7 @@ import type { EntityView } from './views/EntityView';
 import { ProjectileView } from './views/ProjectileView';
 import { PropView } from './views/PropView';
 import { TankView } from './views/TankView';
+import { WalkerView } from './views/WalkerView';
 import type { SilhouetteStyle } from './views/tank/TankSilhouette';
 
 export interface RenderBridgeOptions {
@@ -96,6 +97,9 @@ export class RenderBridge {
     }
     if (entity instanceof Prop) {
       return new PropView(this.scene, `${entity.kind}-${entity.id}`, entity);
+    }
+    if (entity instanceof Vehicle && entity.def.locomotion.kind === 'legged') {
+      return new WalkerView(this.scene, `walker-${entity.id}`, entity, this.options.silhouette);
     }
     if (entity instanceof Vehicle) {
       return new TankView(this.scene, `tank-${entity.id}`, entity, this.options.silhouette);

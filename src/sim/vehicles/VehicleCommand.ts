@@ -20,6 +20,12 @@ export interface VehicleCommand {
   readonly aimPoint: Vec2 | undefined;
   readonly firePrimary: boolean;
   readonly fireSecondary: boolean;
+  /**
+   * Twin-stick movement for legged vehicles (walker spike): the world direction
+   * to walk, length 0..1 = how hard. Tracked vehicles ignore it and use
+   * `throttle` / `turn`; legged ones ignore those and use this.
+   */
+  readonly move?: Vec2;
 }
 
 /** No input: stand still, hold fire. A vehicle starts with this, and a player with no input gets it. */

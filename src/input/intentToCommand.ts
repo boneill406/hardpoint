@@ -1,7 +1,7 @@
 import { angleDelta, degToRad } from '../sim/core/angles';
 import { clamp } from '../sim/core/scalar';
 import type { Transform } from '../sim/core/Transform';
-import type { Vec2 } from '../sim/core/Vec2';
+import { Vec2 } from '../sim/core/Vec2';
 import type { VehicleCommand } from '../sim/vehicles/VehicleCommand';
 import type { AimIntent, DriveIntent, PlayerIntent } from './PlayerIntent';
 
@@ -17,16 +17,33 @@ const DIRECT_FULL_TURN_ANGLE = degToRad(30);
  *
  * With no aim (stick released, cursor off the ground) the command has no aim
  * point, and the stabilised turret holds its heading.
+ *
+ * `twinStick` (walker spike): the drive becomes `move`, a world direction,
+ * instead of throttle and turn.
  */
-export function intentToCommand(intent: PlayerIntent, tank: Transform): VehicleCommand {
+export function intentToCommand(
+  intent: PlayerIntent,
+  tank: Transform,
+  twinStick = false,
+): VehicleCommand {
+  const aimPoint = aimToPoint(intent.aim, tank.position);
+  const fire = { firePrimary: intent.firePrimary, fireSecondary: intent.fireSecondary };
+  if (twinStick) {
+    return { throttle: 0, turn: 0, aimPoint, ...fire, move: driveToMove(intent.drive) };
+  }
   const { throttle, turn } = driveToThrottleTurn(intent.drive, tank.heading);
-  return {
-    throttle,
-    turn,
-    aimPoint: aimToPoint(intent.aim, tank.position),
-    firePrimary: intent.firePrimary,
-    fireSecondary: intent.fireSecondary,
-  };
+  return { throttle, turn, aimPoint, ...fire };
+}
+
+/**
+ * Twin-stick walking (walker spike): a world direction to walk. The stick's
+ * `direct` drive already is one; keys (`tank` drive) become screen directions,
+ * W up the screen (+z) and D right (+x), with diagonals no faster than straight.
+ */
+function driveToMove(drive: DriveIntent): Vec2 {
+  const move = drive.kind === 'direct' ? drive.direction : new Vec2(drive.turn, drive.throttle);
+  const length = move.length();
+  return length > 1 ? move.scale(1 / length) : move;
 }
 
 function driveToThrottleTurn(

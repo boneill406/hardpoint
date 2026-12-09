@@ -51,3 +51,39 @@ export const INSURGENT_CANNON: WeaponDef = {
     { kind: 'windup', seconds: 0.5 },
   ],
 };
+
+/**
+ * Walker spike: the right arm's heavy machine gun. Slower and harder-hitting
+ * than the tank's coax, and it runs longer before overheating. Placeholder numbers.
+ */
+export const HEAVY_MG: WeaponDef = {
+  name: 'Heavy machine gun',
+  size: 'small',
+  barrel: { length: 0.7, radius: 0.07, look: 'thin-tube', collides: true },
+  muzzles: [{ right: 0 }],
+  damage: 5,
+  projectile: { speed: 95, radius: 0.05, lifetime: 2, look: 'tracer' },
+  spread: degToRad(1.5),
+  breaksCover: false,
+  limiters: [
+    { kind: 'reload', seconds: 6 / 60 }, // 10 rounds/s
+    { kind: 'heat', roundsToOverheat: 40, coolPerSecond: 0.25, rearmAt: 0.3 },
+  ],
+};
+
+/**
+ * Walker spike: the left arm's missile pod. A stand-in until step 4 (a dumb
+ * salvo with splash damage): for now a slow, heavy shell from alternating
+ * tubes that breaks cover.
+ */
+export const MISSILE_POD: WeaponDef = {
+  name: 'Missile pod',
+  size: 'large',
+  barrel: { length: 0.35, radius: 0.12, look: 'tube-brake', collides: false },
+  muzzles: [{ right: -0.1 }, { right: 0.1 }],
+  damage: 25,
+  projectile: { speed: 40, radius: 0.08, lifetime: 2, look: 'shell' },
+  spread: degToRad(2),
+  breaksCover: true,
+  limiters: [{ kind: 'reload', seconds: 1 }],
+};

@@ -9,6 +9,7 @@ import type { EntityId } from '../sim/core/Entity';
 import { Simulation } from '../sim/core/Simulation';
 import { Vec2 } from '../sim/core/Vec2';
 import { SLICE_ARENA } from '../sim/defs/arenas';
+import { PLAYER_TANK, WALKER } from '../sim/defs/vehicles';
 import { SLICE_WAVES } from '../sim/defs/waves';
 import type { RunOutcome } from '../sim/modes/GameMode';
 import { WaveSurvivalMode, type WaveStatus } from '../sim/modes/WaveSurvivalMode';
@@ -87,9 +88,10 @@ export class GameSession {
     private readonly deps: SessionDeps,
   ) {
     const { debug, playerId } = deps;
+    const player = debug.chassis === 'walker' ? WALKER : PLAYER_TANK;
     this.waves =
       debug.mode === 'waves'
-        ? new WaveSurvivalMode(SLICE_WAVES, { playerId, startWave: debug.wave })
+        ? new WaveSurvivalMode({ ...SLICE_WAVES, player }, { playerId, startWave: debug.wave })
         : undefined;
     this.simulation = new Simulation({
       seed,
@@ -102,6 +104,7 @@ export class GameSession {
                 playerId,
                 enemies: debug.enemies,
                 dummies: debug.dummies,
+                player,
               }),
           }
         : { mode: this.waves }),

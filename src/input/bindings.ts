@@ -58,6 +58,17 @@ export const PAD_SCHEMES: Readonly<Record<PadSchemeName, PadScheme>> = {
   triggers: { drive: 'triggers', firePrimary: PAD.buttons.rb, fireSecondary: PAD.buttons.lb },
 };
 
+/**
+ * Walker spike: twin-stick. Left stick walks that way (`direct`), right stick
+ * aims, and each trigger fires its own arm (RT right-arm heavy MG, LT left-arm
+ * missiles). Used whatever `?pad=` says when `?chassis=walker`.
+ */
+export const WALKER_PAD_SCHEME: PadScheme = {
+  drive: 'direct',
+  firePrimary: PAD.buttons.rt,
+  fireSecondary: PAD.buttons.lt,
+};
+
 /** Stick input inside this radius counts as zero (worn sticks rest slightly off-centre). */
 export const STICK_DEADZONE = 0.15;
 /** A trigger counts as pressed (for firing) beyond this value. */

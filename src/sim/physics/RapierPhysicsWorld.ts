@@ -122,8 +122,12 @@ export class RapierPhysicsWorld implements PhysicsWorld {
         // Velocity is set every tick; a sleeping body would ignore it.
         .setCanSleep(false),
     );
+    const shape =
+      spec.shape === 'circle'
+        ? RAPIER.ColliderDesc.ball(spec.width / 2)
+        : RAPIER.ColliderDesc.cuboid(spec.width / 2, spec.length / 2);
     this.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(spec.width / 2, spec.length / 2)
+      shape
         .setMass(spec.mass)
         .setFriction(0)
         .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)

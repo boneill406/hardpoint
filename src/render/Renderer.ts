@@ -33,6 +33,7 @@ import type { TrackedTank } from './vfx/TreadMarks';
 import { CRATE_HEIGHT } from './views/PropView';
 import { Vfx } from './vfx/Vfx';
 import { TankView } from './views/TankView';
+import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
 import { FLIGHT_HEIGHT } from './views/ProjectileView';
 
@@ -319,7 +320,7 @@ export class Renderer {
   setSilhouettes(visible: ReadonlySet<EntityId>, entities: readonly Entity[]): void {
     for (const entity of entities) {
       const view = this.bridge.viewOf(entity.id);
-      if (view instanceof TankView) {
+      if (view instanceof TankView || view instanceof WalkerView) {
         view.setSilhouetteVisible(visible.has(entity.id));
       }
     }
@@ -333,7 +334,7 @@ export class Renderer {
   /** A tank took damage (`Hit`): it flashes white-hot. */
   hitFlash(id: EntityId): void {
     const view = this.bridge.viewOf(id);
-    if (view instanceof TankView) {
+    if (view instanceof TankView || view instanceof WalkerView) {
       view.hitFlash();
     }
   }
@@ -351,7 +352,7 @@ export class Renderer {
     look: ImpactLook,
   ): void {
     const view = this.bridge.viewOf(shooter);
-    if (view instanceof TankView) {
+    if (view instanceof TankView || view instanceof WalkerView) {
       view.recoil(hardpoint);
     }
     const height = FLIGHT_HEIGHT[look];

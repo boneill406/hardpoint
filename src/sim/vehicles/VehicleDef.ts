@@ -79,10 +79,34 @@ export interface HullDef {
   readonly length: number;
   /** Units, across the heading. */
   readonly width: number;
+  /**
+   * Collision shape (walker spike): `box` (default, `length` × `width`) or
+   * `circle` (diameter `width`), for a walker that strafes and turns on the
+   * spot without snagging corners.
+   */
+  readonly shape?: 'box' | 'circle';
 }
 
 /** One entry per `Locomotion` implementation; `kind` picks the class. Legged or hover come later. */
-export type LocomotionDef = TrackedLocomotionDef;
+export type LocomotionDef = TrackedLocomotionDef | LeggedLocomotionDef;
+
+/**
+ * Twin-stick walking (walker spike): walk in any direction at up to `topSpeed`,
+ * with heavy inertia; the hips turn to face the way it walks.
+ */
+export interface LeggedLocomotionDef {
+  readonly kind: 'legged';
+  /** u/s in any direction. */
+  readonly topSpeed: number;
+  /** Seconds from rest to top speed. */
+  readonly accelTime: number;
+  /** Seconds from top speed to rest when the stick is let go. */
+  readonly stopTime: number;
+  /** Fastest the hips turn toward the walking direction, rad/s (kept low so the legs' steps can keep up). */
+  readonly turnRate: number;
+  /** Seconds to reach full turn rate. */
+  readonly turnAccelTime: number;
+}
 
 export interface TrackedLocomotionDef {
   readonly kind: 'tracked';

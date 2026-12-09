@@ -41,6 +41,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-09 · Walker spike, step 1 · Twin-stick walking (branch `spike/walker`, not merged)
+**Built:** plan in [`plans/spike-walker.md`](plans/spike-walker.md). `VehicleCommand.move`; `LeggedLocomotion` (velocity eases toward the stick in any direction, hips turn toward the walking direction at a capped rate); `HullDef.shape: 'circle'` → Rapier ball collider; `WALKER` def (round hull, torso = turret, right-arm `HEAVY_MG`, left-arm placeholder `MISSILE_POD`). Input: `intentToCommand(..., twinStick)` turns WASD into a screen direction (W = +z, D = +x, diagonals normalised) and passes the stick's `direct` drive through; `WALKER_PAD_SCHEME` (left stick walk, right stick aim, RT / LT fire). `?chassis=walker` in the dev panel picks the player for waves and sandbox. Placeholder `WalkerView`: boxes, static legs, torso turns with the aim, arm recoil, hit flash, silhouette. Tests: `LeggedLocomotion`, walker def (whole ticks, speed cap, loadout, strafes in Rapier before the hips turn), twin-stick mapping, new weapon defs.
+**Trade-offs:** T-127, T-128.
+**Issues:** `tests/sim/defs/vehicles.test.ts` read tracked-only fields off the new `LocomotionDef` union; it now narrows to `tracked` first.
+
 ## 2026-12-09 · Pending items parked
 - Brendan is short on testing time; everything waiting on him (pad run-through, pad aim settings, frame-rate profile, open look-and-feel decisions, the Kenney sound packs) is collected in [`pending.md`](pending.md), to raise with him later. Linked from CLAUDE.md's docs list.
 

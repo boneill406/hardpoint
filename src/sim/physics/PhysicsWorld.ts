@@ -30,6 +30,8 @@ export interface VehicleBodySpec {
   /** Along the heading. */
   readonly length: number;
   readonly width: number;
+  /** `circle` uses `width` as the diameter (walker spike). Default `box`. */
+  readonly shape?: 'box' | 'circle';
   /** Relative units; heavier bodies push harder in contacts (M2-3b). */
   readonly mass: number;
 }

@@ -7,6 +7,9 @@ import { MAX_VEHICLE_SPEED } from '../../../src/sim/vehicles/VehicleDef';
 // Invariants any tuning must keep, not the tuning values themselves (those change in playtests).
 describe.each([PLAYER_TANK, INSURGENT_TANK])('$name def', (def) => {
   const { locomotion } = def;
+  if (locomotion.kind !== 'tracked') {
+    throw new Error(`${def.name} is expected to be tracked`);
+  }
 
   it('has positive mass, hull size and handling times', () => {
     const values = [

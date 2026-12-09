@@ -166,6 +166,7 @@ export class PhysicsBridge {
         transform: entity.transform,
         length: hull.length,
         width: hull.width,
+        ...(hull.shape === undefined ? {} : { shape: hull.shape }),
         mass,
       });
     }
