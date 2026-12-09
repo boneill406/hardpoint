@@ -74,20 +74,16 @@ describe('hudState', () => {
 });
 
 describe('hudState, missile pod (walker spike)', () => {
-  it('shows the pod as a charge gauge: ready, then charging as the trigger is held', () => {
+  it('shows the pod as pips: all loaded, then a volley of 3 after half the charge', () => {
     const walker = createVehicle(WALKER, {
       transform: { position: Vec2.ZERO, heading: 0 },
       faction: 'player',
       controller: new ScriptedController(() => IDLE_COMMAND),
     });
     const pod = () => hudState(walker).weapons.find((gauge) => gauge.slot === 'secondary');
-    expect(pod()).toMatchObject({
-      kind: 'charge',
-      name: 'Missile pod',
-      phase: 'ready',
-      progress: 1,
-    });
-    walker.mounts[1]?.weapon.update(1, true);
-    expect(pod()).toMatchObject({ kind: 'charge', phase: 'charging', progress: 0.5 });
+    expect(pod()).toMatchObject({ kind: 'charge', name: 'Missile pod', phase: 'idle', loaded: 6 });
+    walker.mounts[1]?.weapon.update(1 / 60, true); // starts charging
+    walker.mounts[1]?.weapon.update(1.5, true);
+    expect(pod()).toMatchObject({ kind: 'charge', phase: 'charging', volley: 3 });
   });
 });

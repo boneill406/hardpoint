@@ -8,6 +8,8 @@ import {
   EXPLOSION_BURSTS,
   EXPLOSION_LIGHT,
   SHELL_TRAIL,
+  MISSILE_TRAIL,
+  MISSILE_BLAST_LIGHT,
   SMOKE_COLUMN,
   type BurstEffectDef,
   type EffectName,
@@ -46,6 +48,7 @@ export class Vfx {
   private readonly textures: Record<ParticleTexture, Texture>;
   private readonly pools = new Map<EffectName, Pool>();
   private readonly trails: ShellTrails;
+  private readonly missileTrails: ShellTrails;
   private readonly lights: MuzzleLights;
   private readonly columns: SmokeColumns;
   private readonly scorches: Scorches;
@@ -53,10 +56,16 @@ export class Vfx {
   private readonly chunks: CrateChunks;
   private readonly treads: TreadMarks;
 
-  /** `trailHeight`: the height (u) cannon shells fly at, where their smoke is laid. */
-  constructor(scene: Scene, trailHeight: number) {
+  /** Trail heights: where cannon shells and missiles fly (u), where their smoke is laid. */
+  constructor(scene: Scene, trailHeight: number, missileTrailHeight: number) {
     this.textures = createParticleTextures(scene);
     this.trails = new ShellTrails(scene, this.textures.smoke, SHELL_TRAIL, trailHeight);
+    this.missileTrails = new ShellTrails(
+      scene,
+      this.textures.smoke,
+      MISSILE_TRAIL,
+      missileTrailHeight,
+    );
     this.lights = new MuzzleLights(scene);
     this.columns = new SmokeColumns(scene, this.textures.smoke, SMOKE_COLUMN);
     this.scorches = new Scorches(scene, this.textures.soft);
@@ -126,21 +135,26 @@ export class Vfx {
   }
 
   /**
-   * A missile went off (walker spike `Explosion`): a small fireball and a
-   * quick flash of light. No smoke column or scorch: a salvo sets off six.
+   * A missile went off (walker spike `Explosion`): fireball, sparks, a puff
+   * of smoke that hangs for a second, and a bright flash. No smoke column or
+   * scorch: a volley sets off six.
    */
   blast(point: Vec2, height: number): void {
     this.burst('missileBlast', point, height, Vec2.ZERO);
-    this.lights.flash(point, height);
+    this.burst('missileSparks', point, height, Vec2.ZERO);
+    this.burst('missileSmoke', point, height, Vec2.ZERO);
+    this.lights.flash(point, height, MISSILE_BLAST_LIGHT.intensity, MISSILE_BLAST_LIGHT.duration);
   }
 
   /** Once per frame: shell trails along this frame's movement, and fading muzzle lights. */
   update(
     shells: readonly TrailedShell[],
+    missiles: readonly TrailedShell[],
     tanks: readonly TrackedTank[],
     frameSeconds: number,
   ): void {
     this.trails.update(shells);
+    this.missileTrails.update(missiles);
     this.treads.update(tanks, frameSeconds);
     this.chunks.update(frameSeconds);
     this.lights.update(frameSeconds);
@@ -152,6 +166,7 @@ export class Vfx {
   /** Removes every particle in flight (a new run starts). */
   clear(): void {
     this.trails.clear();
+    this.missileTrails.clear();
     this.lights.clear();
     this.columns.clear();
     this.scorches.clear();
@@ -167,6 +182,7 @@ export class Vfx {
 
   dispose(): void {
     this.trails.dispose();
+    this.missileTrails.dispose();
     this.lights.dispose();
     this.columns.dispose();
     this.scorches.dispose();

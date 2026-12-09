@@ -53,13 +53,23 @@ export class Projectile extends Entity {
     return Vec2.fromHeading(this.transform.heading).scale(this.speed);
   }
 
-  /** Current speed: constant, or a rocket's launch speed plus its acceleration so far, up to `speed`. */
+  /**
+   * Current speed: constant, or a rocket's: its launch speed while it coasts
+   * (`ignition` s), then accelerating up to `speed`.
+   */
   private get speed(): number {
-    const { speed, launchSpeed, acceleration } = this.weapon.projectile;
+    const { speed, launchSpeed, acceleration, ignition } = this.weapon.projectile;
     if (launchSpeed === undefined) {
       return speed;
     }
-    return Math.min(speed, launchSpeed + (acceleration ?? 0) * this.age);
+    const burning = Math.max(0, this.age - (ignition ?? 0));
+    return Math.min(speed, launchSpeed + (acceleration ?? 0) * burning);
+  }
+
+  /** Whether a rocket's motor has lit (always true for shells and bullets): the view shows its flame. */
+  get motorLit(): boolean {
+    const { ignition } = this.weapon.projectile;
+    return ignition === undefined || this.age >= ignition;
   }
 
   /** True from the tick it hit something until it is removed. */

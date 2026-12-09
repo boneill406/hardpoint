@@ -30,11 +30,11 @@ describe.each([CANNON, MACHINE_GUN, INSURGENT_CANNON, HEAVY_MG, MISSILE_POD])(
         if (limiter.kind === 'reload' || limiter.kind === 'windup') {
           expect(wholeTicks(limiter.seconds), `${def.name} ${limiter.kind}`).toBe(true);
         } else if (limiter.kind === 'charge') {
-          const { cooldown, chargeTime, salvoInterval, salvoCooldown } = limiter;
-          for (const seconds of [cooldown, chargeTime, salvoInterval, salvoCooldown]) {
+          const { reloadSeconds, chargePerRound, volleyInterval, gap } = limiter;
+          for (const seconds of [reloadSeconds, chargePerRound, volleyInterval, gap]) {
             expect(wholeTicks(seconds), `${def.name} charge`).toBe(true);
           }
-          expect(Number.isInteger(limiter.salvoRounds)).toBe(true);
+          expect(Number.isInteger(limiter.magazine)).toBe(true);
         } else {
           expect(Number.isInteger(limiter.roundsToOverheat)).toBe(true);
           expect(wholeTicks(1 / limiter.coolPerSecond), `${def.name} full cool`).toBe(true);

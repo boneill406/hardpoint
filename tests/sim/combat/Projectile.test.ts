@@ -218,4 +218,19 @@ describe('Projectile (rockets, walker spike)', () => {
     }
     expect(rocket.velocity.length()).toBeCloseTo(speed, 9);
   });
+
+  it('coasts at launch speed until its motor lights, then speeds up', () => {
+    const rocket = new Projectile(Vec2.ZERO, 0, MISSILE_POD, 1);
+    const { launchSpeed } = MISSILE_POD.projectile;
+    for (let i = 0; i < 6; i++) {
+      rocket.step(1 / 60, () => undefined);
+    }
+    expect(rocket.motorLit).toBe(false);
+    expect(rocket.velocity.length()).toBeCloseTo(launchSpeed ?? 0, 9);
+    for (let i = 0; i < 3; i++) {
+      rocket.step(1 / 60, () => undefined);
+    }
+    expect(rocket.motorLit).toBe(true);
+    expect(rocket.velocity.length()).toBeGreaterThan((launchSpeed ?? 0) + 1);
+  });
 });

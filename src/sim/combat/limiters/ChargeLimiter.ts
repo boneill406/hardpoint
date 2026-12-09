@@ -1,69 +1,68 @@
 import type { ChargeLimiterDef } from '../WeaponDef';
 import type { FireLimiter, LimiterStatus } from './FireLimiter';
 
-/** Absorbs float error when counting down in whole ticks. */
+/** Absorbs float error when counting time in whole ticks. */
 const TIME_EPSILON = 1e-9;
 
 type State =
-  | { readonly phase: 'ready' }
+  | { readonly phase: 'idle' }
   | { readonly phase: 'charging'; held: number }
-  /** Let go before a full charge: one shot, this tick. */
-  | { readonly phase: 'release' }
-  | { readonly phase: 'salvo'; left: number; wait: number }
-  | { readonly phase: 'cooldown'; left: number; readonly total: number };
+  | { readonly phase: 'firing'; left: number; wait: number };
 
 /**
- * Tap or charge (walker spike, Brendan): a tap fires one missile when the
- * trigger is let go; holding charges for `chargeTime`, and a full charge fires
- * `salvoRounds` missiles `salvoInterval` apart by itself. A single shot is
- * followed by `cooldown`, a salvo by `salvoCooldown`; charging starts only
- * once the weapon is ready. Shots it wants without the trigger held (the
- * release shot, the salvo) are asked for through `firesUnheld`.
+ * Tap or charge (walker spike, Brendan). The pod holds `magazine` rounds;
+ * each fired round reloads on its own timer (`reloadSeconds`). Holding the
+ * trigger adds loaded rounds to a volley, the first at once and one more each
+ * `chargePerRound`; letting go fires the volley, `volleyInterval` apart, and
+ * a volley of the whole magazine fires by itself. A quick tap is a volley of
+ * one. The charge can only count rounds that are loaded: with fewer, it waits
+ * at that number (and picks up rounds that reload meanwhile). After a volley
+ * the next charge can start only after `gap`.
+ *
+ * Its shots come with the trigger up (on release, and the rest of a volley),
+ * so it asks for them through `firesUnheld`; a held trigger never fires it.
  */
 export class ChargeLimiter implements FireLimiter {
-  private state: State = { phase: 'ready' };
+  private state: State = { phase: 'idle' };
+  /** Seconds until each round is loaded again (0 = loaded). */
+  private readonly reloads: number[];
+  private gapLeft = 0;
 
-  constructor(private readonly def: ChargeLimiterDef) {}
+  constructor(private readonly def: ChargeLimiterDef) {
+    this.reloads = Array<number>(def.magazine).fill(0);
+  }
 
   update(dt: number, triggerHeld: boolean): void {
+    for (let i = 0; i < this.reloads.length; i++) {
+      this.reloads[i] = Math.max(0, (this.reloads[i] ?? 0) - dt);
+    }
+    this.gapLeft = Math.max(0, this.gapLeft - dt);
     const { state } = this;
     switch (state.phase) {
-      case 'ready':
-        if (triggerHeld) {
-          this.state = { phase: 'charging', held: dt };
-          this.checkCharged();
+      case 'idle':
+        if (triggerHeld && this.loaded() > 0 && this.gapLeft <= TIME_EPSILON) {
+          this.state = { phase: 'charging', held: 0 };
         }
         return;
       case 'charging':
         if (!triggerHeld) {
-          this.state = { phase: 'release' };
+          this.state = { phase: 'firing', left: this.volley(state.held), wait: 0 };
           return;
         }
         state.held += dt;
-        this.checkCharged();
-        return;
-      case 'release':
-        return;
-      case 'salvo':
-        state.wait = Math.max(0, state.wait - dt);
-        return;
-      case 'cooldown':
-        state.left = Math.max(0, state.left - dt);
-        if (state.left <= TIME_EPSILON) {
-          this.state = { phase: 'ready' };
-          // A trigger still held from before starts charging straight away.
-          if (triggerHeld) {
-            this.state = { phase: 'charging', held: 0 };
-          }
+        if (this.volley(state.held) === this.def.magazine) {
+          this.state = { phase: 'firing', left: this.def.magazine, wait: 0 };
         }
+        return;
+      case 'firing':
+        state.wait = Math.max(0, state.wait - dt);
         return;
     }
   }
 
-  /** Only the release shot and salvo shots: a held trigger itself never fires this weapon. */
   canFire(): boolean {
     const { state } = this;
-    return state.phase === 'release' || (state.phase === 'salvo' && state.wait <= TIME_EPSILON);
+    return state.phase === 'firing' && state.wait <= TIME_EPSILON && this.loaded() > 0;
   }
 
   firesUnheld(): boolean {
@@ -72,58 +71,59 @@ export class ChargeLimiter implements FireLimiter {
 
   onFired(): void {
     const { state } = this;
-    if (state.phase === 'release') {
-      this.cooldown(this.def.cooldown);
-    } else if (state.phase === 'salvo') {
-      state.left -= 1;
-      state.wait = this.def.salvoInterval;
-      if (state.left <= 0) {
-        this.cooldown(this.def.salvoCooldown);
-      }
+    if (state.phase !== 'firing') {
+      return;
+    }
+    const round = this.reloads.findIndex((left) => left <= TIME_EPSILON);
+    if (round >= 0) {
+      this.reloads[round] = this.def.reloadSeconds;
+    }
+    state.left -= 1;
+    state.wait = this.def.volleyInterval;
+    if (state.left <= 0 || this.loaded() === 0) {
+      this.state = { phase: 'idle' };
+      this.gapLeft = this.def.gap;
     }
   }
 
   describe(): LimiterStatus {
     const { state } = this;
+    const rounds = this.reloads.map((left) => 1 - left / this.def.reloadSeconds);
     switch (state.phase) {
-      case 'ready':
-        return { kind: 'charge', phase: 'ready', progress: 1 };
+      case 'idle':
+        return { kind: 'charge', phase: 'idle', volley: 0, rounds };
       case 'charging':
-        return {
-          kind: 'charge',
-          phase: 'charging',
-          progress: Math.min(1, state.held / this.def.chargeTime),
-        };
-      case 'release':
-      case 'salvo':
-        return { kind: 'charge', phase: 'firing', progress: 1 };
-      case 'cooldown':
-        return { kind: 'charge', phase: 'cooldown', progress: 1 - state.left / state.total };
+        return { kind: 'charge', phase: 'charging', volley: this.volley(state.held), rounds };
+      case 'firing':
+        return { kind: 'charge', phase: 'firing', volley: state.left, rounds };
     }
   }
 
   snapshot(): Readonly<Record<string, number>> {
     const { state } = this;
-    const phase = ['ready', 'charging', 'release', 'salvo', 'cooldown'].indexOf(state.phase);
-    switch (state.phase) {
-      case 'charging':
-        return { phase, held: state.held };
-      case 'salvo':
-        return { phase, left: state.left, wait: state.wait };
-      case 'cooldown':
-        return { phase, left: state.left };
-      default:
-        return { phase };
+    const phase = ['idle', 'charging', 'firing'].indexOf(state.phase);
+    const reloads = Object.fromEntries(this.reloads.map((left, i) => [`reload${i}`, left]));
+    const extra: Record<string, number> = {};
+    if (state.phase === 'charging') {
+      extra.held = state.held;
+    } else if (state.phase === 'firing') {
+      extra.left = state.left;
+      extra.wait = state.wait;
     }
+    return { phase, gap: this.gapLeft, ...reloads, ...extra };
   }
 
-  private checkCharged(): void {
-    if (this.state.phase === 'charging' && this.state.held + TIME_EPSILON >= this.def.chargeTime) {
-      this.state = { phase: 'salvo', left: this.def.salvoRounds, wait: 0 };
-    }
+  private loaded(): number {
+    return this.reloads.filter((left) => left <= TIME_EPSILON).length;
   }
 
-  private cooldown(seconds: number): void {
-    this.state = { phase: 'cooldown', left: seconds, total: seconds };
+  /**
+   * Rounds a charge held for `held` s adds: the first at once, one more per
+   * `chargePerRound` (half the full charge = half the magazine), never more
+   * than are loaded.
+   */
+  private volley(held: number): number {
+    const charged = Math.floor(held / this.def.chargePerRound + TIME_EPSILON);
+    return Math.min(this.loaded(), Math.max(1, charged));
   }
 }

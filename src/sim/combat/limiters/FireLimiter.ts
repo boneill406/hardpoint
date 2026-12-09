@@ -25,9 +25,11 @@ export interface WindupStatus {
 /** A tap-or-charge weapon (walker spike missile pod). */
 export interface ChargeStatus {
   readonly kind: 'charge';
-  readonly phase: 'ready' | 'charging' | 'firing' | 'cooldown';
-  /** Charging: 0 … 1 charged. Cooldown: 0 just fired … 1 ready. Ready / firing: 1. */
-  readonly progress: number;
+  readonly phase: 'idle' | 'charging' | 'firing';
+  /** Rounds added to the volley so far (charging) or still to fire (firing); 0 when idle. */
+  readonly volley: number;
+  /** One entry per round in the magazine: 0 just fired … 1 loaded. */
+  readonly rounds: readonly number[];
 }
 
 /**

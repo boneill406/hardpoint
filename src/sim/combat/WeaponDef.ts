@@ -31,6 +31,8 @@ export interface WeaponDef {
      */
     readonly launchSpeed?: number;
     readonly acceleration?: number;
+    /** Seconds a rocket coasts at `launchSpeed` before its motor lights and it accelerates. */
+    readonly ignition?: number;
   };
   /**
    * Explodes on impact and at the end of its flight (walker spike): vehicles
@@ -90,20 +92,22 @@ export interface WindupLimiterDef {
 }
 
 /**
- * Tap or charge (walker spike missile pod): a tap fires one shot when the
- * trigger is let go; holding charges, and a full charge fires a rapid salvo
- * by itself. Each has its own cooldown. Timings in whole ticks.
+ * Tap or charge (walker spike missile pod, Brendan): a magazine of rounds,
+ * each reloading on its own after it fires. Holding the trigger adds loaded
+ * rounds to a volley one per `chargePerRound`; letting go fires them, and a
+ * volley of the whole magazine fires by itself. A tap is a volley of one.
+ * Timings in whole ticks.
  */
 export interface ChargeLimiterDef {
   readonly kind: 'charge';
-  /** Seconds after a single (tapped) shot before the weapon is ready again. */
-  readonly cooldown: number;
-  /** Seconds the trigger must be held, once ready, to charge a salvo. */
-  readonly chargeTime: number;
-  /** Shots in a salvo. */
-  readonly salvoRounds: number;
-  /** Seconds between a salvo's shots. */
-  readonly salvoInterval: number;
-  /** Seconds after a salvo's last shot before the weapon is ready again. */
-  readonly salvoCooldown: number;
+  /** Rounds the pod holds. */
+  readonly magazine: number;
+  /** Seconds each fired round takes to reload, independently of the others. */
+  readonly reloadSeconds: number;
+  /** Seconds of held trigger per round added to the volley (the first is added at once). */
+  readonly chargePerRound: number;
+  /** Seconds between a volley's rounds. */
+  readonly volleyInterval: number;
+  /** Least time from the end of one volley (or tap) to the start of the next charge. */
+  readonly gap: number;
 }

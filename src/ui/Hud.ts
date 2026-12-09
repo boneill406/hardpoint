@@ -22,6 +22,11 @@ const CSS = `
 .hud-armor.critical .hud-fill { background: #e0533d; animation: hud-critical 0.7s ease-in-out infinite alternate; }
 @keyframes hud-critical { from { background-color: #e0533d; } to { background-color: #7a2a20; } }
 .hud-reload .hud-fill { background: #c9b27a; }
+.hud-pips { display: flex; gap: 4px; height: 8px; }
+.hud-pip { position: relative; flex: 1; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.hud-pip-fill { height: 100%; width: 0; background: #8a7a55; }
+.hud-pip.loaded .hud-pip-fill { background: #e8d9a0; }
+.hud-pip.armed .hud-pip-fill { background: #ff9a3c; }
 .hud-reload.ready .hud-fill { background: #e8d9a0; }
 .hud-heat .hud-fill { width: 100%;
   background: linear-gradient(90deg, #c2cc4b 0%, #e3d04a 40%, #e8913a 70%, #e0533d 100%); }
@@ -46,6 +51,8 @@ interface Row {
   readonly value: HTMLSpanElement;
   readonly fill: HTMLDivElement;
   readonly marker: HTMLDivElement;
+  /** Per-round pips (the missile pod), each with its reload fill. */
+  readonly pips: readonly { readonly root: HTMLDivElement; readonly fill: HTMLDivElement }[];
 }
 
 /**
@@ -55,13 +62,6 @@ interface Row {
  * wave, enemies left and the breather countdown, and the armor bar flashes
  * green on a repair.
  */
-/** What the missile pod's bar says in each phase (walker spike). */
-const CHARGE_LABELS: Readonly<Record<ChargeGauge['phase'], string>> = {
-  ready: 'Ready',
-  charging: 'Charging',
-  firing: 'Firing',
-  cooldown: 'Reloading',
-};
 
 export class Hud {
   private readonly root: HTMLDivElement;
@@ -154,16 +154,18 @@ export class Hud {
 
   private addWeaponRow(gauge: WeaponGauge): Row {
     const label = gauge.kind === 'heat' ? `${gauge.name} heat` : gauge.name;
-    const row = this.addRow(label, gauge.kind === 'heat' ? 'hud-heat' : 'hud-reload');
+    const row = this.addRow(
+      label,
+      gauge.kind === 'heat' ? 'hud-heat' : 'hud-reload',
+      gauge.kind === 'charge' ? gauge.rounds.length : 0,
+    );
     this.weapons.push(row);
     return row;
   }
 
   private showGauge(row: Row, gauge: WeaponGauge): void {
     if (gauge.kind === 'charge') {
-      row.fill.style.width = percent(gauge.progress);
-      row.value.textContent = CHARGE_LABELS[gauge.phase];
-      row.root.classList.toggle('ready', gauge.phase === 'ready');
+      this.showPips(row, gauge);
       return;
     }
     if (gauge.kind === 'reload') {
@@ -180,7 +182,24 @@ export class Hud {
     row.root.classList.toggle('overheated', gauge.overheated);
   }
 
-  private addRow(label: string, kind: string): Row {
+  /** The missile pod: each pip fills as its round reloads; the rounds in the volley glow orange. */
+  private showPips(row: Row, gauge: ChargeGauge): void {
+    gauge.rounds.forEach((round, i) => {
+      const pip = row.pips[i];
+      if (pip === undefined) {
+        return;
+      }
+      pip.fill.style.width = percent(round);
+      pip.root.classList.toggle('loaded', round >= 1);
+      pip.root.classList.toggle('armed', gauge.phase !== 'idle' && i < gauge.volley);
+    });
+    row.value.textContent =
+      gauge.phase === 'idle'
+        ? `${gauge.loaded} / ${gauge.rounds.length}`
+        : `Volley ${gauge.volley}`;
+  }
+
+  private addRow(label: string, kind: string, pipCount = 0): Row {
     const root = document.createElement('div');
     root.className = `hud-row ${kind}`;
     const head = document.createElement('div');
@@ -198,9 +217,24 @@ export class Hud {
     marker.className = 'hud-marker';
     marker.style.display = 'none';
     bar.append(fill, marker);
-    root.append(head, bar);
+    const pips = Array.from({ length: pipCount }, () => {
+      const pip = document.createElement('div');
+      pip.className = 'hud-pip';
+      const pipFill = document.createElement('div');
+      pipFill.className = 'hud-pip-fill';
+      pip.append(pipFill);
+      return { root: pip, fill: pipFill };
+    });
+    if (pips.length > 0) {
+      const strip = document.createElement('div');
+      strip.className = 'hud-pips';
+      strip.append(...pips.map((pip) => pip.root));
+      root.append(head, strip);
+    } else {
+      root.append(head, bar);
+    }
     this.root.append(root);
-    return { root, value, fill, marker };
+    return { root, value, fill, marker, pips };
   }
 }
 

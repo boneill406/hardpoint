@@ -27,14 +27,14 @@ const BODY = {
 /** Colour a gun glows: the HMG with heat, the missile pod as it charges a salvo. */
 const GUN_GLOW = [1, 0.45, 0.1] as const;
 
-/** 0 … 1: how hot the gun is, or how far the pod's salvo has charged. */
+/** 0 … 1: how hot the gun is, or how much of the pod's magazine the charge has added. */
 function gunGlow(mount: WeaponMount): number {
   for (const status of mount.weapon.describe()) {
     if (status.kind === 'heat') {
       return status.heat * 0.8;
     }
     if (status.kind === 'charge') {
-      return status.phase === 'charging' ? status.progress : 0;
+      return status.phase === 'charging' ? status.volley / status.rounds.length : 0;
     }
   }
   return 0;

@@ -139,6 +139,8 @@ export class ProjectileView implements EntityView {
   private readonly look: Look;
   /** The tracer's rod, clipped so it never reaches back past the muzzle. */
   private rod: Mesh | undefined;
+  /** A missile's motor flame, shown once the motor lights. */
+  private flame: Mesh | undefined;
 
   constructor(
     scene: Scene,
@@ -179,6 +181,11 @@ export class ProjectileView implements EntityView {
     const sinceMuzzle = tip.distanceTo(this.tipAt(this.projectile.origin, transform.heading));
     this.clipRod(sinceMuzzle);
     this.updateStreak(sinceMuzzle);
+    if (this.flame !== undefined) {
+      const lit = this.projectile.motorLit;
+      this.flame.isVisible = lit;
+      this.streak.isVisible &&= lit;
+    }
   }
 
   /** The front of the sim's collision circle: where the shot's tip is drawn. */
@@ -265,6 +272,7 @@ export class ProjectileView implements EntityView {
       scene,
     );
     flame.material = this.materials.flame;
+    this.flame = flame;
     this.alongFlight(flame, -MISSILE.nose - MISSILE.body - MISSILE.flame / 2);
   }
 

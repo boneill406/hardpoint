@@ -41,6 +41,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-09 · Walker spike, step 4b · Missile pod rework (branch `spike/walker`)
+**Built (Brendan's feedback):** `ChargeLimiter` rewritten: magazine of 6, each round reloading on its own; a held trigger adds loaded rounds to a volley (half the 3 s charge = 3), release fires it, a full magazine fires by itself; a tap fires 1. Rockets coast 0.12 s at 5 u/s before the motor lights (`projectile.ignition`, `Projectile.motorLit`), then 150 u/s² to 38 u/s. Missiles get their own thinner trail (second `ShellTrails`, `MISSILE_TRAIL`), starting when the motor lights, as does the flame. Bigger blasts (fireball, sparks, hanging smoke, brighter light, more shake). HUD: per-round pips. Tapped and charged shots both stay at 8° (Brendan).
+**Trade-offs:** none new.
+**Issues:** none.
+
 ## 2026-12-09 · Walker spike, step 4 · Missile pod: tap or charged salvo, splash (branch `spike/walker`)
 **Built:** decisions W7–W11 in [`plans/spike-walker.md`](plans/spike-walker.md). `ChargeLimiter` + `FireLimiter.firesUnheld?()` (tap fires on release, a 2 s charge fires 6 by itself; 0.75 s / 4 s cooldowns); rocket acceleration on `Projectile`; `WeaponDef.splash`, `splash.ts` (nearest hull point, falloff), `Simulation.explode` / `blastReaches`, `DamageResolver.resolveSplash`; `Explosion` event, `Hit.projectile` / `Hit.splash`; `RunStats` one hit per shot. Render: missile projectile look, trails, backblast, `Vfx.blast`, nearby-blast shake, no casings, pod charge glow and HMG heat glow on `WalkerView`; HUD charge gauge. Tests: `ChargeLimiter` timing, rocket speed, splash math, splash in Rapier (falloff by hull distance, cover blocks, tanks don't shield, direct hit not doubled, never the shooter), run stats, HUD gauge.
 **Trade-offs:** T-129, T-130.

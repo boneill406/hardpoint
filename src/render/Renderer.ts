@@ -140,7 +140,7 @@ export class Renderer {
     }
 
     this.bridge = new RenderBridge(this.scene, options);
-    this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.shell);
+    this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.shell, FLIGHT_HEIGHT.missile);
     this.instrumentation = new SceneInstrumentation(this.scene);
     // Groups after the arena keep its depth buffer: silhouettes test against it,
     // tanks and effects depth-sort against everything before them (RENDER_GROUP).
@@ -166,7 +166,12 @@ export class Renderer {
   ): void {
     this.bridge.sync(entities, alpha, frameSeconds);
     this.arenaView.update(frameSeconds);
-    this.vfx.update(this.drawnShells(entities), this.drawnTanks(entities), frameSeconds);
+    this.vfx.update(
+      this.drawnTrailed(entities, 'shell'),
+      this.drawnTrailed(entities, 'missile'),
+      this.drawnTanks(entities),
+      frameSeconds,
+    );
     const followed = this.bridge.drawnTransform(followId);
     if (followed !== undefined) {
       this.sliceCamera.follow(followed.position, frameSeconds, this.shaker.update(frameSeconds));
@@ -197,11 +202,18 @@ export class Renderer {
     return tanks;
   }
 
-  /** Cannon shells and missiles as drawn this frame (interpolated), for their smoke trails. */
-  private drawnShells(entities: readonly Entity[]): TrailedShell[] {
+  /**
+   * Cannon shells, or missiles whose motor has lit, as drawn this frame
+   * (interpolated), for their smoke trails.
+   */
+  private drawnTrailed(entities: readonly Entity[], look: 'shell' | 'missile'): TrailedShell[] {
     const shells: TrailedShell[] = [];
     for (const entity of entities) {
-      if (!(entity instanceof Projectile) || entity.weapon.projectile.look === 'tracer') {
+      if (
+        !(entity instanceof Projectile) ||
+        entity.weapon.projectile.look !== look ||
+        !entity.motorLit
+      ) {
         continue;
       }
       const drawn = this.bridge.drawnTransform(entity.id);

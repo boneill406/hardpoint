@@ -58,24 +58,57 @@ export type EffectName =
   | 'woodDust'
   | 'splinters'
   | 'missileBlast'
+  | 'missileSparks'
+  | 'missileSmoke'
   | 'missileExhaust';
 
 export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
-  // A missile going off (walker spike): a small, quick ball of fire, about the splash's core.
+  // A missile going off (walker spike): a punchy ball of fire, about the splash's size.
   missileBlast: {
     texture: 'soft',
-    count: 7,
-    lifetime: [0.2, 0.4],
-    size: [0.5, 0.8],
-    growth: 1.8,
-    speed: [0.8, 2.5],
+    count: 12,
+    lifetime: [0.25, 0.5],
+    size: [0.7, 1.1],
+    growth: 2,
+    speed: [1, 3.5],
     lift: 0.7,
     spread: 1,
-    gravity: 1,
-    colour: { start: [0.95, 0.55, 0.15, 0.85], end: [0.45, 0.1, 0.02, 0] },
+    gravity: 1.2,
+    colour: { start: [1, 0.6, 0.18, 0.9], end: [0.5, 0.1, 0.02, 0] },
     blend: 'add',
     stretched: false,
     fadeFrom: 0.2,
+  },
+  // Hot sparks out of a missile blast.
+  missileSparks: {
+    texture: 'spark',
+    count: 16,
+    lifetime: [0.2, 0.45],
+    size: [0.1, 0.18],
+    growth: 0.4,
+    speed: [5, 10],
+    lift: 0.5,
+    spread: 1,
+    gravity: -9,
+    colour: { start: [1, 0.85, 0.5, 1], end: [1, 0.35, 0.05, 0] },
+    blend: 'add',
+    stretched: true,
+  },
+  // Grey smoke left hanging where a missile went off, for about a second.
+  missileSmoke: {
+    texture: 'smoke',
+    count: 6,
+    lifetime: [0.8, 1.3],
+    size: [0.6, 0.9],
+    growth: 2.2,
+    speed: [0.4, 1.2],
+    lift: 0.8,
+    spread: 1,
+    gravity: 0.4,
+    colour: { start: [0.32, 0.3, 0.28, 0.55], end: [0.5, 0.49, 0.47, 0] },
+    blend: 'alpha',
+    stretched: false,
+    fadeFrom: 0.4,
   },
   // A missile leaving its tube (walker spike): a short backblast of flame out of the pod.
   missileExhaust: {
@@ -352,6 +385,18 @@ export interface TrailDef {
   readonly fadeFrom: number;
 }
 
+/** A missile's trail (walker spike): thinner and shorter-lived than a shell's, since six fly at once. */
+export const MISSILE_TRAIL: TrailDef = {
+  spacing: 0.25,
+  lifetime: [0.5, 0.8],
+  size: [0.28, 0.38],
+  growth: 2,
+  drift: [0.05, 0.25],
+  rise: 0.25,
+  colour: { start: [0.86, 0.85, 0.82, 0.45], end: [0.74, 0.74, 0.72, 0] },
+  fadeFrom: 0.3,
+};
+
 export const SHELL_TRAIL: TrailDef = {
   spacing: 0.3,
   lifetime: [0.9, 1.4],
@@ -390,11 +435,14 @@ export const SHAKE_TRAUMA = {
   /** A kill counts as "nearby" within this distance (u) of the player. */
   nearbyRadius: 12,
   /** A missile going off within `nearbyRadius` (walker spike): a light thump each, so a salvo rumbles. */
-  missileBlast: 0.12,
+  missileBlast: 0.18,
 } as const;
 
 /** A tank that takes damage glows white-hot for this long (M6-1b, plan D8). */
 export const HIT_FLASH = { duration: 0.12, strength: 0.85 } as const;
+
+/** A missile blast's flash of light (walker spike): brighter than a muzzle flash, briefer than a tank's. */
+export const MISSILE_BLAST_LIGHT = { intensity: 3.5, duration: 0.18 } as const;
 
 /** The bursts a destroyed tank sets off at once (M6-3, plan D12). */
 // No impact `flash` here: on top of the fireball it blew the centre out to white; the light gives the pop.

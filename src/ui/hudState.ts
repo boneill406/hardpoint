@@ -23,14 +23,20 @@ export interface HudState {
  */
 export type WeaponGauge = ReloadGauge | HeatGauge | ChargeGauge;
 
-/** A tap-or-charge weapon (walker spike missile pod): the charge, then the cooldown. */
+/**
+ * A tap-or-charge weapon (walker spike missile pod): one pip per round,
+ * loaded rounds first, then the rest by how far they have reloaded. The
+ * first `volley` pips are the rounds in the volley being charged or fired.
+ */
 export interface ChargeGauge {
   readonly kind: 'charge';
   readonly name: string;
   readonly slot: WeaponSlot;
-  readonly phase: 'ready' | 'charging' | 'firing' | 'cooldown';
-  /** Charging: 0 … 1 charged. Cooldown: 0 … 1 ready. */
-  readonly progress: number;
+  readonly phase: 'idle' | 'charging' | 'firing';
+  readonly volley: number;
+  /** 0 just fired … 1 loaded, loaded first. */
+  readonly rounds: readonly number[];
+  readonly loaded: number;
 }
 
 export interface ReloadGauge {
@@ -70,7 +76,17 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
   const slot = hardpoint.trigger;
   for (const status of statuses) {
     if (status.kind === 'charge') {
-      return { kind: 'charge', name, slot, phase: status.phase, progress: status.progress };
+      const rounds = [...status.rounds].sort((a, b) => b - a);
+      const loaded = rounds.filter((round) => round >= 1).length;
+      return {
+        kind: 'charge',
+        name,
+        slot,
+        phase: status.phase,
+        volley: status.volley,
+        rounds,
+        loaded,
+      };
     }
     if (status.kind === 'heat') {
       const def = weapon.def.limiters.find((limiter) => limiter.kind === 'heat');
