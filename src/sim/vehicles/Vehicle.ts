@@ -167,7 +167,9 @@ export class Vehicle extends Entity implements VehicleView {
 
   /**
    * Tick phase 6, after the turret has aimed: each weapon's limiters advance,
-   * and every weapon whose trigger is held and whose limiters allow it fires.
+   * and every weapon whose trigger is held (or whose limiters ask to fire
+   * unheld: a charge weapon's release shot and salvo) and whose limiters
+   * allow it fires.
    * Spread comes from the simulation's `Rng`, in a fixed order (vehicles in
    * world order, hardpoints in def order), so it replays identically.
    */
@@ -179,7 +181,7 @@ export class Vehicle extends Entity implements VehicleView {
           ? this.activeCommand.firePrimary
           : this.activeCommand.fireSecondary;
       mount.weapon.update(dt, held);
-      if (held && mount.weapon.tryFire()) {
+      if ((held || mount.weapon.firesUnheld()) && mount.weapon.tryFire()) {
         shots.push({
           mount,
           origin: this.clearMuzzlePosition(mount),

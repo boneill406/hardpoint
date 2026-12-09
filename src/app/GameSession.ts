@@ -248,12 +248,16 @@ export class GameSession {
   }
 
   /**
-   * Every shot leaves a casing (M6-2b): MG brass at once, the cannon's case
+   * Every gun shot leaves a casing (M6-2b; missiles don't): MG brass at once, the cannon's case
    * `CASINGS.cannon.delay` later, during the reload (Brendan). Delays count sim
    * ticks, so pause and hit-stop hold them back too.
    */
   private scheduleCasing(shot: ShotRef): void {
-    const kind: CasingKind = this.lookOf(shot) === 'shell' ? 'cannon' : 'mg';
+    const look = this.lookOf(shot);
+    if (look === 'missile') {
+      return; // rockets leave no casing
+    }
+    const kind: CasingKind = look === 'shell' ? 'cannon' : 'mg';
     const delayTicks = Math.round(CASINGS[kind].delay * TICK_RATE);
     this.casings.add(this.simulation.tickCount + delayTicks, { ...shot, kind });
     if (delayTicks === 0) {
@@ -320,6 +324,12 @@ export class GameSession {
     events.on('ProjectileImpact', ({ point, look, target, normal }) =>
       renderer.impact(point, look, this.surfaceOf(target), normal),
     );
+    events.on('Explosion', ({ point }) => {
+      renderer.blast(point);
+      if (point.distanceTo(this.playerTank.transform.position) <= SHAKE_TRAUMA.nearbyRadius) {
+        renderer.shake(SHAKE_TRAUMA.missileBlast);
+      }
+    });
     events.on('GateWarning', ({ gate, seconds }) => {
       renderer.warnGate(gate, seconds);
       this.edges.warnGate(gate, seconds);

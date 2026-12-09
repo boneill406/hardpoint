@@ -72,18 +72,37 @@ export const HEAVY_MG: WeaponDef = {
 };
 
 /**
- * Walker spike: the left arm's missile pod. A stand-in until step 4 (a dumb
- * salvo with splash damage): for now a slow, heavy shell from alternating
- * tubes that breaks cover.
+ * Walker spike: the left arm's missile pod (Brendan). Tap: one missile on
+ * release, then 0.75 s. Hold 2 s: a salvo of 6, 5 ticks apart, then 4 s.
+ * Dumb rockets: launch slow, speed up, fan out; each bursts on impact or at
+ * the end of its flight. Direct hits break crates; splash never does.
+ * Placeholder numbers.
  */
 export const MISSILE_POD: WeaponDef = {
   name: 'Missile pod',
   size: 'large',
   barrel: { length: 0.35, radius: 0.12, look: 'tube-brake', collides: false },
   muzzles: [{ right: -0.1 }, { right: 0.1 }],
-  damage: 25,
-  projectile: { speed: 40, radius: 0.08, lifetime: 2, look: 'shell' },
-  spread: degToRad(2),
+  damage: 10,
+  projectile: {
+    speed: 35,
+    launchSpeed: 12,
+    acceleration: 60,
+    radius: 0.08,
+    lifetime: 1.5,
+    look: 'missile',
+  },
+  splash: { radius: 1.5, damage: 8 },
+  spread: degToRad(8),
   breaksCover: true,
-  limiters: [{ kind: 'reload', seconds: 1 }],
+  limiters: [
+    {
+      kind: 'charge',
+      cooldown: 0.75,
+      chargeTime: 2,
+      salvoRounds: 6,
+      salvoInterval: 5 / 60,
+      salvoCooldown: 4,
+    },
+  ],
 };

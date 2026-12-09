@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Vec2 } from '../../src/sim/core/Vec2';
 import { ScriptedController } from '../../src/sim/debug/ScriptedController';
 import { CANNON } from '../../src/sim/defs/weapons';
-import { PLAYER_TANK } from '../../src/sim/defs/vehicles';
+import { PLAYER_TANK, WALKER } from '../../src/sim/defs/vehicles';
 import { IDLE_COMMAND } from '../../src/sim/vehicles/VehicleCommand';
 import type { Vehicle } from '../../src/sim/vehicles/Vehicle';
 import { createVehicle } from '../../src/sim/vehicles/VehicleFactory';
@@ -70,5 +70,24 @@ describe('hudState', () => {
     const gauge = hudState(tank).weapons[1];
     expect(gauge).toMatchObject({ kind: 'heat', overheated: true });
     expect(gauge?.kind === 'heat' ? gauge.heat : 0).toBeGreaterThan(0.9);
+  });
+});
+
+describe('hudState, missile pod (walker spike)', () => {
+  it('shows the pod as a charge gauge: ready, then charging as the trigger is held', () => {
+    const walker = createVehicle(WALKER, {
+      transform: { position: Vec2.ZERO, heading: 0 },
+      faction: 'player',
+      controller: new ScriptedController(() => IDLE_COMMAND),
+    });
+    const pod = () => hudState(walker).weapons.find((gauge) => gauge.slot === 'secondary');
+    expect(pod()).toMatchObject({
+      kind: 'charge',
+      name: 'Missile pod',
+      phase: 'ready',
+      progress: 1,
+    });
+    walker.mounts[1]?.weapon.update(1, true);
+    expect(pod()).toMatchObject({ kind: 'charge', phase: 'charging', progress: 0.5 });
   });
 });

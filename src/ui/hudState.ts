@@ -21,7 +21,17 @@ export interface HudState {
  * One bar per weapon. A reload-only weapon (cannon) shows reload progress; a
  * weapon with heat (MG) shows heat, since its cadence is too short to read.
  */
-export type WeaponGauge = ReloadGauge | HeatGauge;
+export type WeaponGauge = ReloadGauge | HeatGauge | ChargeGauge;
+
+/** A tap-or-charge weapon (walker spike missile pod): the charge, then the cooldown. */
+export interface ChargeGauge {
+  readonly kind: 'charge';
+  readonly name: string;
+  readonly slot: WeaponSlot;
+  readonly phase: 'ready' | 'charging' | 'firing' | 'cooldown';
+  /** Charging: 0 … 1 charged. Cooldown: 0 … 1 ready. */
+  readonly progress: number;
+}
 
 export interface ReloadGauge {
   readonly kind: 'reload';
@@ -59,6 +69,9 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
   const name = weapon.def.name;
   const slot = hardpoint.trigger;
   for (const status of statuses) {
+    if (status.kind === 'charge') {
+      return { kind: 'charge', name, slot, phase: status.phase, progress: status.progress };
+    }
     if (status.kind === 'heat') {
       const def = weapon.def.limiters.find((limiter) => limiter.kind === 'heat');
       return {

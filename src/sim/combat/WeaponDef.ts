@@ -22,8 +22,25 @@ export interface WeaponDef {
     readonly radius: number;
     /** Seconds before an unobstructed shot disappears (whole ticks). */
     readonly lifetime: number;
-    /** How the render layer draws it: a heavy shell or a bright tracer streak. */
-    readonly look: 'shell' | 'tracer';
+    /** How the render layer draws it: a heavy shell, a bright tracer streak, or a missile. */
+    readonly look: 'shell' | 'tracer' | 'missile';
+    /**
+     * Rockets (walker spike): leaves the muzzle at this speed (u/s) and
+     * accelerates at `acceleration` (u/s²) up to `speed`. Omitted: flies at
+     * `speed` from the start.
+     */
+    readonly launchSpeed?: number;
+    readonly acceleration?: number;
+  };
+  /**
+   * Explodes on impact and at the end of its flight (walker spike): vehicles
+   * within `radius` u of the blast take up to `damage`, falling off to nothing
+   * at the edge, if nothing solid stands between. Not the shooter, and not a
+   * vehicle this shot hit directly. Splash never breaks crates.
+   */
+  readonly splash?: {
+    readonly radius: number;
+    readonly damage: number;
   };
   /** Full width of the random spread cone (rad); 0 = perfectly accurate. */
   readonly spread: number;
@@ -45,7 +62,7 @@ export interface BarrelDef {
   readonly collides: boolean;
 }
 
-export type LimiterDef = ReloadLimiterDef | HeatLimiterDef | WindupLimiterDef;
+export type LimiterDef = ReloadLimiterDef | HeatLimiterDef | WindupLimiterDef | ChargeLimiterDef;
 
 /** A fixed wait between shots: the cannon's reload, or a machine gun's cadence. */
 export interface ReloadLimiterDef {
@@ -70,4 +87,23 @@ export interface WindupLimiterDef {
   readonly kind: 'windup';
   /** Seconds of held trigger, counted only once the gun is otherwise ready (whole ticks). */
   readonly seconds: number;
+}
+
+/**
+ * Tap or charge (walker spike missile pod): a tap fires one shot when the
+ * trigger is let go; holding charges, and a full charge fires a rapid salvo
+ * by itself. Each has its own cooldown. Timings in whole ticks.
+ */
+export interface ChargeLimiterDef {
+  readonly kind: 'charge';
+  /** Seconds after a single (tapped) shot before the weapon is ready again. */
+  readonly cooldown: number;
+  /** Seconds the trigger must be held, once ready, to charge a salvo. */
+  readonly chargeTime: number;
+  /** Shots in a salvo. */
+  readonly salvoRounds: number;
+  /** Seconds between a salvo's shots. */
+  readonly salvoInterval: number;
+  /** Seconds after a salvo's last shot before the weapon is ready again. */
+  readonly salvoCooldown: number;
 }

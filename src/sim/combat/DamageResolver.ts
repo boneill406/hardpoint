@@ -55,4 +55,23 @@ export class DamageResolver {
       destroyed: target.health.depleted,
     };
   }
+
+  /**
+   * Splash from a blast (walker spike): `amount` (already fallen off with
+   * distance) as a side hit, ×1.0, since a blast has no single direction.
+   * Undefined if the target was already destroyed earlier this tick.
+   */
+  resolveSplash(target: Vehicle, amount: number): DamageResult | undefined {
+    if (target.health.depleted) {
+      return undefined;
+    }
+    const face: HitZone = 'side';
+    const damage = target.health.damage(amount * target.armor.multiplier(face));
+    return {
+      face,
+      damage,
+      healthLeft: target.health.current,
+      destroyed: target.health.depleted,
+    };
+  }
 }

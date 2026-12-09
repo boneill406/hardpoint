@@ -1,3 +1,4 @@
+import type { WeaponDef } from '../combat/WeaponDef';
 import type { HitZone } from '../combat/ArmorDef';
 import type { WeaponSlot } from '../vehicles/VehicleDef';
 import type { RunOutcome } from '../modes/GameMode';
@@ -40,8 +41,8 @@ export interface SimEvents {
   ProjectileImpact: {
     readonly projectile: EntityId;
     readonly weapon: string;
-    /** The projectile's look (shell / tracer), so effects can scale with it. */
-    readonly look: 'shell' | 'tracer';
+    /** The projectile's look (shell / tracer / missile), so effects can scale with it. */
+    readonly look: WeaponDef['projectile']['look'];
     readonly target: EntityId | undefined;
     /** A gun barrel (damaged by the armor's `barrel` multiplier since M4-5) or the `body`. */
     readonly part: 'body' | 'barrel';
@@ -65,6 +66,20 @@ export interface SimEvents {
     readonly healthLeft: number;
     readonly destroyed: boolean;
     readonly point: Vec2;
+    /** The shot that did it: a missile's direct hit and its splash share one (walker spike). */
+    readonly projectile?: EntityId;
+    /** Splash damage from a blast rather than the shot itself (walker spike). */
+    readonly splash?: boolean;
+  };
+  /**
+   * A splash weapon's shot went off (walker spike missiles): on impact or at
+   * the end of its flight. Any splash damage follows as `Hit`s with `splash`.
+   */
+  Explosion: {
+    readonly point: Vec2;
+    readonly radius: number;
+    readonly weapon: string;
+    readonly attacker: EntityId;
   };
   /**
    * A weapon began its windup (M4-5): it will fire in `seconds` unless the

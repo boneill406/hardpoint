@@ -20,12 +20,19 @@ type Look = WeaponDef['projectile']['look'];
  * Height (u) each kind of shot flies at: its barrel's height on the primitive
  * tank (cannon 0.87, the lower coaxial MG 0.82). Cosmetic; the sim is planar.
  */
-export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = { shell: 0.87, tracer: 0.82 };
+export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = {
+  shell: 0.87,
+  tracer: 0.82,
+  // The walker's arm guns (walker spike, T-128).
+  missile: 0.85,
+};
 
 /** Shell proportions after the prototype's (body, pointed nose, driving band), in u. */
 const SHELL = { diameter: 0.12, body: 0.24, nose: 0.12, band: 0.04 };
 /** The MG tracer: a thin self-lit rod. */
 const TRACER = { width: 0.035, length: 0.35 };
+/** A missile (walker spike): slim dark body, pointed nose, bright exhaust at the tail. */
+const MISSILE = { diameter: 0.09, body: 0.32, nose: 0.1, flame: 0.14 };
 
 /**
  * Motion streak: a fixed-length trail behind each shot, fading from `opacity`
@@ -44,6 +51,14 @@ const TRACER = { width: 0.035, length: 0.35 };
 const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   shell: { length: 2.0, opacity: 0.5 },
   tracer: { length: 2.4, opacity: 0.75 },
+  // Slower than shells: a short streak is enough; the smoke trail does the rest.
+  missile: { length: 0.8, opacity: 0.6 },
+};
+
+const STREAK_WIDTH: Readonly<Record<Look, number>> = {
+  shell: SHELL.diameter * 0.7,
+  tracer: TRACER.width,
+  missile: MISSILE.diameter * 0.6,
 };
 
 interface Materials {
@@ -51,6 +66,8 @@ interface Materials {
   readonly band: StandardMaterial;
   readonly nose: StandardMaterial;
   readonly tracer: StandardMaterial;
+  readonly missile: StandardMaterial;
+  readonly flame: StandardMaterial;
   readonly streak: Readonly<Record<Look, StandardMaterial>>;
 }
 
@@ -81,9 +98,12 @@ function materialsFor(scene: Scene): Materials {
     band: solid('shell-band-mat', '#2b2f2e'),
     nose: solid('shell-nose-mat', '#6b7270'),
     tracer: glowing('tracer-mat', '#ffc46b', 1),
+    missile: solid('missile-mat', '#3a3f3c'),
+    flame: glowing('missile-flame-mat', '#ffb347', 1),
     streak: {
       shell: glowing('shell-streak-mat', '#c9c9b8', STREAK.shell.opacity),
       tracer: glowing('tracer-streak-mat', '#ffb04a', STREAK.tracer.opacity),
+      missile: glowing('missile-streak-mat', '#ff9a3c', STREAK.missile.opacity),
     },
   };
   sharedMaterials.set(scene, materials);
@@ -131,13 +151,15 @@ export class ProjectileView implements EntityView {
     this.look = look;
     if (look === 'shell') {
       this.buildShell(scene, name);
+    } else if (look === 'missile') {
+      this.buildMissile(scene, name);
     } else {
       this.buildTracer(scene, name);
     }
     // A unit-length box, scaled to the streak's length each frame.
     this.streak = MeshBuilder.CreateBox(
       `${name}-streak`,
-      { width: look === 'shell' ? SHELL.diameter * 0.7 : TRACER.width, height: 0.04, depth: 1 },
+      { width: STREAK_WIDTH[look], height: 0.04, depth: 1 },
       scene,
     );
     this.streak.material = this.materials.streak[look];
@@ -212,6 +234,38 @@ export class ProjectileView implements EntityView {
     );
     band.material = this.materials.band;
     this.alongFlight(band, -SHELL.nose - SHELL.body + SHELL.band * 1.5);
+  }
+
+  /** Body and nose, with a glowing flame behind (the smoke trail comes from `ShellTrails`). */
+  private buildMissile(scene: Scene, name: string): void {
+    const body = MeshBuilder.CreateCylinder(
+      `${name}-body`,
+      { diameter: MISSILE.diameter, height: MISSILE.body, tessellation: 8 },
+      scene,
+    );
+    body.material = this.materials.missile;
+    this.alongFlight(body, -MISSILE.nose - MISSILE.body / 2);
+
+    const nose = MeshBuilder.CreateCylinder(
+      `${name}-nose`,
+      { diameterTop: 0, diameterBottom: MISSILE.diameter, height: MISSILE.nose, tessellation: 8 },
+      scene,
+    );
+    nose.material = this.materials.missile;
+    this.alongFlight(nose, -MISSILE.nose / 2);
+
+    const flame = MeshBuilder.CreateCylinder(
+      `${name}-flame`,
+      {
+        diameterTop: MISSILE.diameter * 0.8,
+        diameterBottom: 0,
+        height: MISSILE.flame,
+        tessellation: 8,
+      },
+      scene,
+    );
+    flame.material = this.materials.flame;
+    this.alongFlight(flame, -MISSILE.nose - MISSILE.body - MISSILE.flame / 2);
   }
 
   private buildTracer(scene: Scene, name: string): void {

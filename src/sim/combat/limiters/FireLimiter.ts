@@ -1,5 +1,5 @@
 /** What a limiter tells the HUD (M3-6): a reload bar or a heat bar. */
-export type LimiterStatus = ReloadStatus | HeatStatus | WindupStatus;
+export type LimiterStatus = ReloadStatus | HeatStatus | WindupStatus | ChargeStatus;
 
 export interface ReloadStatus {
   readonly kind: 'reload';
@@ -22,6 +22,14 @@ export interface WindupStatus {
   readonly active: boolean;
 }
 
+/** A tap-or-charge weapon (walker spike missile pod). */
+export interface ChargeStatus {
+  readonly kind: 'charge';
+  readonly phase: 'ready' | 'charging' | 'firing' | 'cooldown';
+  /** Charging: 0 … 1 charged. Cooldown: 0 just fired … 1 ready. Ready / firing: 1. */
+  readonly progress: number;
+}
+
 /**
  * One rule that can stop a weapon firing (architecture.md §4). A weapon fires
  * only when **all** its limiters allow, so new firing styles (ammo, burst,
@@ -36,6 +44,13 @@ export interface FireLimiter {
    * lets heat-style limiters cool only while the player isn't firing.
    */
   update(dt: number, triggerHeld: boolean): void;
+  /**
+   * True when this limiter wants a shot this tick with the trigger *not* held
+   * (walker spike): a charge weapon fires its tapped shot on release and the
+   * rest of a salvo by itself. Most limiters only ever gate a held trigger and
+   * leave this out.
+   */
+  firesUnheld?(): boolean;
   describe(): LimiterStatus;
   /** Internal state as plain numbers, for determinism checks. */
   snapshot(): Readonly<Record<string, number>>;

@@ -4,6 +4,7 @@ import { lerpAngle, wrapAngle } from '../../sim/core/angles';
 import type { Transform } from '../../sim/core/Transform';
 import type { Faction } from '../../sim/vehicles/Faction';
 import type { Vehicle } from '../../sim/vehicles/Vehicle';
+import type { WeaponMount } from '../../sim/combat/WeaponMount';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import { RENDER_GROUP } from '../renderGroups';
 import { castShadow } from '../shadows';
@@ -23,6 +24,22 @@ const BODY = {
   gunHeight: 0.85,
 } as const;
 
+/** Colour a gun glows: the HMG with heat, the missile pod as it charges a salvo. */
+const GUN_GLOW = [1, 0.45, 0.1] as const;
+
+/** 0 … 1: how hot the gun is, or how far the pod's salvo has charged. */
+function gunGlow(mount: WeaponMount): number {
+  for (const status of mount.weapon.describe()) {
+    if (status.kind === 'heat') {
+      return status.heat * 0.8;
+    }
+    if (status.kind === 'charge') {
+      return status.phase === 'charging' ? status.progress : 0;
+    }
+  }
+  return 0;
+}
+
 const COLOURS: Readonly<Record<Faction, Color3>> = {
   player: new Color3(0.36, 0.42, 0.33),
   insurgent: new Color3(0.5, 0.32, 0.24),
@@ -30,6 +47,9 @@ const COLOURS: Readonly<Record<Faction, Color3>> = {
 
 interface Gun {
   readonly node: TransformNode;
+  readonly mount: WeaponMount;
+  /** Its own copy of the body material, so it can glow on its own (heat, missile charge). */
+  readonly material: StandardMaterial;
   readonly rest: number;
   readonly recoil: { readonly kick: number; readonly returnTime: number };
   age: number;
@@ -102,10 +122,16 @@ export class WalkerView implements EntityView {
     this.flashAge += frame.seconds;
     const flash = HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration);
     this.material.emissiveColor.set(flash, flash, flash);
+    for (const gun of this.guns.values()) {
+      const glow = gunGlow(gun.mount);
+      const [r, g, b] = GUN_GLOW;
+      gun.material.emissiveColor.set(flash + glow * r, flash + glow * g, flash + glow * b);
+    }
   }
 
   dispose(): void {
     this.silhouette?.dispose();
+    // Disposes every part's material too, the guns' own copies included.
     this.root.dispose(false, true);
   }
 
@@ -151,8 +177,12 @@ export class WalkerView implements EntityView {
       );
       tube.rotation.x = Math.PI / 2;
       this.part(tube, 0, 0, -barrel.length / 2, gun);
+      const material = this.material.clone(`${name}-gun-${hardpoint.id}-mat`);
+      tube.material = material;
       this.guns.set(hardpoint.id, {
         node: gun,
+        mount,
+        material,
         rest: gun.position.z,
         recoil: RECOIL[barrel.look],
         age: Number.POSITIVE_INFINITY,

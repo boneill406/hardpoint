@@ -1,3 +1,4 @@
+import { ChargeLimiter } from './limiters/ChargeLimiter';
 import { HeatLimiter } from './limiters/HeatLimiter';
 import type { FireLimiter, LimiterStatus } from './limiters/FireLimiter';
 import { ReloadLimiter } from './limiters/ReloadLimiter';
@@ -74,6 +75,15 @@ export class Weapon {
     return this.limiters.every((limiter) => limiter.canFire());
   }
 
+  /**
+   * True when a limiter wants a shot this tick without the trigger held (a
+   * charge weapon's release shot or salvo, walker spike). It still fires only
+   * if every limiter allows.
+   */
+  firesUnheld(): boolean {
+    return this.limiters.some((limiter) => limiter.firesUnheld?.() ?? false);
+  }
+
   /** Fires if every limiter allows; returns whether it fired. */
   tryFire(): boolean {
     if (!this.canFire()) {
@@ -104,5 +114,7 @@ function createLimiter(def: LimiterDef): FireLimiter {
       return new HeatLimiter(def);
     case 'windup':
       return new WindupLimiter(def);
+    case 'charge':
+      return new ChargeLimiter(def);
   }
 }

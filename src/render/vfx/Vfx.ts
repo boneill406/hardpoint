@@ -125,6 +125,15 @@ export class Vfx {
     this.scorches.add(point);
   }
 
+  /**
+   * A missile went off (walker spike `Explosion`): a small fireball and a
+   * quick flash of light. No smoke column or scorch: a salvo sets off six.
+   */
+  blast(point: Vec2, height: number): void {
+    this.burst('missileBlast', point, height, Vec2.ZERO);
+    this.lights.flash(point, height);
+  }
+
   /** Once per frame: shell trails along this frame's movement, and fading muzzle lights. */
   update(
     shells: readonly TrailedShell[],

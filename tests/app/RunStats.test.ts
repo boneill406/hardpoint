@@ -88,3 +88,13 @@ describe('summary formatting', () => {
     expect(formatAccuracy({ weapon: 'Cannon', fired: 0, hit: 0 })).toBe('no shots');
   });
 });
+
+describe('RunStats, splash (walker spike)', () => {
+  it('a missile that damages several tanks counts as one hit', () => {
+    const stats = new RunStats(PLAYER);
+    stats.onShotFired(shot(PLAYER, 'Missile pod'));
+    stats.onHit({ ...hit(PLAYER, 2, 'Missile pod', 6.5), projectile: 40 });
+    stats.onHit({ ...hit(PLAYER, 3, 'Missile pod', 3), projectile: 40, splash: true });
+    expect(stats.summary().weapons).toEqual([{ weapon: 'Missile pod', fired: 1, hit: 1 }]);
+  });
+});

@@ -197,11 +197,11 @@ export class Renderer {
     return tanks;
   }
 
-  /** Cannon shells as drawn this frame (interpolated), for their smoke trails. */
+  /** Cannon shells and missiles as drawn this frame (interpolated), for their smoke trails. */
   private drawnShells(entities: readonly Entity[]): TrailedShell[] {
     const shells: TrailedShell[] = [];
     for (const entity of entities) {
-      if (!(entity instanceof Projectile) || entity.weapon.projectile.look !== 'shell') {
+      if (!(entity instanceof Projectile) || entity.weapon.projectile.look === 'tracer') {
         continue;
       }
       const drawn = this.bridge.drawnTransform(entity.id);
@@ -326,6 +326,11 @@ export class Renderer {
     }
   }
 
+  /** A missile went off (walker spike `Explosion`): fireball and flash at the height it flew. */
+  blast(point: Vec2): void {
+    this.vfx.blast(point, FLIGHT_HEIGHT.missile);
+  }
+
   /** A crate was destroyed (M6-4): it breaks into chunks, dust and splinters. */
   breakCrate(point: Vec2, width: number, depth: number): void {
     this.vfx.breakCrate(point, width, depth, CRATE_HEIGHT);
@@ -361,6 +366,9 @@ export class Renderer {
       this.vfx.burst('muzzleCannon', origin, height, forward);
       this.vfx.burst('muzzleSmoke', origin, height, forward);
       this.vfx.flashLight(origin, height);
+    } else if (look === 'missile') {
+      this.vfx.burst('missileExhaust', origin, height, forward.scale(-1));
+      this.vfx.burst('muzzleSmoke', origin, height, forward.scale(-1));
     } else {
       this.vfx.burst('muzzleMg', origin, height, forward);
     }

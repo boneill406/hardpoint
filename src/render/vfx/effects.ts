@@ -56,9 +56,42 @@ export type EffectName =
   | 'dustSmall'
   | 'chips'
   | 'woodDust'
-  | 'splinters';
+  | 'splinters'
+  | 'missileBlast'
+  | 'missileExhaust';
 
 export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
+  // A missile going off (walker spike): a small, quick ball of fire, about the splash's core.
+  missileBlast: {
+    texture: 'soft',
+    count: 7,
+    lifetime: [0.2, 0.4],
+    size: [0.5, 0.8],
+    growth: 1.8,
+    speed: [0.8, 2.5],
+    lift: 0.7,
+    spread: 1,
+    gravity: 1,
+    colour: { start: [0.95, 0.55, 0.15, 0.85], end: [0.45, 0.1, 0.02, 0] },
+    blend: 'add',
+    stretched: false,
+    fadeFrom: 0.2,
+  },
+  // A missile leaving its tube (walker spike): a short backblast of flame out of the pod.
+  missileExhaust: {
+    texture: 'soft',
+    count: 5,
+    lifetime: [0.08, 0.16],
+    size: [0.2, 0.32],
+    growth: 1.6,
+    speed: [2, 4],
+    lift: 0.1,
+    spread: 0.5,
+    gravity: 0,
+    colour: { start: [1, 0.7, 0.3, 0.9], end: [1, 0.3, 0.05, 0] },
+    blend: 'add',
+    stretched: false,
+  },
   // A destroyed tank (M6-3): a ball of fire that swells and darkens to red as it rises.
   fireball: {
     texture: 'soft',
@@ -280,15 +313,19 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
 /** What a shot hit, for choosing its impact effect. */
 export type ImpactSurface = 'metal' | 'stone' | 'wood';
 
-/** The projectile's look: a cannon shell or an MG tracer (`ProjectileImpact.look`). */
-export type ImpactLook = 'shell' | 'tracer';
+/** The projectile's look: a cannon shell, an MG tracer or a missile (`ProjectileImpact.look`). */
+export type ImpactLook = 'shell' | 'tracer' | 'missile';
 
 const IMPACTS: Readonly<
   Record<ImpactSurface, Readonly<Record<ImpactLook, readonly EffectName[]>>>
 > = {
-  metal: { shell: ['flash', 'sparks'], tracer: ['sparksSmall'] },
-  stone: { shell: ['flash', 'dust', 'chips'], tracer: ['dustSmall'] },
-  wood: { shell: ['flash', 'woodDust', 'splinters'], tracer: ['dustSmall'] },
+  metal: { shell: ['flash', 'sparks'], tracer: ['sparksSmall'], missile: ['sparks'] },
+  stone: { shell: ['flash', 'dust', 'chips'], tracer: ['dustSmall'], missile: ['dust', 'chips'] },
+  wood: {
+    shell: ['flash', 'woodDust', 'splinters'],
+    tracer: ['dustSmall'],
+    missile: ['woodDust', 'splinters'],
+  },
 };
 
 /** The effects a shot fires on impact (M6-1a, plan D13): sparks on tanks, dust on cover and walls. */
@@ -352,6 +389,8 @@ export const SHAKE_TRAUMA = {
   nearbyKill: 0.5,
   /** A kill counts as "nearby" within this distance (u) of the player. */
   nearbyRadius: 12,
+  /** A missile going off within `nearbyRadius` (walker spike): a light thump each, so a salvo rumbles. */
+  missileBlast: 0.12,
 } as const;
 
 /** A tank that takes damage glows white-hot for this long (M6-1b, plan D8). */

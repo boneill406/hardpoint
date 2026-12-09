@@ -7,7 +7,7 @@ import type { Transform } from '../../../src/sim/core/Transform';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
-import { CANNON } from '../../../src/sim/defs/weapons';
+import { CANNON, MISSILE_POD } from '../../../src/sim/defs/weapons';
 import type { CastHit } from '../../../src/sim/physics/PhysicsWorld';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
@@ -205,5 +205,17 @@ describe('Projectile after a hit', () => {
     const { impacts, ids } = await range(room(), [shooter(CANNON_ONCE)], seconds(1));
     expect(impacts).toHaveLength(1);
     expect(ids).toEqual([1]);
+  });
+});
+
+describe('Projectile (rockets, walker spike)', () => {
+  it('leaves at its launch speed and accelerates up to its top speed', () => {
+    const rocket = new Projectile(Vec2.ZERO, 0, MISSILE_POD, 1);
+    const { launchSpeed, speed } = MISSILE_POD.projectile;
+    expect(rocket.velocity.length()).toBeCloseTo(launchSpeed ?? 0, 9);
+    for (let i = 0; i < 30; i++) {
+      rocket.step(1 / 60, () => undefined);
+    }
+    expect(rocket.velocity.length()).toBeCloseTo(speed, 9);
   });
 });

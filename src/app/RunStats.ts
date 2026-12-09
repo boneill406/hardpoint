@@ -31,6 +31,8 @@ export class RunStats {
   private damageTaken = 0;
   private ticks = 0;
   private readonly weapons = new Map<string, { fired: number; hit: number }>();
+  /** Shots already counted as hits: a missile's direct hit and its splash are one hit. */
+  private readonly shotsThatHit = new Set<EntityId>();
 
   /** `weapons`: the player's loadout, so a weapon never fired still shows ("no shots"). */
   constructor(
@@ -48,7 +50,7 @@ export class RunStats {
     }
   }
 
-  onHit({ attacker, target, weapon, damage, destroyed }: SimEvents['Hit']): void {
+  onHit({ attacker, target, weapon, damage, destroyed, projectile }: SimEvents['Hit']): void {
     if (target === this.playerId) {
       this.damageTaken += damage;
       return;
@@ -56,7 +58,14 @@ export class RunStats {
     if (attacker !== this.playerId) {
       return;
     }
-    this.weaponEntry(weapon).hit++;
+    // One shot that damages several tanks (splash) is still one hit, so accuracy stays ≤ 100%.
+    const counted = projectile !== undefined && this.shotsThatHit.has(projectile);
+    if (!counted) {
+      this.weaponEntry(weapon).hit++;
+    }
+    if (projectile !== undefined) {
+      this.shotsThatHit.add(projectile);
+    }
     if (destroyed) {
       this.kills++;
     }

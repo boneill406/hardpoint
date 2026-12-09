@@ -50,7 +50,16 @@ export class Projectile extends Entity {
     if (this.impacted) {
       return Vec2.ZERO;
     }
-    return Vec2.fromHeading(this.transform.heading).scale(this.weapon.projectile.speed);
+    return Vec2.fromHeading(this.transform.heading).scale(this.speed);
+  }
+
+  /** Current speed: constant, or a rocket's launch speed plus its acceleration so far, up to `speed`. */
+  private get speed(): number {
+    const { speed, launchSpeed, acceleration } = this.weapon.projectile;
+    if (launchSpeed === undefined) {
+      return speed;
+    }
+    return Math.min(speed, launchSpeed + (acceleration ?? 0) * this.age);
   }
 
   /** True from the tick it hit something until it is removed. */

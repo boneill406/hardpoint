@@ -4,6 +4,7 @@ import { Prop } from '../arena/Prop';
 import type { FaceRule } from '../combat/ArmorDef';
 import { DamageResolver } from '../combat/DamageResolver';
 import { Projectile } from '../combat/Projectile';
+import { closestPointOnHull, splashDamage } from '../combat/splash';
 import { NAV_GRID } from '../defs/ai';
 import { capsuleAxis, segmentDistance } from './segments';
 import type { ArenaDef } from '../arena/ArenaDef';
@@ -12,7 +13,7 @@ import type { PhysicsWorld, Segment } from '../physics/PhysicsWorld';
 import type { GameMode, ModeContext } from '../modes/GameMode';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { PlayerId, VehicleCommand } from '../vehicles/VehicleCommand';
-import type { EntitySnapshot } from './Entity';
+import type { EntityId, EntitySnapshot } from './Entity';
 import { EventBus } from './EventBus';
 import { Rng } from './Rng';
 import type { SimEvents } from './SimEvents';
@@ -21,6 +22,11 @@ import { TICK_SECONDS } from './time';
 import { World } from './World';
 import type { SimQueries } from './SimQueries';
 import { WorldQueries } from './WorldQueries';
+
+/** Radius (u) of the line a blast checks to each vehicle: thin, so only real cover blocks it. */
+const SPLASH_RAY_RADIUS = 0.02;
+/** Tanks a splash line may pass through on its way to a target (more is unheard of). */
+const MAX_SPLASH_PASSES = 4;
 
 /** A turn may not deepen a barrel's overlap by more than this (u): float noise only. */
 const DEPTH_EPSILON = 1e-4;
@@ -344,7 +350,11 @@ export class Simulation {
         } else if (target instanceof Prop) {
           this.hitCover(target, projectile);
         }
+        this.explode(projectile, target instanceof Vehicle ? target.id : undefined);
         continue;
+      }
+      if (result.kind === 'expired') {
+        this.explode(projectile, undefined);
       }
       this.world.remove(projectile.id);
     }
@@ -382,10 +392,95 @@ export class Simulation {
       healthLeft: result.healthLeft,
       destroyed: result.destroyed,
       point,
+      projectile: projectile.id,
     });
     if (result.destroyed) {
       this.world.remove(target.id);
     }
+  }
+
+  /**
+   * A splash weapon's shot goes off (walker spike): every vehicle within the
+   * radius takes falloff damage, measured to the nearest point of its hull,
+   * if a thin line from the blast reaches it (cover blocks splash). Not the
+   * shooter, and not `direct`, the vehicle the shot itself just hit.
+   */
+  private explode(projectile: Projectile, direct: EntityId | undefined): void {
+    const { splash } = projectile.weapon;
+    if (splash === undefined) {
+      return;
+    }
+    const blast = projectile.transform.position;
+    this.events.emit('Explosion', {
+      point: blast,
+      radius: splash.radius,
+      weapon: projectile.weapon.name,
+      attacker: projectile.owner,
+    });
+    for (const target of this.world.ofType(Vehicle)) {
+      if (target.id === projectile.owner || target.id === direct) {
+        continue;
+      }
+      const nearest = closestPointOnHull(target.def.hull, target.transform, blast);
+      const amount = splashDamage(splash, nearest.distanceTo(blast));
+      if (amount <= 0 || !this.blastReaches(blast, target)) {
+        continue;
+      }
+      const result = this.damage.resolveSplash(target, amount);
+      if (result === undefined) {
+        continue;
+      }
+      this.events.emit('Hit', {
+        target: target.id,
+        attacker: projectile.owner,
+        weapon: projectile.weapon.name,
+        face: result.face,
+        damage: result.damage,
+        healthLeft: result.healthLeft,
+        destroyed: result.destroyed,
+        point: nearest,
+        projectile: projectile.id,
+        splash: true,
+      });
+      if (result.destroyed) {
+        this.world.remove(target.id);
+      }
+    }
+  }
+
+  /**
+   * Whether a blast reaches `target`: nothing but other vehicles stands on the
+   * line from the blast to its centre. Cover (walls, pillars, crates) blocks
+   * splash; tanks don't shield each other, so the line passes through them.
+   */
+  private blastReaches(blast: Vec2, target: Vehicle): boolean {
+    const centre = target.transform.position;
+    let from = blast;
+    for (let pass = 0; pass < MAX_SPLASH_PASSES; pass++) {
+      if (from.distanceTo(centre) < SPLASH_RAY_RADIUS) {
+        return true;
+      }
+      const hit = this.physics.castCircle(from, centre, SPLASH_RAY_RADIUS, undefined);
+      const struck = hit === undefined ? undefined : this.bodies.entityOf(hit.body);
+      if (hit === undefined || struck?.id === target.id) {
+        return true;
+      }
+      if (!(struck instanceof Vehicle)) {
+        return false;
+      }
+      // Another tank: carry on from inside it, ignoring its body.
+      const ignore = this.bodies.bodyOf(struck.id);
+      const beyond = this.physics.castCircle(hit.point, centre, SPLASH_RAY_RADIUS, ignore);
+      const next = beyond === undefined ? undefined : this.bodies.entityOf(beyond.body);
+      if (beyond === undefined || next?.id === target.id) {
+        return true;
+      }
+      if (!(next instanceof Vehicle)) {
+        return false;
+      }
+      from = beyond.point;
+    }
+    return false;
   }
 
   /**

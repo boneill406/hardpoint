@@ -41,6 +41,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-09 · Walker spike, step 4 · Missile pod: tap or charged salvo, splash (branch `spike/walker`)
+**Built:** decisions W7–W11 in [`plans/spike-walker.md`](plans/spike-walker.md). `ChargeLimiter` + `FireLimiter.firesUnheld?()` (tap fires on release, a 2 s charge fires 6 by itself; 0.75 s / 4 s cooldowns); rocket acceleration on `Projectile`; `WeaponDef.splash`, `splash.ts` (nearest hull point, falloff), `Simulation.explode` / `blastReaches`, `DamageResolver.resolveSplash`; `Explosion` event, `Hit.projectile` / `Hit.splash`; `RunStats` one hit per shot. Render: missile projectile look, trails, backblast, `Vfx.blast`, nearby-blast shake, no casings, pod charge glow and HMG heat glow on `WalkerView`; HUD charge gauge. Tests: `ChargeLimiter` timing, rocket speed, splash math, splash in Rapier (falloff by hull distance, cover blocks, tanks don't shield, direct hit not doubled, never the shooter), run stats, HUD gauge.
+**Trade-offs:** T-129, T-130.
+**Issues:** first splash test showed the directly hit tank shielding its neighbour (the line to the neighbour's centre crossed it); decided tanks don't block splash, only cover (T-130).
+
 ## 2026-12-09 · Walker spike, step 1 · Twin-stick walking (branch `spike/walker`, not merged)
 **Built:** plan in [`plans/spike-walker.md`](plans/spike-walker.md). `VehicleCommand.move`; `LeggedLocomotion` (velocity eases toward the stick in any direction, hips turn toward the walking direction at a capped rate); `HullDef.shape: 'circle'` → Rapier ball collider; `WALKER` def (round hull, torso = turret, right-arm `HEAVY_MG`, left-arm placeholder `MISSILE_POD`). Input: `intentToCommand(..., twinStick)` turns WASD into a screen direction (W = +z, D = +x, diagonals normalised) and passes the stick's `direct` drive through; `WALKER_PAD_SCHEME` (left stick walk, right stick aim, RT / LT fire). `?chassis=walker` in the dev panel picks the player for waves and sandbox. Placeholder `WalkerView`: boxes, static legs, torso turns with the aim, arm recoil, hit flash, silhouette. Tests: `LeggedLocomotion`, walker def (whole ticks, speed cap, loadout, strafes in Rapier before the hips turn), twin-stick mapping, new weapon defs.
 **Trade-offs:** T-127, T-128.

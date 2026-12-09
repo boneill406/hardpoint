@@ -1,7 +1,7 @@
 import type { WaveStatus } from '../sim/modes/WaveSurvivalMode';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
 import { amountLabel } from './amountLabel';
-import { hudState, type WeaponGauge } from './hudState';
+import { hudState, type ChargeGauge, type WeaponGauge } from './hudState';
 import { waveHudState } from './waveHud';
 
 /** Styles live with the component: the HUD is the only HTML in the game so far. */
@@ -55,6 +55,14 @@ interface Row {
  * wave, enemies left and the breather countdown, and the armor bar flashes
  * green on a repair.
  */
+/** What the missile pod's bar says in each phase (walker spike). */
+const CHARGE_LABELS: Readonly<Record<ChargeGauge['phase'], string>> = {
+  ready: 'Ready',
+  charging: 'Charging',
+  firing: 'Firing',
+  cooldown: 'Reloading',
+};
+
 export class Hud {
   private readonly root: HTMLDivElement;
   private readonly style: HTMLStyleElement;
@@ -152,6 +160,12 @@ export class Hud {
   }
 
   private showGauge(row: Row, gauge: WeaponGauge): void {
+    if (gauge.kind === 'charge') {
+      row.fill.style.width = percent(gauge.progress);
+      row.value.textContent = CHARGE_LABELS[gauge.phase];
+      row.root.classList.toggle('ready', gauge.phase === 'ready');
+      return;
+    }
     if (gauge.kind === 'reload') {
       row.fill.style.width = percent(gauge.progress);
       row.value.textContent = gauge.ready ? 'Ready' : 'Reloading';
