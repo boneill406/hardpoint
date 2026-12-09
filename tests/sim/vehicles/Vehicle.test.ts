@@ -81,6 +81,7 @@ describe('Vehicle', () => {
       turret: tank.turret.snapshot(),
       health: 100,
       weapons: [],
+      knockback: { x: 0, z: 0, elapsed: 0 },
     });
   });
 });

@@ -12,6 +12,7 @@ import type { Faction } from './Faction';
 import type { Locomotion, LocomotionSnapshot } from './locomotion/Locomotion';
 import { Turret, type TurretSnapshot } from './Turret';
 import { IDLE_COMMAND, type VehicleCommand } from './VehicleCommand';
+import { Knockback } from './Knockback';
 import type { VehicleDef } from './VehicleDef';
 import type { WeaponDef } from '../combat/WeaponDef';
 import type { VehicleView } from './VehicleView';
@@ -26,6 +27,7 @@ export interface VehicleSnapshot extends EntitySnapshot {
   readonly health: number;
   /** Per weapon mount, each limiter's state. */
   readonly weapons: readonly (readonly Readonly<Record<string, number>>[])[];
+  readonly knockback: Readonly<Record<string, number>>;
 }
 
 /**
@@ -48,6 +50,7 @@ export class Vehicle extends Entity implements VehicleView {
   private linear = Vec2.ZERO;
   private previousLinear = Vec2.ZERO;
   private angular = 0;
+  private readonly knockback = new Knockback();
   private activeCommand: VehicleCommand = IDLE_COMMAND;
 
   constructor(
@@ -138,13 +141,22 @@ export class Vehicle extends Entity implements VehicleView {
       this.activeCommand,
       {
         heading: this.transform.heading,
-        linearVelocity: this.linear,
+        linearVelocity: this.knockback.ownMotion(this.linear),
         angularVelocity: this.angular,
       },
       dt,
     );
-    this.linear = velocities.linear;
+    this.linear = velocities.linear.add(this.knockback.step(dt));
     this.angular = velocities.angular;
+  }
+
+  /**
+   * A heavy hit shoves this vehicle (`WeaponDef.knockback`): `velocity` u/s
+   * on top of its own driving, fading over `seconds`. Applied from the next
+   * tick's drive.
+   */
+  shove(velocity: Vec2, seconds: number): void {
+    this.knockback.shove(velocity, seconds);
   }
 
   /**
@@ -267,6 +279,7 @@ export class Vehicle extends Entity implements VehicleView {
       turret: this.turret.snapshot(),
       health: this.health.current,
       weapons: this.mounts.map((mount) => mount.snapshot()),
+      knockback: this.knockback.snapshot(),
     };
   }
 }

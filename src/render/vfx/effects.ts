@@ -3,6 +3,8 @@
 // rule 8. Each burst effect is plain numbers; `Vfx` builds pooled Babylon
 // particle systems from them. Tuning an effect means editing a value here.
 
+import type { WeaponDef } from '../../sim/combat/WeaponDef';
+
 /** RGBA, 0..1. */
 export type Rgba = readonly [number, number, number, number];
 
@@ -414,6 +416,32 @@ export const RECOIL: Readonly<
 > = {
   'tube-brake': { kick: 0.3, returnTime: 0.28 },
   'thin-tube': { kick: 0.04, returnTime: 0.06 },
+};
+
+/** A weapon's own scale for its effects (`WeaponDef.visualScale`; 1 when unset). */
+export function visualScaleOf(weapon: WeaponDef): number {
+  return weapon.visualScale ?? 1;
+}
+
+/** `weapon`'s barrel recoil: its look's, scaled (a heavy gun kicks further and returns slower). */
+export function gunRecoil(weapon: WeaponDef): {
+  readonly kick: number;
+  readonly returnTime: number;
+} {
+  const scale = visualScaleOf(weapon);
+  const { kick, returnTime } = RECOIL[weapon.barrel.look];
+  return { kick: kick * scale, returnTime: returnTime * scale };
+}
+
+/**
+ * How hard a shot rocks the tank's hull away from where the gun points
+ * (rad/s added to the hull's pitch and roll springs), per barrel look, × the
+ * weapon's visual scale squared, so the heavy cannon rocks clearly (~2°) and
+ * the light one barely (~1°). MGs don't rock it.
+ */
+export const HULL_KICK: Readonly<Record<'tube-brake' | 'thin-tube', number>> = {
+  'tube-brake': 0.7,
+  'thin-tube': 0,
 };
 
 /** The cannon's muzzle-flash light: warm, brief, lighting the ground and nearby tanks. */

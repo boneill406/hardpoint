@@ -13,6 +13,7 @@ import { Vec2 } from '../../sim/core/Vec2';
 import { RENDER_GROUP } from '../renderGroups';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { EntityView } from './EntityView';
+import { visualScaleOf } from '../vfx/effects';
 
 type Look = WeaponDef['projectile']['look'];
 
@@ -152,7 +153,7 @@ export class ProjectileView implements EntityView {
     const look = projectile.weapon.projectile.look;
     this.look = look;
     if (look === 'shell') {
-      this.buildShell(scene, name);
+      this.buildShell(scene, name, visualScaleOf(projectile.weapon));
     } else if (look === 'missile') {
       this.buildMissile(scene, name);
     } else {
@@ -217,7 +218,7 @@ export class ProjectileView implements EntityView {
   }
 
   /** Body, pointed nose and a darker driving band, like the prototype's shell. */
-  private buildShell(scene: Scene, name: string): void {
+  private buildShell(scene: Scene, name: string, scale: number): void {
     const body = MeshBuilder.CreateCylinder(
       `${name}-body`,
       { diameter: SHELL.diameter, height: SHELL.body, tessellation: 10 },
@@ -241,6 +242,11 @@ export class ProjectileView implements EntityView {
     );
     band.material = this.materials.band;
     this.alongFlight(band, -SHELL.nose - SHELL.body + SHELL.band * 1.5);
+    // A bigger gun's shell: grown about the tip (the root), so the tip stays on the sim's circle.
+    for (const part of [body, nose, band]) {
+      part.scaling.scaleInPlace(scale);
+      part.position.scaleInPlace(scale);
+    }
   }
 
   /** Body and nose, with a glowing flame behind (the smoke trail comes from `ShellTrails`). */

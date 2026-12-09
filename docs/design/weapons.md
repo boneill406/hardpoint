@@ -142,9 +142,9 @@ Decided:
 
 To build:
 - ~~Light and heavy cannon defs.~~ Done on `spike/walker`; the tank now fires the light cannon and the old cannon is gone.
-- A per-weapon look scale: shell size, trail, recoil, shake. Visuals are keyed by look today, so all cannons look the same.
+- ~~A per-weapon look scale~~ Done: `WeaponDef.visualScale` (shell, trail, flash, light, recoil, casing, impact, shake).
 - `MagazineLimiter` (rounds, interval, reload on empty). Gauss will use it too.
-- Knockback (sim: an impulse on the target's velocity) and a bigger recoil kick on the heavy cannon.
+- ~~Knockback and a bigger recoil kick~~ Done: `WeaponDef.knockback` (a fading push, T-132) and a hull kick on firing (render).
 - Crate health, when we do it.
 
 Mods that fit (upgrade cards):

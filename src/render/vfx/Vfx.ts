@@ -10,6 +10,7 @@ import {
   SHELL_TRAIL,
   MISSILE_TRAIL,
   MISSILE_BLAST_LIGHT,
+  MUZZLE_LIGHT,
   SMOKE_COLUMN,
   type BurstEffectDef,
   type EffectName,
@@ -83,8 +84,9 @@ export class Vfx {
   /**
    * Fires one burst of `effect` at `point`, `height` u up, spraying out of the
    * surface along its ground-plane `normal` (zero: up and all round).
+   * `scale` sizes its particles (a weapon's `visualScale`).
    */
-  burst(effect: EffectName, point: Vec2, height: number, normal: Vec2): void {
+  burst(effect: EffectName, point: Vec2, height: number, normal: Vec2, scale = 1): void {
     const pool = this.pools.get(effect);
     const system = pool?.systems[pool.next];
     if (pool === undefined || system === undefined) {
@@ -96,12 +98,15 @@ export class Vfx {
     system.emitter = toBabylonPosition(point, height);
     system.direction1 = new Vector3(a.x, a.y, a.z);
     system.direction2 = new Vector3(b.x, b.y, b.z);
+    // Particles take their scale when emitted, so ones already out keep theirs.
+    system.minScaleX = system.maxScaleX = scale;
+    system.minScaleY = system.maxScaleY = scale;
     system.manualEmitCount = def.count;
   }
 
-  /** A cannon fired: light the area around its muzzle for a moment. */
-  flashLight(point: Vec2, height: number): void {
-    this.lights.flash(point, height);
+  /** A cannon fired: light the area around its muzzle for a moment, brighter for a bigger gun. */
+  flashLight(point: Vec2, height: number, scale = 1): void {
+    this.lights.flash(point, height, MUZZLE_LIGHT.intensity * scale);
   }
 
   /**
@@ -116,8 +121,8 @@ export class Vfx {
   }
 
   /** A gun fired: throw its spent casing out of the breech (M6-2b). */
-  eject(kind: CasingKind, breech: Vec2, height: number, heading: number): void {
-    this.casings.eject(kind, breech, height, heading);
+  eject(kind: CasingKind, breech: Vec2, height: number, heading: number, scale = 1): void {
+    this.casings.eject(kind, breech, height, heading, scale);
   }
 
   /**

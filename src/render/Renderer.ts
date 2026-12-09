@@ -22,7 +22,13 @@ import { RenderBridge, type RenderBridgeOptions } from './RenderBridge';
 import { AiDebugView } from './debug/AiDebugView';
 import { NavGridView } from './debug/NavGridView';
 import { ArenaView } from './views/ArenaView';
-import { impactEffects, SHAKE, type ImpactLook, type ImpactSurface } from './vfx/effects';
+import {
+  impactEffects,
+  SHAKE,
+  visualScaleOf,
+  type ImpactLook,
+  type ImpactSurface,
+} from './vfx/effects';
 import { CameraShake } from './camera/CameraShake';
 import { RENDER_GROUP } from './renderGroups';
 import { castsShadow } from './shadows';
@@ -218,7 +224,11 @@ export class Renderer {
       }
       const drawn = this.bridge.drawnTransform(entity.id);
       if (drawn !== undefined) {
-        shells.push({ id: entity.id, position: drawn.position });
+        shells.push({
+          id: entity.id,
+          position: drawn.position,
+          scale: visualScaleOf(entity.weapon),
+        });
       }
     }
     return shells;
@@ -364,7 +374,7 @@ export class Renderer {
   /**
    * A gun fired (`ShotFired`, M6-2a): its barrel recoils, fire and (for the
    * cannon) smoke leave the muzzle along the shot, and a cannon lights its
-   * surroundings for a moment.
+   * surroundings for a moment. `scale` is the gun's `visualScale`.
    */
   shotFired(
     shooter: EntityId,
@@ -372,6 +382,7 @@ export class Renderer {
     origin: Vec2,
     heading: number,
     look: ImpactLook,
+    scale = 1,
   ): void {
     const view = this.bridge.viewOf(shooter);
     if (view instanceof TankView || view instanceof WalkerView) {
@@ -380,9 +391,9 @@ export class Renderer {
     const height = FLIGHT_HEIGHT[look];
     const forward = Vec2.fromHeading(heading);
     if (look === 'shell') {
-      this.vfx.burst('muzzleCannon', origin, height, forward);
-      this.vfx.burst('muzzleSmoke', origin, height, forward);
-      this.vfx.flashLight(origin, height);
+      this.vfx.burst('muzzleCannon', origin, height, forward, scale);
+      this.vfx.burst('muzzleSmoke', origin, height, forward, scale);
+      this.vfx.flashLight(origin, height, scale);
     } else if (look === 'missile') {
       this.vfx.burst('missileExhaust', origin, height, forward.scale(-1));
       this.vfx.burst('muzzleSmoke', origin, height, forward.scale(-1));
@@ -396,13 +407,13 @@ export class Renderer {
    * (M6-2b): MG brass from the breech, the cannon's case out of the back of the
    * turret. The session decides when (the cannon's comes during the reload).
    */
-  ejectCasing(kind: CasingKind, breech: Vec2, heading: number): void {
+  ejectCasing(kind: CasingKind, breech: Vec2, heading: number, scale = 1): void {
     const look = kind === 'cannon' ? 'shell' : 'tracer';
     const from =
       kind === 'cannon'
         ? breech.sub(Vec2.fromHeading(heading).scale(CANNON_CASE_BEHIND_BREECH))
         : breech;
-    this.vfx.eject(kind, from, FLIGHT_HEIGHT[look], heading);
+    this.vfx.eject(kind, from, FLIGHT_HEIGHT[look], heading, scale);
   }
 
   /**
@@ -410,9 +421,9 @@ export class Renderer {
    * and grit off stone, dust and splinters off a crate, at the height the shot
    * flew, sprayed out of the surface along its normal.
    */
-  impact(point: Vec2, look: ImpactLook, surface: ImpactSurface, normal: Vec2): void {
+  impact(point: Vec2, look: ImpactLook, surface: ImpactSurface, normal: Vec2, scale = 1): void {
     for (const effect of impactEffects(surface, look)) {
-      this.vfx.burst(effect, point, FLIGHT_HEIGHT[look], normal);
+      this.vfx.burst(effect, point, FLIGHT_HEIGHT[look], normal, scale);
     }
   }
 

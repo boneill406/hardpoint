@@ -1,4 +1,5 @@
 import { ParticleSystem, Vector3 } from '@babylonjs/core';
+import type { Particle } from '@babylonjs/core';
 import type { Scene, Texture } from '@babylonjs/core';
 import type { EntityId } from '../../sim/core/Entity';
 import { Vec2 } from '../../sim/core/Vec2';
@@ -16,10 +17,16 @@ interface Tracked {
   carry: number;
 }
 
-/** One shell to trail this frame: its id and where it is drawn. */
+/** One shell to trail this frame: its id, where it is drawn, and how big its puffs are (its gun's `visualScale`). */
 export interface TrailedShell {
   readonly id: EntityId;
   readonly position: Vec2;
+  readonly scale: number;
+}
+
+interface PendingPuff {
+  readonly position: Vector3;
+  readonly scale: number;
 }
 
 /**
@@ -33,7 +40,13 @@ export class ShellTrails {
   private readonly system: ParticleSystem;
   private readonly shells = new Map<EntityId, Tracked>();
   /** Where the next emitted puffs go, consumed by `startPositionFunction`. */
-  private pending: Vector3[] = [];
+  private pending: PendingPuff[] = [];
+  /**
+   * Puffs emitted last frame that need their shell's size. Babylon sets a
+   * particle's scale after its position, so it can't be set on emission; it is
+   * set at the next update instead (one frame late, too short to see).
+   */
+  private toScale: { readonly particle: Particle; readonly scale: number }[] = [];
 
   constructor(
     scene: Scene,
@@ -59,10 +72,13 @@ export class ShellTrails {
     addFade(system, def.colour.start, def.colour.end, def.fadeFrom);
     system.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     // Place each new puff at the next queued point instead of at the emitter.
-    system.startPositionFunction = (_world, position): void => {
+    system.startPositionFunction = (_world, position, particle): void => {
       const next = this.pending.shift();
       if (next !== undefined) {
-        position.copyFrom(next);
+        position.copyFrom(next.position);
+        if (next.scale !== 1) {
+          this.toScale.push({ particle, scale: next.scale });
+        }
       }
     };
     system.renderingGroupId = RENDER_GROUP.effects;
@@ -72,6 +88,10 @@ export class ShellTrails {
 
   /** Once per frame with the shells now drawn: lay smoke along each one's path since last frame. */
   update(shells: readonly TrailedShell[]): void {
+    for (const { particle, scale } of this.toScale) {
+      particle.scale.scaleInPlace(scale);
+    }
+    this.toScale = [];
     const live = new Set<EntityId>();
     for (const shell of shells) {
       live.add(shell.id);
@@ -87,7 +107,10 @@ export class ShellTrails {
         tracked.carry,
       );
       for (const point of points) {
-        this.pending.push(toBabylonPosition(new Vec2(point.x, point.z), this.height));
+        this.pending.push({
+          position: toBabylonPosition(new Vec2(point.x, point.z), this.height),
+          scale: shell.scale,
+        });
       }
       tracked.last = shell.position;
       tracked.carry = carry;
@@ -104,6 +127,7 @@ export class ShellTrails {
   clear(): void {
     this.shells.clear();
     this.pending = [];
+    this.toScale = [];
     this.system.reset();
   }
 

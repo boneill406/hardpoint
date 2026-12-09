@@ -32,6 +32,8 @@ interface Casing {
   /** Set once it lands for good: the orientation it eases from and to, and how far along. */
   settle: { readonly from: Quaternion; readonly to: Quaternion; t: number } | undefined;
   age: number;
+  /** Drawn size × the kind's (the gun's `visualScale`). */
+  scale: Vector3;
 }
 
 interface Pool {
@@ -78,9 +80,9 @@ export class Casings {
   /**
    * Throws a casing out of a gun whose breech is at `breech` (`height` u up),
    * facing `heading`: sideways and up for the MG, back and up for the cannon
-   * (directions from `CASINGS`).
+   * (directions from `CASINGS`). `scale` sizes it (a bigger gun's bigger case).
    */
-  eject(kind: CasingKind, breech: Vec2, height: number, heading: number): void {
+  eject(kind: CasingKind, breech: Vec2, height: number, heading: number, scale = 1): void {
     const pool = this.pools[kind];
     const casing = pool.casings[pool.next];
     if (casing === undefined) {
@@ -110,6 +112,7 @@ export class Casings {
       .normalize();
     casing.settle = undefined;
     casing.age = 0;
+    casing.scale.setAll(scale);
     // Leaves the breech lying across the gun, as a spent case does.
     casing.rotation = Quaternion.RotationYawPitchRoll(heading, Math.PI / 2, 0);
     casing.active = true;
@@ -169,7 +172,7 @@ export class Casings {
       return;
     }
     this.position.set(state.x, state.y, state.z);
-    Matrix.ComposeToRef(Vector3.OneReadOnly, casing.rotation, this.position, this.matrix);
+    Matrix.ComposeToRef(casing.scale, casing.rotation, this.position, this.matrix);
     this.matrix.copyToArray(pool.matrices, index * 16);
     pool.colours.set([1, 1, 1, opacity], index * 4);
   }
@@ -216,6 +219,7 @@ export class Casings {
       spinAxis: new Vector3(1, 0, 0),
       settle: undefined,
       age: Number.POSITIVE_INFINITY,
+      scale: Vector3.One(),
     }));
     const physics = { ...CASINGS.physics, maxBounces: def.bounces, restHeight: def.diameter / 2 };
     const pool: Pool = { def, physics, casings, mesh, matrices, colours, next: 0 };

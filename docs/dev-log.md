@@ -41,6 +41,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-09 · Walker spike · Heavy cannon knockback, hull kick, per-weapon visual scale (branch `spike/walker`)
+**Built (Brendan: all three):**
+- **Knockback (sim):** `WeaponDef.knockback { impulse, seconds }`. A direct hit (not splash, not a kill) calls `Vehicle.shove(heading × impulse / mass)`. `vehicles/Knockback` keeps the push apart from driving: each tick locomotion gets the vehicle's own motion (`ownMotion`: last tick's push taken back out, only as much as physics left of it) and the fading push is added to its output. No `Locomotion` interface change after all (T-132). Heavy cannon: 90 impulse over 0.3 s (insurgent ~0.7 u slide, player tank ~0.45 u). In the vehicle snapshot.
+- **Visual scale (render):** `WeaponDef.visualScale` (light cannon 0.8, heavy 1.3, others 1), read only by the render layer: shell mesh (grown about the tip), trail puffs (T-133), muzzle flash and smoke bursts (`Vfx.burst` scale sets particle scale), muzzle light brightness, barrel recoil distance and return time (`gunRecoil`, tank and walker), casing size, impact bursts, and the player's firing shake.
+- **Hull kick (render):** `TankView.recoil` adds `HULL_KICK[barrel look] × scale²` to the hull's pitch spring and a new roll spring, by where the gun points relative to the hull (ahead lifts the nose, right lifts the right side). Heavy cannon ~2°, light ~1°, MG none. Not on the walker yet.
+Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slides ~0.5–0.8 u along the shot and stops; none without), `gunRecoil` scaling.
+**Trade-offs:** T-132, T-133.
+**Issues:** the knockback fade clock kept running with no push, so idle vehicles' snapshots changed every tick; it now stops when the push is spent.
+
 ## 2026-12-09 · Walker spike · Tank fires the light cannon; old cannon removed (branch `spike/walker`)
 **Built (Brendan):** `CANNON` removed from `defs/weapons.ts` and the picker; the player tank's main gun is now `LIGHT_CANNON` (25 damage, 0.9 s reload). This departs from the GDD's slice cannon (50 / 1.5 s); the GDD is left as is while this stays on the spike branch, and needs updating if the branch is merged. Combat mechanics tests no longer use the player's tuning: `tests/sim/vehicles/testVehicles.ts` gains `TEST_CANNON` (the old numbers) and `CANNON_TANK` (the player tank carrying it), so retuning a gun can't break tests about how hits, barrels and cover work. The old "GDD kill counts" test now checks the test cannon, so it is renamed.
 **Trade-offs:** none new.

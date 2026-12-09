@@ -9,12 +9,14 @@ import type { EntityView, FrameTiming } from './EntityView';
 import { PrimitiveTankModel } from './tank/PrimitiveTankModel';
 import type { TankModel } from './tank/TankModel';
 import { TankSilhouette, type SilhouetteStyle } from './tank/TankSilhouette';
-import { HIT_FLASH, RECOIL } from '../vfx/effects';
+import { gunRecoil, HIT_FLASH, HULL_KICK, visualScaleOf } from '../vfx/effects';
+import type { WeaponMount } from '../../sim/combat/WeaponMount';
 import { hitFlash, recoilOffset } from '../vfx/firingMotion';
 import type { TransformNode } from '@babylonjs/core';
 
 interface GunRecoil {
   readonly node: TransformNode;
+  readonly mount: WeaponMount;
   readonly rest: number;
   readonly recoil: { readonly kick: number; readonly returnTime: number };
   age: number;
@@ -39,6 +41,8 @@ export class TankView implements EntityView {
   private leftDistance = 0;
   private rightDistance = 0;
   private pitch: SpringState = { angle: 0, velocity: 0 };
+  /** Side-to-side rock (Babylon `rotation.z`); only a gun firing sideways sets it going. */
+  private roll: SpringState = { angle: 0, velocity: 0 };
   /** Per gun: its resting position along the barrel, its recoil, and seconds since it last fired. */
   private readonly guns = new Map<string, GunRecoil>();
   private flashAge = Number.POSITIVE_INFINITY;
@@ -60,8 +64,9 @@ export class TankView implements EntityView {
       if (node !== undefined) {
         this.guns.set(mount.hardpoint.id, {
           node,
+          mount,
           rest: node.position.z,
-          recoil: RECOIL[mount.weapon.def.barrel.look],
+          recoil: gunRecoil(mount.weapon.def),
           age: Number.POSITIVE_INFINITY,
         });
       }
@@ -73,12 +78,27 @@ export class TankView implements EntityView {
     this.flashAge = 0;
   }
 
-  /** The gun on `hardpoint` just fired (`ShotFired`, M6-2a): kick it back. */
+  /**
+   * The gun on `hardpoint` just fired (`ShotFired`, M6-2a): kick it back, and
+   * rock the hull away from where it points (`HULL_KICK`; render-only, the
+   * sim's tank doesn't move).
+   */
   recoil(hardpoint: string): void {
     const gun = this.guns.get(hardpoint);
-    if (gun !== undefined) {
-      gun.age = 0;
+    if (gun === undefined) {
+      return;
     }
+    gun.age = 0;
+    const { def } = gun.mount.weapon;
+    const kick = HULL_KICK[def.barrel.look] * visualScaleOf(def) ** 2;
+    if (kick === 0) {
+      return;
+    }
+    // Where the gun points, relative to the hull: 0 = straight ahead, +π/2 = right.
+    const relative = this.vehicle.mountFacing(gun.mount) - this.vehicle.transform.heading;
+    // Firing ahead lifts the nose (negative rotation.x); firing right lifts the right side (positive rotation.z).
+    this.pitch = { ...this.pitch, velocity: this.pitch.velocity - kick * Math.cos(relative) };
+    this.roll = { ...this.roll, velocity: this.roll.velocity + kick * Math.sin(relative) };
   }
 
   update(transform: Transform, frame: FrameTiming): void {
@@ -167,5 +187,7 @@ export class TankView implements EntityView {
     const acceleration = change.dot(forward) / TICK_SECONDS;
     this.pitch = stepPitchSpring(this.pitch, pitchTarget(acceleration), frameSeconds);
     this.model.hull.rotation.x = this.pitch.angle;
+    this.roll = stepPitchSpring(this.roll, 0, frameSeconds);
+    this.model.hull.rotation.z = this.roll.angle;
   }
 }

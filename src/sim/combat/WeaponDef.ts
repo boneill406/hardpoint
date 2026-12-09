@@ -50,6 +50,23 @@ export interface WeaponDef {
   readonly breaksCover: boolean;
   /** Every limiter must allow a shot (architecture.md §4). At least one. */
   readonly limiters: readonly LimiterDef[];
+  /**
+   * A direct hit shoves the vehicle along the shot (the heavy cannon): its
+   * velocity jumps by `impulse / mass` (u/s), and that push fades to nothing
+   * over `seconds`, on top of whatever its locomotion does. Splash doesn't push.
+   */
+  readonly knockback?: {
+    /** mass × u/s: a 30-mass tank is pushed at `impulse / 30` u/s. */
+    readonly impulse: number;
+    readonly seconds: number;
+  };
+  /**
+   * Render only (the sim ignores it): how big this weapon's shells, trails,
+   * muzzle flash, recoil, casings and screen shake are drawn, × the look's
+   * defaults. 1 when omitted. Lets one projectile look serve a light and a
+   * heavy gun.
+   */
+  readonly visualScale?: number;
 }
 
 /** The physical gun barrel: what collides (M3-8b) and what the view draws. */

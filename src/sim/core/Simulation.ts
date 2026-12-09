@@ -18,7 +18,7 @@ import { EventBus } from './EventBus';
 import { Rng } from './Rng';
 import type { SimDebugAction } from './SimDebugAction';
 import type { SimEvents } from './SimEvents';
-import type { Vec2 } from './Vec2';
+import { Vec2 } from './Vec2';
 import { TICK_SECONDS } from './time';
 import { World } from './World';
 import type { SimQueries } from './SimQueries';
@@ -419,6 +419,14 @@ export class Simulation {
     });
     if (result.destroyed) {
       this.world.remove(target.id);
+      return;
+    }
+    const { knockback } = projectile.weapon;
+    if (knockback !== undefined) {
+      const push = Vec2.fromHeading(projectile.transform.heading).scale(
+        knockback.impulse / target.def.mass,
+      );
+      target.shove(push, knockback.seconds);
     }
   }
 

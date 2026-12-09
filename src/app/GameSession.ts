@@ -1,6 +1,13 @@
 import type { Renderer } from '../render/Renderer';
 import type { CasingKind } from '../render/vfx/Casings';
-import { CASINGS, SHAKE_TRAUMA, type ImpactLook, type ImpactSurface } from '../render/vfx/effects';
+import {
+  CASINGS,
+  SHAKE_TRAUMA,
+  visualScaleOf,
+  type ImpactLook,
+  type ImpactSurface,
+} from '../render/vfx/effects';
+import { Projectile } from '../sim/combat/Projectile';
 import { TICK_RATE } from '../sim/core/time';
 import { TickQueue } from './TickQueue';
 import type { SimEvents } from '../sim/core/SimEvents';
@@ -242,6 +249,16 @@ export class GameSession {
     }
   }
 
+  /**
+   * A projectile's gun's `visualScale`, for its impact. The shot is still in
+   * the world when its impact is delivered (it is parked a tick), but if
+   * several ticks ran this frame it may be gone: then 1.
+   */
+  private scaleOfShot(id: EntityId): number {
+    const shot = this.simulation.world.get(id);
+    return shot instanceof Projectile ? visualScaleOf(shot.weapon) : 1;
+  }
+
   /** Whether a shot is a cannon shell or an MG tracer, from the shooter's weapon on that hardpoint. */
   private lookOf(shot: ShotRef): ImpactLook {
     return this.mountOf(shot)?.mount.weapon.def.projectile.look ?? 'tracer';
@@ -271,7 +288,12 @@ export class GameSession {
       const found = this.mountOf(due);
       const breech = this.breechOf(due);
       if (found !== undefined && breech !== undefined) {
-        this.deps.renderer.ejectCasing(due.kind, breech, found.vehicle.mountFacing(found.mount));
+        this.deps.renderer.ejectCasing(
+          due.kind,
+          breech,
+          found.vehicle.mountFacing(found.mount),
+          visualScaleOf(found.mount.weapon.def),
+        );
       }
     }
   }
@@ -321,8 +343,8 @@ export class GameSession {
         this.crates.delete(id);
       }
     });
-    events.on('ProjectileImpact', ({ point, look, target, normal }) =>
-      renderer.impact(point, look, this.surfaceOf(target), normal),
+    events.on('ProjectileImpact', ({ projectile, point, look, target, normal }) =>
+      renderer.impact(point, look, this.surfaceOf(target), normal, this.scaleOfShot(projectile)),
     );
     events.on('Explosion', ({ point }) => {
       renderer.blast(point);
@@ -341,8 +363,10 @@ export class GameSession {
       this.telegraphs.end(shooter, hardpoint),
     );
     events.on('ShotFired', (shot) => {
+      const weapon = this.mountOf(shot)?.mount.weapon.def;
+      const scale = weapon === undefined ? 1 : visualScaleOf(weapon);
       if (shot.shooter === this.playerTank.id && this.lookOf(shot) === 'shell') {
-        renderer.shake(SHAKE_TRAUMA.playerCannon);
+        renderer.shake(SHAKE_TRAUMA.playerCannon * scale);
       }
       renderer.shotFired(
         shot.shooter,
@@ -350,6 +374,7 @@ export class GameSession {
         shot.origin,
         shot.heading,
         this.lookOf(shot),
+        scale,
       );
       this.scheduleCasing(shot);
       this.telegraphs.end(shot.shooter, shot.hardpoint);

@@ -8,7 +8,7 @@ import type { WeaponMount } from '../../sim/combat/WeaponMount';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import { RENDER_GROUP } from '../renderGroups';
 import { castShadow } from '../shadows';
-import { HIT_FLASH, RECOIL } from '../vfx/effects';
+import { gunRecoil, HIT_FLASH } from '../vfx/effects';
 import { hitFlash, recoilOffset } from '../vfx/firingMotion';
 import type { EntityView, FrameTiming } from './EntityView';
 import { TankSilhouette, type SilhouetteStyle } from './tank/TankSilhouette';
@@ -195,7 +195,7 @@ export class WalkerView implements EntityView {
         material,
         glow: 0,
         rest: gun.position.z,
-        recoil: RECOIL[barrel.look],
+        recoil: gunRecoil(mount.weapon.def),
         age: Number.POSITIVE_INFINITY,
       });
     }

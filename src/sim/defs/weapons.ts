@@ -97,7 +97,7 @@ export const MISSILE_POD: WeaponDef = {
 
 /**
  * Cannon family base (weapons design §10): forgiving, a miss costs little.
- * Less damage and a quicker reload than the tank's cannon. Starting numbers.
+ * The tank's main gun. Drawn a little smaller than the heavy cannon. Starting numbers.
  */
 export const LIGHT_CANNON: WeaponDef = {
   name: 'Light cannon',
@@ -109,12 +109,13 @@ export const LIGHT_CANNON: WeaponDef = {
   spread: 0,
   breaksCover: true,
   limiters: [{ kind: 'reload', seconds: 0.9 }],
+  visualScale: 0.8,
 };
 
 /**
  * Cannon family, high-velocity heavy variant (weapons design §10): every shot
- * matters. Knockback and a bigger recoil kick are still to build; for now it
- * differs only in numbers and barrel. Starting numbers.
+ * matters. A hit shoves the target; drawn bigger, with a hull kick on firing.
+ * Starting numbers.
  */
 export const HEAVY_CANNON: WeaponDef = {
   name: 'Heavy cannon',
@@ -126,6 +127,9 @@ export const HEAVY_CANNON: WeaponDef = {
   spread: 0,
   breaksCover: true,
   limiters: [{ kind: 'reload', seconds: 1.8 }],
+  // 3 u/s on the player's tank (mass 30), 4.5 on an insurgent (20): ~0.5–0.7 u of slide.
+  knockback: { impulse: 90, seconds: 0.3 },
+  visualScale: 1.3,
 };
 
 /**
