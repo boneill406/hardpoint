@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vec2 } from '../../src/sim/core/Vec2';
 import { ScriptedController } from '../../src/sim/debug/ScriptedController';
-import { LIGHT_CANNON } from '../../src/sim/defs/weapons';
+import { AUTOCANNON, LIGHT_CANNON } from '../../src/sim/defs/weapons';
 import { PLAYER_TANK, WALKER } from '../../src/sim/defs/vehicles';
 import { IDLE_COMMAND } from '../../src/sim/vehicles/VehicleCommand';
 import type { Vehicle } from '../../src/sim/vehicles/Vehicle';
@@ -122,5 +122,37 @@ describe('hudState, missile pod (walker spike)', () => {
       false,
       false,
     ]);
+  });
+  it('autocannon pips: loaded from the left, then refilled one by one left to right over the reload', () => {
+    const tank = createVehicle(
+      { ...PLAYER_TANK, loadout: { main: AUTOCANNON } },
+      {
+        transform: { position: Vec2.ZERO, heading: 0 },
+        faction: 'player',
+        controller: new ScriptedController(() => IDLE_COMMAND),
+      },
+    );
+    const [gun] = tank.mounts;
+    if (gun === undefined) throw new Error('setup');
+    const pips = (): readonly number[] => {
+      const gauge = hudState(tank).weapons[0];
+      return gauge?.kind === 'charge' ? gauge.rounds.map((r) => Math.round(r * 100) / 100) : [];
+    };
+    // Two rounds out of six: the four left are on the left.
+    for (let shots = 0; shots < 2;) {
+      gun.weapon.update(TICK, true);
+      if (gun.weapon.tryFire()) shots++;
+    }
+    expect(pips()).toEqual([1, 1, 1, 1, 0, 0]);
+    for (let shots = 2; shots < 6;) {
+      gun.weapon.update(TICK, true);
+      if (gun.weapon.tryFire()) shots++;
+    }
+    // Half the 2 s reload: three pips back, the rest still empty.
+    for (let i = 0; i < 60; i++) gun.weapon.update(TICK, false);
+    expect(pips()).toEqual([1, 1, 1, 0, 0, 0]);
+    // A quarter of a pip further on, the fourth is part filled.
+    for (let i = 0; i < 5; i++) gun.weapon.update(TICK, false);
+    expect(pips()).toEqual([1, 1, 1, 0.25, 0, 0]);
   });
 });

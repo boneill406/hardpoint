@@ -400,9 +400,9 @@ export const MISSILE_TRAIL: TrailDef = {
   drift: [0.1, 0.4],
   rise: 0.4,
   // 0.16 read too dark, 0.34 read "not right": it matched the floor (0.32), so it looked
-  // like murky see-through patches. Light grey stands off the floor and stays clearly
-  // greyer, thicker and more solid than the cannon's faint near-white wisp.
-  colour: { start: [0.58, 0.57, 0.55, 0.65], end: [0.66, 0.65, 0.63, 0] },
+  // like murky see-through patches. 0.58 then a touch darker (Brendan): stands off the
+  // floor and stays clearly greyer, thicker and more solid than the cannon's near-white wisp.
+  colour: { start: [0.5, 0.49, 0.47, 0.65], end: [0.58, 0.57, 0.55, 0] },
   fadeFrom: 0.4,
 };
 

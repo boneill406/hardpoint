@@ -93,11 +93,16 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
       };
     }
     if (status.kind === 'magazine') {
-      // Shown as the pod's pips (Brendan: fixed places): loaded rounds full,
-      // and while reloading every pip refills together.
-      const rounds = Array.from({ length: status.rounds }, (_, i) =>
-        i < status.loaded ? 1 : status.reloading ? status.reload : 0,
-      );
+      // Shown as the pod's pips (Brendan: fixed places): loaded rounds full
+      // from the left, and while reloading they refill one after another, left
+      // to right (Brendan), across the reload. Display only: the magazine is
+      // usable once the whole reload is done.
+      const rounds = Array.from({ length: status.rounds }, (_, i) => {
+        if (!status.reloading) {
+          return i < status.loaded ? 1 : 0;
+        }
+        return Math.min(1, Math.max(0, status.reload * status.rounds - i));
+      });
       return {
         kind: 'charge',
         name,

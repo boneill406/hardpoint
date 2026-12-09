@@ -47,6 +47,7 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 - **Dummy respawn:** `?dummies=on` now runs `sim/debug/DummyRange`, a debug `GameMode`: a destroyed dummy comes back at its spot 2 s later (`DUMMY_RESPAWN_SECONDS`), once no vehicle's bounding circle overlaps it. Inside the tick like any spawn (rule 3).
 - **Missile smoke:** 0.34 grey matched the floor (0.32), so it read as murky see-through patches; now light grey (0.58 → 0.66).
 Tests: `MagazineLimiter` (burst timing, no top-up, HUD status), `DummyRange` (start, 2 s respawn, waits for a clear spot), def timing check for magazines.
+**Follow-up (Brendan):** missile smoke a touch darker (0.58 → 0.5). Autocannon pips refill one at a time, left to right, across the reload (HUD only: the magazine is still usable only once the whole reload is done); tested.
 **Trade-offs:** none new.
 **Issues:** none.
 
