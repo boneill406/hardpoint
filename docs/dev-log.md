@@ -41,6 +41,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-09 · Walker spike · Cannon and missile trails made distinct (branch `spike/walker`)
+**Built (Brendan: the cannon's trail looked too missile-like):** `SHELL_TRAIL` is now a faint near-white wisp (0.18–0.25 puffs, 0.25 opacity, gone in ~0.5 s; still scaled per gun). `MISSILE_TRAIL` is rocket exhaust: thick, dark (0.16 grey, below the floor's 0.32 so it reads against it), 0.7 opacity, puffs that grow 3× and rise, lasting 1.2–1.8 s.
+**Trade-offs:** none new.
+**Issues:** none. To watch: a six-missile salvo's smoke may hide tanks briefly; shorten its lifetime first if so.
+
 ## 2026-12-09 · Walker spike · Heavy cannon knockback, hull kick, per-weapon visual scale (branch `spike/walker`)
 **Built (Brendan: all three):**
 - **Knockback (sim):** `WeaponDef.knockback { impulse, seconds }`. A direct hit (not splash, not a kill) calls `Vehicle.shove(heading × impulse / mass)`. `vehicles/Knockback` keeps the push apart from driving: each tick locomotion gets the vehicle's own motion (`ownMotion`: last tick's push taken back out, only as much as physics left of it) and the fading push is added to its output. No `Locomotion` interface change after all (T-132). Heavy cannon: 90 impulse over 0.3 s (insurgent ~0.7 u slide, player tank ~0.45 u). In the vehicle snapshot.

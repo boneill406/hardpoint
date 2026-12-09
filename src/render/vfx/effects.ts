@@ -387,27 +387,37 @@ export interface TrailDef {
   readonly fadeFrom: number;
 }
 
-/** A missile's trail (walker spike): thinner and shorter-lived than a shell's, since six fly at once. */
+/**
+ * A missile's trail (walker spike, Brendan): a rocket motor's exhaust, so
+ * thick, dark and billowing, lasting well behind the salvo. Darker than the
+ * floor (0.32 grey, lit) so it reads against it, and nothing like the cannon's
+ * near-white wisp; it lightens a little as it thins, as real smoke does.
+ */
 export const MISSILE_TRAIL: TrailDef = {
-  spacing: 0.25,
-  lifetime: [0.5, 0.8],
-  size: [0.28, 0.38],
-  growth: 2,
-  drift: [0.05, 0.25],
-  rise: 0.25,
-  colour: { start: [0.86, 0.85, 0.82, 0.45], end: [0.74, 0.74, 0.72, 0] },
-  fadeFrom: 0.3,
+  spacing: 0.2,
+  lifetime: [1.2, 1.8],
+  size: [0.4, 0.55],
+  growth: 3,
+  drift: [0.1, 0.4],
+  rise: 0.4,
+  colour: { start: [0.16, 0.15, 0.14, 0.7], end: [0.26, 0.25, 0.24, 0] },
+  fadeFrom: 0.4,
 };
 
+/**
+ * A cannon shell's trail: a faint near-white wisp (Brendan: a shell burns no
+ * propellant in flight), thin and quickly gone. Scaled per gun
+ * (`visualScale`), so the heavy cannon's is a little bigger.
+ */
 export const SHELL_TRAIL: TrailDef = {
   spacing: 0.3,
-  lifetime: [0.9, 1.4],
-  size: [0.5, 0.65],
-  growth: 2.4,
-  drift: [0.05, 0.3],
-  rise: 0.25,
-  colour: { start: [0.88, 0.87, 0.84, 0.5], end: [0.74, 0.74, 0.72, 0] },
-  fadeFrom: 0.35,
+  lifetime: [0.35, 0.55],
+  size: [0.18, 0.25],
+  growth: 1.6,
+  drift: [0.02, 0.12],
+  rise: 0.1,
+  colour: { start: [0.97, 0.97, 0.95, 0.25], end: [0.9, 0.9, 0.88, 0] },
+  fadeFrom: 0.2,
 };
 
 /** How far back (u) each barrel look kicks when it fires, and how long it takes to return (s). */
