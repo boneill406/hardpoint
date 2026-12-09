@@ -86,4 +86,40 @@ describe('hudState, missile pod (walker spike)', () => {
     walker.mounts[1]?.weapon.update(1.5, true);
     expect(pod()).toMatchObject({ kind: 'charge', phase: 'charging', volley: 3 });
   });
+
+  it('keeps each pip in place: a fired round refills where it was, and the volley is armed from the left', () => {
+    const walker = createVehicle(WALKER, {
+      transform: { position: Vec2.ZERO, heading: 0 },
+      faction: 'player',
+      controller: new ScriptedController(() => IDLE_COMMAND),
+    });
+    const weapon = walker.mounts[1]?.weapon;
+    const pod = () => hudState(walker).weapons.find((gauge) => gauge.slot === 'secondary');
+    // A tap: press, release, and the leftmost round fires.
+    weapon?.update(1 / 60, true);
+    weapon?.update(1 / 60, false);
+    weapon?.tryFire();
+    weapon?.update(0.5, false);
+    const after = pod();
+    expect(after?.kind === 'charge' ? after.rounds.map((round) => round >= 1) : []).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    // Charging 2 now arms the next two from the left, skipping the empty one.
+    weapon?.update(1 / 60, true);
+    weapon?.update(1, true);
+    const charging = pod();
+    expect(charging?.kind === 'charge' ? charging.armed : []).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
 });

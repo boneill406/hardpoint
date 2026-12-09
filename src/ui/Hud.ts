@@ -182,7 +182,7 @@ export class Hud {
     row.root.classList.toggle('overheated', gauge.overheated);
   }
 
-  /** The missile pod: each pip fills as its round reloads; the rounds in the volley glow orange. */
+  /** The missile pod: each pip stays put and fills as its round reloads; the volley's rounds glow orange. */
   private showPips(row: Row, gauge: ChargeGauge): void {
     gauge.rounds.forEach((round, i) => {
       const pip = row.pips[i];
@@ -190,8 +190,8 @@ export class Hud {
         return;
       }
       pip.fill.style.width = percent(round);
-      pip.root.classList.toggle('loaded', round >= 1);
-      pip.root.classList.toggle('armed', gauge.phase !== 'idle' && i < gauge.volley);
+      pip.root.classList.toggle('loaded', round >= 1 - 1e-6);
+      pip.root.classList.toggle('armed', gauge.armed[i] === true);
     });
     row.value.textContent =
       gauge.phase === 'idle'

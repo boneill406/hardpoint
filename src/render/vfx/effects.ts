@@ -66,9 +66,9 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
   // A missile going off (walker spike): a punchy ball of fire, about the splash's size.
   missileBlast: {
     texture: 'soft',
-    count: 12,
-    lifetime: [0.25, 0.5],
-    size: [0.7, 1.1],
+    count: 14,
+    lifetime: [0.25, 0.55],
+    size: [0.85, 1.3],
     growth: 2,
     speed: [1, 3.5],
     lift: 0.7,
@@ -82,11 +82,11 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
   // Hot sparks out of a missile blast.
   missileSparks: {
     texture: 'spark',
-    count: 16,
-    lifetime: [0.2, 0.45],
-    size: [0.1, 0.18],
+    count: 18,
+    lifetime: [0.2, 0.5],
+    size: [0.11, 0.2],
     growth: 0.4,
-    speed: [5, 10],
+    speed: [5.5, 11],
     lift: 0.5,
     spread: 1,
     gravity: -9,
@@ -97,9 +97,9 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
   // Grey smoke left hanging where a missile went off, for about a second.
   missileSmoke: {
     texture: 'smoke',
-    count: 6,
+    count: 7,
     lifetime: [0.8, 1.3],
-    size: [0.6, 0.9],
+    size: [0.75, 1.05],
     growth: 2.2,
     speed: [0.4, 1.2],
     lift: 0.8,
@@ -442,7 +442,7 @@ export const SHAKE_TRAUMA = {
 export const HIT_FLASH = { duration: 0.12, strength: 0.85 } as const;
 
 /** A missile blast's flash of light (walker spike): brighter than a muzzle flash, briefer than a tank's. */
-export const MISSILE_BLAST_LIGHT = { intensity: 3.5, duration: 0.18 } as const;
+export const MISSILE_BLAST_LIGHT = { intensity: 4, duration: 0.2 } as const;
 
 /** The bursts a destroyed tank sets off at once (M6-3, plan D12). */
 // No impact `flash` here: on top of the fireball it blew the centre out to white; the light gives the pop.

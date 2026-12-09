@@ -43,6 +43,7 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## 2026-12-09 · Walker spike, step 4b · Missile pod rework (branch `spike/walker`)
 **Built (Brendan's feedback):** `ChargeLimiter` rewritten: magazine of 6, each round reloading on its own; a held trigger adds loaded rounds to a volley (half the 3 s charge = 3), release fires it, a full magazine fires by itself; a tap fires 1. Rockets coast 0.12 s at 5 u/s before the motor lights (`projectile.ignition`, `Projectile.motorLit`), then 150 u/s² to 38 u/s. Missiles get their own thinner trail (second `ShellTrails`, `MISSILE_TRAIL`), starting when the motor lights, as does the flame. Bigger blasts (fireball, sparks, hanging smoke, brighter light, more shake). HUD: per-round pips. Tapped and charged shots both stay at 8° (Brendan).
+**Follow-up (playtest):** pop-kick, 4 s reload and trail confirmed. Pips now stay in place (`ChargeGauge.armed`, the pod fires loaded rounds from the left); spread 8° → 6°; the tube glows only for salvos, holding its glow while one fires; blasts a little bigger.
 **Trade-offs:** none new.
 **Issues:** none.
 

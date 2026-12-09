@@ -24,9 +24,10 @@ export interface HudState {
 export type WeaponGauge = ReloadGauge | HeatGauge | ChargeGauge;
 
 /**
- * A tap-or-charge weapon (walker spike missile pod): one pip per round,
- * loaded rounds first, then the rest by how far they have reloaded. The
- * first `volley` pips are the rounds in the volley being charged or fired.
+ * A tap-or-charge weapon (walker spike missile pod): one pip per round, each
+ * in a fixed place (Brendan), so a fired round's pip refills where it was.
+ * `armed` marks the rounds in the volley being charged or fired: the pod fires
+ * its loaded rounds from the left.
  */
 export interface ChargeGauge {
   readonly kind: 'charge';
@@ -34,8 +35,10 @@ export interface ChargeGauge {
   readonly slot: WeaponSlot;
   readonly phase: 'idle' | 'charging' | 'firing';
   readonly volley: number;
-  /** 0 just fired … 1 loaded, loaded first. */
+  /** Per round, in magazine order: 0 just fired … 1 loaded. */
   readonly rounds: readonly number[];
+  /** Per round: part of the volley being charged or fired. */
+  readonly armed: readonly boolean[];
   readonly loaded: number;
 }
 
@@ -76,14 +79,15 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
   const slot = hardpoint.trigger;
   for (const status of statuses) {
     if (status.kind === 'charge') {
-      const rounds = [...status.rounds].sort((a, b) => b - a);
-      const loaded = rounds.filter((round) => round >= 1).length;
+      const { rounds } = status;
+      const loaded = rounds.filter(isLoaded).length;
       return {
         kind: 'charge',
         name,
         slot,
         phase: status.phase,
         volley: status.volley,
+        armed: armedRounds(rounds, status.phase === 'idle' ? 0 : status.volley),
         rounds,
         loaded,
       };
@@ -105,4 +109,21 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
     ...statuses.map((status) => (status.kind === 'reload' ? status.progress : 1)),
   );
   return { kind: 'reload', name, slot, progress, ready: weapon.canFire() };
+}
+
+/** Reload progress rounds to just under 1 while the last tick's float error settles. */
+function isLoaded(round: number): boolean {
+  return round >= 1 - 1e-6;
+}
+
+/** The first `volley` loaded rounds from the left: the ones the pod will fire (`ChargeLimiter`). */
+function armedRounds(rounds: readonly number[], volley: number): boolean[] {
+  let left = volley;
+  return rounds.map((round) => {
+    if (left > 0 && isLoaded(round)) {
+      left--;
+      return true;
+    }
+    return false;
+  });
 }

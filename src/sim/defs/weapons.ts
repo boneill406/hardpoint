@@ -95,7 +95,7 @@ export const MISSILE_POD: WeaponDef = {
     look: 'missile',
   },
   splash: { radius: 1.5, damage: 8 },
-  spread: degToRad(8),
+  spread: degToRad(6),
   breaksCover: true,
   limiters: [
     {

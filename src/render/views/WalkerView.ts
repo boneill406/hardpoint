@@ -24,17 +24,24 @@ const BODY = {
   gunHeight: 0.85,
 } as const;
 
-/** Colour a gun glows: the HMG with heat, the missile pod as it charges a salvo. */
+/** Colour a gun glows: the HMG with heat, the missile pod while charging and firing a salvo. */
 const GUN_GLOW = [1, 0.45, 0.1] as const;
 
-/** 0 … 1: how hot the gun is, or how much of the pod's magazine the charge has added. */
-function gunGlow(mount: WeaponMount): number {
+/**
+ * 0 … 1: how hot the gun is, or, for the missile pod, how big the salvo being
+ * charged is. Taps (a volley of one) never glow (Brendan); a salvo keeps its
+ * glow while it fires, then it goes out.
+ */
+function gunGlow(mount: WeaponMount, previous: number): number {
   for (const status of mount.weapon.describe()) {
     if (status.kind === 'heat') {
       return status.heat * 0.8;
     }
     if (status.kind === 'charge') {
-      return status.phase === 'charging' ? status.volley / status.rounds.length : 0;
+      if (status.phase === 'charging') {
+        return status.volley >= 2 ? status.volley / status.rounds.length : 0;
+      }
+      return status.phase === 'firing' ? previous : 0;
     }
   }
   return 0;
@@ -50,6 +57,8 @@ interface Gun {
   readonly mount: WeaponMount;
   /** Its own copy of the body material, so it can glow on its own (heat, missile charge). */
   readonly material: StandardMaterial;
+  /** Last frame's glow (the pod holds it through a salvo). */
+  glow: number;
   readonly rest: number;
   readonly recoil: { readonly kick: number; readonly returnTime: number };
   age: number;
@@ -123,7 +132,8 @@ export class WalkerView implements EntityView {
     const flash = HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration);
     this.material.emissiveColor.set(flash, flash, flash);
     for (const gun of this.guns.values()) {
-      const glow = gunGlow(gun.mount);
+      const glow = gunGlow(gun.mount, gun.glow);
+      gun.glow = glow;
       const [r, g, b] = GUN_GLOW;
       gun.material.emissiveColor.set(flash + glow * r, flash + glow * g, flash + glow * b);
     }
@@ -183,6 +193,7 @@ export class WalkerView implements EntityView {
         node: gun,
         mount,
         material,
+        glow: 0,
         rest: gun.position.z,
         recoil: RECOIL[barrel.look],
         age: Number.POSITIVE_INFINITY,
