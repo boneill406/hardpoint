@@ -117,6 +117,45 @@ Crosshair indicators and face-coloured hit markers can come earlier: they help t
 - How strong in-run picks are, and whether a run's picks carry over to anything.
 - Where card choices come from: fully random, or weighted by what you already have?
 
+## 10. Family designs
+
+Worked through one family at a time with Brendan. Numbers are starting values for playtests. "Base" is the variant a run starts with; the others come as upgrade cards or swaps.
+
+### Cannons (2026-12-09)
+
+**Decided:** the **light cannon is the base**. Today's tank cannon is the **heavy** variant: the slice keeps it, and post-slice runs start with the light one.
+
+Shared: single shells, direct fire, reload-gated, damage by armor face, recoil, smoke trail.
+
+| | Light cannon (base) | Heavy cannon | Autocannon |
+|---|---|---|---|
+| Identity | Forgiving all-rounder: a miss costs little | Every shot matters; best at punishing an exposed side or rear | Commit to a burst, then you're exposed while reloading |
+| Damage | 25 | ~55 | 12 per round + small splash (~4 within 0.6 u) |
+| Rate | Reload ~0.9 s | Reload ~1.8 s | **Full auto while held** (decided), 6 rounds/s, magazine of 6, ~2 s reload |
+| Damage per second | ~28 | ~31 | ~72 per magazine, ~25 averaged |
+| Shell speed | ~80 u/s | ~110 u/s (high velocity) | ~85 u/s, 2° spread |
+| Insurgent (60 HP), side / front | 3 / 4 hits | 2 / 2 | ~5 / ~8 rounds |
+| Cover (with crate health) | Breaks a crate in 2 hits | 1 hit | Chips: about 6 rounds |
+| Extras | | **Knockback** on the target and a **bigger recoil kick** on your own tank (decided: probably both) | |
+| HUD | Reload bar or ring | Reload bar or ring | Pips (the missile pod's) |
+
+Decided:
+- **Crate health:** yes, eventually. Replaces the yes/no `breaksCover` with damage to cover per hit, so cover is worn down rather than switched off. It's a game-wide change: every weapon gets a cover damage value.
+- **Autocannon reload:** only when the magazine is empty, for now. *Future:* also top up on its own after ~1.5 s of not firing.
+
+To build:
+- Light and heavy cannon defs.
+- A per-weapon look scale: shell size, trail, recoil, shake. Visuals are keyed by look today, so all cannons look the same.
+- `MagazineLimiter` (rounds, interval, reload on empty). Gauss will use it too.
+- Knockback (sim: an impulse on the target's velocity) and a bigger recoil kick on the heavy cannon.
+- Crate health, when we do it.
+
+Mods that fit (upgrade cards):
+- **HE shell:** adds splash.
+- **AP shell:** passes through one crate.
+- **Autoloader:** faster reload, lower damage.
+- **Tiers:** Mk II/III raise damage and reload speed.
+
 ## Playground (now)
 
 On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now.
