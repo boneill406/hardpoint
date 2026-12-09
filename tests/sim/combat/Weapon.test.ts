@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Weapon } from '../../../src/sim/combat/Weapon';
 import type { WeaponDef } from '../../../src/sim/combat/WeaponDef';
 import { TICK_SECONDS } from '../../../src/sim/core/time';
-import { CANNON, MACHINE_GUN } from '../../../src/sim/defs/weapons';
+import { MACHINE_GUN } from '../../../src/sim/defs/weapons';
+import { TEST_CANNON } from '../vehicles/testVehicles';
 
 /** Holds (or releases) the trigger for `ticks`, the way the sim drives a weapon; returns the ticks it fired on. */
 function hold(weapon: Weapon, ticks: number, triggerHeld = true): number[] {
@@ -40,16 +41,16 @@ describe('Weapon', () => {
   });
 
   it('holding the cannon trigger fires once per reload (1.5 s)', () => {
-    const fired = hold(new Weapon(CANNON), 300);
+    const fired = hold(new Weapon(TEST_CANNON), 300);
     expect(fired).toEqual([0, 90, 180, 270]);
   });
 
   it('a released trigger never fires', () => {
-    expect(hold(new Weapon(CANNON), 120, false)).toEqual([]);
+    expect(hold(new Weapon(TEST_CANNON), 120, false)).toEqual([]);
   });
 
   it('refuses a def with no limiters', () => {
-    const bare: WeaponDef = { ...CANNON, limiters: [] };
+    const bare: WeaponDef = { ...TEST_CANNON, limiters: [] };
     expect(() => new Weapon(bare)).toThrow('at least one limiter');
   });
 });

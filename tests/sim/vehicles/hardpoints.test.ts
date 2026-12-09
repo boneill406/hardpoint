@@ -5,7 +5,7 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
-import { CANNON, MACHINE_GUN } from '../../../src/sim/defs/weapons';
+import { LIGHT_CANNON, MACHINE_GUN } from '../../../src/sim/defs/weapons';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
 import type { HardpointDef, VehicleDef } from '../../../src/sim/vehicles/VehicleDef';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
@@ -48,7 +48,7 @@ const TURRET_PIVOT = PLAYER_TANK.turret.pivotForward;
 
 describe('hardpoints and loadouts', () => {
   it('derives the muzzle from hardpoint + barrel: a longer barrel fires from further out', () => {
-    const longGun: WeaponDef = { ...CANNON, barrel: { ...CANNON.barrel, length: 1.5 } };
+    const longGun: WeaponDef = { ...LIGHT_CANNON, barrel: { ...LIGHT_CANNON.barrel, length: 1.5 } };
     const def: VehicleDef = { ...PLAYER_TANK, loadout: { main: longGun } };
     const [shot] = shotsOf(def, PRIMARY, 1);
     expect(shot?.hardpoint).toBe('main');
@@ -56,7 +56,7 @@ describe('hardpoints and loadouts', () => {
   });
 
   it('an empty hardpoint fires nothing on its trigger', () => {
-    const def: VehicleDef = { ...PLAYER_TANK, loadout: { main: CANNON } };
+    const def: VehicleDef = { ...PLAYER_TANK, loadout: { main: LIGHT_CANNON } };
     expect(shotsOf(def, SECONDARY, 60)).toEqual([]);
   });
 
@@ -84,7 +84,7 @@ describe('hardpoints and loadouts', () => {
     const def: VehicleDef = {
       ...PLAYER_TANK,
       hardpoints: [...PLAYER_TANK.hardpoints, hullGun],
-      loadout: { main: CANNON, 'hull-mg': { ...MACHINE_GUN, spread: 0 } },
+      loadout: { main: LIGHT_CANNON, 'hull-mg': { ...MACHINE_GUN, spread: 0 } },
     };
     const aimEast: VehicleCommand = { ...SECONDARY, aimPoint: new Vec2(20, 0) };
     const shots = shotsOf(def, aimEast, 60);
@@ -94,7 +94,7 @@ describe('hardpoints and loadouts', () => {
   });
 
   it('rejects a weapon on a hardpoint of the wrong size', () => {
-    const def: VehicleDef = { ...PLAYER_TANK, loadout: { coax: CANNON } };
+    const def: VehicleDef = { ...PLAYER_TANK, loadout: { coax: LIGHT_CANNON } };
     expect(() => createVehicle(def, spawn)).toThrow('doesn’t fit'.replace('’', "'"));
   });
 

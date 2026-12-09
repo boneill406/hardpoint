@@ -4,11 +4,11 @@ import { Simulation } from '../../../src/sim/core/Simulation';
 import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { seconds } from '../physics/overlap';
+import { CANNON_TANK } from '../vehicles/testVehicles';
 
 // M3-5 (plan D7), against real Rapier: the cannon breaks crates in one hit;
 // the MG doesn't, and nothing breaks pillars.
@@ -42,7 +42,7 @@ async function fireAt(
     },
     populate: (sim) => {
       sim.world.add(
-        createVehicle(PLAYER_TANK, {
+        createVehicle(CANNON_TANK, {
           transform: { position: Vec2.ZERO, heading: 0 },
           faction: 'player',
           controller: new ScriptedController(() => command),

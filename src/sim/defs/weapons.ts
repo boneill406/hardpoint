@@ -5,20 +5,6 @@ import type { WeaponDef } from '../combat/WeaponDef';
 // per second, rounds to overheat. Every timing is a whole number of 60 Hz
 // ticks (M3 plan D13; tested).
 
-/** Heavy and deliberate: breaks cover; one shot per reload. */
-export const CANNON: WeaponDef = {
-  name: 'Cannon',
-  size: 'large',
-  barrel: { length: 1.05, radius: 0.1, look: 'tube-brake', collides: true },
-  muzzles: [{ right: 0 }],
-  damage: 50,
-  // 90 u/s: faster than the prototype's 68 (Brendan: felt slow), still slower than the MG.
-  projectile: { speed: 90, radius: 0.07, lifetime: 2, look: 'shell' },
-  spread: 0,
-  breaksCover: true,
-  limiters: [{ kind: 'reload', seconds: 1.5 }],
-};
-
 /** Fast chip damage: 12 rounds/s (raised from 10 in play), overheats after 30 (2.5 s), re-arms at 30% heat. */
 export const MACHINE_GUN: WeaponDef = {
   name: 'Machine gun',
@@ -147,7 +133,6 @@ export const HEAVY_CANNON: WeaponDef = {
  * cards reference weapons by these ids). Labels come from each def's `name`.
  */
 export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
-  cannon: CANNON,
   'light-cannon': LIGHT_CANNON,
   'heavy-cannon': HEAVY_CANNON,
   'machine-gun': MACHINE_GUN,

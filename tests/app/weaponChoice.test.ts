@@ -29,7 +29,7 @@ describe('weapon picker choices (walker spike)', () => {
       { kind: 'refit', vehicle: tank.id, hardpoint: 'main', weapon: MISSILE_POD },
     ]);
     const walker = build(WALKER);
-    expect(refitsFor(walker, 'secondary', 'cannon').map((refit) => refit.hardpoint)).toEqual([
+    expect(refitsFor(walker, 'secondary', 'light-cannon').map((refit) => refit.hardpoint)).toEqual([
       'left-arm',
     ]);
   });
@@ -40,8 +40,10 @@ describe('weapon picker choices (walker spike)', () => {
 
   it('replays the whole choice on a fresh vehicle, and reads back what is fitted', () => {
     const tank = build(PLAYER_TANK);
-    expect(refitsForChoice(tank, { primary: 'heavy-mg', secondary: 'cannon' })).toHaveLength(2);
-    expect(fittedWeaponId(tank, 'primary')).toBe('cannon');
+    expect(refitsForChoice(tank, { primary: 'heavy-mg', secondary: 'light-cannon' })).toHaveLength(
+      2,
+    );
+    expect(fittedWeaponId(tank, 'primary')).toBe('light-cannon');
     expect(fittedWeaponId(tank, 'secondary')).toBe('machine-gun');
   });
 });

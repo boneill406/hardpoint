@@ -120,7 +120,7 @@ Worked through one family at a time with Brendan. Numbers are starting values fo
 
 ### Cannons (2026-12-09)
 
-**Decided:** the **light cannon is the base**. Today's tank cannon is the **heavy** variant: the slice keeps it, and post-slice runs start with the light one.
+**Decided:** the **light cannon is the base**. On `spike/walker` the tank already starts with it (the slice's 50-damage cannon is removed; the GDD still describes the slice's).
 
 Shared: single shells, direct fire, reload-gated, damage by armor face, recoil, smoke trail.
 
@@ -141,7 +141,7 @@ Decided:
 - **Autocannon reload:** only when the magazine is empty, for now. *Future:* also top up on its own after ~1.5 s of not firing.
 
 To build:
-- ~~Light and heavy cannon defs.~~ Done on `spike/walker` (in the picker; the tank keeps its own `CANNON`).
+- ~~Light and heavy cannon defs.~~ Done on `spike/walker`; the tank now fires the light cannon and the old cannon is gone.
 - A per-weapon look scale: shell size, trail, recoil, shake. Visuals are keyed by look today, so all cannons look the same.
 - `MagazineLimiter` (rounds, interval, reload on empty). Gauss will use it too.
 - Knockback (sim: an impulse on the target's velocity) and a bigger recoil kick on the heavy cannon.

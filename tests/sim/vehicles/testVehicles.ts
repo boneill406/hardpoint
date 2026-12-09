@@ -1,6 +1,9 @@
 import type { Transform } from '../../../src/sim/core/Transform';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { TANK_ARMOR } from '../../../src/sim/defs/armor';
+import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { MACHINE_GUN } from '../../../src/sim/defs/weapons';
+import type { WeaponDef } from '../../../src/sim/combat/WeaponDef';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import type { Vehicle } from '../../../src/sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
@@ -36,6 +39,29 @@ export const TEST_TANK: VehicleDef = {
   },
   hardpoints: [],
   loadout: {},
+};
+
+/**
+ * A fixed cannon for combat mechanics tests (the slice cannon's old numbers:
+ * 50 damage, 1.5 s reload, 90 u/s, 1.05 barrel). Not the game's tuning, so
+ * retuning the player's gun doesn't break tests about how hits work.
+ */
+export const TEST_CANNON: WeaponDef = {
+  name: 'Cannon',
+  size: 'large',
+  barrel: { length: 1.05, radius: 0.1, look: 'tube-brake', collides: true },
+  muzzles: [{ right: 0 }],
+  damage: 50,
+  projectile: { speed: 90, radius: 0.07, lifetime: 2, look: 'shell' },
+  spread: 0,
+  breaksCover: true,
+  limiters: [{ kind: 'reload', seconds: 1.5 }],
+};
+
+/** The player's tank (hull, armor, hardpoints) carrying `TEST_CANNON` and the coax MG. */
+export const CANNON_TANK: VehicleDef = {
+  ...PLAYER_TANK,
+  loadout: { main: TEST_CANNON, coax: MACHINE_GUN },
 };
 
 export const AT_ORIGIN: Transform = { position: Vec2.ZERO, heading: 0 };

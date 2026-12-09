@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vec2 } from '../../src/sim/core/Vec2';
 import { ScriptedController } from '../../src/sim/debug/ScriptedController';
-import { CANNON } from '../../src/sim/defs/weapons';
+import { LIGHT_CANNON } from '../../src/sim/defs/weapons';
 import { PLAYER_TANK, WALKER } from '../../src/sim/defs/vehicles';
 import { IDLE_COMMAND } from '../../src/sim/vehicles/VehicleCommand';
 import type { Vehicle } from '../../src/sim/vehicles/Vehicle';
@@ -23,7 +23,7 @@ describe('hudState', () => {
     const state = hudState(playerTank());
     expect(state.armor).toEqual({ current: 100, max: 100, fraction: 1, critical: false });
     expect(state.weapons).toEqual([
-      { kind: 'reload', name: 'Cannon', slot: 'primary', progress: 1, ready: true },
+      { kind: 'reload', name: 'Light cannon', slot: 'primary', progress: 1, ready: true },
       {
         kind: 'heat',
         name: 'Machine gun',
@@ -50,7 +50,8 @@ describe('hudState', () => {
     cannon.weapon.update(TICK, true);
     expect(cannon.weapon.tryFire()).toBe(true);
     expect(hudState(tank).weapons[0]).toMatchObject({ progress: 0, ready: false });
-    const half = CANNON.limiters[0]?.kind === 'reload' ? CANNON.limiters[0].seconds / 2 : 0;
+    const half =
+      LIGHT_CANNON.limiters[0]?.kind === 'reload' ? LIGHT_CANNON.limiters[0].seconds / 2 : 0;
     for (let t = 0; t < half - 1e-9; t += TICK) {
       cannon.weapon.update(TICK, false);
     }

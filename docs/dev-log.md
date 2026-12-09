@@ -41,6 +41,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-09 · Walker spike · Tank fires the light cannon; old cannon removed (branch `spike/walker`)
+**Built (Brendan):** `CANNON` removed from `defs/weapons.ts` and the picker; the player tank's main gun is now `LIGHT_CANNON` (25 damage, 0.9 s reload). This departs from the GDD's slice cannon (50 / 1.5 s); the GDD is left as is while this stays on the spike branch, and needs updating if the branch is merged. Combat mechanics tests no longer use the player's tuning: `tests/sim/vehicles/testVehicles.ts` gains `TEST_CANNON` (the old numbers) and `CANNON_TANK` (the player tank carrying it), so retuning a gun can't break tests about how hits, barrels and cover work. The old "GDD kill counts" test now checks the test cannon, so it is renamed.
+**Trade-offs:** none new.
+**Issues:** removing `CANNON` failed 20 tests that had its numbers baked in; fixed with the fixture above.
+
 ## 2026-12-09 · Walker spike · Light and heavy cannon in the picker (branch `spike/walker`)
 **Built:** `LIGHT_CANNON` (25 damage, 0.9 s reload, 80 u/s, shorter thinner barrel) and `HEAVY_CANNON` (55 damage, 1.8 s reload, 110 u/s, longer thicker barrel) in `defs/weapons.ts`, registered as `light-cannon` and `heavy-cannon`, so the L picker lists them. Numbers from the cannon family design ([`design/weapons.md`](design/weapons.md) §10). The tank's own `CANNON` is unchanged (slice balance). The weapon def invariant test now runs over every `WEAPONS` entry, so new defs are checked automatically. Not yet: the heavy cannon's knockback and bigger recoil kick, and per-weapon visual scale (all cannons share the `shell` look and recoil).
 **Trade-offs:** none new.

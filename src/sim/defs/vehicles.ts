@@ -1,7 +1,7 @@
 import { degToRad } from '../core/angles';
 import type { HardpointDef, VehicleDef } from '../vehicles/VehicleDef';
 import { TANK_ARMOR } from './armor';
-import { CANNON, HEAVY_MG, INSURGENT_CANNON, MACHINE_GUN, MISSILE_POD } from './weapons';
+import { LIGHT_CANNON, HEAVY_MG, INSURGENT_CANNON, MACHINE_GUN, MISSILE_POD } from './weapons';
 
 // Vehicle tuning (GDD §3, §5; M2 plan D3, D4). Starting values: edit and save,
 // and Vite reloads the game with the new numbers.
@@ -54,7 +54,7 @@ export const PLAYER_TANK: VehicleDef = {
     pivotForward: TURRET_PIVOT_FORWARD,
   },
   hardpoints: [MAIN_GUN, COAX],
-  loadout: { main: CANNON, coax: MACHINE_GUN },
+  loadout: { main: LIGHT_CANNON, coax: MACHINE_GUN },
 };
 
 export const INSURGENT_TANK: VehicleDef = {

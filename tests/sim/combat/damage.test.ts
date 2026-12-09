@@ -8,13 +8,14 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import { TANK_ARMOR } from '../../../src/sim/defs/armor';
-import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
-import { CANNON, MACHINE_GUN } from '../../../src/sim/defs/weapons';
+import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
+import { MACHINE_GUN } from '../../../src/sim/defs/weapons';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { seconds } from '../physics/overlap';
+import { CANNON_TANK, TEST_CANNON } from '../vehicles/testVehicles';
 
 // M3-4, against real Rapier: hits deal armor-scaled damage (barrels at their own
 // multiplier since M4-5), and a vehicle at 0 health is removed.
@@ -57,7 +58,7 @@ async function shootAt(setup: Setup, duration: number): Promise<Result> {
     ...(setup.armorRule === undefined ? {} : { armorRule: setup.armorRule }),
     populate: (sim) => {
       sim.world.add(
-        createVehicle(PLAYER_TANK, {
+        createVehicle(CANNON_TANK, {
           transform: { position: new Vec2(setup.shooterX ?? 0.4, 0), heading: 0 },
           faction: 'player',
           controller: new ScriptedController(() => setup.command ?? CANNON_HELD),
@@ -112,7 +113,7 @@ describe('damage (real Rapier)', () => {
     expect(rear).toBeCloseTo(60, 9);
   });
 
-  it('GDD kill counts: an insurgent dies to 2 front cannon hits, or 1 rear hit', async () => {
+  it('kill counts with the 50-damage test cannon: an insurgent dies to 2 front hits, or 1 rear hit', async () => {
     const front = await shootAt({ targetHeading: Math.PI }, 2);
     expect(front.hits.map((hit) => hit.destroyed)).toEqual([false, true]);
     expect(front.destroyed).toContain(2);
@@ -190,7 +191,7 @@ describe('DamageResolver', () => {
     const resolver = new DamageResolver();
     const fromBehind = {
       target,
-      weapon: CANNON,
+      weapon: TEST_CANNON,
       shotHeading: 0,
       normal: new Vec2(0, -1),
       part: 'body' as const,

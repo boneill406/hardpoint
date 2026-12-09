@@ -4,13 +4,13 @@ import { Simulation } from '../../../src/sim/core/Simulation';
 import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
-import { MACHINE_GUN, MISSILE_POD, WEAPONS } from '../../../src/sim/defs/weapons';
+import { MACHINE_GUN, MISSILE_POD } from '../../../src/sim/defs/weapons';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import type { Vehicle } from '../../../src/sim/vehicles/Vehicle';
 import { IDLE_COMMAND } from '../../../src/sim/vehicles/VehicleCommand';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { FakePhysicsWorld } from '../physics/FakePhysicsWorld';
+import { CANNON_TANK, TEST_CANNON } from '../vehicles/testVehicles';
 
 // Walker spike weapon picker: a debug refit swaps a weapon mid-run, inside a tick.
 
@@ -26,7 +26,7 @@ const ROOM: ArenaDef = {
 };
 
 function playerTank(firePrimary = false): Vehicle {
-  return createVehicle(PLAYER_TANK, {
+  return createVehicle(CANNON_TANK, {
     transform: { position: Vec2.ZERO, heading: 0 },
     faction: 'player',
     controller: new ScriptedController(() => ({ ...IDLE_COMMAND, firePrimary })),
@@ -37,7 +37,7 @@ describe('Vehicle.refit', () => {
   it('replaces the weapon on that hardpoint, keeping hardpoint order, size check skipped', () => {
     const tank = playerTank();
     tank.refit('main', MISSILE_POD);
-    tank.refit('coax', WEAPONS.cannon ?? MACHINE_GUN); // a large gun on the small coax: debug allows it
+    tank.refit('coax', TEST_CANNON); // a large gun on the small coax: debug allows it
     expect(tank.mounts.map((mount) => [mount.hardpoint.id, mount.weapon.def.name])).toEqual([
       ['main', 'Missile pod'],
       ['coax', 'Cannon'],

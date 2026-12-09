@@ -4,11 +4,12 @@ import { Simulation } from '../../../src/sim/core/Simulation';
 import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
 import type { VehicleDef } from '../../../src/sim/vehicles/VehicleDef';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { FakePhysicsWorld } from '../physics/FakePhysicsWorld';
+import { CANNON_TANK } from '../vehicles/testVehicles';
 
 type Shot = SimEvents['ShotFired'];
 
@@ -41,7 +42,7 @@ const SECONDARY: VehicleCommand = { ...IDLE_COMMAND, fireSecondary: true };
 
 describe('vehicle firing', () => {
   it('holding primary fires the cannon every 1.5 s from the barrel tip', () => {
-    const shots = shotsFrom(PLAYER_TANK, PRIMARY, 200);
+    const shots = shotsFrom(CANNON_TANK, PRIMARY, 200);
     expect(shots).toHaveLength(3);
     const [first] = shots;
     expect(first?.shooter).toBe(1);
@@ -54,7 +55,7 @@ describe('vehicle firing', () => {
   });
 
   it('holding secondary fires the coaxial MG from left of the cannon, 12 rounds per second', () => {
-    const shots = shotsFrom(PLAYER_TANK, SECONDARY, 60);
+    const shots = shotsFrom(CANNON_TANK, SECONDARY, 60);
     expect(shots).toHaveLength(12);
     expect(shots.every((shot) => shot.slot === 'secondary' && shot.weapon === 'Machine gun')).toBe(
       true,
@@ -65,7 +66,7 @@ describe('vehicle firing', () => {
 
   it('muzzles follow the turret: aimed east, the cannon fires east from the turret’s right', () => {
     const aimEast: VehicleCommand = { ...PRIMARY, aimPoint: new Vec2(20, -0.05) };
-    const shots = shotsFrom(PLAYER_TANK, aimEast, 200);
+    const shots = shotsFrom(CANNON_TANK, aimEast, 200);
     const settled = shots.at(-1);
     expect(settled?.heading).toBeCloseTo(Math.PI / 2, 9);
     expect(settled?.origin.x).toBeCloseTo(1.65, 9);
@@ -73,15 +74,15 @@ describe('vehicle firing', () => {
   });
 
   it('MG spread stays within its 1° cone and varies shot to shot', () => {
-    const headings = shotsFrom(PLAYER_TANK, SECONDARY, 120).map((shot) => shot.heading);
+    const headings = shotsFrom(CANNON_TANK, SECONDARY, 120).map((shot) => shot.heading);
     expect(Math.max(...headings.map(Math.abs))).toBeLessThanOrEqual(degToRad(0.5));
     expect(new Set(headings).size).toBeGreaterThan(10);
   });
 
   it('spread is deterministic: the same seed gives the same shots, a different seed different ones', () => {
-    const a = shotsFrom(PLAYER_TANK, SECONDARY, 60, 7).map((shot) => shot.heading);
-    const b = shotsFrom(PLAYER_TANK, SECONDARY, 60, 7).map((shot) => shot.heading);
-    const c = shotsFrom(PLAYER_TANK, SECONDARY, 60, 8).map((shot) => shot.heading);
+    const a = shotsFrom(CANNON_TANK, SECONDARY, 60, 7).map((shot) => shot.heading);
+    const b = shotsFrom(CANNON_TANK, SECONDARY, 60, 7).map((shot) => shot.heading);
+    const c = shotsFrom(CANNON_TANK, SECONDARY, 60, 8).map((shot) => shot.heading);
     expect(b).toEqual(a);
     expect(c).not.toEqual(a);
   });

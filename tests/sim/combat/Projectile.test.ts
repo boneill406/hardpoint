@@ -6,14 +6,15 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import type { Transform } from '../../../src/sim/core/Transform';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
-import { CANNON, MISSILE_POD } from '../../../src/sim/defs/weapons';
+import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
+import { MISSILE_POD } from '../../../src/sim/defs/weapons';
 import type { CastHit } from '../../../src/sim/physics/PhysicsWorld';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
 import type { VehicleDef } from '../../../src/sim/vehicles/VehicleDef';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { seconds } from '../physics/overlap';
+import { CANNON_TANK, TEST_CANNON } from '../vehicles/testVehicles';
 
 // M3-3, against real Rapier: shots travel, stop on what they hit, and never
 // register in empty space.
@@ -76,7 +77,7 @@ async function range(arena: ArenaDef, tanks: TankSpec[], ticks: number): Promise
 }
 
 /** A tank at the origin facing +z (turret too), with a held trigger. */
-const shooter = (command: VehicleCommand, def: VehicleDef = PLAYER_TANK): TankSpec => ({
+const shooter = (command: VehicleCommand, def: VehicleDef = CANNON_TANK): TankSpec => ({
   def,
   transform: { position: Vec2.ZERO, heading: 0 },
   command,
@@ -86,16 +87,16 @@ const MG: VehicleCommand = { ...IDLE_COMMAND, fireSecondary: true };
 
 describe('Projectile', () => {
   it('flies straight at its speed from the muzzle', () => {
-    const shell = new Projectile(new Vec2(0, 1.6), 0, CANNON, 1);
+    const shell = new Projectile(new Vec2(0, 1.6), 0, TEST_CANNON, 1);
     for (let i = 0; i < 30; i++) {
       shell.step(1 / 60, () => undefined);
     }
-    expect(shell.transform.position.z).toBeCloseTo(1.6 + CANNON.projectile.speed / 2, 9);
+    expect(shell.transform.position.z).toBeCloseTo(1.6 + TEST_CANNON.projectile.speed / 2, 9);
     expect(shell.transform.position.x).toBeCloseTo(0, 12);
   });
 
   it('expires after its lifetime if nothing stops it', () => {
-    const shell = new Projectile(Vec2.ZERO, 0, CANNON, 1);
+    const shell = new Projectile(Vec2.ZERO, 0, TEST_CANNON, 1);
     const results = Array.from({ length: 120 }, () => shell.step(1 / 60, () => undefined).kind);
     expect(results.slice(0, 119).every((kind) => kind === 'flying')).toBe(true);
     expect(results[119]).toBe('expired');
@@ -169,7 +170,7 @@ describe('Projectile', () => {
 
 describe('Projectile after a hit', () => {
   it('stays parked at the impact point for one tick, so it is drawn reaching the surface, then goes', () => {
-    const shell = new Projectile(Vec2.ZERO, 0, CANNON, 1);
+    const shell = new Projectile(Vec2.ZERO, 0, TEST_CANNON, 1);
     const wallAt = (from: Vec2, to: Vec2): CastHit | undefined =>
       to.z >= 5
         ? {
@@ -186,7 +187,7 @@ describe('Projectile after a hit', () => {
       kinds.push(shell.step(1 / 60, wallAt).kind);
     }
     // Flies until the step that would carry its front past z = 5, hits there, then is spent.
-    const step = CANNON.projectile.speed / 60;
+    const step = TEST_CANNON.projectile.speed / 60;
     const flyingTicks = Math.floor((5 - 0.07) / step);
     expect(kinds).toEqual([
       ...Array<string>(flyingTicks).fill('flying'),

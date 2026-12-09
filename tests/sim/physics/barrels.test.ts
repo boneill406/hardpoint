@@ -5,14 +5,14 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import type { Transform } from '../../../src/sim/core/Transform';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
 import type { VehicleDef } from '../../../src/sim/vehicles/VehicleDef';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { capsuleAxis, segmentDistance } from '../../../src/sim/core/segments';
-import { drive } from '../vehicles/testVehicles';
+import { CANNON_TANK, drive } from '../vehicles/testVehicles';
 import { seconds } from './overlap';
 
 // M3-8b, against real Rapier: barrels are solid. They stop the tank nosing in,
@@ -104,7 +104,7 @@ describe('solid barrels (real Rapier)', () => {
   it('nosing into a wall stops when the barrel touches it, not the hull', async () => {
     const run = await start([
       {
-        def: PLAYER_TANK,
+        def: CANNON_TANK,
         transform: { position: new Vec2(0, 8), heading: 0 },
         script: () => drive(1),
       },
@@ -114,7 +114,7 @@ describe('solid barrels (real Rapier)', () => {
     expect(cannonReachZ(tank)).toBeLessThan(WALL + 0.02);
     expect(cannonReachZ(tank)).toBeGreaterThan(WALL - 0.05);
     // The barrel keeps the hull's front well clear of the wall.
-    expect(tank.transform.position.z + PLAYER_TANK.hull.length / 2).toBeLessThan(WALL - 0.3);
+    expect(tank.transform.position.z + CANNON_TANK.hull.length / 2).toBeLessThan(WALL - 0.3);
     run.simulation.dispose();
   });
 
@@ -122,7 +122,7 @@ describe('solid barrels (real Rapier)', () => {
     // Hull facing east 1 u below the wall; the turret is told to swing north, into the wall.
     const start_: Transform = { position: new Vec2(0, WALL - 1), heading: Math.PI / 2 };
     const run = await start([
-      { def: PLAYER_TANK, transform: start_, script: () => aimAt(new Vec2(0, 40)) },
+      { def: CANNON_TANK, transform: start_, script: () => aimAt(new Vec2(0, 40)) },
     ]);
     run.advance(seconds(2));
     const tank = tankAt(run, 0);
@@ -139,7 +139,7 @@ describe('solid barrels (real Rapier)', () => {
     const start_: Transform = { position: new Vec2(0, WALL - 1), heading: Math.PI / 2 };
     const script = (tick: number): VehicleCommand =>
       aimAt(tick < 120 ? new Vec2(0, 40) : new Vec2(40, WALL - 1));
-    const run = await start([{ def: PLAYER_TANK, transform: start_, script }]);
+    const run = await start([{ def: CANNON_TANK, transform: start_, script }]);
     run.advance(seconds(4));
     expect(tankAt(run, 0).turret.heading).toBeCloseTo(Math.PI / 2, 3);
     run.simulation.dispose();
@@ -147,7 +147,7 @@ describe('solid barrels (real Rapier)', () => {
 
   it('driving along a wall with the barrel forward does not snag', async () => {
     const along: Transform = { position: new Vec2(-10, WALL - 0.85), heading: Math.PI / 2 };
-    const run = await start([{ def: PLAYER_TANK, transform: along, script: () => drive(1) }]);
+    const run = await start([{ def: CANNON_TANK, transform: along, script: () => drive(1) }]);
     run.advance(seconds(2));
     expect(tankAt(run, 0).transform.position.x).toBeGreaterThan(-10 + 8);
     run.simulation.dispose();
@@ -156,20 +156,20 @@ describe('solid barrels (real Rapier)', () => {
   it('barrels are massless: top speed is unchanged', async () => {
     const run = await start([
       {
-        def: PLAYER_TANK,
+        def: CANNON_TANK,
         transform: { position: new Vec2(0, -12), heading: 0 },
         script: () => drive(1),
       },
     ]);
     run.advance(seconds(1));
-    expect(tankAt(run, 0).linearVelocity.length()).toBeCloseTo(PLAYER_TANK.locomotion.topSpeed, 1);
+    expect(tankAt(run, 0).linearVelocity.length()).toBeCloseTo(CANNON_TANK.locomotion.topSpeed, 1);
     run.simulation.dispose();
   });
 
   it('a barrel bumps another tank: the tank stops at its barrel tip and a collision is reported', async () => {
     const run = await start([
       {
-        def: PLAYER_TANK,
+        def: CANNON_TANK,
         transform: { position: new Vec2(0, 0), heading: 0 },
         script: () => drive(1),
       },
@@ -186,7 +186,7 @@ describe('solid barrels (real Rapier)', () => {
     const target = tankAt(run, 1);
     const nearSide = target.transform.position.z - INSURGENT_TANK.hull.width / 2;
     expect(cannonReachZ(tankAt(run, 0))).toBeLessThan(nearSide + 0.05);
-    expect(tankAt(run, 0).transform.position.z + PLAYER_TANK.hull.length / 2).toBeLessThan(
+    expect(tankAt(run, 0).transform.position.z + CANNON_TANK.hull.length / 2).toBeLessThan(
       nearSide - 0.3,
     );
     run.simulation.dispose();
@@ -234,7 +234,7 @@ describe('barrel stall fixes (real Rapier)', () => {
       arena: room,
       populate: (sim) => {
         sim.world.add(
-          createVehicle(PLAYER_TANK, {
+          createVehicle(CANNON_TANK, {
             transform: { position: new Vec2(0.4, 0), heading: 0 },
             faction: 'player',
             controller: new ScriptedController(script),
@@ -259,12 +259,12 @@ describe('barrel stall fixes (real Rapier)', () => {
     const right = new Vec2(1.6, 0);
     const run = await start([
       {
-        def: PLAYER_TANK,
+        def: CANNON_TANK,
         transform: { position: left, heading: 0 },
         script: () => aimAt(new Vec2(6, 0)),
       },
       {
-        def: PLAYER_TANK,
+        def: CANNON_TANK,
         transform: { position: right, heading: 0 },
         script: () => aimAt(new Vec2(-6, 0)),
       },
@@ -297,14 +297,14 @@ describe('barrel stall fixes (real Rapier)', () => {
     const pillar = { center: new Vec2(1, 6), width: 2, depth: 2 };
     const room: ArenaDef = { ...ROOM, pillars: [pillar] };
     const tipZ = 5 + 0.2;
-    const startZ = tipZ - (PLAYER_TANK.turret.pivotForward + 0.6 + 1.05);
+    const startZ = tipZ - (CANNON_TANK.turret.pivotForward + 0.6 + 1.05);
     const simulation = new Simulation({
       seed: 1,
       physics: await RapierPhysicsWorld.create(),
       arena: room,
       populate: (sim) => {
         sim.world.add(
-          createVehicle(PLAYER_TANK, {
+          createVehicle(CANNON_TANK, {
             transform: { position: new Vec2(0, startZ), heading: 0 },
             faction: 'player',
             controller: new ScriptedController(() => aimAt(new Vec2(10, startZ + 2))),
@@ -338,7 +338,7 @@ describe('shots and barrels (real Rapier)', () => {
   };
   /** Holds fire for half a second so the turret has finished turning to `aim`. */
   const shooter = (aim: Vec2): Tank => ({
-    def: PLAYER_TANK,
+    def: CANNON_TANK,
     transform: { position: Vec2.ZERO, heading: 0 },
     script: (tick) => ({ ...IDLE_COMMAND, firePrimary: tick >= 30, aimPoint: aim }),
   });

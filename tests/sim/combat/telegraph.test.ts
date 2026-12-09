@@ -5,7 +5,7 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
-import { CANNON, INSURGENT_CANNON } from '../../../src/sim/defs/weapons';
+import { LIGHT_CANNON, INSURGENT_CANNON } from '../../../src/sim/defs/weapons';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
@@ -52,7 +52,7 @@ describe('Weapon with a windup', () => {
   });
 
   it("the player's cannon has no windup: it fires on the first held tick", () => {
-    const { shots, telegraphs } = hold(new Weapon(CANNON), 10);
+    const { shots, telegraphs } = hold(new Weapon(LIGHT_CANNON), 10);
     expect(shots).toEqual([0]);
     expect(telegraphs).toEqual([]);
   });

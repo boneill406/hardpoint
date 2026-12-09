@@ -5,13 +5,13 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import type { Transform } from '../../../src/sim/core/Transform';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
 import type { VehicleDef } from '../../../src/sim/vehicles/VehicleDef';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
-import { nonCollidingBarrels } from '../vehicles/testVehicles';
+import { CANNON_TANK, nonCollidingBarrels } from '../vehicles/testVehicles';
 
 // M3-7, against real Rapier: the muzzle-clearance safety net. Barrels are made
 // non-solid here so a barrel can be placed inside a wall; with solid barrels
@@ -30,8 +30,8 @@ const ROOM: ArenaDef = {
   crates: [],
 };
 const WALL = 10;
-const SHOOTER = nonCollidingBarrels(PLAYER_TANK);
-const HALF_LENGTH = PLAYER_TANK.hull.length / 2;
+const SHOOTER = nonCollidingBarrels(CANNON_TANK);
+const HALF_LENGTH = CANNON_TANK.hull.length / 2;
 /** Hull front touching the top wall, facing it. */
 const NOSE_TO_WALL: Transform = { position: new Vec2(0, WALL - HALF_LENGTH - 0.01), heading: 0 };
 
