@@ -41,6 +41,9 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-09 · Pending items parked
+- Brendan is short on testing time; everything waiting on him (pad run-through, pad aim settings, frame-rate profile, open look-and-feel decisions, the Kenney sound packs) is collected in [`pending.md`](pending.md), to raise with him later. Linked from CLAUDE.md's docs list.
+
 ## 2026-11-30 · M7 performance · Merged tank meshes; instanced casings
 - **Brendan's reading (wave 5, everything on, MG firing):** 38 fps, cpu 16.7 ms = **sim 0.4** + **rest 16.3**, 452 draws. The simulation is negligible; the CPU goes to effects, overlays and draw submission.
 - **Tank meshes merged:** `PrimitiveTankModel.mergeByMaterial` merges each moving node's (root, hull, turret, each gun) direct child meshes that share a material (`Mesh.MergeMeshes`, then `bakeTransformIntoVertices` with the node's inverse world matrix and re-parent), before shadows and silhouettes see them. **27 → 14 meshes per tank** (my earlier "~40" was an overestimate), so roughly half the tank draws in the main, shadow and silhouette passes. Materials are unchanged, so hit flash, heat glow and tread scroll still work; checked pixel-identical against the unmerged model (turned turret, pitched hull, hot coax).
