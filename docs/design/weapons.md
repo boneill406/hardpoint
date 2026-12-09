@@ -233,6 +233,46 @@ Mods that fit (upgrade cards):
 - **Tandem warhead:** heavy rocket, more damage to the struck face.
 - **Hunter warheads:** the swarm's single-target mode (above).
 
+### Launchers (2026-12-09)
+
+**Decided:** the **grenade launcher is the base**.
+
+Shared: shells are lobbed, so they fly **over cover** and land at the point you aim at, then explode with splash. The landing spot is marked on the ground: the telegraph (pillar 2), for your shots and enemies'. This is the family that answers an enemy hiding behind a crate.
+
+| | Grenade launcher (base) | Mortar |
+|---|---|---|
+| Identity | Lob grenades over nearby cover; bank them, or hold them and detonate on your timing | Long-range artillery: plant, then shell what's behind cover |
+| Range | 4–14 u | 8–35 u (a real dead zone up close) |
+| Flight | ~0.6 s, low arc (~2 u high) | 1.5–2.2 s, high arc (~8 u high), a shadow under the shell |
+| Rate | Semi-auto, 2/s, 6 rounds, reload ~2.5 s | **Single shell** (decided), reload ~3 s |
+| Damage | ~18 splash, 1.8 u | **42 splash** (raised; decided), 2.5 u, damages crates (with crate health) |
+| Accuracy | Lands at the aim point, then bounces | Scatter grows with range (up to ±1.5 u at max) |
+| Restriction | | **Only fires when stopped** (decided): below ~0.3 u/s for ~0.5 s ("planted") |
+| HUD | Pips; landing ring at the aim point | Landing ring and range readout; red "out of range" inside 8 u; "planted" indicator |
+
+**Grenade fuse (decided; Brendan's idea, after Halo):** the grenade leaves the tube on **press**.
+- **Tap** (released within 0.25 s): it bounces and rolls, then explodes on a **1 s fuse**.
+- **Hold:** it bounces and rolls, and explodes **when you let go**, or after a **3 s** maximum fuse, whichever comes first. One remote grenade at a time.
+- **Either mode:** a grenade that touches a tank explodes at once.
+
+**How the arc works in a flat sim:** when fired, the shell takes a target point: the aim point, clamped to the weapon's range and scattered for the mortar. It then flies straight along the ground plane, timed to arrive after its flight time, without colliding in flight. On arrival it explodes (the mortar) or starts rolling (a grenade). Splash reuses the missile code; cover blocks it the same way, except for the prop the shell lands on. Height only exists in the render layer: a parabola from flight progress, plus a shadow blob on the floor.
+
+To build:
+- **Shots carry a target point:** add the aim point to `Shot`, `Projectile` and `ShotFired`.
+- **Arc projectile option:** `projectile.arc { minRange, maxRange, flightTime, apex }`.
+- **Grenade rolling phase:** after landing, collisions on; bounces off walls and crates (reflect along the hit normal, lose speed), explodes on touching a vehicle or on its fuse.
+- **Detonate on release:** the weapon tracks its live remote grenade and the trigger; it needs a tap / hold split like `ChargeLimiter`'s.
+- **Stationary firing:** `WeaponDef.stationary { maxSpeed, settleTime }`, checked in `Vehicle.fireWeapons` against how long the vehicle has been still. No `FireLimiter` change needed.
+- **Landing ring** at the target point; for enemy mortars it's the warning.
+- **Render:** arcing shells, ground shadow, mortar launch thump and smoke. On the walker, the feet plant when the mortar is planted.
+
+Mods that fit (upgrade cards):
+- **Barrage:** the mortar paints an area and drops 4 shells across it (from the missile discussion).
+- **Cluster shell:** splits into bomblets.
+- **Smoke round:** blocks line of sight; needs smoke.
+- **Sticky grenades.**
+- **Airburst:** explodes above, ignoring cover for splash.
+
 ## Playground (now)
 
 On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now.
