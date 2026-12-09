@@ -211,7 +211,7 @@ Shared: self-propelled (pop, coast, kick), splash, smoke trails. Cover blocks sp
 - **Release** ripples the 18 rockets over ~0.55 s, split evenly between painted targets (18 on one, 3 each on six).
 - With nothing painted, they fire unguided toward the aim point in a spread.
 
-**Proposed:**
+**Decided:**
 - **Single-target lock-on as a swarm mod**, not a fourth variant ("Hunter warheads": 4 bigger missiles, one target, faster lock).
 - **Area painting with rockets arcing over cover** stays out of the missile family (going over cover is the launchers' job). Parked as a possible launcher mod, "barrage".
 
