@@ -144,11 +144,16 @@ export class Vfx {
    * of smoke that hangs for a second, and a bright flash. No smoke column or
    * scorch: a volley sets off six.
    */
-  blast(point: Vec2, height: number): void {
-    this.burst('missileBlast', point, height, Vec2.ZERO);
-    this.burst('missileSparks', point, height, Vec2.ZERO);
-    this.burst('missileSmoke', point, height, Vec2.ZERO);
-    this.lights.flash(point, height, MISSILE_BLAST_LIGHT.intensity, MISSILE_BLAST_LIGHT.duration);
+  blast(point: Vec2, height: number, scale = 1): void {
+    this.burst('missileBlast', point, height, Vec2.ZERO, scale);
+    this.burst('missileSparks', point, height, Vec2.ZERO, scale);
+    this.burst('missileSmoke', point, height, Vec2.ZERO, scale);
+    this.lights.flash(
+      point,
+      height,
+      MISSILE_BLAST_LIGHT.intensity * scale,
+      MISSILE_BLAST_LIGHT.duration,
+    );
   }
 
   /** Once per frame: shell trails along this frame's movement, and fading muzzle lights. */

@@ -1,5 +1,16 @@
 /** What a limiter tells the HUD (M3-6): a reload bar or a heat bar. */
-export type LimiterStatus = ReloadStatus | HeatStatus | WindupStatus | ChargeStatus;
+export type LimiterStatus =
+  ReloadStatus | HeatStatus | WindupStatus | ChargeStatus | MagazineStatus;
+
+/** A magazine weapon (autocannon): rounds left, and the reload once it's empty. */
+export interface MagazineStatus {
+  readonly kind: 'magazine';
+  readonly loaded: number;
+  readonly rounds: number;
+  /** 0 … 1 through the reload while reloading; 1 otherwise. */
+  readonly reload: number;
+  readonly reloading: boolean;
+}
 
 export interface ReloadStatus {
   readonly kind: 'reload';

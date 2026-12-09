@@ -1,6 +1,6 @@
 import type { Simulation } from '../sim/core/Simulation';
 import { Vec2 } from '../sim/core/Vec2';
-import { ScriptedController } from '../sim/debug/ScriptedController';
+import type { DummySpot } from '../sim/debug/DummyRange';
 import { INSURGENT_AI } from '../sim/defs/ai';
 import { SLICE_ARENA } from '../sim/defs/arenas';
 import { INSURGENT_TANK } from '../sim/defs/vehicles';
@@ -8,14 +8,12 @@ import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import { AiController } from '../sim/vehicles/controllers/AiController';
 import { PlayerController } from '../sim/vehicles/controllers/PlayerController';
 import { createVehicle } from '../sim/vehicles/VehicleFactory';
-import { IDLE_COMMAND, type PlayerId } from '../sim/vehicles/VehicleCommand';
+import type { PlayerId } from '../sim/vehicles/VehicleCommand';
 
 export interface DebugSceneOptions {
   readonly playerId: PlayerId;
   /** Hunting insurgents (0–3), from the top, then left, then right gate. */
   readonly enemies: number;
-  /** The M3 armor dummies (`?dummies=on`). */
-  readonly dummies: boolean;
   /** The player's vehicle (the tank, or the walker spike's mech). */
   readonly player: VehicleDef;
 }
@@ -35,10 +33,13 @@ const DUMMIES = [
   { position: new Vec2(6, -9), shows: Math.PI },
 ];
 
+/** Seconds before a destroyed dummy comes back (Brendan), once its spot is clear. */
+export const DUMMY_RESPAWN_SECONDS = 2;
+
 /**
  * The debug scene until waves arrive in M5 (M4 plan D14): the player at the
- * start and up to three hunting insurgents from the gates. Not respawned:
- * reload the page.
+ * start and up to three hunting insurgents from the gates. Hunters are not
+ * respawned (reload the page); the dummies are, by `DummyRange` (`dummySpots`).
  */
 export function populateDebugScene(simulation: Simulation, options: DebugSceneOptions): void {
   simulation.world.add(
@@ -64,21 +65,16 @@ export function populateDebugScene(simulation: Simulation, options: DebugSceneOp
       }),
     );
   }
-  if (options.dummies) {
-    addDummies(simulation);
-  }
 }
 
-function addDummies(simulation: Simulation): void {
-  for (const dummy of DUMMIES) {
+/** The armor dummies' spots (`?dummies=on`), for `DummyRange`: each shows the player start one face. */
+export function dummySpots(): DummySpot[] {
+  return DUMMIES.map((dummy) => {
     // Nose toward the player start, then turned so the chosen face points at it.
     const towardStart = SLICE_ARENA.playerStart.position.sub(dummy.position).heading();
-    simulation.world.add(
-      createVehicle(INSURGENT_TANK, {
-        transform: { position: dummy.position, heading: towardStart + dummy.shows },
-        faction: 'insurgent',
-        controller: new ScriptedController(() => IDLE_COMMAND),
-      }),
-    );
-  }
+    return {
+      def: INSURGENT_TANK,
+      transform: { position: dummy.position, heading: towardStart + dummy.shows },
+    };
+  });
 }

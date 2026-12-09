@@ -22,6 +22,10 @@ describe.each(Object.values(WEAPONS))('$name def', (def: WeaponDef) => {
     for (const limiter of def.limiters) {
       if (limiter.kind === 'reload' || limiter.kind === 'windup') {
         expect(wholeTicks(limiter.seconds), `${def.name} ${limiter.kind}`).toBe(true);
+      } else if (limiter.kind === 'magazine') {
+        expect(wholeTicks(limiter.interval), `${def.name} interval`).toBe(true);
+        expect(wholeTicks(limiter.reloadSeconds), `${def.name} reload`).toBe(true);
+        expect(Number.isInteger(limiter.rounds)).toBe(true);
       } else if (limiter.kind === 'charge') {
         const { reloadSeconds, chargePerRound, volleyInterval, gap } = limiter;
         for (const seconds of [reloadSeconds, chargePerRound, volleyInterval, gap]) {

@@ -41,6 +41,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-09 · Walker spike · Autocannon, dummy respawn, missile smoke (branch `spike/walker`)
+**Built (Brendan):**
+- **Autocannon** in the picker (`AUTOCANNON`): 12 damage + splash 4 within 0.6 u, 85 u/s, 2° spread, full auto from a magazine of 6 at 6 rounds/s, 2 s reload only once empty; visual scale 0.6. New `MagazineLimiter` (`kind: 'magazine'`, `MagazineStatus`); the HUD shows it as the pod's fixed pips, all refilling together while reloading. Splash blasts are now drawn (and shake) in proportion to their radius (`blastScale`, missile = 1), so the autocannon's is a small pop, not a missile blast. Crates stop it (it chips them once crates have health).
+- **Dummy respawn:** `?dummies=on` now runs `sim/debug/DummyRange`, a debug `GameMode`: a destroyed dummy comes back at its spot 2 s later (`DUMMY_RESPAWN_SECONDS`), once no vehicle's bounding circle overlaps it. Inside the tick like any spawn (rule 3).
+- **Missile smoke:** 0.34 grey matched the floor (0.32), so it read as murky see-through patches; now light grey (0.58 → 0.66).
+Tests: `MagazineLimiter` (burst timing, no top-up, HUD status), `DummyRange` (start, 2 s respawn, waits for a clear spot), def timing check for magazines.
+**Trade-offs:** none new.
+**Issues:** none.
+
 ## 2026-12-09 · Walker spike · Knockback slows like friction; trail tuning (branch `spike/walker`)
 **Built (Brendan):** knockback's push now slows at a fixed rate (`knockback.deceleration`, 15 u/s² on the heavy cannon) instead of fading over a fixed time, so a heavier target starts slower *and* stops sooner: the slide falls with the square of its mass (insurgent ~0.68 u, player tank ~0.3 u, walker ~0.17 u). Cannon trail puffs 0.12 u apart (were 0.3; read as a dotted line) and a little bigger (0.24–0.32); missile smoke lightened (0.16 → 0.34 grey; read too dark). Tests: slide ∝ speed², fixed-rate slowdown.
 **Trade-offs:** T-132 updated.

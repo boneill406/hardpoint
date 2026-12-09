@@ -399,8 +399,10 @@ export const MISSILE_TRAIL: TrailDef = {
   growth: 3,
   drift: [0.1, 0.4],
   rise: 0.4,
-  // Lightened from 0.16 (Brendan: read too dark); still far from the cannon's near-white.
-  colour: { start: [0.34, 0.33, 0.31, 0.65], end: [0.44, 0.43, 0.41, 0] },
+  // 0.16 read too dark, 0.34 read "not right": it matched the floor (0.32), so it looked
+  // like murky see-through patches. Light grey stands off the floor and stays clearly
+  // greyer, thicker and more solid than the cannon's faint near-white wisp.
+  colour: { start: [0.58, 0.57, 0.55, 0.65], end: [0.66, 0.65, 0.63, 0] },
   fadeFrom: 0.4,
 };
 
@@ -428,6 +430,14 @@ export const RECOIL: Readonly<
   'tube-brake': { kick: 0.3, returnTime: 0.28 },
   'thin-tube': { kick: 0.04, returnTime: 0.06 },
 };
+
+/** A missile's splash radius (u): its blast is drawn at full size; others in proportion. */
+const BLAST_REFERENCE_RADIUS = 1.5;
+
+/** How big a splash blast is drawn (and how hard it shakes), from its radius: the autocannon's is a small pop. */
+export function blastScale(radius: number): number {
+  return radius / BLAST_REFERENCE_RADIUS;
+}
 
 /** A weapon's own scale for its effects (`WeaponDef.visualScale`; 1 when unset). */
 export function visualScaleOf(weapon: WeaponDef): number {

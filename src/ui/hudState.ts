@@ -92,6 +92,23 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
         loaded,
       };
     }
+    if (status.kind === 'magazine') {
+      // Shown as the pod's pips (Brendan: fixed places): loaded rounds full,
+      // and while reloading every pip refills together.
+      const rounds = Array.from({ length: status.rounds }, (_, i) =>
+        i < status.loaded ? 1 : status.reloading ? status.reload : 0,
+      );
+      return {
+        kind: 'charge',
+        name,
+        slot,
+        phase: 'idle',
+        volley: 0,
+        armed: rounds.map(() => false),
+        rounds,
+        loaded: status.loaded,
+      };
+    }
     if (status.kind === 'heat') {
       const def = weapon.def.limiters.find((limiter) => limiter.kind === 'heat');
       return {

@@ -1,6 +1,7 @@
 import type { Renderer } from '../render/Renderer';
 import type { CasingKind } from '../render/vfx/Casings';
 import {
+  blastScale,
   CASINGS,
   SHAKE_TRAUMA,
   visualScaleOf,
@@ -32,7 +33,8 @@ import type { Hud } from '../ui/Hud';
 import { TelegraphSigns } from '../ui/TelegraphSigns';
 import type { DebugParams } from './debugParams';
 import { RunStats } from './RunStats';
-import { populateDebugScene } from './debugScene';
+import { DUMMY_RESPAWN_SECONDS, dummySpots, populateDebugScene } from './debugScene';
+import { DummyRange } from '../sim/debug/DummyRange';
 
 /** Height (u) of the point the fire-telegraph sign sits on: just above the barrel tip. */
 const MUZZLE_SIGN_HEIGHT = 1.0;
@@ -110,9 +112,9 @@ export class GameSession {
               populateDebugScene(sim, {
                 playerId,
                 enemies: debug.enemies,
-                dummies: debug.dummies,
                 player,
               }),
+            ...(debug.dummies ? { mode: new DummyRange(dummySpots(), DUMMY_RESPAWN_SECONDS) } : {}),
           }
         : { mode: this.waves }),
       ...(debug.armor === undefined ? {} : { armorRule: debug.armor }),
@@ -346,10 +348,10 @@ export class GameSession {
     events.on('ProjectileImpact', ({ projectile, point, look, target, normal }) =>
       renderer.impact(point, look, this.surfaceOf(target), normal, this.scaleOfShot(projectile)),
     );
-    events.on('Explosion', ({ point }) => {
-      renderer.blast(point);
+    events.on('Explosion', ({ point, radius }) => {
+      renderer.blast(point, radius);
       if (point.distanceTo(this.playerTank.transform.position) <= SHAKE_TRAUMA.nearbyRadius) {
-        renderer.shake(SHAKE_TRAUMA.missileBlast);
+        renderer.shake(SHAKE_TRAUMA.missileBlast * blastScale(radius));
       }
     });
     events.on('GateWarning', ({ gate, seconds }) => {

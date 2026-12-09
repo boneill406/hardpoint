@@ -1,3 +1,4 @@
+import { MagazineLimiter } from './limiters/MagazineLimiter';
 import { ChargeLimiter } from './limiters/ChargeLimiter';
 import { HeatLimiter } from './limiters/HeatLimiter';
 import type { FireLimiter, LimiterStatus } from './limiters/FireLimiter';
@@ -116,5 +117,7 @@ function createLimiter(def: LimiterDef): FireLimiter {
       return new WindupLimiter(def);
     case 'charge':
       return new ChargeLimiter(def);
+    case 'magazine':
+      return new MagazineLimiter(def);
   }
 }

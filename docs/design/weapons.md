@@ -143,7 +143,7 @@ Decided:
 To build:
 - ~~Light and heavy cannon defs.~~ Done on `spike/walker`; the tank now fires the light cannon and the old cannon is gone.
 - ~~A per-weapon look scale~~ Done: `WeaponDef.visualScale` (shell, trail, flash, light, recoil, casing, impact, shake).
-- `MagazineLimiter` (rounds, interval, reload on empty). Gauss will use it too.
+- ~~`MagazineLimiter`~~ Done (rounds, interval, reload on empty); the autocannon is in the picker. Gauss will use it too.
 - ~~Knockback and a bigger recoil kick~~ Done: `WeaponDef.knockback` (a fading push, T-132) and a hull kick on firing (render).
 - Crate health, when we do it.
 
@@ -396,4 +396,4 @@ Mods that fit (upgrade cards):
 
 ## Playground (now)
 
-On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon.
+On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.

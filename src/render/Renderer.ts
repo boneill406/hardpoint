@@ -24,6 +24,7 @@ import { NavGridView } from './debug/NavGridView';
 import { ArenaView } from './views/ArenaView';
 import {
   impactEffects,
+  blastScale,
   SHAKE,
   visualScaleOf,
   type ImpactLook,
@@ -349,8 +350,8 @@ export class Renderer {
   }
 
   /** A missile went off (walker spike `Explosion`): fireball and flash at the height it flew. */
-  blast(point: Vec2): void {
-    this.vfx.blast(point, FLIGHT_HEIGHT.missile);
+  blast(point: Vec2, radius: number): void {
+    this.vfx.blast(point, FLIGHT_HEIGHT.missile, blastScale(radius));
   }
 
   /** A vehicle's weapons changed (`VehicleRefitted`): rebuild its model with the new guns. */

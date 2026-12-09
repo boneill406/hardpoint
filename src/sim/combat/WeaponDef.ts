@@ -84,7 +84,22 @@ export interface BarrelDef {
   readonly collides: boolean;
 }
 
-export type LimiterDef = ReloadLimiterDef | HeatLimiterDef | WindupLimiterDef | ChargeLimiterDef;
+export type LimiterDef =
+  ReloadLimiterDef | HeatLimiterDef | WindupLimiterDef | ChargeLimiterDef | MagazineLimiterDef;
+
+/**
+ * A magazine fired one round per `interval` while held, reloaded only once
+ * empty (the autocannon; weapons design §10: "on magazine empty, for now";
+ * a top-up after a pause may come later). Gauss will use it too.
+ */
+export interface MagazineLimiterDef {
+  readonly kind: 'magazine';
+  readonly rounds: number;
+  /** Seconds between rounds (whole ticks). */
+  readonly interval: number;
+  /** Seconds to reload the whole magazine once empty (whole ticks). */
+  readonly reloadSeconds: number;
+}
 
 /** A fixed wait between shots: the cannon's reload, or a machine gun's cadence. */
 export interface ReloadLimiterDef {

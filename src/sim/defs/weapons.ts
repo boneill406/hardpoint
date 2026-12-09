@@ -133,12 +133,34 @@ export const HEAVY_CANNON: WeaponDef = {
 };
 
 /**
+ * Cannon family, light end (weapons design §10): full auto while held, a
+ * magazine of 6 at 6 rounds/s, then a 2 s reload, only once empty. Small
+ * explosive shells: a little splash. Commit to a burst, then you're exposed
+ * while reloading. Starting numbers.
+ */
+export const AUTOCANNON: WeaponDef = {
+  name: 'Autocannon',
+  size: 'large',
+  barrel: { length: 0.95, radius: 0.07, look: 'tube-brake', collides: true },
+  muzzles: [{ right: 0 }],
+  damage: 12,
+  projectile: { speed: 85, radius: 0.06, lifetime: 2, look: 'shell' },
+  splash: { radius: 0.6, damage: 4 },
+  spread: degToRad(2),
+  // Chips crates later, with crate health (weapons design §10); for now crates just stop it.
+  breaksCover: false,
+  limiters: [{ kind: 'magazine', rounds: 6, interval: 10 / 60, reloadSeconds: 2 }],
+  visualScale: 0.6,
+};
+
+/**
  * Every weapon by id (walker spike weapon picker; later builds and upgrade
  * cards reference weapons by these ids). Labels come from each def's `name`.
  */
 export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'light-cannon': LIGHT_CANNON,
   'heavy-cannon': HEAVY_CANNON,
+  autocannon: AUTOCANNON,
   'machine-gun': MACHINE_GUN,
   'heavy-mg': HEAVY_MG,
   'missile-pod': MISSILE_POD,
