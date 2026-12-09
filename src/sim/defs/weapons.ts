@@ -110,11 +110,46 @@ export const MISSILE_POD: WeaponDef = {
 };
 
 /**
+ * Cannon family base (weapons design §10): forgiving, a miss costs little.
+ * Less damage and a quicker reload than the tank's cannon. Starting numbers.
+ */
+export const LIGHT_CANNON: WeaponDef = {
+  name: 'Light cannon',
+  size: 'large',
+  barrel: { length: 0.85, radius: 0.08, look: 'tube-brake', collides: true },
+  muzzles: [{ right: 0 }],
+  damage: 25,
+  projectile: { speed: 80, radius: 0.06, lifetime: 2, look: 'shell' },
+  spread: 0,
+  breaksCover: true,
+  limiters: [{ kind: 'reload', seconds: 0.9 }],
+};
+
+/**
+ * Cannon family, high-velocity heavy variant (weapons design §10): every shot
+ * matters. Knockback and a bigger recoil kick are still to build; for now it
+ * differs only in numbers and barrel. Starting numbers.
+ */
+export const HEAVY_CANNON: WeaponDef = {
+  name: 'Heavy cannon',
+  size: 'large',
+  barrel: { length: 1.25, radius: 0.12, look: 'tube-brake', collides: true },
+  muzzles: [{ right: 0 }],
+  damage: 55,
+  projectile: { speed: 110, radius: 0.08, lifetime: 2, look: 'shell' },
+  spread: 0,
+  breaksCover: true,
+  limiters: [{ kind: 'reload', seconds: 1.8 }],
+};
+
+/**
  * Every weapon by id (walker spike weapon picker; later builds and upgrade
  * cards reference weapons by these ids). Labels come from each def's `name`.
  */
 export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   cannon: CANNON,
+  'light-cannon': LIGHT_CANNON,
+  'heavy-cannon': HEAVY_CANNON,
   'machine-gun': MACHINE_GUN,
   'heavy-mg': HEAVY_MG,
   'missile-pod': MISSILE_POD,

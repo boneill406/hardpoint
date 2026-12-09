@@ -141,7 +141,7 @@ Decided:
 - **Autocannon reload:** only when the magazine is empty, for now. *Future:* also top up on its own after ~1.5 s of not firing.
 
 To build:
-- Light and heavy cannon defs.
+- ~~Light and heavy cannon defs.~~ Done on `spike/walker` (in the picker; the tank keeps its own `CANNON`).
 - A per-weapon look scale: shell size, trail, recoil, shake. Visuals are keyed by look today, so all cannons look the same.
 - `MagazineLimiter` (rounds, interval, reload on empty). Gauss will use it too.
 - Knockback (sim: an impulse on the target's velocity) and a bigger recoil kick on the heavy cannon.
@@ -396,4 +396,4 @@ Mods that fit (upgrade cards):
 
 ## Playground (now)
 
-On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now.
+On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon.

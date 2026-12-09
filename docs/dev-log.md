@@ -41,6 +41,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-09 · Walker spike · Light and heavy cannon in the picker (branch `spike/walker`)
+**Built:** `LIGHT_CANNON` (25 damage, 0.9 s reload, 80 u/s, shorter thinner barrel) and `HEAVY_CANNON` (55 damage, 1.8 s reload, 110 u/s, longer thicker barrel) in `defs/weapons.ts`, registered as `light-cannon` and `heavy-cannon`, so the L picker lists them. Numbers from the cannon family design ([`design/weapons.md`](design/weapons.md) §10). The tank's own `CANNON` is unchanged (slice balance). The weapon def invariant test now runs over every `WEAPONS` entry, so new defs are checked automatically. Not yet: the heavy cannon's knockback and bigger recoil kick, and per-weapon visual scale (all cannons share the `shell` look and recoil).
+**Trade-offs:** none new.
+**Issues:** none.
+
 ## 2026-12-09 · Walker spike · Debug weapon picker; weapons design draft (branch `spike/walker`)
 **Built:** [`design/weapons.md`](design/weapons.md) (families vs variants, upgrades as in-run breather picks, reactor pool for energy weapons, weapon HUD, build order). Weapon picker: **L** opens `ui/WeaponPicker` (primary and secondary from `WEAPONS`, the new id → def registry). A pick becomes a `SimDebugAction` refit passed to `Simulation.tick(commands, debug)` and applied first thing in the tick (rule 3 kept): `Vehicle.refit` (no size check, debug), `PhysicsBridge.rebuild` (body and barrel colliders built again next sync), `VehicleRefitted` event → `Renderer.rebuildView` and `Hud.resetWeapons`. Picks are kept on restart (`app/weaponChoice`). Tests: refit order and errors, refit in Rapier (fires the new gun at once), barrels rebuilt, picker helpers.
 **Trade-offs:** T-131.
