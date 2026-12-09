@@ -1,6 +1,13 @@
 /** What a limiter tells the HUD (M3-6): a reload bar or a heat bar. */
 export type LimiterStatus =
-  ReloadStatus | HeatStatus | WindupStatus | ChargeStatus | MagazineStatus;
+  ReloadStatus | HeatStatus | WindupStatus | ChargeStatus | MagazineStatus | SpinStatus;
+
+/** A spin-up weapon (chain gun): how fast its barrels turn. */
+export interface SpinStatus {
+  readonly kind: 'spin';
+  /** 0 still … 1 full spin. */
+  readonly spin: number;
+}
 
 /** A magazine weapon (autocannon): rounds left, and the reload once it's empty. */
 export interface MagazineStatus {
@@ -64,6 +71,17 @@ export interface FireLimiter {
    * leave this out.
    */
   firesUnheld?(): boolean;
+  /**
+   * Multiplies the weapon's `spread` for the next shot (the chain gun widens
+   * as it spins up). 1 when left out.
+   */
+  spreadScale?(): number;
+  /**
+   * Multiplies the vehicle's turret traverse rate while this weapon is in this
+   * state (a spun-up chain gun slows the turret). The vehicle takes the lowest
+   * across its weapons. 1 when left out.
+   */
+  traverseFactor?(): number;
   describe(): LimiterStatus;
   /** Internal state as plain numbers, for determinism checks. */
   snapshot(): Readonly<Record<string, number>>;

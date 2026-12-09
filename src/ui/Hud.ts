@@ -1,7 +1,7 @@
 import type { WaveStatus } from '../sim/modes/WaveSurvivalMode';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
 import { amountLabel } from './amountLabel';
-import { hudState, type ChargeGauge, type WeaponGauge } from './hudState';
+import { hudState, type ChargeGauge, type HeatGauge, type WeaponGauge } from './hudState';
 import { waveHudState } from './waveHud';
 
 /** Styles live with the component: the HUD is the only HTML in the game so far. */
@@ -186,7 +186,7 @@ export class Hud {
     row.fill.style.clipPath = `inset(0 ${(100 - clamp01(gauge.heat) * 100).toFixed(1)}% 0 0)`;
     row.marker.style.display = 'block';
     row.marker.style.left = percent(gauge.rearmAt);
-    row.value.textContent = gauge.overheated ? 'Overheated' : `${Math.round(gauge.heat * 100)}%`;
+    row.value.textContent = heatText(gauge);
     row.root.classList.toggle('overheated', gauge.overheated);
   }
 
@@ -255,4 +255,13 @@ function clamp01(fraction: number): number {
 
 function percent(fraction: number): string {
   return `${(clamp01(fraction) * 100).toFixed(1)}%`;
+}
+
+/** "Overheated", or the heat; a chain gun adds its spin, so you see it wind up. */
+function heatText(gauge: HeatGauge): string {
+  if (gauge.overheated) {
+    return 'Overheated';
+  }
+  const heat = `${Math.round(gauge.heat * 100)}%`;
+  return gauge.spin === undefined ? heat : `Spin ${Math.round(gauge.spin * 100)}% · ${heat}`;
 }

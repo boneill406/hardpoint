@@ -367,8 +367,13 @@ export class GameSession {
     events.on('ShotFired', (shot) => {
       const weapon = this.mountOf(shot)?.mount.weapon.def;
       const scale = weapon === undefined ? 1 : visualScaleOf(weapon);
-      if (shot.shooter === this.playerTank.id && this.lookOf(shot) === 'shell') {
-        renderer.shake(SHAKE_TRAUMA.playerCannon * scale);
+      if (shot.shooter === this.playerTank.id) {
+        const look = this.lookOf(shot);
+        if (look === 'shell') {
+          renderer.shake(SHAKE_TRAUMA.playerCannon * scale);
+        } else if (look === 'tracer' && scale > 1) {
+          renderer.shake(SHAKE_TRAUMA.playerHeavyMg * scale);
+        }
       }
       renderer.shotFired(
         shot.shooter,

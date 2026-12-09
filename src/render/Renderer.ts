@@ -399,7 +399,7 @@ export class Renderer {
       this.vfx.burst('missileExhaust', origin, height, forward.scale(-1));
       this.vfx.burst('muzzleSmoke', origin, height, forward.scale(-1));
     } else {
-      this.vfx.burst('muzzleMg', origin, height, forward);
+      this.vfx.burst('muzzleMg', origin, height, forward, scale);
     }
   }
 

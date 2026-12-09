@@ -1,3 +1,4 @@
+import { SpinLimiter } from './limiters/SpinLimiter';
 import { MagazineLimiter } from './limiters/MagazineLimiter';
 import { ChargeLimiter } from './limiters/ChargeLimiter';
 import { HeatLimiter } from './limiters/HeatLimiter';
@@ -85,6 +86,19 @@ export class Weapon {
     return this.limiters.some((limiter) => limiter.firesUnheld?.() ?? false);
   }
 
+  /** This shot's spread cone (rad): the def's, scaled by any limiter that changes it (a chain gun's spin). */
+  spread(): number {
+    return this.limiters.reduce(
+      (spread, limiter) => spread * (limiter.spreadScale?.() ?? 1),
+      this.def.spread,
+    );
+  }
+
+  /** How much this weapon slows its turret now (1 = not at all). */
+  traverseFactor(): number {
+    return Math.min(1, ...this.limiters.map((limiter) => limiter.traverseFactor?.() ?? 1));
+  }
+
   /** Fires if every limiter allows; returns whether it fired. */
   tryFire(): boolean {
     if (!this.canFire()) {
@@ -119,5 +133,7 @@ function createLimiter(def: LimiterDef): FireLimiter {
       return new ChargeLimiter(def);
     case 'magazine':
       return new MagazineLimiter(def);
+    case 'spin':
+      return new SpinLimiter(def);
   }
 }

@@ -178,7 +178,9 @@ export class Vehicle extends Entity implements VehicleView {
    * measured from the turret's pivot so the gun line passes through the aim point.
    */
   aimTurret(dt: number, canFace?: (heading: number) => boolean): void {
-    this.turret.step(this.activeCommand.aimPoint, this.turretPivot(), dt, canFace);
+    // A spun-up chain gun slows the whole turret: the slowest weapon sets the pace.
+    const factor = Math.min(1, ...this.mounts.map((mount) => mount.weapon.traverseFactor()));
+    this.turret.step(this.activeCommand.aimPoint, this.turretPivot(), dt, canFace, factor);
   }
 
   /**
@@ -263,7 +265,7 @@ export class Vehicle extends Entity implements VehicleView {
   }
 
   private shotHeading(mount: WeaponMount, rng: Rng): number {
-    const { spread } = mount.weapon.def;
+    const spread = mount.weapon.spread();
     // No draw for accurate weapons, so adding the cannon doesn't shift everyone else's spread.
     const offset = spread > 0 ? rng.range(-spread / 2, spread / 2) : 0;
     return wrapAngle(this.mountFacing(mount) + offset);

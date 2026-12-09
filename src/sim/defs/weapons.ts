@@ -39,21 +39,53 @@ export const INSURGENT_CANNON: WeaponDef = {
 };
 
 /**
- * Walker spike: the right arm's heavy machine gun. Slower and harder-hitting
- * than the tank's coax, and it runs longer before overheating. Placeholder numbers.
+ * Machine gun family, heavy (.50 cal; weapons design §10): slower and punchier
+ * than the light MG, drawn bigger, with a slight shake on firing. The design's
+ * 8/s isn't a whole number of ticks (7.5), so 8 ticks: 7.5/s, 45 damage/s.
+ * Medium hardpoint in the design; sizes are small/large until medium exists.
  */
 export const HEAVY_MG: WeaponDef = {
   name: 'Heavy machine gun',
   size: 'small',
   barrel: { length: 0.7, radius: 0.07, look: 'thin-tube', collides: true },
   muzzles: [{ right: 0 }],
-  damage: 5,
+  damage: 6,
   projectile: { speed: 95, radius: 0.05, lifetime: 2, look: 'tracer' },
   spread: degToRad(1.5),
   breaksCover: false,
   limiters: [
-    { kind: 'reload', seconds: 6 / 60 }, // 10 rounds/s
-    { kind: 'heat', roundsToOverheat: 40, coolPerSecond: 0.25, rearmAt: 0.3 },
+    { kind: 'reload', seconds: 8 / 60 }, // 7.5 rounds/s
+    { kind: 'heat', roundsToOverheat: 36, coolPerSecond: 0.25, rearmAt: 0.3 },
+  ],
+  visualScale: 1.4,
+};
+
+/**
+ * Machine gun family, chain gun (Apache style; weapons design §10): hold to
+ * spin up from 6 to 20 rounds/s over 1 s, spinning down over 0.5 s after
+ * release. Spread widens from 1.5° to 3° and the turret slows to half speed
+ * as it spins up. ~70 rounds to overheat (3–4 s at full spin).
+ */
+export const CHAIN_GUN: WeaponDef = {
+  name: 'Chain gun',
+  size: 'small',
+  barrel: { length: 0.65, radius: 0.08, look: 'thin-tube', collides: true },
+  muzzles: [{ right: 0 }],
+  damage: 3,
+  projectile: { speed: 100, radius: 0.04, lifetime: 2, look: 'tracer' },
+  spread: degToRad(3),
+  breaksCover: false,
+  limiters: [
+    {
+      kind: 'spin',
+      minRate: 6,
+      maxRate: 20,
+      spinUpSeconds: 1,
+      spinDownSeconds: 0.5,
+      minSpreadFraction: 0.5,
+      traverseAtFullSpin: 0.5,
+    },
+    { kind: 'heat', roundsToOverheat: 70, coolPerSecond: 0.25, rearmAt: 0.3 },
   ],
 };
 
@@ -163,6 +195,7 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   autocannon: AUTOCANNON,
   'machine-gun': MACHINE_GUN,
   'heavy-mg': HEAVY_MG,
+  'chain-gun': CHAIN_GUN,
   'missile-pod': MISSILE_POD,
   'insurgent-cannon': INSURGENT_CANNON,
 };

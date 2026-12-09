@@ -85,7 +85,33 @@ export interface BarrelDef {
 }
 
 export type LimiterDef =
-  ReloadLimiterDef | HeatLimiterDef | WindupLimiterDef | ChargeLimiterDef | MagazineLimiterDef;
+  | ReloadLimiterDef
+  | HeatLimiterDef
+  | WindupLimiterDef
+  | ChargeLimiterDef
+  | MagazineLimiterDef
+  | SpinLimiterDef;
+
+/**
+ * Spin-up (the chain gun, weapons design §10): holding the trigger spins the
+ * barrels up, and the rate climbs from `minRate` to `maxRate` rounds/s;
+ * releasing spins them down over `spinDownSeconds`, so a quick re-press fires
+ * at once. While spun up the turret turns slower and the spread widens.
+ */
+export interface SpinLimiterDef {
+  readonly kind: 'spin';
+  /** Rounds/s from a standstill, and at full spin. */
+  readonly minRate: number;
+  readonly maxRate: number;
+  /** Seconds of holding from still to full spin. */
+  readonly spinUpSeconds: number;
+  /** Seconds from full spin to still after release. */
+  readonly spinDownSeconds: number;
+  /** Spread at no spin, as a fraction of the weapon's `spread` (full spin = all of it). */
+  readonly minSpreadFraction: number;
+  /** Turret traverse at full spin, as a fraction of normal (1 = no slow). */
+  readonly traverseAtFullSpin: number;
+}
 
 /**
  * A magazine fired one round per `interval` while held, reloaded only once

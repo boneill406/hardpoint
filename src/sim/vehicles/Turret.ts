@@ -64,6 +64,8 @@ export class Turret {
     position: Vec2,
     dt: number,
     canFace: (heading: number) => boolean = () => true,
+    /** × the traverse rate (a spun-up chain gun slows the turret). */
+    rateFactor = 1,
   ): void {
     if (aimPoint !== undefined) {
       const toAim = aimPoint.sub(position);
@@ -86,7 +88,7 @@ export class Turret {
       }
       this.moving = true;
     }
-    const turn = Math.min(Math.abs(delta), this.def.traverseRate * dt);
+    const turn = Math.min(Math.abs(delta), this.def.traverseRate * rateFactor * dt);
     this.current = this.furthestClear(Math.sign(delta) * turn, canFace);
   }
 

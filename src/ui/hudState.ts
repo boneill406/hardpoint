@@ -1,3 +1,4 @@
+import type { LimiterStatus } from '../sim/combat/limiters/FireLimiter';
 import type { WeaponMount } from '../sim/combat/WeaponMount';
 import type { WeaponSlot } from '../sim/vehicles/VehicleDef';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
@@ -65,6 +66,8 @@ export interface HeatGauge {
   readonly overheated: boolean;
   /** Heat at which an overheated weapon fires again: the bar's marker. */
   readonly rearmAt: number;
+  /** A spin-up gun's barrel spin (chain gun), 0 … 1; undefined for other guns. */
+  readonly spin?: number;
 }
 
 /** The HUD's view of the player's tank this frame (read-only, M3 plan D10). */
@@ -130,6 +133,7 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
         heat: status.heat,
         overheated: status.overheated,
         rearmAt: def?.kind === 'heat' ? def.rearmAt : 0,
+        ...spinOf(statuses),
       };
     }
   }
@@ -138,6 +142,12 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
     ...statuses.map((status) => (status.kind === 'reload' ? status.progress : 1)),
   );
   return { kind: 'reload', name, slot, progress, ready: weapon.canFire() };
+}
+
+/** A spin-up gun's spin, as an optional gauge field. */
+function spinOf(statuses: readonly LimiterStatus[]): { spin?: number } {
+  const spin = statuses.find((status) => status.kind === 'spin');
+  return spin?.kind === 'spin' ? { spin: spin.spin } : {};
 }
 
 /** Reload progress rounds to just under 1 while the last tick's float error settles. */

@@ -157,7 +157,7 @@ export class ProjectileView implements EntityView {
     } else if (look === 'missile') {
       this.buildMissile(scene, name);
     } else {
-      this.buildTracer(scene, name);
+      this.buildTracer(scene, name, visualScaleOf(projectile.weapon));
     }
     // A unit-length box, scaled to the streak's length each frame.
     this.streak = MeshBuilder.CreateBox(
@@ -282,7 +282,7 @@ export class ProjectileView implements EntityView {
     this.alongFlight(flame, -MISSILE.nose - MISSILE.body - MISSILE.flame / 2);
   }
 
-  private buildTracer(scene: Scene, name: string): void {
+  private buildTracer(scene: Scene, name: string, scale: number): void {
     const rod = MeshBuilder.CreateBox(
       `${name}-rod`,
       { width: TRACER.width, height: TRACER.width, depth: TRACER.length },
@@ -292,6 +292,9 @@ export class ProjectileView implements EntityView {
     rod.isPickable = false;
     rod.parent = this.root;
     rod.position.z = -TRACER.length / 2;
+    // A heavier gun's tracer is thicker, not longer (the length is clipped each frame).
+    rod.scaling.x = scale;
+    rod.scaling.y = scale;
     this.rod = rod;
   }
 

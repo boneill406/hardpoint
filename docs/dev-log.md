@@ -41,6 +41,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-09 · Walker spike · Machine guns to spec; chain gun (branch `spike/walker`)
+**Built (Brendan):**
+- **Light MG:** already at spec (3 damage, 12/s, 30 rounds to overheat, 1°); unchanged.
+- **Heavy MG:** 6 damage, 36 rounds to overheat, 1.5°. The design's 8/s is 7.5 ticks, not a whole number, so 8 ticks = **7.5/s** (45 damage/s). `visualScale` 1.4: thicker tracer, bigger muzzle flash and casings, more barrel recoil, and a slight judder on the player's camera per round (`SHAKE_TRAUMA.playerHeavyMg`). Still a small hardpoint (no medium size yet).
+- **Chain gun** in the picker: new `SpinLimiter` (`kind: 'spin'`): holding spins up over 1 s, the rate climbing 6 → 20 rounds/s (fractions of a tick carried between rounds, never banked across a pause); release spins down over 0.5 s. With a `HeatLimiter` (70 rounds). Two new **optional** `FireLimiter` hooks (an interface addition; no existing limiter changes): `spreadScale()` (spread 1.5° at rest → 3° at full spin, via `Weapon.spread()`) and `traverseFactor()` (the turret at half speed at full spin; `Vehicle.aimTurret` takes the lowest across its weapons, `Turret.step(…, rateFactor)`). HUD: the heat row reads "Spin n% · heat%". Not yet: spinning barrel render.
+Tests: `SpinLimiter` (fires at once, ramps to 20/s, spin-down, spread and traverse), the chain gun def (spread 1.5° → 3°, overheats after 70), turret rate factor; def checks for spin limiters.
+**Trade-offs:** none new.
+**Issues:** none.
+
 ## 2026-12-09 · Walker spike · Autocannon, dummy respawn, missile smoke (branch `spike/walker`)
 **Built (Brendan):**
 - **Autocannon** in the picker (`AUTOCANNON`): 12 damage + splash 4 within 0.6 u, 85 u/s, 2° spread, full auto from a magazine of 6 at 6 rounds/s, 2 s reload only once empty; visual scale 0.6. New `MagazineLimiter` (`kind: 'magazine'`, `MagazineStatus`); the HUD shows it as the pod's fixed pips, all refilling together while reloading. Splash blasts are now drawn (and shake) in proportion to their radius (`blastScale`, missile = 1), so the autocannon's is a small pop, not a missile blast. Crates stop it (it chips them once crates have health).

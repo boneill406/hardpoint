@@ -33,6 +33,18 @@ function run(turret: Turret, aim: Vec2 | undefined, ticks: number): void {
 }
 
 describe('Turret', () => {
+  it('a rate factor (a spun-up chain gun) slows the traverse in proportion', () => {
+    const full = new Turret(DEF, 0);
+    const slowed = new Turret(DEF, 0);
+    for (let tick = 0; tick < 20; tick++) {
+      full.step(aimAt(Math.PI / 2), ORIGIN, TICK_SECONDS);
+      slowed.step(aimAt(Math.PI / 2), ORIGIN, TICK_SECONDS, () => true, 0.5);
+    }
+    // Both still turning (short of 90°): half the rate, half the angle.
+    expect(full.heading).toBeLessThan(Math.PI / 2);
+    expect(slowed.heading).toBeCloseTo(full.heading / 2, 6);
+  });
+
   it('starts facing the hull heading and holds it with no aim', () => {
     const turret = new Turret(DEF, 0.7);
     run(turret, undefined, 60);

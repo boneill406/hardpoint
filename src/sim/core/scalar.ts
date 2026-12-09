@@ -5,6 +5,11 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/** `a` at t = 0, `b` at t = 1, straight in between. */
+export function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
 /**
  * Moves `current` toward `target` by at most `maxDelta` without overshooting.
  * The building block of rate-limited change: acceleration, braking, turn ramps.

@@ -173,8 +173,8 @@ Shared: a stream of bullets, heat-gated, tracers, damage by armor face. Stopped 
 | HUD | Heat bar | Heat bar | Heat bar + spin indicator |
 
 To build:
-- Heavy MG: a def change (the spike's `HEAVY_MG` moves to 8/s, 6 damage), plus the per-weapon look scale (see cannons). Chipping waits for crate health.
-- Chain gun:
+- ~~Heavy MG def~~ Done on `spike/walker`: 6 damage, 36 rounds, 7.5/s (8/s isn't a whole number of ticks), visual scale 1.4 with a slight firing shake. Chipping waits for crate health.
+- Chain gun (in the picker on `spike/walker`: `SpinLimiter`, spread and turret-slow hooks built; spinning barrel render still to do):
   - **`SpinLimiter`:** spin rises while held and falls after release; the gap between rounds shrinks as spin rises; no fire below a minimum spin.
   - **Spread from the limiter:** the weapon asks its limiters for the current spread (the same hook as tap vs volley spread).
   - **Turret slow:** the weapon reports a traverse factor while spun up, and the turret's traverse rate is multiplied by the lowest factor among the vehicle's weapons.
@@ -396,4 +396,4 @@ Mods that fit (upgrade cards):
 
 ## Playground (now)
 
-On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.
+On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec). In the sandbox, `?dummies=on` dummies respawn 2 s after dying.
