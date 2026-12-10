@@ -205,7 +205,7 @@ export const GRENADE_LAUNCHER: WeaponDef = {
     // A safety net only: the fuse always decides first (3 s at most).
     lifetime: 5,
     look: 'grenade',
-    arc: { minRange: 4, maxRange: 14, flightTime: 0.6, apex: 2 },
+    arc: { launchHeight: 0.85, minRange: 4, maxRange: 14, flightTime: 0.6, apex: 2 },
   },
   grenade: {
     tapWindow: 0.25,

@@ -9,6 +9,27 @@ export interface FloorBox {
   readonly depth: number;
 }
 
+/** Cover a lobbed shot must clear: its footprint and how tall it stands (u). */
+export interface TallBox extends FloorBox {
+  readonly height: number;
+}
+
+/** A lobbed shot's arc (`projectile.arc`), as the height check needs it. */
+export interface ArcShape {
+  /** Height it leaves the tube at (u). */
+  readonly launchHeight: number;
+  /** Height it comes down to: its own radius, resting on the floor (u). */
+  readonly landHeight: number;
+  /** Extra height at the middle of the flight (u). */
+  readonly apex: number;
+}
+
+/** Where a lobbed shot was stopped by cover: how far along its path, and the face it came down against. */
+export interface BoxHit {
+  readonly fraction: number;
+  readonly normal: Vec2;
+}
+
 /**
  * Where a lobbed shot comes down (launchers): along `heading` from `origin`,
  * at the aim point's distance clamped to `minRange`–`maxRange` (the longest
@@ -40,46 +61,57 @@ export function insideFloor(
 }
 
 /**
- * If `point` is within `margin` of `box` (inside it, or touching), the nearest
- * point just outside it, `margin` clear; otherwise `point`. A grenade that
- * comes down on top of a crate drops off its nearest edge.
+ * The arc's height (u) at `t` (0 … 1) through the flight: a straight line from
+ * the tube down to the floor, plus a parabola peaking at `apex` halfway. The
+ * render layer draws the same curve.
  */
-export function outsideBox(point: Vec2, box: FloorBox, margin: number): Vec2 {
-  const forward = Vec2.fromHeading(box.heading);
-  const right = Vec2.fromHeading(box.heading + Math.PI / 2);
-  const offset = point.sub(box.center);
-  const x = offset.dot(right);
-  const z = offset.dot(forward);
-  const halfX = box.width / 2 + margin;
-  const halfZ = box.depth / 2 + margin;
-  const outX = halfX - Math.abs(x);
-  const outZ = halfZ - Math.abs(z);
-  if (outX <= 0 || outZ <= 0) {
-    return point;
-  }
-  if (outX < outZ) {
-    return box.center.add(right.scale(Math.sign(x || 1) * halfX)).add(forward.scale(z));
-  }
-  return box.center.add(right.scale(x)).add(forward.scale(Math.sign(z || 1) * halfZ));
-}
-
-/** Where a path first meets a box: how far along (0..1) and the face's outward normal. */
-export interface BoxHit {
-  readonly fraction: number;
-  readonly normal: Vec2;
+export function arcHeight(arc: ArcShape, t: number): number {
+  return arc.launchHeight + (arc.landHeight - arc.launchHeight) * t + arc.apex * 4 * t * (1 - t);
 }
 
 /**
- * Where the straight path `from` → `to` first enters `box` grown by `margin`
- * (a slab test in the box's own frame), or undefined if it misses, or starts
- * inside it.
+ * The first cover that stops a lobbed shot flying `from` → `to`, if any. A
+ * box stops it where the path enters it (grown by `margin`) when the arc is
+ * lower than the box's top anywhere over it (the arc is highest in between,
+ * so checking where it enters and leaves is enough), or when it would come
+ * down inside it. A shot that starts inside one (a barrel pressed against a
+ * pillar) is stopped at once.
  */
-export function pathIntoBox(
+export function firstBlockingBox(
+  from: Vec2,
+  to: Vec2,
+  boxes: readonly TallBox[],
+  arc: ArcShape,
+  margin: number,
+): BoxHit | undefined {
+  let first: BoxHit | undefined;
+  for (const box of boxes) {
+    const span = pathThroughBox(from, to, box, margin);
+    if (span === undefined) {
+      continue;
+    }
+    const top = box.height + margin;
+    const blocks =
+      span.exit >= 1 || arcHeight(arc, span.enter) < top || arcHeight(arc, span.exit) < top;
+    if (blocks && (first === undefined || span.enter < first.fraction)) {
+      first = { fraction: span.enter, normal: span.normal };
+    }
+  }
+  return first;
+}
+
+/**
+ * Where the straight path `from` → `to` is inside `box` grown by `margin`, as
+ * fractions along it (slab test in the box's own frame), with the outward
+ * normal of the face it enters by; undefined if it misses. A path starting
+ * inside enters at 0, by the face nearest its start.
+ */
+function pathThroughBox(
   from: Vec2,
   to: Vec2,
   box: FloorBox,
   margin: number,
-): BoxHit | undefined {
+): { enter: number; exit: number; normal: Vec2 } | undefined {
   const forward = Vec2.fromHeading(box.heading);
   const right = Vec2.fromHeading(box.heading + Math.PI / 2);
   const start = from.sub(box.center);
@@ -111,5 +143,18 @@ export function pathIntoBox(
       return undefined;
     }
   }
-  return normal === undefined ? undefined : { fraction: enter, normal };
+  return { enter, exit, normal: normal ?? nearestFace(start, axes) };
+}
+
+/** The outward normal of the face nearest a point inside the box (`offset` from its centre). */
+function nearestFace(offset: Vec2, axes: readonly { axis: Vec2; half: number }[]): Vec2 {
+  let best = { gap: Number.POSITIVE_INFINITY, normal: Vec2.ZERO };
+  for (const { axis, half } of axes) {
+    const p = offset.dot(axis);
+    const gap = half - Math.abs(p);
+    if (gap < best.gap) {
+      best = { gap, normal: axis.scale(p >= 0 ? 1 : -1) };
+    }
+  }
+  return best.normal;
 }

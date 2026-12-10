@@ -4,7 +4,8 @@ import { Prop } from '../arena/Prop';
 import type { FaceRule } from '../combat/ArmorDef';
 import { DamageResolver } from '../combat/DamageResolver';
 import { Projectile, type ArcLaunch } from '../combat/Projectile';
-import { insideFloor, lobLanding, outsideBox, pathIntoBox, type BoxHit } from '../combat/landing';
+import { firstBlockingBox, insideFloor, lobLanding } from '../combat/landing';
+import { PROP_HEIGHT } from '../defs/arenas';
 import type { Shot } from '../combat/WeaponMount';
 import { closestPointOnHull, splashDamage } from '../combat/splash';
 import { NAV_GRID } from '../defs/ai';
@@ -433,22 +434,19 @@ export class Simulation {
     if (this.arena !== undefined) {
       landing = insideFloor(landing, this.arena.halfWidth, this.arena.halfDepth, margin);
     }
-    const props = this.world.ofType(Prop).map((prop) => ({
-      prop,
-      box: { center: prop.transform.position, heading: prop.transform.heading, ...prop.size },
+    const cover = this.world.ofType(Prop).map((prop) => ({
+      center: prop.transform.position,
+      heading: prop.transform.heading,
+      ...prop.size,
+      height: PROP_HEIGHT[prop.kind],
     }));
-    for (const { box } of props) {
-      landing = outsideBox(landing, box, margin);
-    }
-    // It clears crates and tanks, but pillars stand taller than its arc: it comes down at the first one in the way.
-    let blocked: BoxHit | undefined;
-    for (const { prop, box } of props) {
-      const hit =
-        prop.kind === 'pillar' ? pathIntoBox(shot.origin, landing, box, margin) : undefined;
-      if (hit !== undefined && (blocked === undefined || hit.fraction < blocked.fraction)) {
-        blocked = hit;
-      }
-    }
+    const shape = {
+      launchHeight: arc.launchHeight,
+      landHeight: def.projectile.radius,
+      apex: arc.apex,
+    };
+    // Over cover its arc clears; down at the near face of the first it can't (or would land in).
+    const blocked = firstBlockingBox(shot.origin, landing, cover, shape, margin);
     const trigger = shot.mount.hardpoint.trigger;
     if (blocked === undefined) {
       return { landing, trigger };

@@ -36,10 +36,13 @@ export interface WeaponDef {
     /**
      * Lobbed (launchers, weapons design §10): the shot flies to the aim point,
      * clamped to `minRange`–`maxRange` u and to the arena, in `flightTime` s,
-     * over everything (no collisions in the air). `apex` (u) is how high the
-     * render layer draws the arc; the sim is flat. `speed` is then unused.
+     * over any cover its arc clears (`landing.firstBlockingBox`: the arc's
+     * height against `PROP_HEIGHT`); cover it can't clear stops it at the near
+     * face. `apex` (u) is the arc's extra height at mid-flight. `speed` is unused.
      */
     readonly arc?: {
+      /** Height (u) it leaves the tube at: where the arc starts, for clearing cover. */
+      readonly launchHeight: number;
       readonly minRange: number;
       readonly maxRange: number;
       readonly flightTime: number;

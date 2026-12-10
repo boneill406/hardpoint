@@ -5,13 +5,14 @@ import type { Prop, PropKind } from '../../sim/arena/Prop';
 import type { Transform } from '../../sim/core/Transform';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { EntityView } from './EntityView';
+import { PROP_HEIGHT } from '../../sim/defs/arenas';
 
-/** A crate's drawn height (u): it hides a hull but not a turret. Also used for its break-apart (M6-4). */
-export const CRATE_HEIGHT = 1.1;
+/** A crate's drawn height (u, the sim's `PROP_HEIGHT`): it hides a hull but not a turret. Also used for its break-apart (M6-4). */
+export const CRATE_HEIGHT = PROP_HEIGHT.crate;
 
 /** Cosmetic heights (u): pillars stand above a tank, crates hide a hull but not a turret. */
 const LOOK: Readonly<Record<PropKind, { readonly height: number; readonly color: Color3 }>> = {
-  pillar: { height: 2.5, color: new Color3(0.5, 0.5, 0.52) },
+  pillar: { height: PROP_HEIGHT.pillar, color: new Color3(0.5, 0.5, 0.52) },
   crate: { height: CRATE_HEIGHT, color: new Color3(0.55, 0.4, 0.22) },
 };
 

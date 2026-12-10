@@ -14,6 +14,7 @@ import { RENDER_GROUP } from '../renderGroups';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { EntityView } from './EntityView';
 import { visualScaleOf } from '../vfx/effects';
+import { arcHeight } from '../../sim/combat/landing';
 
 type Look = WeaponDef['projectile']['look'];
 
@@ -252,13 +253,15 @@ export class ProjectileView implements EntityView {
   private placeGrenade(transform: Transform): void {
     const radius = GRENADE.diameter / 2;
     const progress = this.projectile.arcProgress;
-    const apex = this.projectile.weapon.projectile.arc?.apex ?? 0;
+    const arc = this.projectile.weapon.projectile.arc;
+    // The sim's own curve (`arcHeight`), so what you see clears exactly what the sim says it clears.
     const height =
-      progress === undefined
+      progress === undefined || arc === undefined
         ? radius
-        : FLIGHT_HEIGHT.grenade +
-          (radius - FLIGHT_HEIGHT.grenade) * progress +
-          apex * 4 * progress * (1 - progress);
+        : arcHeight(
+            { launchHeight: arc.launchHeight, landHeight: radius, apex: arc.apex },
+            progress,
+          );
     this.root.position = toBabylonPosition(transform.position, height);
     this.streak.isVisible = false;
     if (this.shadow !== undefined) {

@@ -1,5 +1,6 @@
 import type { ArenaDef, BoxDef } from '../arena/ArenaDef';
 import { Vec2 } from '../core/Vec2';
+import type { PropKind } from '../arena/Prop';
 
 // Arena layouts (GDD §6). The slice arena: 46 × 46, mirror-symmetric left/right,
 // player start bottom-centre, gates left, right and top. Starting layout for
@@ -15,6 +16,16 @@ function box(x: number, z: number, width: number, depth: number): BoxDef {
 function crate(x: number, z: number): BoxDef {
   return box(x, z, CRATE, CRATE);
 }
+
+/**
+ * How tall cover stands (u). Pillars stand above a tank; crates hide a hull
+ * but not a turret. The sim is flat, but lobbed shots must clear cover
+ * (weapons design §10), so the heights the renderer draws live here.
+ */
+export const PROP_HEIGHT: Readonly<Record<PropKind, number>> = {
+  pillar: 2.5,
+  crate: 1.1,
+};
 
 export const SLICE_ARENA: ArenaDef = {
   name: 'Slice arena',

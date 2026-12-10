@@ -92,7 +92,10 @@ export class Projectile extends Entity {
     }
     const arc = this.weapon.projectile.arc;
     if (arc !== undefined && this.arc !== undefined) {
-      return this.arc.landing.sub(this.origin).scale(1 / this.flightTime);
+      // Stopped at the muzzle (barrel against cover): no flight, no speed.
+      return this.flightTime > 0
+        ? this.arc.landing.sub(this.origin).scale(1 / this.flightTime)
+        : Vec2.ZERO;
     }
     return Vec2.fromHeading(this.transform.heading).scale(this.speed);
   }

@@ -130,6 +130,12 @@ describe('grenade launcher (real Rapier)', () => {
     expect(explosions[0]?.point.z).toBeLessThan(7.25);
   });
 
+  it('aimed on top of a crate, it comes down on the near side, not through it', async () => {
+    const crate = { center: new Vec2(0, 9), width: 1.5, depth: 1.5 };
+    const { explosions } = await lob({ aim: new Vec2(0, 9), holdTicks: 3, crates: [crate] });
+    expect(explosions[0]?.point.z).toBeLessThan(8.25); // the crate's near face
+  });
+
   it('aimed too far, it lands at its 14 u maximum', async () => {
     const { explosions } = await lob({ aim: new Vec2(0, 40), holdTicks: 3 });
     const z = explosions[0]?.point.z ?? 0;
