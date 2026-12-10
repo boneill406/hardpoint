@@ -128,8 +128,8 @@ export class SlugTrails {
       }
       this.pieceMatrix(piece, look.width).copyToArray(this.matrices, i * 16);
       const [r, g, b] = look.colour;
-      // Additive: dim by scaling the colour itself, as well as alpha.
-      this.colours.set([r * look.opacity, g * look.opacity, b * look.opacity, look.opacity], i * 4);
+      // Additive (colour × alpha added): dim by the colour only, so the fade is linear, not squared.
+      this.colours.set([r * look.opacity, g * look.opacity, b * look.opacity, 1], i * 4);
     }
     this.mesh.thinInstanceBufferUpdated('matrix');
     this.mesh.thinInstanceBufferUpdated('color');

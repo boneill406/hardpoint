@@ -548,15 +548,15 @@ export const SLUG_LIGHT = { colour: [0.45, 0.75, 1], intensity: 2 } as const;
  * cyan to a deeper blue. Additive, so it glows (and blooms) over anything.
  */
 export const SLUG_TRAIL = {
-  /** u, at `visualScale` 1. */
-  width: 0.09,
+  /** u, at `visualScale` 1 (0.09 was too thin to see under the game camera). */
+  width: 0.24,
   /** Fraction of `width` it narrows to by the end of the fade. */
-  endWidth: 0.25,
+  endWidth: 0.35,
   hold: 0.05,
   fade: 0.4,
   colour: { start: [0.6, 0.9, 1], end: [0.15, 0.4, 1] },
   /** Brightness at birth (additive: 1 is full). */
-  opacity: 0.9,
+  opacity: 1,
   /** Trail pieces alive at once (one per slug per frame). */
   capacity: 256,
 } as const;
