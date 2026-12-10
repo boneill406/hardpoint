@@ -198,14 +198,11 @@ export class Simulation {
           continue;
         }
         this.world.add(
-          new Projectile(
-            shot.origin,
-            shot.heading,
-            shot.mount.weapon.def,
-            vehicle.id,
-            this.arcLaunch(vehicle, shot),
-            burst,
-          ),
+          new Projectile(shot.origin, shot.heading, shot.mount.weapon.def, vehicle.id, {
+            arc: this.arcLaunch(vehicle, shot),
+            trigger: shot.mount.hardpoint.trigger,
+            ...(burst === undefined ? {} : { burst }),
+          }),
         );
       }
       this.emitTelegraphs(vehicle);
@@ -389,6 +386,7 @@ export class Simulation {
         TICK_SECONDS,
         (from, to, radius) => this.sweep(projectile, from, to, radius),
         this.triggerHeld(projectile),
+        this.shooterAim(projectile),
       );
       if (result.kind === 'flying') {
         continue;
@@ -822,9 +820,18 @@ export class Simulation {
     };
   }
 
-  /** Whether the trigger that fired `projectile` is still held (a grenade's fuse follows it); false once its shooter is gone. */
+  /** Where `projectile`'s shooter is aiming (a guided rocket steers there); undefined once it is gone. */
+  private shooterAim(projectile: Projectile): Vec2 | undefined {
+    if (!projectile.isGuided) {
+      return undefined;
+    }
+    const shooter = this.world.get(projectile.owner);
+    return shooter instanceof Vehicle ? shooter.command.aimPoint : undefined;
+  }
+
+  /** Whether the trigger that fired `projectile` is still held (a grenade's fuse and a guided rocket follow it); false once its shooter is gone. */
   private triggerHeld(projectile: Projectile): boolean {
-    const trigger = projectile.arc?.trigger;
+    const trigger = projectile.trigger;
     const shooter = this.world.get(projectile.owner);
     if (trigger === undefined || !(shooter instanceof Vehicle)) {
       return false;

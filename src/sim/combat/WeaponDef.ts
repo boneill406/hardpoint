@@ -43,6 +43,12 @@ export interface WeaponDef {
     /** Seconds a rocket coasts at `launchSpeed` before its motor lights and it accelerates. */
     readonly ignition?: number;
     /**
+     * Steered by its shooter (walker spike, the heavy rocket): while the
+     * trigger that fired it is held, it turns toward the shooter's aim point
+     * at up to `turnRate` rad/s; once let go it flies straight for good.
+     */
+    readonly guidance?: { readonly turnRate: number };
+    /**
      * Lobbed (launchers, weapons design §10): the shot flies to the aim point,
      * clamped to `minRange`–`maxRange` u and to the arena, in `flightTime` s,
      * over any cover its arc clears (`landing.firstBlockingBox`: the arc's

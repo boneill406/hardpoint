@@ -221,7 +221,7 @@ export class ProjectileView implements EntityView {
     } else if (look === 'shell') {
       this.buildShell(scene, name, visualScaleOf(projectile.weapon));
     } else if (look === 'missile') {
-      this.buildMissile(scene, name);
+      this.buildMissile(scene, name, visualScaleOf(projectile.weapon));
     } else if (look === 'slug') {
       this.buildSlug(scene, name, visualScaleOf(projectile.weapon));
     } else if (look === 'rail' || look === 'fuel') {
@@ -387,37 +387,36 @@ export class ProjectileView implements EntityView {
     }
   }
 
-  /** Body and nose, with a glowing flame behind (the smoke trail comes from `ShellTrails`). */
-  private buildMissile(scene: Scene, name: string): void {
+  /** Body and nose, with a glowing flame behind (the smoke trail comes from `ShellTrails`); `scale` for a bigger rocket. */
+  private buildMissile(scene: Scene, name: string, scale: number): void {
+    const diameter = MISSILE.diameter * scale;
+    const length = MISSILE.body * scale;
+    const noseLength = MISSILE.nose * scale;
+    const flameLength = MISSILE.flame * scale;
     const body = MeshBuilder.CreateCylinder(
       `${name}-body`,
-      { diameter: MISSILE.diameter, height: MISSILE.body, tessellation: 8 },
+      { diameter, height: length, tessellation: 8 },
       scene,
     );
     body.material = this.materials.missile;
-    this.alongFlight(body, -MISSILE.nose - MISSILE.body / 2);
+    this.alongFlight(body, -noseLength - length / 2);
 
     const nose = MeshBuilder.CreateCylinder(
       `${name}-nose`,
-      { diameterTop: 0, diameterBottom: MISSILE.diameter, height: MISSILE.nose, tessellation: 8 },
+      { diameterTop: 0, diameterBottom: diameter, height: noseLength, tessellation: 8 },
       scene,
     );
     nose.material = this.materials.missile;
-    this.alongFlight(nose, -MISSILE.nose / 2);
+    this.alongFlight(nose, -noseLength / 2);
 
     const flame = MeshBuilder.CreateCylinder(
       `${name}-flame`,
-      {
-        diameterTop: MISSILE.diameter * 0.8,
-        diameterBottom: 0,
-        height: MISSILE.flame,
-        tessellation: 8,
-      },
+      { diameterTop: diameter * 0.8, diameterBottom: 0, height: flameLength, tessellation: 8 },
       scene,
     );
     flame.material = this.materials.flame;
     this.flame = flame;
-    this.alongFlight(flame, -MISSILE.nose - MISSILE.body - MISSILE.flame / 2);
+    this.alongFlight(flame, -noseLength - length - flameLength / 2);
   }
 
   private buildTracer(scene: Scene, name: string, scale: number): void {

@@ -2,6 +2,7 @@ import type { EntityId, EntitySnapshot } from '../core/Entity';
 import { Entity } from '../core/Entity';
 import { Vec2 } from '../core/Vec2';
 import { arcHeight } from './landing';
+import { angleDelta, wrapAngle } from '../core/angles';
 import type { CastHit } from '../physics/PhysicsWorld';
 import type { WeaponDef } from './WeaponDef';
 import type { WeaponSlot } from '../vehicles/VehicleDef';
@@ -47,6 +48,13 @@ export interface ArcLaunch {
   readonly rebound?: Vec2;
 }
 
+/** What the simulation knows about a shot at firing, beyond where and which way. */
+export interface ProjectileLaunch {
+  readonly arc?: ArcLaunch;
+  readonly burst?: number;
+  readonly trigger?: WeaponSlot;
+}
+
 /** Grenade state (`WeaponDef.grenade`). */
 interface GrenadeState {
   /** Ground velocity once landed, u/s. */
@@ -71,6 +79,14 @@ export class Projectile extends Entity {
   private readonly passed: EntityId[] = [];
   private piercesLeft: number;
   private scale = 1;
+  /** A guided rocket (`projectile.guidance`): true until its trigger is first let go. */
+  private guiding: boolean;
+  /** A lobbed shot's landing point (`projectile.arc`); the simulation works it out at firing. */
+  readonly arc: ArcLaunch | undefined;
+  /** A continuous weapon's burst it belongs to (the flame projector's droplets), as on `ShotFired`. */
+  readonly burst: number | undefined;
+  /** The trigger that fired it: a grenade's fuse and a guided rocket's steering follow it. */
+  readonly trigger: WeaponSlot | undefined;
 
   constructor(
     /** Where it left the muzzle; the view's motion streak never reaches back past it. */
@@ -79,12 +95,13 @@ export class Projectile extends Entity {
     readonly weapon: WeaponDef,
     /** Who fired it: its own body is ignored by the sweep. */
     readonly owner: EntityId,
-    /** A lobbed shot's landing point (`projectile.arc`); the simulation works it out at firing. */
-    readonly arc?: ArcLaunch,
-    /** A continuous weapon's burst it belongs to (the flame projector's droplets), as on `ShotFired`. */
-    readonly burst?: number,
+    launch: ProjectileLaunch = {},
   ) {
     super({ position: origin, heading });
+    this.arc = launch.arc;
+    this.burst = launch.burst;
+    this.trigger = launch.trigger ?? launch.arc?.trigger;
+    this.guiding = weapon.projectile.guidance !== undefined;
     this.grenade =
       weapon.grenade === undefined
         ? undefined
@@ -200,13 +217,19 @@ export class Projectile extends Entity {
    * two ticks, so removing it in the tick it hit would make it vanish short of
    * the surface (up to two ticks of travel, ~2 u for a shell).
    */
-  step(dt: number, cast: SweepCast, triggerHeld = false): ProjectileStep {
+  step(
+    dt: number,
+    cast: SweepCast,
+    triggerHeld = false,
+    aimPoint: Vec2 | undefined = undefined,
+  ): ProjectileStep {
     if (this.impacted) {
       return { kind: 'spent' };
     }
     if (this.weapon.projectile.arc !== undefined && this.arc !== undefined) {
       return this.stepLobbed(dt, cast, triggerHeld, this.arc);
     }
+    this.steer(dt, triggerHeld, aimPoint);
     const { position, heading } = this.transform;
     const target = position.add(this.velocity.scale(dt));
     const hit = cast(position, target, this.weapon.projectile.radius);
@@ -221,6 +244,36 @@ export class Projectile extends Entity {
       return { kind: 'expired' };
     }
     return { kind: 'flying' };
+  }
+
+  /** Whether a guided rocket is still steering (its trigger hasn't been let go yet). */
+  get isGuided(): boolean {
+    return this.guiding;
+  }
+
+  /**
+   * A guided rocket (`projectile.guidance`, the heavy rocket): while the
+   * trigger that fired it stays held, it turns toward `aimPoint` at up to
+   * `turnRate`. Let go once and it flies straight for good (Brendan: no
+   * re-grab). With no aim point it holds its heading.
+   */
+  private steer(dt: number, triggerHeld: boolean, aimPoint: Vec2 | undefined): void {
+    const guidance = this.weapon.projectile.guidance;
+    if (guidance === undefined || !this.guiding) {
+      return;
+    }
+    if (!triggerHeld) {
+      this.guiding = false;
+      return;
+    }
+    const { position, heading } = this.transform;
+    if (aimPoint === undefined || aimPoint.distanceTo(position) < 1e-6) {
+      return;
+    }
+    const wanted = aimPoint.sub(position).heading();
+    const maxTurn = guidance.turnRate * dt;
+    const turn = Math.max(-maxTurn, Math.min(maxTurn, angleDelta(heading, wanted)));
+    this.setTransform({ position, heading: wrapAngle(heading + turn) });
   }
 
   /**

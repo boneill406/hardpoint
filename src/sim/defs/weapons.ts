@@ -128,6 +128,39 @@ export const MISSILE_POD: WeaponDef = {
 };
 
 /**
+ * Rockets family, heavy (weapons design §10): one slow, devastating rocket you
+ * steer in yourself. While the trigger stays held it turns toward the
+ * crosshair at up to 2 rad/s; let go and it flies straight for good (no
+ * re-grab, Brendan). Pops out at 3 u/s, coasts 0.25 s, then climbs to 25 u/s:
+ * easy to see coming. 40 direct, 25 splash over 3 u, a hard shove. One per
+ * pull (holding to steer never fires a second); 3.5 s reload. Starting numbers.
+ */
+export const HEAVY_ROCKET: WeaponDef = {
+  name: 'Heavy rocket',
+  size: 'large',
+  barrel: { length: 0.6, radius: 0.15, look: 'tube-brake', collides: false },
+  muzzles: [{ right: 0 }],
+  damage: 40,
+  projectile: {
+    speed: 25,
+    launchSpeed: 3,
+    ignition: 0.25,
+    acceleration: 40,
+    radius: 0.12,
+    // ~45 u in a straight line; steering spends some of it.
+    lifetime: 2.5,
+    look: 'missile',
+    guidance: { turnRate: 2 },
+  },
+  splash: { radius: 3, damage: 25 },
+  spread: 0,
+  breaksCover: true,
+  limiters: [{ kind: 'semi' }, { kind: 'reload', seconds: 3.5 }],
+  knockback: { impulse: 80, deceleration: 15 },
+  visualScale: 1.8,
+};
+
+/**
  * Cannon family base (weapons design §10): forgiving, a miss costs little.
  * The tank's main gun. Drawn a little smaller than the heavy cannon. Starting numbers.
  */
@@ -423,5 +456,6 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'heavy-mg': HEAVY_MG,
   'chain-gun': CHAIN_GUN,
   'missile-pod': MISSILE_POD,
+  'heavy-rocket': HEAVY_ROCKET,
   'insurgent-cannon': INSURGENT_CANNON,
 };

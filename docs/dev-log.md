@@ -41,6 +41,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Heavy rocket, guided (branch `spike/walker`)
+**Built (Brendan approved the plan; no re-grab once the trigger is let go):** `HEAVY_ROCKET` in the picker, the rocket family's heavy variant.
+- **Guidance:** new optional `projectile.guidance { turnRate }` (2 rad/s). Each tick, before it moves, a guided rocket turns toward its shooter's aim point (capped) while the trigger that fired it is still held; the first tick it isn't, it stops steering for good (`Projectile.isGuided`). No aim point: it holds its heading. The shooter gone counts as let go.
+- **Projectile launch data** is now one options object (`ProjectileLaunch { arc, burst, trigger }`); every projectile records the trigger that fired it (before, only lobbed shots did), which `Simulation.triggerHeld` reads; `shooterAim` passes the aim point to guided rockets only.
+- **Def:** 40 direct, splash 25 over 3 u, 3 u/s out of the tube, coasts 0.25 s, climbs to 25 u/s (~45 u range), knockback 80, breaks crates on a direct hit. Limiters `semi` + 3.5 s reload, so holding the trigger to steer never fires a second rocket.
+- **Render:** the missile model, exhaust and muzzle smoke now scale with `visualScale` (1.8 here); trail and blast already did (the blast by splash radius).
+Tests: turn capped at the rate, both directions, settles on the aim, straight for good after release, no aim point holds heading, unguided rockets ignore the aim; in Rapier: steers onto a tank off its line, released at once misses, shooter gone flies straight, one per pull over 10 s, splash radius.
+**Trade-offs:** none new.
+
 ## 2026-12-10 · Walker spike · Flame projector reworked: arcing stream and napalm (branch `spike/walker`)
 **Built (Brendan: scrap the napalm launcher; the projector becomes a Vietnam-era armored flamethrower; approved a new `Hazard` entity, patches hurting your own tank, and no cone on the projector):**
 - **Stream:** `FLAME_PROJECTOR` drops its cone. Each tick it fires one lobbed droplet (look `fuel`) to the aim point, 3–18 u, over cover its arc clears (pillars stop it at their face). Flight 0.35 → 0.9 s and arc height 1 → 3.5 u with range: new optional `arc.apexAtMax`; `ArcLaunch` now carries the shot's `apex`, and `Projectile.airHeight` gives its height for the render. Scatter up to 0.3 u. Heat and the half-speed turret unchanged.

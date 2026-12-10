@@ -217,7 +217,7 @@ Fallback: if guiding the heavy rocket doesn't play well, it becomes a dumb heavy
 To build:
 - **Painting / targeting step in the sim:** while held, test enemies against the aim cone with line of sight; paint timers; up to N targets; reset when the trigger is released.
 - **Homing projectiles:** a target id and a capped turn rate, steered in `Projectile.step`. Deterministic.
-- **Guided projectiles:** each tick, read the shooter's aim point while its trigger is held.
+- ~~**Guided projectiles**~~ Done on `spike/walker` (2026-12-10): `projectile.guidance { turnRate }`; each tick, while the trigger that fired it is held, the rocket turns toward the shooter's aim point at up to `turnRate`. **Let go once and it flies straight for good** (Brendan: no re-grab); also straight once the shooter is gone. The heavy rocket is in the picker: 40 direct + 25 splash (3 u), 3 → 25 u/s after a 0.25 s coast, 2 rad/s, one per pull (`semi`), 3.5 s reload, knockback 80.
 - **Knockback** (shared with the heavy cannon).
 - Bigger blast effect for the heavy rocket.
 - **HUD:** paint markers over targets (placed like the telegraph signs), rack pips.
