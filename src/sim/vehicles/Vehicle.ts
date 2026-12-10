@@ -12,6 +12,7 @@ import type { Faction } from './Faction';
 import type { Locomotion, LocomotionSnapshot } from './locomotion/Locomotion';
 import { Turret, type TurretSnapshot } from './Turret';
 import { IDLE_COMMAND, type VehicleCommand } from './VehicleCommand';
+import { Burning } from './Burning';
 import { Knockback } from './Knockback';
 import type { VehicleDef } from './VehicleDef';
 import type { WeaponDef } from '../combat/WeaponDef';
@@ -28,6 +29,7 @@ export interface VehicleSnapshot extends EntitySnapshot {
   /** Per weapon mount, each limiter's state. */
   readonly weapons: readonly (readonly Readonly<Record<string, number>>[])[];
   readonly knockback: Readonly<Record<string, number>>;
+  readonly burning: Readonly<Record<string, number>>;
 }
 
 /**
@@ -51,6 +53,8 @@ export class Vehicle extends Entity implements VehicleView {
   private previousLinear = Vec2.ZERO;
   private angular = 0;
   private readonly knockback = new Knockback();
+  /** On fire (flamers); ticked by the simulation. */
+  readonly burning = new Burning();
   private activeCommand: VehicleCommand = IDLE_COMMAND;
 
   constructor(
@@ -286,6 +290,7 @@ export class Vehicle extends Entity implements VehicleView {
       health: this.health.current,
       weapons: this.mounts.map((mount) => mount.snapshot()),
       knockback: this.knockback.snapshot(),
+      burning: this.burning.snapshot(),
     };
   }
 }

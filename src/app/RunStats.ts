@@ -42,8 +42,13 @@ export class RunStats {
   private damageTaken = 0;
   private ticks = 0;
   private readonly weapons = new Map<string, Counts>();
-  /** Shots that have landed, and the tanks each has hit (`shot:target`), so nothing counts twice. */
-  private readonly shotsLanded = new Set<EntityId>();
+  /**
+   * Shots that have landed (a projectile, or a flamer's burst), and the tanks
+   * each has hit (`shot:target`), so nothing counts twice.
+   */
+  private readonly shotsLanded = new Set<string>();
+  /** Continuous weapons' bursts already counted as shots. */
+  private readonly burstsFired = new Set<number>();
   private readonly shotTargets = new Set<string>();
 
   /** `weapons`: the player's loadout, so a weapon never fired still shows ("no shots"). */
@@ -56,13 +61,22 @@ export class RunStats {
     }
   }
 
-  onShotFired({ shooter, weapon }: SimEvents['ShotFired']): void {
-    if (shooter === this.playerId) {
-      this.weaponEntry(weapon).fired++;
+  /** A continuous weapon (the flamethrower) fires every tick: one burst (trigger hold) is one shot. */
+  onShotFired({ shooter, weapon, burst }: SimEvents['ShotFired']): void {
+    if (shooter !== this.playerId) {
+      return;
     }
+    if (burst !== undefined) {
+      if (this.burstsFired.has(burst)) {
+        return;
+      }
+      this.burstsFired.add(burst);
+    }
+    this.weaponEntry(weapon).fired++;
   }
 
-  onHit({ attacker, target, weapon, damage, destroyed, projectile }: SimEvents['Hit']): void {
+  onHit(hit: SimEvents['Hit']): void {
+    const { attacker, target, weapon, damage, destroyed, projectile, burst } = hit;
     if (target === this.playerId) {
       this.damageTaken += damage;
       return;
@@ -70,15 +84,25 @@ export class RunStats {
     if (attacker !== this.playerId) {
       return;
     }
+    if (destroyed) {
+      this.kills++;
+    }
+    // Afterburn kills count, but burning is no shot of any weapon's.
+    if (hit.burning === true) {
+      return;
+    }
     const entry = this.weaponEntry(weapon);
-    if (projectile === undefined) {
+    const shot =
+      burst !== undefined
+        ? `burst ${burst}`
+        : projectile !== undefined
+          ? `shot ${projectile}`
+          : undefined;
+    if (shot === undefined) {
       entry.hit++;
       entry.landed++;
     } else {
-      this.countShotHit(entry, projectile, target);
-    }
-    if (destroyed) {
-      this.kills++;
+      this.countShotHit(entry, shot, target);
     }
   }
 
@@ -102,14 +126,14 @@ export class RunStats {
   }
 
   /** A shot's hit on `target`: a new tank for this shot is a hit; its first is also a landed shot. */
-  private countShotHit(entry: Counts, projectile: EntityId, target: EntityId): void {
-    const key = `${projectile}:${target}`;
+  private countShotHit(entry: Counts, shot: string, target: EntityId): void {
+    const key = `${shot}:${target}`;
     if (!this.shotTargets.has(key)) {
       this.shotTargets.add(key);
       entry.hit++;
     }
-    if (!this.shotsLanded.has(projectile)) {
-      this.shotsLanded.add(projectile);
+    if (!this.shotsLanded.has(shot)) {
+      this.shotsLanded.add(shot);
       entry.landed++;
     }
   }

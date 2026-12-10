@@ -323,10 +323,10 @@ Shared: short range, continuous fire while held, damage every tick to everything
 **Burning (decided):** a tank set alight keeps burning for 1.5 s after leaving the flame, at ~8/s, with flames on it. **Napalm patches hurt your own tank too** (decided): the risk that pays for the area denial.
 
 To build:
-- **Cone weapon:** a new delivery. Each tick, gather vehicles and crates within range and angle, check line of sight, deal `damage × dt`. A `FlameTick` event (or a flag on `Hit`) so the HUD, damage numbers and stats don't count 60 hits a second.
-- **Burn status:** a small timed-effect list on `Vehicle`, ticked in the sim; napalm patches reuse it.
+- ~~**Cone weapon**~~ Done on `spike/walker` (`WeaponDef.cone`, `Simulation.flame`; `Hit.continuous` / `burst`, `ShotFired.burst`; T-138). Was: a new delivery. Each tick, gather vehicles and crates within range and angle, check line of sight, deal `damage × dt`. A `FlameTick` event (or a flag on `Hit`) so the HUD, damage numbers and stats don't count 60 hits a second.
+- ~~**Burn status**~~ Done: `Burning` on `Vehicle` (one fire, refreshed, not stacked), ticked by the sim after flames; napalm patches will reuse it.
 - **Fire patches:** a lingering damage area. Either a non-moving `Projectile` or a new `Hazard` entity (an architecture change; ask at build time; lean: new entity). The AI adds path cost for patches, like it does for other tanks.
-- **Render:** particle flame streams, flames on burning tanks, lit ground-fire decals.
+- **Render:** particle flame streams and flames on burning tanks done (minimal); lit ground-fire decals with napalm.
 
 Mods that fit (upgrade cards):
 - **Pressurised tank:** +30% range.
@@ -398,4 +398,4 @@ Mods that fit (upgrade cards):
 
 ## Playground (now)
 
-On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec), grenade launcher, mortar, gauss gun, railgun. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.
+On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec), grenade launcher, mortar, gauss gun, railgun, flamethrower. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.

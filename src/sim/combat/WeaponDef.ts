@@ -1,3 +1,4 @@
+import type { BurnDef } from '../vehicles/Burning';
 /**
  * A weapon as plain data (CLAUDE.md rule 8), in designer terms: seconds,
  * rounds, rates. Per-shot numbers are derived from these by the limiters.
@@ -23,7 +24,7 @@ export interface WeaponDef {
     /** Seconds before an unobstructed shot disappears (whole ticks). */
     readonly lifetime: number;
     /** How the render layer draws it: a heavy shell, a bright tracer streak, a missile, or a grenade. */
-    readonly look: 'shell' | 'tracer' | 'missile' | 'grenade' | 'slug' | 'rail';
+    readonly look: 'shell' | 'tracer' | 'missile' | 'grenade' | 'slug' | 'rail' | 'flame';
     /**
      * Hitscan (the railgun): the shot crosses its whole range (`speed` ×
      * `lifetime`, with `lifetime` one tick) in the tick it fires, so it is
@@ -122,6 +123,20 @@ export interface WeaponDef {
     /** Damage multiplier after each thing pierced (0.6: 100% → 60%). */
     readonly falloff: number;
   };
+  /**
+   * A cone of fire (flamers, weapons design §10) instead of a projectile: each
+   * tick the weapon fires, every tank whose nearest hull point is within
+   * `range` u of the nozzle and inside `angle` (full width, rad), with line of
+   * sight (cover blocks; other tanks don't), takes `damage` × one tick (so
+   * `damage` is per second), at the side multiplier, as splash does. The
+   * projectile fields are unused.
+   */
+  readonly cone?: {
+    readonly range: number;
+    readonly angle: number;
+  };
+  /** Sets what it hits burning (`Burning`). */
+  readonly burn?: BurnDef;
   /**
    * Fires only when the vehicle is planted (the mortar, weapons design §10):
    * slower than `maxSpeed` u/s for at least `settleTime` s. The trigger can be

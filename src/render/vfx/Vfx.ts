@@ -12,6 +12,7 @@ import {
   MISSILE_BLAST_LIGHT,
   MUZZLE_LIGHT,
   SLUG_LIGHT,
+  FLAME_LIGHT,
   SLUG_TRAIL,
   RAIL_BEAM,
   RAIL_LIGHT,
@@ -132,6 +133,11 @@ export class Vfx {
       MUZZLE_LIGHT.duration,
       SLUG_LIGHT.colour,
     );
+  }
+
+  /** A flamethrower is firing: a dim warm light at the nozzle, kept alive while it fires. */
+  flashFlameLight(point: Vec2, height: number): void {
+    this.lights.flash(point, height, FLAME_LIGHT.intensity);
   }
 
   /** A railgun fired (`BeamFired`): its beam from the muzzle to where the shot stopped. */

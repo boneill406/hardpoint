@@ -41,6 +41,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Flamethrower (branch `spike/walker`)
+**Built (Brendan approved the plan; tanks don't shield each other from flames, and flames hit at the side multiplier):** `FLAMETHROWER` in the picker, the flamer family's base.
+- **Cone delivery:** new `WeaponDef.cone { range 6, angle 35° }`. Each tick it fires there is no projectile: `Simulation.flame` gives every other tank whose nearest hull point is in range and inside the cone, and that a thin line from the nozzle reaches (`blastReaches`: cover blocks, tanks don't), 30/s × one tick at the side multiplier (`resolveSplash`). Crates stop it (no crate health yet).
+- **Burning:** new `vehicles/Burning` on every `Vehicle` (in snapshots). Each flame tick refreshes it (never stacks); once the flame is off it, 8/s for 1.5 s (12 at the side multiplier), credited to whoever lit it, kills included. `Simulation.burnVehicles` runs after the flames each tick.
+- **Fuel:** a `HeatLimiter` (180 ticks of fire = 3 s; empty to full in 2.5 s; usable again at 30%). HUD: "Fuel n%", "Out of fuel".
+- **Events:** `ShotFired.burst` (the ticks of one trigger hold share a number); `Hit.continuous` (flame and burn), `Hit.burst`, `Hit.burning`. Run stats count a burst as one shot and each tank it reaches as one hit; afterburn counts toward kills only. Damage numbers sum continuous damage per tank into one number every 0.25 s (`app/DamageTally`); no hit flash or shake per tick.
+- **Render (minimal):** a spurt of fire along the cone every tick it fires (`flameStream`, reaching 6 u; a little `flameSmoke`), a dim warm nozzle light, no recoil or casings, and flames licking off burning tanks (`burning`, from the sim state).
+Tests: `Burning` (afterburn total and credit, no afterburn in the flame, refresh not stack), in Rapier: 30/s × side, out of range / outside the cone, pillar and crate block, a tank doesn't shield the one behind, afterburn total and credit, an afterburn kill, fuel runs out after 3 s, bursts; `DamageTally`, run stats, the fuel gauge.
+**Trade-offs:** T-138.
+
 ## 2026-12-10 · Walker spike · Railgun (branch `spike/walker`)
 **Built (Brendan approved the plan, with two tweaks: it fires by itself once charged, no holding it charged; a thicker ribbon than the gauss gun's):** `RAILGUN` in the picker, the penetrator family's top end.
 - **Def:** 70 damage, pierces up to 8 tanks or crates at ×0.7 each (100% → 70% → 49% …), crates left standing; pillars and walls stop it. 60 u range. `visualScale` 1.6.

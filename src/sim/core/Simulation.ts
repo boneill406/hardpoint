@@ -9,6 +9,7 @@ import { PROP_HEIGHT } from '../defs/arenas';
 import type { Shot } from '../combat/WeaponMount';
 import { closestPointOnHull, splashDamage } from '../combat/splash';
 import { NAV_GRID } from '../defs/ai';
+import { angleDelta } from './angles';
 import { capsuleAxis, segmentDistance } from './segments';
 import type { ArenaDef } from '../arena/ArenaDef';
 import { PhysicsBridge } from '../physics/PhysicsBridge';
@@ -88,6 +89,9 @@ export class Simulation {
   private nav: NavGrid | undefined;
   /** Set when cover is destroyed; the grid is rebuilt once at the end of the tick. */
   private navStale = false;
+  /** Each continuous weapon's current burst (`vehicle:hardpoint` → burst number and the last tick it fired). */
+  private readonly bursts = new Map<string, { burst: number; tick: number }>();
+  private burstCount = 0;
   private ticks = 0;
   private readonly mode: GameMode | undefined;
 
@@ -175,6 +179,7 @@ export class Simulation {
     }
     for (const vehicle of vehicles) {
       for (const shot of vehicle.fireWeapons(TICK_SECONDS, this.rng)) {
+        const burst = this.burstOf(vehicle, shot);
         this.events.emit('ShotFired', {
           shooter: vehicle.id,
           slot: shot.mount.hardpoint.trigger,
@@ -182,7 +187,12 @@ export class Simulation {
           weapon: shot.mount.weapon.def.name,
           origin: shot.origin,
           heading: shot.heading,
+          ...(burst === undefined ? {} : { burst }),
         });
+        if (shot.mount.weapon.def.cone !== undefined) {
+          this.flame(vehicle, shot, burst ?? 0);
+          continue;
+        }
         this.world.add(
           new Projectile(
             shot.origin,
@@ -195,6 +205,7 @@ export class Simulation {
       }
       this.emitTelegraphs(vehicle);
     }
+    this.burnVehicles();
     this.advanceProjectiles();
     for (const impact of this.bodies.newVehicleImpacts()) {
       this.events.emit('VehiclesCollided', impact);
@@ -454,6 +465,99 @@ export class Simulation {
       ignore = hit.body;
     }
     return undefined;
+  }
+
+  /**
+   * A continuous weapon's burst number (flamers): the same while it fires on
+   * consecutive ticks, a new one when it starts again. Undefined for others.
+   */
+  private burstOf(vehicle: Vehicle, shot: Shot): number | undefined {
+    if (shot.mount.weapon.def.cone === undefined) {
+      return undefined;
+    }
+    const key = `${vehicle.id}:${shot.mount.hardpoint.id}`;
+    const last = this.bursts.get(key);
+    const burst =
+      last !== undefined && last.tick === this.ticks - 1 ? last.burst : ++this.burstCount;
+    this.bursts.set(key, { burst, tick: this.ticks });
+    return burst;
+  }
+
+  /**
+   * One tick of a flamer's cone (weapons design §10): every other tank whose
+   * nearest hull point is in range and inside the cone, and that a thin line
+   * from the nozzle reaches (cover blocks it; tanks don't shield each other, as
+   * for splash), takes a tick of damage at the side multiplier and is set
+   * burning. Crates stop flames (no crate health yet).
+   */
+  private flame(shooter: Vehicle, shot: Shot, burst: number): void {
+    const def = shot.mount.weapon.def;
+    const { cone } = def;
+    if (cone === undefined) {
+      return;
+    }
+    for (const target of this.world.ofType(Vehicle)) {
+      if (target.id === shooter.id || target.health.depleted) {
+        continue;
+      }
+      const nearest = closestPointOnHull(target.def.hull, target.transform, shot.origin);
+      const offset = nearest.sub(shot.origin);
+      const inside = offset.length() <= cone.range;
+      const facing = Math.abs(angleDelta(shot.heading, offset.heading())) <= cone.angle / 2;
+      if (!inside || !facing || !this.blastReaches(shot.origin, target)) {
+        continue;
+      }
+      const result = this.damage.resolveSplash(target, def.damage * TICK_SECONDS);
+      if (result === undefined) {
+        continue;
+      }
+      this.events.emit('Hit', {
+        target: target.id,
+        attacker: shooter.id,
+        weapon: def.name,
+        face: result.face,
+        damage: result.damage,
+        healthLeft: result.healthLeft,
+        destroyed: result.destroyed,
+        point: nearest,
+        continuous: true,
+        burst,
+      });
+      if (result.destroyed) {
+        this.world.remove(target.id);
+      } else if (def.burn !== undefined) {
+        target.burning.ignite(def.burn, shooter.id);
+      }
+    }
+  }
+
+  /** Afterburn: every burning tank the flames have moved off takes its tick of fire. */
+  private burnVehicles(): void {
+    for (const target of this.world.ofType(Vehicle)) {
+      const burn = target.burning.step(TICK_SECONDS);
+      if (burn === undefined) {
+        continue;
+      }
+      const result = this.damage.resolveSplash(target, burn.amount);
+      if (result === undefined) {
+        continue;
+      }
+      this.events.emit('Hit', {
+        target: target.id,
+        attacker: burn.attacker,
+        weapon: 'Burning',
+        face: result.face,
+        damage: result.damage,
+        healthLeft: result.healthLeft,
+        destroyed: result.destroyed,
+        point: target.transform.position,
+        continuous: true,
+        burning: true,
+      });
+      if (result.destroyed) {
+        this.world.remove(target.id);
+      }
+    }
   }
 
   /** A hitscan shot has ended (stopped, or at full range): report its line for the beam effect. */

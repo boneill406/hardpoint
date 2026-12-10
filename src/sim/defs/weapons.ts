@@ -329,6 +329,30 @@ export const RAILGUN: WeaponDef = {
   visualScale: 1.6,
 };
 
+/**
+ * Flamer family, base (weapons design §10): a wide, short gout of fire while
+ * held. Every tank in a 35° cone out to 6 u that the nozzle can see takes
+ * 30/s (side multiplier) and burns for 1.5 s at 8/s after the flame leaves it.
+ * Fuel is heat: 3 s of fire from full, recovered in 2.5 s. Starting numbers.
+ */
+export const FLAMETHROWER: WeaponDef = {
+  name: 'Flamethrower',
+  // The design's medium hardpoint doesn't exist yet; the picker ignores sizes.
+  size: 'large',
+  barrel: { length: 0.7, radius: 0.09, look: 'tube-brake', collides: true },
+  muzzles: [{ right: 0 }],
+  // Per second (`cone`): 0.5 a tick.
+  damage: 30,
+  // Unused (a cone fires no projectile) except `look`, for the render layer.
+  projectile: { speed: 26, radius: 0.1, lifetime: 0.25, look: 'flame' },
+  cone: { range: 6, angle: degToRad(35) },
+  burn: { seconds: 1.5, perSecond: 8 },
+  spread: 0,
+  breaksCover: false,
+  // Fuel: 180 ticks (3 s) of fire from full; empty to full in 2.5 s; usable again at 30%.
+  limiters: [{ kind: 'heat', roundsToOverheat: 180, coolPerSecond: 0.4, rearmAt: 0.3 }],
+};
+
 export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'light-cannon': LIGHT_CANNON,
   'heavy-cannon': HEAVY_CANNON,
@@ -337,6 +361,7 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   mortar: MORTAR,
   'gauss-gun': GAUSS_GUN,
   railgun: RAILGUN,
+  flamethrower: FLAMETHROWER,
   'machine-gun': MACHINE_GUN,
   'heavy-mg': HEAVY_MG,
   'chain-gun': CHAIN_GUN,

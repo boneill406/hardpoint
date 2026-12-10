@@ -33,6 +33,8 @@ export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = {
   slug: 0.87,
   // The railgun: hitscan, drawn as a beam (`BeamFired`), not as a projectile.
   rail: 0.87,
+  // The flamethrower's nozzle: its stream is drawn from `ShotFired`, never as a projectile.
+  flame: 0.87,
 };
 
 /** Shell proportions after the prototype's (body, pointed nose, driving band), in u. */
@@ -79,6 +81,7 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   slug: { length: 2.5, opacity: 0.85 },
   // Nothing in flight: the beam is the effect.
   rail: { length: 0, opacity: 0 },
+  flame: { length: 0, opacity: 0 },
 };
 
 const STREAK_WIDTH: Readonly<Record<Look, number>> = {
@@ -88,6 +91,7 @@ const STREAK_WIDTH: Readonly<Record<Look, number>> = {
   grenade: GRENADE.diameter * 0.5,
   slug: SLUG.glow,
   rail: 0.01,
+  flame: 0.01,
 };
 
 interface Materials {
@@ -144,6 +148,7 @@ function materialsFor(scene: Scene): Materials {
       grenade: glowing('grenade-streak-mat', '#000000', 0),
       slug: glowing('slug-streak-mat', '#8fd8ff', STREAK.slug.opacity),
       rail: glowing('rail-streak-mat', '#000000', 0),
+      flame: glowing('flame-streak-mat', '#000000', 0),
     },
   };
   sharedMaterials.set(scene, materials);

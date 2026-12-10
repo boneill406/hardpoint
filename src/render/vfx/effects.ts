@@ -65,7 +65,10 @@ export type EffectName =
   | 'missileExhaust'
   | 'muzzleSlug'
   | 'flashSlug'
-  | 'sparksSlug';
+  | 'sparksSlug'
+  | 'flameStream'
+  | 'flameSmoke'
+  | 'burning';
 
 export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
   // A missile going off (walker spike): a punchy ball of fire, about the splash's size.
@@ -313,6 +316,55 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     blend: 'add',
     stretched: true,
   },
+  // The flamethrower (walker spike): each tick it fires, a spurt of fire along
+  // the cone. Speed × life reaches the 6 u range; spread ~±17° (the 35° cone);
+  // puffs swell and rise a little as they cool from yellow to deep orange.
+  flameStream: {
+    texture: 'soft',
+    count: 5,
+    lifetime: [0.2, 0.26],
+    size: [0.3, 0.45],
+    growth: 3.2,
+    speed: [21, 27],
+    lift: 0.04,
+    spread: 0.32,
+    gravity: 1.5,
+    colour: { start: [1, 0.78, 0.35, 1], end: [0.75, 0.18, 0.04, 0] },
+    fadeFrom: 0.3,
+    blend: 'add',
+    stretched: false,
+  },
+  // A little dark smoke rolling off the end of the stream.
+  flameSmoke: {
+    texture: 'smoke',
+    count: 1,
+    lifetime: [0.5, 0.8],
+    size: [0.5, 0.7],
+    growth: 2.2,
+    speed: [14, 19],
+    lift: 0.15,
+    spread: 0.3,
+    gravity: 1.2,
+    colour: { start: [0.2, 0.18, 0.16, 0.35], end: [0.3, 0.29, 0.27, 0] },
+    fadeFrom: 0.4,
+    blend: 'alpha',
+    stretched: false,
+  },
+  // Flames licking up off a burning tank.
+  burning: {
+    texture: 'soft',
+    count: 2,
+    lifetime: [0.25, 0.45],
+    size: [0.3, 0.5],
+    growth: 0.4,
+    speed: [0.5, 1.5],
+    lift: 1,
+    spread: 1,
+    gravity: 2.5,
+    colour: { start: [1, 0.7, 0.25, 1], end: [0.8, 0.2, 0.05, 0] },
+    blend: 'add',
+    stretched: false,
+  },
   // Shell on stone (walls, pillars): a grey puff that swells and settles.
   dust: {
     texture: 'smoke',
@@ -409,6 +461,8 @@ const IMPACTS: Readonly<
     grenade: [],
     slug: ['flashSlug', 'sparksSlug'],
     rail: ['flashSlug', 'sparksSlug'],
+    // A cone weapon has no impacts (it fires no projectile).
+    flame: [],
   },
   stone: {
     shell: ['flash', 'dust', 'chips'],
@@ -417,6 +471,7 @@ const IMPACTS: Readonly<
     grenade: [],
     slug: ['flashSlug', 'sparksSlug', 'dustSmall'],
     rail: ['flashSlug', 'sparksSlug', 'dustSmall'],
+    flame: [],
   },
   wood: {
     shell: ['flash', 'woodDust', 'splinters'],
@@ -427,6 +482,7 @@ const IMPACTS: Readonly<
     // Passing through a crate (it stays standing): a pop and a little dust.
     slug: ['flashSlug', 'dustSmall'],
     rail: ['flashSlug', 'dustSmall'],
+    flame: [],
   },
 };
 
@@ -606,6 +662,9 @@ export const RAIL_BEAM: LightTrailDef = {
 
 /** A railgun shot's muzzle light: the gauss gun's blue, brighter. */
 export const RAIL_LIGHT = { intensity: 4.5 } as const;
+
+/** A flamethrower's nozzle light while it fires: a dim, warm glow, refreshed each tick. */
+export const FLAME_LIGHT = { intensity: 1.2 } as const;
 
 /** Screen shake (M6-1b, plan D6): trauma decays over ~0.5 s; full trauma nudges the camera 0.6 u. */
 export const SHAKE = { decayPerSecond: 2, maxOffset: 0.6, frequency: 9 } as const;

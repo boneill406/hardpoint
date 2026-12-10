@@ -123,3 +123,24 @@ describe('RunStats, one shot hitting several tanks (walker spike)', () => {
     expect(stats.summary().weapons).toEqual([{ weapon: 'Gauss gun', fired: 2, hit: 2, landed: 1 }]);
   });
 });
+
+describe('RunStats, flamethrower (walker spike)', () => {
+  it('one trigger hold is one shot, and each tank it burns is one hit, however many ticks', () => {
+    const stats = new RunStats(PLAYER);
+    for (let tick = 0; tick < 60; tick++) {
+      stats.onShotFired({ ...shot(PLAYER, 'Flamethrower'), burst: 1 });
+      stats.onHit({ ...hit(PLAYER, 2, 'Flamethrower', 0.5), continuous: true, burst: 1 });
+      stats.onHit({ ...hit(PLAYER, 3, 'Flamethrower', 0.5), continuous: true, burst: 1 });
+    }
+    stats.onShotFired({ ...shot(PLAYER, 'Flamethrower'), burst: 2 });
+    expect(stats.summary().weapons).toEqual([
+      { weapon: 'Flamethrower', fired: 2, hit: 2, landed: 1 },
+    ]);
+  });
+
+  it('afterburn counts toward kills but is no weapon’s hit', () => {
+    const stats = new RunStats(PLAYER);
+    stats.onHit({ ...hit(PLAYER, 2, 'Burning', 0.13, true), continuous: true, burning: true });
+    expect(stats.summary()).toMatchObject({ kills: 1, weapons: [] });
+  });
+});

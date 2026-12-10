@@ -38,6 +38,11 @@ export interface SimEvents {
     readonly weapon: string;
     readonly origin: Vec2;
     readonly heading: number;
+    /**
+     * A continuous weapon (the flamethrower) fires every tick: the ticks of one
+     * trigger hold share this number, so stats can count it as one shot.
+     */
+    readonly burst?: number;
   };
   /**
    * A projectile struck something and stopped. `target` is the vehicle or prop
@@ -76,17 +81,27 @@ export interface SimEvents {
     readonly projectile?: EntityId;
     /** Splash damage from a blast rather than the shot itself (walker spike). */
     readonly splash?: boolean;
+    /**
+     * Damage that arrives every tick (a flame, or burning): effects and damage
+     * numbers shouldn't treat each as a separate hit.
+     */
+    readonly continuous?: boolean;
+    /** A flame's hit: which burst (one trigger hold) it came from, as on `ShotFired`. */
+    readonly burst?: number;
+    /** Afterburn damage from being set on fire. */
+    readonly burning?: boolean;
   };
-  /**
-   * A splash weapon's shot went off (walker spike missiles): on impact or at
-   * the end of its flight. Any splash damage follows as `Hit`s with `splash`.
-   */
+  /** A hitscan shot (the railgun) ended: its line, from the muzzle to where it stopped, for the beam. */
   BeamFired: {
     readonly shooter: EntityId;
     readonly weapon: string;
     readonly from: Vec2;
     readonly to: Vec2;
   };
+  /**
+   * A splash weapon's shot went off (walker spike missiles): on impact or at
+   * the end of its flight. Any splash damage follows as `Hit`s with `splash`.
+   */
   Explosion: {
     readonly point: Vec2;
     readonly radius: number;

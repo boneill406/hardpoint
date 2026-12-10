@@ -32,6 +32,7 @@ import { HealthOverlay } from '../ui/HealthOverlay';
 import type { Hud } from '../ui/Hud';
 import { TelegraphSigns } from '../ui/TelegraphSigns';
 import type { DebugParams } from './debugParams';
+import { DamageTally } from './DamageTally';
 import { RunStats } from './RunStats';
 import { DUMMY_RESPAWN_SECONDS, dummySpots, populateDebugScene } from './debugScene';
 import { DummyRange } from '../sim/debug/DummyRange';
@@ -74,6 +75,8 @@ export class GameSession {
   private readonly waves: WaveSurvivalMode | undefined;
   private readonly telegraphs: TelegraphSigns;
   private readonly overlay: HealthOverlay | undefined;
+  /** Flame and burn damage summed into a few numbers a second. */
+  private readonly tally = new DamageTally();
   private readonly aiLabels: AiStateLabels | undefined;
   private readonly edges: EdgeIndicators;
   /** Casings waiting to be thrown out (the cannon's comes a moment after the shot). */
@@ -167,6 +170,9 @@ export class GameSession {
       vehicle: (id: EntityId) => renderer.screenPositionOf(id, 1.6),
       point: (point: Vec2, height: number) => renderer.groundToScreen(point, height),
     };
+    for (const { point, damage } of this.tally.update(frameSeconds)) {
+      this.overlay?.recordHit(point, damage);
+    }
     this.overlay?.update(vehicles, projector, frameSeconds);
     this.aiLabels?.update(vehicles, projector.vehicle);
     this.telegraphs.update((shooter, hardpoint) => {
@@ -230,6 +236,9 @@ export class GameSession {
   /** Hit flash on the tank hit; shake when the player is hit or a tank dies nearby; hit-stop on the player's kills (M6-1b). */
   private feelHit(hit: SimEvents['Hit']): void {
     const { renderer, onPlayerKill } = this.deps;
+    if (hit.continuous === true && !hit.destroyed) {
+      return; // flames on the tank show it instead
+    }
     renderer.hitFlash(hit.target);
     if (hit.destroyed && this.surfaces.get(hit.target) === 'metal') {
       renderer.explode(hit.target, hit.point);
@@ -283,8 +292,14 @@ export class GameSession {
    */
   private scheduleCasing(shot: ShotRef): void {
     const look = this.lookOf(shot);
-    if (look === 'missile' || look === 'grenade' || look === 'slug' || look === 'rail') {
-      return; // rockets, grenades and gauss and rail shots leave no casing
+    if (
+      look === 'missile' ||
+      look === 'grenade' ||
+      look === 'slug' ||
+      look === 'rail' ||
+      look === 'flame'
+    ) {
+      return; // rockets, grenades, gauss and rail shots and flames leave no casing
     }
     const kind: CasingKind = look === 'shell' ? 'cannon' : 'mg';
     const delayTicks = Math.round(CASINGS[kind].delay * TICK_RATE);
@@ -405,7 +420,12 @@ export class GameSession {
       this.stats.onShotFired(shot);
     });
     events.on('Hit', (hit) => {
-      this.overlay?.recordHit(hit.point, hit.damage);
+      if (hit.continuous === true) {
+        // Flames and burning: one number a few times a second, no flash or shake per tick.
+        this.tally.add(hit.target, hit.point, hit.damage);
+      } else {
+        this.overlay?.recordHit(hit.point, hit.damage);
+      }
       this.stats.onHit(hit);
       this.feelHit(hit);
     });

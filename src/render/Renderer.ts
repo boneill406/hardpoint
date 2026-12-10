@@ -15,7 +15,7 @@ import type { Arena } from '../sim/arena/Arena';
 import type { Entity, EntityId } from '../sim/core/Entity';
 import type { Transform } from '../sim/core/Transform';
 import { Vec2 } from '../sim/core/Vec2';
-import type { Vehicle } from '../sim/vehicles/Vehicle';
+import { Vehicle } from '../sim/vehicles/Vehicle';
 import { SliceCamera, type CameraPreset } from './camera/SliceCamera';
 import { fromBabylonPosition, toBabylonPosition } from './coords';
 import { RenderBridge, type RenderBridgeOptions } from './RenderBridge';
@@ -181,6 +181,7 @@ export class Renderer {
       this.drawnTanks(entities),
       frameSeconds,
     );
+    this.burnFlames(entities);
     const followed = this.bridge.drawnTransform(followId);
     if (followed !== undefined) {
       this.sliceCamera.follow(followed.position, frameSeconds, this.shaker.update(frameSeconds));
@@ -235,6 +236,19 @@ export class Renderer {
       }
     }
     return shells;
+  }
+
+  /** Flames licking off every burning tank (`Vehicle.burning`), where it is drawn. */
+  private burnFlames(entities: readonly Entity[]): void {
+    for (const entity of entities) {
+      if (!(entity instanceof Vehicle) || !entity.burning.active) {
+        continue;
+      }
+      const drawn = this.bridge.drawnTransform(entity.id);
+      if (drawn !== undefined) {
+        this.vfx.burst('burning', drawn.position, 0.8, Vec2.ZERO);
+      }
+    }
   }
 
   /** Gauss slugs as drawn this frame (interpolated), for their trails of light. */
@@ -409,7 +423,8 @@ export class Renderer {
     scale = 1,
   ): void {
     const view = this.bridge.viewOf(shooter);
-    if (view instanceof TankView || view instanceof WalkerView) {
+    // A flamer fires every tick: no recoil.
+    if ((view instanceof TankView || view instanceof WalkerView) && look !== 'flame') {
       view.recoil(hardpoint);
     }
     const height = FLIGHT_HEIGHT[look];
@@ -418,6 +433,10 @@ export class Renderer {
       this.vfx.burst('muzzleCannon', origin, height, forward, scale);
       this.vfx.burst('muzzleSmoke', origin, height, forward, scale);
       this.vfx.flashLight(origin, height, scale);
+    } else if (look === 'flame') {
+      this.vfx.burst('flameStream', origin, height, forward, scale);
+      this.vfx.burst('flameSmoke', origin, height, forward, scale);
+      this.vfx.flashFlameLight(origin, height);
     } else if (look === 'slug' || look === 'rail') {
       this.vfx.burst('muzzleSlug', origin, height, forward, scale);
       this.vfx.flashSlugLight(origin, height, look === 'rail');
