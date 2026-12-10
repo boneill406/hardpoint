@@ -128,17 +128,17 @@ describe('flame projector stream (real Rapier)', () => {
     run(60);
     const [patch] = patchesOf(simulation);
     expect(patchesOf(simulation)).toHaveLength(1);
-    // Scatter grows to 0.3 u at 18 u: at most ~0.15 u here.
-    expect(patch?.transform.position.distanceTo(new Vec2(0, 10))).toBeLessThan(0.2);
+    // Scatter grows to 0.3 u at 15 u: at most ~0.2 u here.
+    expect(patch?.transform.position.distanceTo(new Vec2(0, 10))).toBeLessThan(0.25);
     expect(patch?.owner).toBe(1);
     expect(shots).toHaveLength(1);
     simulation.dispose();
   });
 
-  it('reaches 18 u at most and 3 u at least from the nozzle', async () => {
+  it('reaches 15 u at most and 4.5 u at least from the nozzle', async () => {
     for (const [aim, range] of [
-      [new Vec2(0, 40), 18],
-      [new Vec2(0, 2), 3],
+      [new Vec2(0, 40), 15],
+      [new Vec2(0, 2), 4.5],
     ] as const) {
       const { simulation, shots, run } = await projector({ trigger: once, aim: () => aim });
       run(80);
@@ -195,7 +195,7 @@ describe('flame projector stream (real Rapier)', () => {
     const { simulation, run } = await projector({ trigger: (tick) => tick < 60 });
     run(120);
     expect(patchesOf(simulation)).toHaveLength(1);
-    // The last droplet (fired on tick 59) landed ~0.5 s ago: almost its full 4 s left.
+    // The last droplet (fired on tick 59) landed ~0.5 s ago: almost its full time left.
     expect(patchesOf(simulation)[0]?.secondsLeft).toBeGreaterThan(PATCH.seconds - 1.2);
     simulation.dispose();
   });
@@ -219,10 +219,10 @@ describe('flame projector stream (real Rapier)', () => {
     simulation.dispose();
   });
 
-  it('runs hot after 4 s of fire', async () => {
+  it('runs hot after 2 s of fire', async () => {
     const { simulation, shots, run } = await projector({});
-    run(300);
-    expect(shots).toHaveLength(240);
+    run(180);
+    expect(shots).toHaveLength(120);
     simulation.dispose();
   });
 
@@ -290,7 +290,7 @@ describe('napalm patches (real Rapier)', () => {
     simulation.dispose();
   });
 
-  it('burns out after 4 s and is removed', async () => {
+  it('burns out after 2.5 s and is removed', async () => {
     const { simulation, run } = await projector({
       trigger: () => false,
       patches: [{ at: new Vec2(0, 10), owner: 1 }],

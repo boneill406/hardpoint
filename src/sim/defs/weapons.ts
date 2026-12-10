@@ -356,12 +356,13 @@ export const FLAMETHROWER: WeaponDef = {
 
 /**
  * Flamer family, reach (weapons design §10), after the Vietnam-era armored
- * flamethrowers: a tight stream of burning fuel lobbed 3–18 u, up and over
+ * flamethrowers: a tight stream of burning fuel lobbed 4.5–15 u, up and over
  * cover its arc clears. Each tick it fires one droplet toward the aim point
  * (a little scatter); where a droplet lands it douses tanks within 1 u (22/s,
  * side multiplier, the shooter's too) and lights a fire patch (12/s to any
- * tank on it, 4 s after the last fuel landed). 4 s of fire from cold, slow to
- * cool; the turret turns at half speed while it fires. Starting numbers.
+ * tank on it, 2.5 s after the last fuel landed). 2 s of fire from cold, slow
+ * to cool; the turret turns at half speed while it fires. Toned down after
+ * Brendan's first play (was 3–18 u, 4 s patches, 4 s of fire).
  */
 export const FLAME_PROJECTOR: WeaponDef = {
   name: 'Flame projector',
@@ -378,10 +379,10 @@ export const FLAME_PROJECTOR: WeaponDef = {
     look: 'fuel',
     arc: {
       launchHeight: 0.85,
-      minRange: 3,
-      maxRange: 18,
+      minRange: 4.5,
+      maxRange: 15,
       flightTime: 0.35,
-      flightTimeAtMax: 0.9,
+      flightTimeAtMax: 0.8,
       apex: 1,
       apexAtMax: 3.5,
       scatterAtMax: 0.3,
@@ -391,16 +392,16 @@ export const FLAME_PROJECTOR: WeaponDef = {
     douseRadius: 1,
     mergeRadius: 0.6,
     maxPatches: 80,
-    patch: { radius: 0.9, seconds: 4, perSecond: 12 },
+    patch: { radius: 0.9, seconds: 2.5, perSecond: 12 },
   },
   burn: { seconds: 1.5, perSecond: 8 },
   spread: 0,
   breaksCover: false,
-  // 240 ticks (4 s) of fire from cold; cools fully in 3.5 s; fires again at 30%.
+  // 120 ticks (2 s) of fire from cold; cools fully in 3.5 s; fires again at 30%.
   limiters: [
     {
       kind: 'heat',
-      roundsToOverheat: 240,
+      roundsToOverheat: 120,
       coolPerSecond: 1 / 3.5,
       rearmAt: 0.3,
       traverseWhileFiring: 0.5,

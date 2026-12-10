@@ -49,6 +49,7 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 - **AI:** `findPath` adds cost 12 to cells within 1.2 u of a patch's edge (`FIRE_AVOIDANCE`); it also applies without a `forVehicle`.
 - **Render:** a lick of flame and warm light at the nozzle, no recoil or casings. `Renderer.drawNapalm` gathers droplets and patches each frame; `Vfx.napalm` draws the stream (glowing blobs at each droplet), ground flames and smoke with `Scatter` (one particle system emitting at many queued spots) and the floor glow with `FireGlows` (thin instances, one draw call). `HazardView` is an empty node. `ProjectileView` makes no mesh for fuel.
 Tests: Hazard (burn down, refresh, extinguish); in Rapier: landing at the aim point, 18 u / 3 u clamps, over a crate and stopped by a pillar, douse damage and burst, refresh not stack, the cap keeps the newest, 4 s of fire, half-speed turret, patch damage and credit and burning, no stacking, self-damage, nothing off the patch, burn-out and removal, snapshot, AI path round fire. The old projector cone tests went.
+**Changed after Brendan's first play (looks great; far too strong against the dummies):** range 3–18 → **4.5–15 u** (flight at max 0.9 → 0.8 s), patches burn **2.5 s** (was 4) after the last fuel, **2 s** of fire from cold (was 4; 120 ticks). Cooling, damage and patch size unchanged.
 **Trade-offs:** T-139, T-140.
 
 ## 2026-12-10 · Walker spike · Flame projector (branch `spike/walker`)

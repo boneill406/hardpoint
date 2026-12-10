@@ -313,16 +313,16 @@ Shared: short range, continuous fire while held, damage every tick to everything
 | | Flamethrower (base) | Flame projector |
 |---|---|---|
 | Identity | Wide, short gout of fire | Vietnam-era armored flamethrower: a tight stream of burning fuel lobbed long range, leaving burning napalm where it lands |
-| Range | 6 u | 3–18 u, arcing over cover its arc clears |
-| Delivery | 25° cone (35° looked too broad, 2026-12-10) | One lobbed droplet per tick to the aim point (0.35 s at 3 u → 0.9 s at 18 u; arc 1 → 3.5 u high; scatter up to 0.3 u) |
-| Damage | ~30/s to each target in the cone | 22/s to tanks within 1 u of where fuel lands; a fire patch (0.9 u, 4 s after the last fuel, 12/s, never stacked) |
-| Fuel | ~3 s of fire from full, recovers in ~2.5 s | ~4 s, slower recovery (3.5 s) |
+| Range | 6 u | 4.5–15 u, arcing over cover its arc clears (was 3–18 u) |
+| Delivery | 25° cone (35° looked too broad, 2026-12-10) | One lobbed droplet per tick to the aim point (0.35 s at 4.5 u → 0.8 s at 15 u; arc 1 → 3.5 u high; scatter up to 0.3 u) |
+| Damage | ~30/s to each target in the cone | 22/s to tanks within 1 u of where fuel lands; a fire patch (0.9 u, 2.5 s after the last fuel (was 4 s), 12/s, never stacked) |
+| Fuel | ~3 s of fire from full, recovers in ~2.5 s | 2 s of fire (was 4 s), slower recovery (3.5 s) |
 | While firing | | Turret at half speed |
 | Hardpoint | Medium | Large |
 
 **Napalm launcher scrapped (Brendan, 2026-12-10):** its burning ground went to the flame projector instead. The first projector (12° cone to 11 u, built earlier the same day) was replaced by the arcing stream; the flamethrower stays the only cone weapon.
 
-**Flame projector (rework, built on `spike/walker`, 2026-12-10):** droplets are lobbed `Projectile`s with no hits in flight (a tank between you and the aim point isn't hit by the stream passing over it; T-139). Landing: a tick of 22/s (side multiplier) to every tank within 1 u (yours included) and burning; then the shooter's patch within 0.6 u is refreshed, or a new one lit. At most 80 patches; the oldest goes out first. Patches are `Hazard` entities (ADR-0006); see T-140 for how they deal damage. **Patches hurt your own tank** (decided). The AI paths round fire (`FIRE_AVOIDANCE`).
+**Flame projector (rework, built on `spike/walker`, 2026-12-10):** droplets are lobbed `Projectile`s with no hits in flight (a tank between you and the aim point isn't hit by the stream passing over it; T-139). Landing: a tick of 22/s (side multiplier) to every tank within 1 u (yours included) and burning; then the shooter's patch within 0.6 u is refreshed, or a new one lit. At most 80 patches; the oldest goes out first. Patches are `Hazard` entities (ADR-0006); see T-140 for how they deal damage. **Patches hurt your own tank** (decided). The AI paths round fire (`FIRE_AVOIDANCE`). **Toned down after Brendan's first play** (far too strong against the dummies): numbers above. Possibly a later-stage weapon, balanced against tougher enemies.
 
 **Burning (decided):** a tank set alight keeps burning for 1.5 s after leaving the flame, at ~8/s, with flames on it. **Napalm patches hurt your own tank too** (decided): the risk that pays for the area denial.
 
