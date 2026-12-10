@@ -72,8 +72,6 @@ export interface HeatGauge {
   readonly rearmAt: number;
   /** A spin-up gun's barrel spin (chain gun), 0 … 1; undefined for other guns. */
   readonly spin?: number;
-  /** The heat is fuel (flamers): shown as fuel left. */
-  readonly fuel?: boolean;
 }
 
 /** The HUD's view of the player's tank this frame (read-only, M3 plan D10). */
@@ -140,7 +138,6 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
         overheated: status.overheated,
         rearmAt: def?.kind === 'heat' ? def.rearmAt : 0,
         ...spinOf(statuses),
-        ...(weapon.def.cone === undefined ? {} : { fuel: true }),
       };
     }
   }

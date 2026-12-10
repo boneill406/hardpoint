@@ -43,12 +43,17 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## 2026-12-10 · Walker spike · Flamethrower (branch `spike/walker`)
 **Built (Brendan approved the plan; tanks don't shield each other from flames, and flames hit at the side multiplier):** `FLAMETHROWER` in the picker, the flamer family's base.
-- **Cone delivery:** new `WeaponDef.cone { range 6, angle 35° }`. Each tick it fires there is no projectile: `Simulation.flame` gives every other tank whose nearest hull point is in range and inside the cone, and that a thin line from the nozzle reaches (`blastReaches`: cover blocks, tanks don't), 30/s × one tick at the side multiplier (`resolveSplash`). Crates stop it (no crate health yet).
+- **Cone delivery:** new `WeaponDef.cone { range 6, angle 25° }` (first 35°). Each tick it fires there is no projectile: `Simulation.flame` gives every other tank whose nearest hull point is in range and inside the cone, and that a thin line from the nozzle reaches (`blastReaches`: cover blocks, tanks don't), 30/s × one tick at the side multiplier (`resolveSplash`). Crates stop it (no crate health yet).
 - **Burning:** new `vehicles/Burning` on every `Vehicle` (in snapshots). Each flame tick refreshes it (never stacks); once the flame is off it, 8/s for 1.5 s (12 at the side multiplier), credited to whoever lit it, kills included. `Simulation.burnVehicles` runs after the flames each tick.
-- **Fuel:** a `HeatLimiter` (180 ticks of fire = 3 s; empty to full in 2.5 s; usable again at 30%). HUD: "Fuel n%", "Out of fuel".
+- **Heat (fuel, later perhaps):** a `HeatLimiter` (180 ticks of fire = 3 s; cools fully in 2.5 s; fires again at 30%). The HUD shows an ordinary heat bar.
 - **Events:** `ShotFired.burst` (the ticks of one trigger hold share a number); `Hit.continuous` (flame and burn), `Hit.burst`, `Hit.burning`. Run stats count a burst as one shot and each tank it reaches as one hit; afterburn counts toward kills only. Damage numbers sum continuous damage per tank into one number every 0.25 s (`app/DamageTally`); no hit flash or shake per tick.
 - **Render (minimal):** a spurt of fire along the cone every tick it fires (`flameStream`, reaching 6 u; a little `flameSmoke`), a dim warm nozzle light, no recoil or casings, and flames licking off burning tanks (`burning`, from the sim state).
-Tests: `Burning` (afterburn total and credit, no afterburn in the flame, refresh not stack), in Rapier: 30/s × side, out of range / outside the cone, pillar and crate block, a tank doesn't shield the one behind, afterburn total and credit, an afterburn kill, fuel runs out after 3 s, bursts; `DamageTally`, run stats, the fuel gauge.
+**Changed after Brendan's first play:**
+- Cone 35° → **25°** (looked unrealistically broad).
+- Flames visibly passed over tanks without damaging them: a tank counted only if its *nearest* hull point was in the cone. Now `combat/cone.hullInCone` samples points along five rays across the cone and takes the hull's closest point to each; any inside the cone counts, and the line-of-sight cast goes to that point (`lineReaches`, which `blastReaches` now wraps) rather than the centre.
+- No "Fuel" label: it is a heat bar, and reads as one.
+- **New look, after a real flamethrower:** a coherent rod of burning fuel out of the nozzle (`flameJet`); swelling rolling fire that lights a little way out, slows, bunches up and rises toward the 6 u range (`flameBody`); black smoke boiling off its end (`flameSmoke`); a few burning droplets (`flameEmbers`). Particle defs gained `speedCurve` (drag over life, Babylon velocity gradients) and `colours` (multi-stop colour over life).
+Tests: `Burning` (afterburn total and credit, no afterburn in the flame, refresh not stack), the cone check (including a hull whose near corner is outside but far end inside), in Rapier: 30/s × side, out of range / outside the cone, pillar and crate block, a tank doesn't shield the one behind, afterburn total and credit, an afterburn kill, fuel runs out after 3 s, bursts; `DamageTally`, run stats, the fuel gauge.
 **Trade-offs:** T-138.
 
 ## 2026-12-10 · Walker spike · Railgun (branch `spike/walker`)

@@ -8,8 +8,8 @@ import { firstBlockingBox, insideFloor, lobLanding } from '../combat/landing';
 import { PROP_HEIGHT } from '../defs/arenas';
 import type { Shot } from '../combat/WeaponMount';
 import { closestPointOnHull, splashDamage } from '../combat/splash';
+import { hullInCone } from '../combat/cone';
 import { NAV_GRID } from '../defs/ai';
-import { angleDelta } from './angles';
 import { capsuleAxis, segmentDistance } from './segments';
 import type { ArenaDef } from '../arena/ArenaDef';
 import { PhysicsBridge } from '../physics/PhysicsBridge';
@@ -492,21 +492,19 @@ export class Simulation {
    */
   private flame(shooter: Vehicle, shot: Shot, burst: number): void {
     const def = shot.mount.weapon.def;
-    const { cone } = def;
-    if (cone === undefined) {
+    if (def.cone === undefined) {
       return;
     }
+    const cone = { nozzle: shot.origin, heading: shot.heading, ...def.cone };
     for (const target of this.world.ofType(Vehicle)) {
       if (target.id === shooter.id || target.health.depleted) {
         continue;
       }
-      const nearest = closestPointOnHull(target.def.hull, target.transform, shot.origin);
-      const offset = nearest.sub(shot.origin);
-      const inside = offset.length() <= cone.range;
-      const facing = Math.abs(angleDelta(shot.heading, offset.heading())) <= cone.angle / 2;
-      if (!inside || !facing || !this.blastReaches(shot.origin, target)) {
+      const touch = hullInCone(target.def.hull, target.transform, cone);
+      if (touch === undefined || !this.lineReaches(shot.origin, target, touch)) {
         continue;
       }
+      const nearest = touch;
       const result = this.damage.resolveSplash(target, def.damage * TICK_SECONDS);
       if (result === undefined) {
         continue;
@@ -771,13 +769,24 @@ export class Simulation {
    * splash; tanks don't shield each other, so the line passes through them.
    */
   private blastReaches(blast: Vec2, target: Vehicle): boolean {
-    const centre = target.transform.position;
-    let from = blast;
+    return this.lineReaches(blast, target, target.transform.position);
+  }
+
+  /**
+   * Whether a thin line from `from` reaches `target` at `aim` (a point of its
+   * hull, or its centre): nothing but other vehicles in the way. The line runs
+   * a little past `aim` into the hull, so it meets the target itself.
+   */
+  private lineReaches(start: Vec2, target: Vehicle, aim: Vec2): boolean {
+    const inward = target.transform.position.sub(aim);
+    const end =
+      inward.length() > 1e-6 ? aim.add(inward.scale(Math.min(1, 0.1 / inward.length()))) : aim;
+    let from = start;
     for (let pass = 0; pass < MAX_SPLASH_PASSES; pass++) {
-      if (from.distanceTo(centre) < SPLASH_RAY_RADIUS) {
+      if (from.distanceTo(end) < SPLASH_RAY_RADIUS) {
         return true;
       }
-      const hit = this.physics.castCircle(from, centre, SPLASH_RAY_RADIUS, undefined);
+      const hit = this.physics.castCircle(from, end, SPLASH_RAY_RADIUS, undefined);
       const struck = hit === undefined ? undefined : this.bodies.entityOf(hit.body);
       if (hit === undefined || struck?.id === target.id) {
         return true;
@@ -787,7 +796,7 @@ export class Simulation {
       }
       // Another tank: carry on from inside it, ignoring its body.
       const ignore = this.bodies.bodyOf(struck.id);
-      const beyond = this.physics.castCircle(hit.point, centre, SPLASH_RAY_RADIUS, ignore);
+      const beyond = this.physics.castCircle(hit.point, end, SPLASH_RAY_RADIUS, ignore);
       const next = beyond === undefined ? undefined : this.bodies.entityOf(beyond.body);
       if (beyond === undefined || next?.id === target.id) {
         return true;

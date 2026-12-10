@@ -107,7 +107,7 @@ describe('flamethrower (real Rapier)', () => {
     expect(hits.every((hit) => hit.continuous === true)).toBe(true);
   });
 
-  it('out of range or outside the 35° cone, nothing', async () => {
+  it('out of range or outside the 25° cone, nothing', async () => {
     const half = INSURGENT_TANK.hull.width / 2;
     const far = await burn({ targets: [at(6.4, 0, half)] }, 30);
     expect(far.hits).toEqual([]);

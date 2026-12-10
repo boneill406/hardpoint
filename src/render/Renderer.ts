@@ -24,6 +24,7 @@ import { NavGridView } from './debug/NavGridView';
 import { ArenaView } from './views/ArenaView';
 import {
   impactEffects,
+  FLAME_BURSTS,
   blastScale,
   SHAKE,
   visualScaleOf,
@@ -434,8 +435,9 @@ export class Renderer {
       this.vfx.burst('muzzleSmoke', origin, height, forward, scale);
       this.vfx.flashLight(origin, height, scale);
     } else if (look === 'flame') {
-      this.vfx.burst('flameStream', origin, height, forward, scale);
-      this.vfx.burst('flameSmoke', origin, height, forward, scale);
+      for (const effect of FLAME_BURSTS) {
+        this.vfx.burst(effect, origin, height, forward, scale);
+      }
       this.vfx.flashFlameLight(origin, height);
     } else if (look === 'slug' || look === 'rail') {
       this.vfx.burst('muzzleSlug', origin, height, forward, scale);

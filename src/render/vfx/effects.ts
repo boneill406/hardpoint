@@ -38,6 +38,16 @@ export interface BurstEffectDef {
    * is invisible by the time it has grown, and reads as a dot.
    */
   readonly fadeFrom?: number;
+  /**
+   * Speed over a particle's life, × its launch speed, as [life 0 … 1, factor]
+   * stops (drag: a flame's fuel slows and bunches up). Omitted: no drag.
+   */
+  readonly speedCurve?: readonly (readonly [number, number])[];
+  /**
+   * Colour over life as [life 0 … 1, colour] stops; replaces `colour` and
+   * `fadeFrom` when given (a flame lights a little way out, then darkens).
+   */
+  readonly colours?: readonly (readonly [number, Rgba])[];
   /** `add` glows (sparks, flashes); `alpha` is ordinary see-through (dust, smoke). */
   readonly blend: 'add' | 'alpha';
   /** Sparks stretch along their motion; everything else is a round billboard. */
@@ -66,8 +76,10 @@ export type EffectName =
   | 'muzzleSlug'
   | 'flashSlug'
   | 'sparksSlug'
-  | 'flameStream'
+  | 'flameJet'
+  | 'flameBody'
   | 'flameSmoke'
+  | 'flameEmbers'
   | 'burning';
 
 export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
@@ -316,39 +328,104 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     blend: 'add',
     stretched: true,
   },
-  // The flamethrower (walker spike): each tick it fires, a spurt of fire along
-  // the cone. Speed × life reaches the 6 u range; spread ~±17° (the 35° cone);
-  // puffs swell and rise a little as they cool from yellow to deep orange.
-  flameStream: {
+  // The flamethrower (walker spike), after a real one (Brendan): a coherent rod
+  // of burning fuel out of the nozzle (`flameJet`), lighting a little way out
+  // and swelling into rolling fire that slows, bunches up and rises toward the
+  // 6 u range (`flameBody`), black smoke boiling off its end (`flameSmoke`),
+  // and a few burning droplets thrown on (`flameEmbers`). Speed curves put
+  // the bulk of the fire at the sim's range; spreads stay inside its 25° cone.
+  flameJet: {
     texture: 'soft',
-    count: 5,
-    lifetime: [0.2, 0.26],
-    size: [0.3, 0.45],
-    growth: 3.2,
-    speed: [21, 27],
-    lift: 0.04,
-    spread: 0.32,
-    gravity: 1.5,
-    colour: { start: [1, 0.78, 0.35, 1], end: [0.75, 0.18, 0.04, 0] },
-    fadeFrom: 0.3,
+    count: 4,
+    lifetime: [0.12, 0.16],
+    size: [0.12, 0.16],
+    growth: 2.5,
+    speed: [30, 34],
+    lift: 0.02,
+    spread: 0.03,
+    gravity: 0,
+    colour: { start: [1, 0.9, 0.6, 1], end: [1, 0.45, 0.1, 0] },
+    colours: [
+      [0, [1, 0.95, 0.75, 0.85]],
+      [0.5, [1, 0.72, 0.3, 1]],
+      [1, [1, 0.45, 0.1, 0]],
+    ],
+    speedCurve: [
+      [0, 1],
+      [1, 0.7],
+    ],
     blend: 'add',
     stretched: false,
   },
-  // A little dark smoke rolling off the end of the stream.
+  flameBody: {
+    texture: 'soft',
+    count: 6,
+    lifetime: [0.32, 0.42],
+    size: [0.18, 0.26],
+    growth: 7,
+    speed: [36, 42],
+    lift: 0.02,
+    spread: 0.15,
+    gravity: 4,
+    colour: { start: [1, 0.8, 0.4, 1], end: [0.5, 0.1, 0.03, 0] },
+    // Unlit for the first stretch (fuel in flight), then bright, then dark red as it burns out.
+    colours: [
+      [0, [1, 0.85, 0.5, 0]],
+      [0.12, [1, 0.8, 0.4, 1]],
+      [0.55, [1, 0.45, 0.1, 0.9]],
+      [1, [0.5, 0.1, 0.03, 0]],
+    ],
+    speedCurve: [
+      [0, 1],
+      [0.4, 0.35],
+      [1, 0.08],
+    ],
+    blend: 'add',
+    stretched: false,
+  },
   flameSmoke: {
     texture: 'smoke',
-    count: 1,
-    lifetime: [0.5, 0.8],
-    size: [0.5, 0.7],
-    growth: 2.2,
-    speed: [14, 19],
-    lift: 0.15,
-    spread: 0.3,
-    gravity: 1.2,
-    colour: { start: [0.2, 0.18, 0.16, 0.35], end: [0.3, 0.29, 0.27, 0] },
-    fadeFrom: 0.4,
+    count: 2,
+    lifetime: [0.7, 1],
+    size: [0.3, 0.4],
+    growth: 6,
+    speed: [20, 26],
+    lift: 0.05,
+    spread: 0.15,
+    gravity: 2.5,
+    colour: { start: [0.1, 0.08, 0.07, 0.55], end: [0.25, 0.24, 0.22, 0] },
+    // Hidden inside the fire at first, then rolling off the top of it.
+    colours: [
+      [0, [0.1, 0.08, 0.07, 0]],
+      [0.35, [0.1, 0.08, 0.07, 0]],
+      [0.55, [0.12, 0.1, 0.09, 0.55]],
+      [1, [0.25, 0.24, 0.22, 0]],
+    ],
+    speedCurve: [
+      [0, 1],
+      [0.35, 0.2],
+      [1, 0],
+    ],
     blend: 'alpha',
     stretched: false,
+  },
+  flameEmbers: {
+    texture: 'spark',
+    count: 1,
+    lifetime: [0.3, 0.5],
+    size: [0.06, 0.1],
+    growth: 0.5,
+    speed: [22, 30],
+    lift: 0.1,
+    spread: 0.2,
+    gravity: -4,
+    colour: { start: [1, 0.75, 0.3, 1], end: [0.9, 0.3, 0.05, 0] },
+    speedCurve: [
+      [0, 1],
+      [1, 0.3],
+    ],
+    blend: 'add',
+    stretched: true,
   },
   // Flames licking up off a burning tank.
   burning: {
@@ -662,6 +739,14 @@ export const RAIL_BEAM: LightTrailDef = {
 
 /** A railgun shot's muzzle light: the gauss gun's blue, brighter. */
 export const RAIL_LIGHT = { intensity: 4.5 } as const;
+
+/** What a flamethrower throws each tick it fires. */
+export const FLAME_BURSTS: readonly EffectName[] = [
+  'flameJet',
+  'flameBody',
+  'flameSmoke',
+  'flameEmbers',
+];
 
 /** A flamethrower's nozzle light while it fires: a dim, warm glow, refreshed each tick. */
 export const FLAME_LIGHT = { intensity: 1.2 } as const;

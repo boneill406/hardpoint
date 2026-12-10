@@ -1,4 +1,4 @@
-import { ParticleSystem, Vector3 } from '@babylonjs/core';
+import { Color4, ParticleSystem, Vector3 } from '@babylonjs/core';
 import type { Scene, Texture } from '@babylonjs/core';
 import { Vec2 } from '../../sim/core/Vec2';
 import { toBabylonPosition } from '../coords';
@@ -271,7 +271,16 @@ export class Vfx {
     const [small, large] = def.size;
     system.addSizeGradient(0, small, large);
     system.addSizeGradient(1, small * def.growth, large * def.growth);
-    addFade(system, def.colour.start, def.colour.end, def.fadeFrom ?? 0);
+    if (def.colours === undefined) {
+      addFade(system, def.colour.start, def.colour.end, def.fadeFrom ?? 0);
+    } else {
+      for (const [at, colour] of def.colours) {
+        system.addColorGradient(at, new Color4(...colour));
+      }
+    }
+    for (const [at, factor] of def.speedCurve ?? []) {
+      system.addVelocityGradient(at, factor);
+    }
     system.blendMode =
       def.blend === 'add' ? ParticleSystem.BLENDMODE_ADD : ParticleSystem.BLENDMODE_STANDARD;
     if (def.stretched) {

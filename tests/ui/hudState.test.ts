@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vec2 } from '../../src/sim/core/Vec2';
 import { ScriptedController } from '../../src/sim/debug/ScriptedController';
-import { AUTOCANNON, FLAMETHROWER, LIGHT_CANNON, RAILGUN } from '../../src/sim/defs/weapons';
+import { AUTOCANNON, LIGHT_CANNON, RAILGUN } from '../../src/sim/defs/weapons';
 import { PLAYER_TANK, WALKER } from '../../src/sim/defs/vehicles';
 import { IDLE_COMMAND } from '../../src/sim/vehicles/VehicleCommand';
 import type { Vehicle } from '../../src/sim/vehicles/Vehicle';
@@ -195,19 +195,5 @@ describe('hudState, railgun (walker spike)', () => {
     expect(gauge()).toMatchObject({ ready: false, charging: false });
     const { progress } = gauge() as { progress: number };
     expect(progress).toBeCloseTo(0.5, 1);
-  });
-});
-
-describe('hudState, flamethrower (walker spike)', () => {
-  it('shows its heat as fuel', () => {
-    const tank = createVehicle(
-      { ...PLAYER_TANK, loadout: { main: FLAMETHROWER } },
-      {
-        transform: { position: Vec2.ZERO, heading: 0 },
-        faction: 'player',
-        controller: new ScriptedController(() => IDLE_COMMAND),
-      },
-    );
-    expect(hudState(tank).weapons[0]).toMatchObject({ kind: 'heat', heat: 0, fuel: true });
   });
 });

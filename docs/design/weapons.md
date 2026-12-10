@@ -314,7 +314,7 @@ Shared: short range, continuous fire while held, damage every tick to everything
 |---|---|---|---|
 | Identity | Wide, short gout of fire | Narrow, longer stream | Leaves burning ground behind |
 | Range | 6 u | 11 u | Lobbed glob, 4–12 u (launcher arc) |
-| Cone | 35° | 12° | |
+| Cone | 25° (35° looked too broad, 2026-12-10) | 12° | |
 | Damage | ~30/s to each target in the cone | ~22/s | Splash 10 on landing, then a 2 u fire patch for 4 s at ~12/s |
 | Fuel | ~3 s of fire from full, recovers in ~2.5 s | ~4 s, slower recovery | 3 globs, reload ~3 s |
 | While firing | | Turret slowed | |

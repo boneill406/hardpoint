@@ -265,10 +265,6 @@ function percent(fraction: number): string {
 
 /** "Overheated", or the heat; a chain gun adds its spin, so you see it wind up. */
 function heatText(gauge: HeatGauge): string {
-  if (gauge.fuel === true) {
-    // The bar still fills as fuel is used (it is heat); the text says what's left.
-    return gauge.overheated ? 'Out of fuel' : `Fuel ${Math.round((1 - gauge.heat) * 100)}%`;
-  }
   if (gauge.overheated) {
     return 'Overheated';
   }

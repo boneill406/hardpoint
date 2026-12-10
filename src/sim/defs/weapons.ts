@@ -331,7 +331,7 @@ export const RAILGUN: WeaponDef = {
 
 /**
  * Flamer family, base (weapons design §10): a wide, short gout of fire while
- * held. Every tank in a 35° cone out to 6 u that the nozzle can see takes
+ * held. Every tank in a 25° cone out to 6 u that the nozzle can see takes
  * 30/s (side multiplier) and burns for 1.5 s at 8/s after the flame leaves it.
  * Fuel is heat: 3 s of fire from full, recovered in 2.5 s. Starting numbers.
  */
@@ -345,11 +345,12 @@ export const FLAMETHROWER: WeaponDef = {
   damage: 30,
   // Unused (a cone fires no projectile) except `look`, for the render layer.
   projectile: { speed: 26, radius: 0.1, lifetime: 0.25, look: 'flame' },
-  cone: { range: 6, angle: degToRad(35) },
+  // 35° looked unrealistically broad (Brendan).
+  cone: { range: 6, angle: degToRad(25) },
   burn: { seconds: 1.5, perSecond: 8 },
   spread: 0,
   breaksCover: false,
-  // Fuel: 180 ticks (3 s) of fire from full; empty to full in 2.5 s; usable again at 30%.
+  // A heat bar for now (fuel, later perhaps): 180 ticks (3 s) of fire from cold; cool in 2.5 s; fires again at 30%.
   limiters: [{ kind: 'heat', roundsToOverheat: 180, coolPerSecond: 0.4, rearmAt: 0.3 }],
 };
 
