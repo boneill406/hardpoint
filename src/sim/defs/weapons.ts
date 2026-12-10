@@ -355,22 +355,44 @@ export const FLAMETHROWER: WeaponDef = {
 };
 
 /**
- * Flamer family, reach (weapons design §10): a narrow, longer stream. Every
- * tank in a 12° cone out to 11 u that the nozzle can see takes 22/s (side
- * multiplier) and burns as the flamethrower's do. 4 s of fire from cold,
- * slower to cool (3.5 s); the turret turns at half speed while it fires.
- * No burning ground: that's napalm's (Brendan). Starting numbers.
+ * Flamer family, reach (weapons design §10), after the Vietnam-era armored
+ * flamethrowers: a tight stream of burning fuel lobbed 3–18 u, up and over
+ * cover its arc clears. Each tick it fires one droplet toward the aim point
+ * (a little scatter); where a droplet lands it douses tanks within 1 u (22/s,
+ * side multiplier, the shooter's too) and lights a fire patch (12/s to any
+ * tank on it, 4 s after the last fuel landed). 4 s of fire from cold, slow to
+ * cool; the turret turns at half speed while it fires. Starting numbers.
  */
 export const FLAME_PROJECTOR: WeaponDef = {
   name: 'Flame projector',
   size: 'large',
   barrel: { length: 1.0, radius: 0.08, look: 'thin-tube', collides: true },
   muzzles: [{ right: 0 }],
-  // Per second (`cone`).
+  // Per second, to tanks a droplet lands on (`napalm.douseRadius`).
   damage: 22,
-  // Unused (a cone fires no projectile) except `look`, for the render layer.
-  projectile: { speed: 26, radius: 0.1, lifetime: 0.25, look: 'flame' },
-  cone: { range: 11, angle: degToRad(12) },
+  projectile: {
+    // Unused: a lobbed shot's speed comes from its range and flight time.
+    speed: 20,
+    radius: 0.08,
+    lifetime: 2,
+    look: 'fuel',
+    arc: {
+      launchHeight: 0.85,
+      minRange: 3,
+      maxRange: 18,
+      flightTime: 0.35,
+      flightTimeAtMax: 0.9,
+      apex: 1,
+      apexAtMax: 3.5,
+      scatterAtMax: 0.3,
+    },
+  },
+  napalm: {
+    douseRadius: 1,
+    mergeRadius: 0.6,
+    maxPatches: 80,
+    patch: { radius: 0.9, seconds: 4, perSecond: 12 },
+  },
   burn: { seconds: 1.5, perSecond: 8 },
   spread: 0,
   breaksCover: false,

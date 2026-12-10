@@ -35,6 +35,8 @@ export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = {
   rail: 0.87,
   // The flamethrower's nozzle: its stream is drawn from `ShotFired`, never as a projectile.
   flame: 0.87,
+  // The flame projector's droplets fly on their arc (`Projectile.airHeight`), drawn by `Vfx.scatter`.
+  fuel: 0.85,
 };
 
 /** Shell proportions after the prototype's (body, pointed nose, driving band), in u. */
@@ -82,6 +84,7 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   // Nothing in flight: the beam is the effect.
   rail: { length: 0, opacity: 0 },
   flame: { length: 0, opacity: 0 },
+  fuel: { length: 0, opacity: 0 },
 };
 
 const STREAK_WIDTH: Readonly<Record<Look, number>> = {
@@ -92,6 +95,7 @@ const STREAK_WIDTH: Readonly<Record<Look, number>> = {
   slug: SLUG.glow,
   rail: 0.01,
   flame: 0.01,
+  fuel: 0.01,
 };
 
 interface Materials {
@@ -149,6 +153,7 @@ function materialsFor(scene: Scene): Materials {
       slug: glowing('slug-streak-mat', '#8fd8ff', STREAK.slug.opacity),
       rail: glowing('rail-streak-mat', '#000000', 0),
       flame: glowing('flame-streak-mat', '#000000', 0),
+      fuel: glowing('fuel-streak-mat', '#000000', 0),
     },
   };
   sharedMaterials.set(scene, materials);
@@ -189,7 +194,8 @@ function fadeTowardTail(mesh: Mesh): void {
  */
 export class ProjectileView implements EntityView {
   private readonly root: TransformNode;
-  private readonly streak: Mesh;
+  /** None for fuel: up to 60 droplets are in the air at once, drawn as particles. */
+  private readonly streak: Mesh | undefined;
   private readonly materials: Materials;
   private readonly look: Look;
   /** The tracer's rod (or a slug's core and glow), clipped so it never reaches back past the muzzle. */
@@ -218,21 +224,13 @@ export class ProjectileView implements EntityView {
       this.buildMissile(scene, name);
     } else if (look === 'slug') {
       this.buildSlug(scene, name, visualScaleOf(projectile.weapon));
-    } else if (look === 'rail') {
-      // Hitscan: nothing to draw in flight; `BeamFired` draws the beam.
+    } else if (look === 'rail' || look === 'fuel') {
+      // Hitscan: nothing to draw in flight; `BeamFired` draws the beam. Fuel: `Vfx.scatter`.
     } else {
       this.buildTracer(scene, name, visualScaleOf(projectile.weapon));
     }
     // A unit-length box, scaled to the streak's length each frame.
-    this.streak = MeshBuilder.CreateBox(
-      `${name}-streak`,
-      { width: STREAK_WIDTH[look], height: 0.04, depth: 1 },
-      scene,
-    );
-    this.streak.material = this.materials.streak[look];
-    this.streak.isPickable = false;
-    fadeTowardTail(this.streak);
-    this.streak.parent = this.root;
+    this.streak = look === 'fuel' ? undefined : this.buildStreak(scene, name, look);
     // Shots draw with the effects, after tanks (RENDER_GROUP), so they show in front of them.
     for (const mesh of this.root.getChildMeshes()) {
       mesh.renderingGroupId = RENDER_GROUP.effects;
@@ -240,6 +238,9 @@ export class ProjectileView implements EntityView {
   }
 
   update(transform: Transform): void {
+    if (this.look === 'fuel') {
+      return;
+    }
     if (this.look === 'grenade') {
       this.placeGrenade(transform);
       return;
@@ -253,8 +254,23 @@ export class ProjectileView implements EntityView {
     if (this.flame !== undefined) {
       const lit = this.projectile.motorLit;
       this.flame.isVisible = lit;
-      this.streak.isVisible &&= lit;
+      if (this.streak !== undefined) {
+        this.streak.isVisible &&= lit;
+      }
     }
+  }
+
+  private buildStreak(scene: Scene, name: string, look: Look): Mesh {
+    const streak = MeshBuilder.CreateBox(
+      `${name}-streak`,
+      { width: STREAK_WIDTH[look], height: 0.04, depth: 1 },
+      scene,
+    );
+    streak.material = this.materials.streak[look];
+    streak.isPickable = false;
+    fadeTowardTail(streak);
+    streak.parent = this.root;
+    return streak;
   }
 
   /** The front of the sim's collision circle: where the shot's tip is drawn. */
@@ -291,11 +307,17 @@ export class ProjectileView implements EntityView {
       progress === undefined || arc === undefined
         ? radius
         : arcHeight(
-            { launchHeight: arc.launchHeight, landHeight: radius, apex: arc.apex },
+            {
+              launchHeight: arc.launchHeight,
+              landHeight: radius,
+              apex: this.projectile.arc?.apex ?? arc.apex,
+            },
             progress,
           );
     this.root.position = toBabylonPosition(transform.position, height);
-    this.streak.isVisible = false;
+    if (this.streak !== undefined) {
+      this.streak.isVisible = false;
+    }
     if (this.shadow !== undefined) {
       this.shadow.isVisible = progress !== undefined;
       this.shadow.position = toBabylonPosition(transform.position, 0.02);
@@ -325,6 +347,9 @@ export class ProjectileView implements EntityView {
   /** The trail behind the tip: a fixed length, but never reaching back past the muzzle. */
   private updateStreak(sinceMuzzle: number): void {
     const length = Math.min(STREAK[this.look].length, sinceMuzzle);
+    if (this.streak === undefined) {
+      return;
+    }
     this.streak.isVisible = length > 0.01;
     this.streak.scaling.z = Math.max(length, 0.01);
     this.streak.position.z = -length / 2;

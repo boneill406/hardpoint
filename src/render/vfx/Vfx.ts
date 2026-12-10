@@ -17,6 +17,10 @@ import {
   RAIL_BEAM,
   RAIL_LIGHT,
   SMOKE_COLUMN,
+  SCATTERED,
+  GROUND_SMOKE_CHANCE,
+  type ScatterEffectDef,
+  type ScatterName,
   type BurstEffectDef,
   type EffectName,
   type ParticleTexture,
@@ -32,6 +36,8 @@ import { ShellTrails, type TrailedShell } from './ShellTrails';
 import { SlugTrails, type TrailedSlug } from './SlugTrails';
 import { createParticleTextures } from './particleTextures';
 import { sprayCone } from './sprayCone';
+import { Scatter, type ScatterSpot } from './Scatter';
+import { FireGlows, type DrawnPatch } from './FireGlows';
 import { POOL_SIZE, systemCapacity } from './particleBudget';
 
 /** Particle systems kept per effect: up to this many bursts of one effect can overlap. */
@@ -64,6 +70,8 @@ export class Vfx {
   private readonly treads: TreadMarks;
   private readonly slugTrails: SlugTrails;
   private readonly beams: SlugTrails;
+  private readonly scatters = new Map<ScatterName, Scatter>();
+  private readonly fireGlows: FireGlows;
 
   /** Trail heights: where cannon shells and missiles fly (u), where their smoke is laid. */
   constructor(
@@ -94,6 +102,40 @@ export class Vfx {
       );
       this.pools.set(name, { systems, next: 0 });
     }
+    for (const [name, def] of Object.entries(SCATTERED) as [ScatterName, ScatterEffectDef][]) {
+      const system = this.createSystem(scene, name, def, def.capacity);
+      // Up and all round, from wherever each particle starts.
+      const [a, b] = sprayCone(Vec2.ZERO, def.lift, def.spread);
+      system.direction1 = new Vector3(a.x, a.y, a.z);
+      system.direction2 = new Vector3(b.x, b.y, b.z);
+      this.scatters.set(name, new Scatter(system, def.count));
+    }
+    this.fireGlows = new FireGlows(scene, this.textures.soft);
+  }
+
+  /**
+   * The flame projector this frame (walker spike): a blob of burning fuel at
+   * each droplet in the air, and flames, smoke and a floor glow on each napalm patch.
+   */
+  napalm(droplets: readonly ScatterSpot[], patches: readonly DrawnPatch[]): void {
+    this.scatters.get('fuelStream')?.emit(droplets);
+    this.scatters.get('groundFire')?.emit(
+      patches.map((patch) => ({
+        position: patch.position,
+        height: 0.05,
+        radius: patch.radius * 0.8,
+        chance: 0.35 + 0.65 * patch.strength,
+      })),
+    );
+    this.scatters.get('groundSmoke')?.emit(
+      patches.map((patch) => ({
+        position: patch.position,
+        height: 0.6,
+        radius: patch.radius * 0.5,
+        chance: GROUND_SMOKE_CHANCE * patch.strength,
+      })),
+    );
+    this.fireGlows.update(patches);
   }
 
   /**
@@ -235,6 +277,10 @@ export class Vfx {
     this.casings.clear();
     this.chunks.clear();
     this.treads.clear();
+    for (const scatter of this.scatters.values()) {
+      scatter.clear();
+    }
+    this.fireGlows.clear();
     for (const pool of this.pools.values()) {
       for (const system of pool.systems) {
         system.reset();
@@ -253,6 +299,11 @@ export class Vfx {
     this.casings.dispose();
     this.chunks.dispose();
     this.treads.dispose();
+    for (const scatter of this.scatters.values()) {
+      scatter.dispose();
+    }
+    this.scatters.clear();
+    this.fireGlows.dispose();
     for (const pool of this.pools.values()) {
       for (const system of pool.systems) {
         system.dispose(false);
@@ -264,8 +315,13 @@ export class Vfx {
     }
   }
 
-  private createSystem(scene: Scene, name: string, def: BurstEffectDef): ParticleSystem {
-    const system = new ParticleSystem(`vfx-${name}`, systemCapacity(def), scene);
+  private createSystem(
+    scene: Scene,
+    name: string,
+    def: BurstEffectDef,
+    capacity = systemCapacity(def),
+  ): ParticleSystem {
+    const system = new ParticleSystem(`vfx-${name}`, capacity, scene);
     system.particleTexture = this.textures[def.texture];
     system.emitter = Vector3.Zero();
     system.minEmitBox = Vector3.Zero();

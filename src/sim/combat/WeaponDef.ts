@@ -1,3 +1,4 @@
+import type { FirePatchDef } from '../hazards/Hazard';
 import type { BurnDef } from '../vehicles/Burning';
 /**
  * A weapon as plain data (CLAUDE.md rule 8), in designer terms: seconds,
@@ -24,7 +25,7 @@ export interface WeaponDef {
     /** Seconds before an unobstructed shot disappears (whole ticks). */
     readonly lifetime: number;
     /** How the render layer draws it: a heavy shell, a bright tracer streak, a missile, or a grenade. */
-    readonly look: 'shell' | 'tracer' | 'missile' | 'grenade' | 'slug' | 'rail' | 'flame';
+    readonly look: 'shell' | 'tracer' | 'missile' | 'grenade' | 'slug' | 'rail' | 'flame' | 'fuel';
     /**
      * Hitscan (the railgun): the shot crosses its whole range (`speed` ×
      * `lifetime`, with `lifetime` one tick) in the tick it fires, so it is
@@ -58,6 +59,8 @@ export interface WeaponDef {
       /** Seconds in the air at `maxRange`; in between it grows with range (the mortar). */
       readonly flightTimeAtMax?: number;
       readonly apex: number;
+      /** Arc height at `maxRange`; in between it grows with range (the flame projector's stream). */
+      readonly apexAtMax?: number;
       /**
        * Random landing error (the mortar): up to this far (u) from the aim
        * point at `maxRange`, growing from nothing with range. From the sim's `Rng`.
@@ -92,6 +95,20 @@ export interface WeaponDef {
   readonly splash?: {
     readonly radius: number;
     readonly damage: number;
+  };
+  /**
+   * Burning fuel (walker spike, the flame projector): each lobbed droplet
+   * that comes down douses every tank (the shooter's too) within
+   * `douseRadius` u of where it lands with a tick of `damage` (per second)
+   * and sets it burning (`burn`), and lights a fire patch there (a `Hazard`),
+   * or keeps alight one of the shooter's within `mergeRadius` u. At most
+   * `maxPatches` burn at once (the oldest goes out first).
+   */
+  readonly napalm?: {
+    readonly douseRadius: number;
+    readonly mergeRadius: number;
+    readonly maxPatches: number;
+    readonly patch: FirePatchDef;
   };
   /** Full width of the random spread cone (rad); 0 = perfectly accurate. */
   readonly spread: number;

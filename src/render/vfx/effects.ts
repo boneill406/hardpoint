@@ -538,8 +538,9 @@ const IMPACTS: Readonly<
     grenade: [],
     slug: ['flashSlug', 'sparksSlug'],
     rail: ['flashSlug', 'sparksSlug'],
-    // A cone weapon has no impacts (it fires no projectile).
+    // A cone weapon has no impacts (it fires no projectile); fuel lands, it never hits.
     flame: [],
+    fuel: [],
   },
   stone: {
     shell: ['flash', 'dust', 'chips'],
@@ -549,6 +550,7 @@ const IMPACTS: Readonly<
     slug: ['flashSlug', 'sparksSlug', 'dustSmall'],
     rail: ['flashSlug', 'sparksSlug', 'dustSmall'],
     flame: [],
+    fuel: [],
   },
   wood: {
     shell: ['flash', 'woodDust', 'splinters'],
@@ -560,6 +562,7 @@ const IMPACTS: Readonly<
     slug: ['flashSlug', 'dustSmall'],
     rail: ['flashSlug', 'dustSmall'],
     flame: [],
+    fuel: [],
   },
 };
 
@@ -756,6 +759,94 @@ export function flameStretch(reach: number, angle: number): { speed: number; spr
     spread: Math.tan(angle / 2) / Math.tan(FLAME_SHAPE.angle / 2),
   };
 }
+
+/** A `Scatter` effect: emitted at many spots a frame by one system of `capacity` particles. */
+export interface ScatterEffectDef extends BurstEffectDef {
+  readonly capacity: number;
+}
+
+export type ScatterName = 'fuelStream' | 'groundFire' | 'groundSmoke';
+
+/**
+ * The flame projector (walker spike). `fuelStream`: short-lived glowing blobs
+ * dropped at every droplet in the air each frame, so the arc reads as one
+ * burning rope of fuel. `groundFire` / `groundSmoke`: the napalm patches,
+ * tongues of flame rising all over each patch and a lazy dark smoke above.
+ * `count` is per spot per frame.
+ */
+export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
+  fuelStream: {
+    texture: 'soft',
+    count: 2,
+    lifetime: [0.1, 0.18],
+    size: [0.2, 0.3],
+    growth: 1.6,
+    speed: [0.2, 0.6],
+    lift: 1,
+    spread: 1,
+    gravity: 0.5,
+    colour: { start: [1, 0.85, 0.45, 1], end: [0.8, 0.2, 0.05, 0] },
+    colours: [
+      [0, [1, 0.9, 0.55, 0.95]],
+      [0.4, [1, 0.6, 0.2, 0.85]],
+      [1, [0.7, 0.15, 0.03, 0]],
+    ],
+    blend: 'add',
+    stretched: false,
+    // Two projectors' streams: ~55 droplets × 2 a frame × ~10 frames.
+    capacity: 2400,
+  },
+  groundFire: {
+    texture: 'soft',
+    count: 1,
+    lifetime: [0.35, 0.65],
+    size: [0.35, 0.6],
+    growth: 0.45,
+    speed: [0.4, 1.1],
+    lift: 1,
+    spread: 0.5,
+    gravity: 2.2,
+    colour: { start: [1, 0.7, 0.25, 1], end: [0.8, 0.2, 0.05, 0] },
+    colours: [
+      [0, [1, 0.75, 0.3, 0.9]],
+      [0.5, [1, 0.45, 0.1, 0.7]],
+      [1, [0.5, 0.1, 0.02, 0]],
+    ],
+    blend: 'add',
+    stretched: false,
+    // 80 patches × 60 frames × 0.65 s.
+    capacity: 3200,
+  },
+  groundSmoke: {
+    texture: 'smoke',
+    count: 1,
+    lifetime: [1.2, 1.8],
+    size: [0.4, 0.6],
+    growth: 3,
+    speed: [0.2, 0.5],
+    lift: 1,
+    spread: 0.4,
+    gravity: 1,
+    colour: { start: [0.12, 0.1, 0.09, 0.45], end: [0.2, 0.18, 0.17, 0] },
+    fadeFrom: 0.3,
+    blend: 'alpha',
+    stretched: false,
+    capacity: 1600,
+  },
+};
+
+/** The orange glow on the floor under each napalm patch (`FireGlows`). */
+export const FIRE_GLOW = {
+  capacity: 160,
+  colour: [1, 0.45, 0.12] as const,
+  opacity: 0.8,
+  /** × the patch's diameter: the glow spills a little past the fire. */
+  sizeScale: 1.5,
+  height: 0.015,
+};
+
+/** A napalm patch's smoke: this × its strength is its chance of a puff each frame. */
+export const GROUND_SMOKE_CHANCE = 0.15;
 
 /** What a flamethrower throws each tick it fires. */
 export const FLAME_BURSTS: readonly EffectName[] = [

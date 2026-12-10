@@ -21,6 +21,13 @@ export const SIGHT = { radius: 0.1 };
  */
 export const VEHICLE_AVOIDANCE = { radius: 2.5, cost: 4 };
 
+/**
+ * Path cost near burning napalm (walker spike): cells within `margin` u of a
+ * fire patch's edge cost `cost` extra, so the AI drives round fire when it
+ * reasonably can, and through it when there is no other way.
+ */
+export const FIRE_AVOIDANCE = { margin: 1.2, cost: 12 };
+
 /** The slice's insurgent (M4 plan starting values). */
 export const INSURGENT_AI: AiDef = {
   driving: {

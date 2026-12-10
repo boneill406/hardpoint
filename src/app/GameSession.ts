@@ -299,7 +299,8 @@ export class GameSession {
       look === 'grenade' ||
       look === 'slug' ||
       look === 'rail' ||
-      look === 'flame'
+      look === 'flame' ||
+      look === 'fuel'
     ) {
       return; // rockets, grenades, gauss and rail shots and flames leave no casing
     }

@@ -310,25 +310,27 @@ Shared: short range, continuous fire while held, damage every tick to everything
 
 **Fuel (decided):** a `HeatLimiter` for now, so fuel recovers on its own like the MG's heat. Every weapon can fire forever today; a finite **fuel limiter** (like an `AmmoLimiter`) may come later, together with any decision about finite ammo.
 
-| | Flamethrower (base) | Flame projector | Napalm launcher |
-|---|---|---|---|
-| Identity | Wide, short gout of fire | Narrow, longer stream | Leaves burning ground behind |
-| Range | 6 u | 11 u | Lobbed glob, 4–12 u (launcher arc) |
-| Cone | 25° (35° looked too broad, 2026-12-10) | 12° | |
-| Damage | ~30/s to each target in the cone | ~22/s | Splash 10 on landing, then a 2 u fire patch for 4 s at ~12/s |
-| Fuel | ~3 s of fire from full, recovers in ~2.5 s | ~4 s, slower recovery | 3 globs, reload ~3 s |
-| While firing | | Turret slowed | |
-| Hardpoint | Medium | Large | Medium |
+| | Flamethrower (base) | Flame projector |
+|---|---|---|
+| Identity | Wide, short gout of fire | Vietnam-era armored flamethrower: a tight stream of burning fuel lobbed long range, leaving burning napalm where it lands |
+| Range | 6 u | 3–18 u, arcing over cover its arc clears |
+| Delivery | 25° cone (35° looked too broad, 2026-12-10) | One lobbed droplet per tick to the aim point (0.35 s at 3 u → 0.9 s at 18 u; arc 1 → 3.5 u high; scatter up to 0.3 u) |
+| Damage | ~30/s to each target in the cone | 22/s to tanks within 1 u of where fuel lands; a fire patch (0.9 u, 4 s after the last fuel, 12/s, never stacked) |
+| Fuel | ~3 s of fire from full, recovers in ~2.5 s | ~4 s, slower recovery (3.5 s) |
+| While firing | | Turret at half speed |
+| Hardpoint | Medium | Large |
 
-**Flame projector:** built on `spike/walker` (2026-12-10) as in the table; neither stream leaves burning ground (Brendan: that stays napalm's; a "gelled fuel" projector mod could add it once fire patches exist).
+**Napalm launcher scrapped (Brendan, 2026-12-10):** its burning ground went to the flame projector instead. The first projector (12° cone to 11 u, built earlier the same day) was replaced by the arcing stream; the flamethrower stays the only cone weapon.
+
+**Flame projector (rework, built on `spike/walker`, 2026-12-10):** droplets are lobbed `Projectile`s with no hits in flight (a tank between you and the aim point isn't hit by the stream passing over it; T-139). Landing: a tick of 22/s (side multiplier) to every tank within 1 u (yours included) and burning; then the shooter's patch within 0.6 u is refreshed, or a new one lit. At most 80 patches; the oldest goes out first. Patches are `Hazard` entities (ADR-0006); see T-140 for how they deal damage. **Patches hurt your own tank** (decided). The AI paths round fire (`FIRE_AVOIDANCE`).
 
 **Burning (decided):** a tank set alight keeps burning for 1.5 s after leaving the flame, at ~8/s, with flames on it. **Napalm patches hurt your own tank too** (decided): the risk that pays for the area denial.
 
 To build:
 - ~~**Cone weapon**~~ Done on `spike/walker` (`WeaponDef.cone`, `Simulation.flame`; `Hit.continuous` / `burst`, `ShotFired.burst`; T-138). Was: a new delivery. Each tick, gather vehicles and crates within range and angle, check line of sight, deal `damage × dt`. A `FlameTick` event (or a flag on `Hit`) so the HUD, damage numbers and stats don't count 60 hits a second.
 - ~~**Burn status**~~ Done: `Burning` on `Vehicle` (one fire, refreshed, not stacked), ticked by the sim after flames; napalm patches will reuse it.
-- **Fire patches:** a lingering damage area. Either a non-moving `Projectile` or a new `Hazard` entity (an architecture change; ask at build time; lean: new entity). The AI adds path cost for patches, like it does for other tanks.
-- **Render:** particle flame streams and flames on burning tanks done (minimal); lit ground-fire decals with napalm.
+- ~~**Fire patches**~~ Done: `Hazard` entity (ADR-0006, Brendan approved), AI path cost near them.
+- **Render:** flame streams, flames on burning tanks, the projector's fuel stream, ground flames, smoke and floor glow done (first pass).
 
 Mods that fit (upgrade cards):
 - **Pressurised tank:** +30% range.

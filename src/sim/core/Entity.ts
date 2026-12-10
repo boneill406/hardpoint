@@ -13,7 +13,8 @@ export interface EntitySnapshot {
 
 /**
  * Anything that exists in the simulation world. The only base class in the sim
- * (CLAUDE.md rule 7): `Vehicle`, `Projectile` and `Prop` extend it one level.
+ * (CLAUDE.md rule 7): `Vehicle`, `Projectile`, `Prop` and `Hazard` (ADR-0006)
+ * extend it one level.
  *
  * Holds the transform for the current and the previous tick, so the renderer
  * can interpolate between them. Behavior lives in the systems `Simulation.tick`

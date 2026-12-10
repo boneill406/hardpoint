@@ -1,6 +1,7 @@
 import type { NavGrid } from '../ai/NavGrid';
 import { Pathfinder } from '../ai/Pathfinder';
-import { SIGHT, VEHICLE_AVOIDANCE } from '../defs/ai';
+import { FIRE_AVOIDANCE, SIGHT, VEHICLE_AVOIDANCE } from '../defs/ai';
+import { Hazard } from '../hazards/Hazard';
 import type { PhysicsBridge } from '../physics/PhysicsBridge';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { Vehicle } from '../vehicles/Vehicle';
@@ -69,17 +70,29 @@ export class WorldQueries implements SimQueries {
     if (grid === undefined) {
       return undefined;
     }
-    if (forVehicle === undefined) {
+    const others =
+      forVehicle === undefined
+        ? []
+        : this.world
+            .ofType(Vehicle)
+            .filter((vehicle) => vehicle.id !== forVehicle)
+            .map((vehicle) => vehicle.transform.position);
+    const fires = this.world
+      .ofType(Hazard)
+      .filter((patch) => patch.alight)
+      .map((patch) => ({
+        centre: patch.transform.position,
+        reach: patch.patch.radius + FIRE_AVOIDANCE.margin,
+      }));
+    if (others.length === 0 && fires.length === 0) {
       return this.pathfinder.findPath(grid, from, to);
     }
-    const others = this.world
-      .ofType(Vehicle)
-      .filter((vehicle) => vehicle.id !== forVehicle)
-      .map((vehicle) => vehicle.transform.position);
     const { radius, cost } = VEHICLE_AVOIDANCE;
     return this.pathfinder.findPath(grid, from, to, (cell) => {
       const centre = grid.centreOf(cell);
-      return others.some((position) => position.distanceTo(centre) < radius) ? cost : 0;
+      const nearTank = others.some((position) => position.distanceTo(centre) < radius);
+      const nearFire = fires.some((fire) => fire.centre.distanceTo(centre) < fire.reach);
+      return (nearTank ? cost : 0) + (nearFire ? FIRE_AVOIDANCE.cost : 0);
     });
   }
 }

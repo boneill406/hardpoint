@@ -9,7 +9,7 @@ Solo hobby project by Brendan (software engineer). He wants Claude to do most of
 - `docs/gdd.md`: slice design, tuning values, acceptance criteria
 - `docs/architecture.md`: layers, classes, folder layout, frame flow
 - `docs/milestones.md`: milestones and task IDs
-- `docs/adr/`: architecture decisions (ADR-0001 to 0005)
+- `docs/adr/`: architecture decisions (ADR-0001 to 0006)
 - `docs/lessons-learned.md`: why the prototype failed (don't repeat it)
 - `docs/dev-log.md`: per-task log of what was built, issues and resolutions; open follow-ups; known environment issues
 - `docs/tradeoffs.md`: register of every deliberate trade-off (`T-nn`), with what was given up and when to revisit
@@ -38,7 +38,7 @@ _(Update this list if they change; README.md has the same table.)_
 4. **The render layer is read-only.** It reads (interpolated) state and reacts to sim events. Gameplay logic never goes on Babylon scene objects, behaviors or observables.
 5. **Collision shapes come from the simulation**, never from mesh bounds.
 6. **Fixed 60 Hz timestep** for the simulation; rendering interpolates.
-7. **Composition over inheritance.** Inheritance max one level (`Entity → Vehicle | Projectile | Prop`). Variation via interfaces (`Locomotion`, `Controller`, `FireLimiter`, `PhysicsWorld`, `GameMode`).
+7. **Composition over inheritance.** Inheritance max one level (`Entity → Vehicle | Projectile | Prop | Hazard`; ADR-0006). Variation via interfaces (`Locomotion`, `Controller`, `FireLimiter`, `PhysicsWorld`, `GameMode`).
 8. **Content is data.** New vehicle or weapon variants are new defs in `src/sim/defs/`, not new classes, unless new behavior is required. Tuning numbers live in defs, never inline.
 
 ## Code conventions

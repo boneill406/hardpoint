@@ -41,6 +41,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Flame projector reworked: arcing stream and napalm (branch `spike/walker`)
+**Built (Brendan: scrap the napalm launcher; the projector becomes a Vietnam-era armored flamethrower; approved a new `Hazard` entity, patches hurting your own tank, and no cone on the projector):**
+- **Stream:** `FLAME_PROJECTOR` drops its cone. Each tick it fires one lobbed droplet (look `fuel`) to the aim point, 3–18 u, over cover its arc clears (pillars stop it at their face). Flight 0.35 → 0.9 s and arc height 1 → 3.5 u with range: new optional `arc.apexAtMax`; `ArcLaunch` now carries the shot's `apex`, and `Projectile.airHeight` gives its height for the render. Scatter up to 0.3 u. Heat and the half-speed turret unchanged.
+- **Landing (`Simulation.landFuel`):** a tick of 22/s (side) to each tank within 1 u (the shooter's own too), set burning; `Hit.continuous` with the hold's `burst` (`burstOf` now covers `napalm` weapons; droplets carry it), so stats count a hold as one shot.
+- **Fire patches:** new `Hazard` entity in `sim/hazards/` ([ADR-0006](adr/0006-hazard-entity.md); CLAUDE.md rule 7 updated): 0.9 u, burns 4 s after the last fuel landed, 12/s, no physics body. `burnPatches` runs before `burnVehicles`: each tank touching any patch takes one patch's damage (`Hit` weapon `Napalm`, `burning: true`, so it counts for kills only), credited to its owner, and is set burning. Fuel within 0.6 u of the shooter's patch refreshes it; at most 80 (oldest out). New `WeaponDef.napalm`.
+- **AI:** `findPath` adds cost 12 to cells within 1.2 u of a patch's edge (`FIRE_AVOIDANCE`); it also applies without a `forVehicle`.
+- **Render:** a lick of flame and warm light at the nozzle, no recoil or casings. `Renderer.drawNapalm` gathers droplets and patches each frame; `Vfx.napalm` draws the stream (glowing blobs at each droplet), ground flames and smoke with `Scatter` (one particle system emitting at many queued spots) and the floor glow with `FireGlows` (thin instances, one draw call). `HazardView` is an empty node. `ProjectileView` makes no mesh for fuel.
+Tests: Hazard (burn down, refresh, extinguish); in Rapier: landing at the aim point, 18 u / 3 u clamps, over a crate and stopped by a pillar, douse damage and burst, refresh not stack, the cap keeps the newest, 4 s of fire, half-speed turret, patch damage and credit and burning, no stacking, self-damage, nothing off the patch, burn-out and removal, snapshot, AI path round fire. The old projector cone tests went.
+**Trade-offs:** T-139, T-140.
+
 ## 2026-12-10 · Walker spike · Flame projector (branch `spike/walker`)
 **Built (Brendan approved the plan; burning ground stays napalm's, no ground fire on either stream):** `FLAME_PROJECTOR` in the picker, the flamer for reach.
 - **Def:** 12° cone out to 11 u, 22/s (side), the same burning (8/s for 1.5 s). Heat: 240 ticks (4 s) of fire from cold, cools fully in 3.5 s, fires again at 30%. Longer, thinner nozzle (1.0 u).

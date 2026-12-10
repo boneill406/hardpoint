@@ -9,6 +9,8 @@ import { PROP_HEIGHT } from '../defs/arenas';
 import type { Shot } from '../combat/WeaponMount';
 import { closestPointOnHull, splashDamage } from '../combat/splash';
 import { hullInCone } from '../combat/cone';
+import type { WeaponDef } from '../combat/WeaponDef';
+import { Hazard } from '../hazards/Hazard';
 import { NAV_GRID } from '../defs/ai';
 import { capsuleAxis, segmentDistance } from './segments';
 import type { ArenaDef } from '../arena/ArenaDef';
@@ -202,11 +204,13 @@ export class Simulation {
             shot.mount.weapon.def,
             vehicle.id,
             this.arcLaunch(vehicle, shot),
+            burst,
           ),
         );
       }
       this.emitTelegraphs(vehicle);
     }
+    this.burnPatches();
     this.burnVehicles();
     this.advanceProjectiles();
     for (const impact of this.bodies.newVehicleImpacts()) {
@@ -427,6 +431,7 @@ export class Simulation {
         continue;
       }
       if (result.kind === 'expired') {
+        this.landFuel(projectile);
         this.explode(projectile, undefined);
         this.reportBeam(projectile);
       }
@@ -474,7 +479,8 @@ export class Simulation {
    * consecutive ticks, a new one when it starts again. Undefined for others.
    */
   private burstOf(vehicle: Vehicle, shot: Shot): number | undefined {
-    if (shot.mount.weapon.def.cone === undefined) {
+    const def = shot.mount.weapon.def;
+    if (def.cone === undefined && def.napalm === undefined) {
       return undefined;
     }
     const key = `${vehicle.id}:${shot.mount.hardpoint.id}`;
@@ -557,6 +563,134 @@ export class Simulation {
       ignore = hit.body;
     }
     return cone.range;
+  }
+
+  /**
+   * A flame projector's droplet came down (walker spike): every tank within
+   * `douseRadius` of where it landed, the shooter's own included, takes a tick
+   * of the weapon's damage (side multiplier) and is set burning; then the fuel
+   * lights a patch there, or keeps the shooter's nearby patch alight.
+   */
+  private landFuel(projectile: Projectile): void {
+    const def = projectile.weapon;
+    const napalm = def.napalm;
+    if (napalm === undefined) {
+      return;
+    }
+    const point = projectile.transform.position;
+    for (const target of this.world.ofType(Vehicle)) {
+      if (target.health.depleted) {
+        continue;
+      }
+      const nearest = closestPointOnHull(target.def.hull, target.transform, point);
+      if (nearest.distanceTo(point) > napalm.douseRadius) {
+        continue;
+      }
+      const result = this.damage.resolveSplash(target, def.damage * TICK_SECONDS);
+      if (result === undefined) {
+        continue;
+      }
+      this.events.emit('Hit', {
+        target: target.id,
+        attacker: projectile.owner,
+        weapon: def.name,
+        face: result.face,
+        damage: result.damage,
+        healthLeft: result.healthLeft,
+        destroyed: result.destroyed,
+        point: nearest,
+        continuous: true,
+        ...(projectile.burst === undefined ? {} : { burst: projectile.burst }),
+      });
+      if (result.destroyed) {
+        this.world.remove(target.id);
+      } else if (def.burn !== undefined) {
+        target.burning.ignite(def.burn, projectile.owner);
+      }
+    }
+    this.lightPatch(projectile, point, napalm);
+  }
+
+  /**
+   * Fuel landed at `point`: the shooter's patch within `mergeRadius` burns its
+   * full time again, or a new one is lit; past `maxPatches` the oldest goes out.
+   */
+  private lightPatch(
+    projectile: Projectile,
+    point: Vec2,
+    napalm: NonNullable<WeaponDef['napalm']>,
+  ): void {
+    const alight = this.world.ofType(Hazard).filter((patch) => patch.alight);
+    const near = alight.find(
+      (patch) =>
+        patch.owner === projectile.owner &&
+        patch.transform.position.distanceTo(point) <= napalm.mergeRadius,
+    );
+    if (near !== undefined) {
+      near.refresh();
+      return;
+    }
+    // Oldest first: the world keeps entities in the order they were added.
+    for (const patch of alight.slice(0, Math.max(0, alight.length + 1 - napalm.maxPatches))) {
+      patch.extinguish();
+      this.world.remove(patch.id);
+    }
+    this.world.add(new Hazard(point, napalm.patch, projectile.weapon.burn, projectile.owner));
+  }
+
+  /**
+   * Fire patches (walker spike): a tank whose hull touches any takes one
+   * patch's damage this tick (several never stack), credited to whoever laid
+   * it (its own crew too), and is set burning. Then each patch burns down,
+   * and goes once it is out.
+   */
+  private burnPatches(): void {
+    const patches = this.world.ofType(Hazard).filter((patch) => patch.alight);
+    if (patches.length === 0) {
+      return;
+    }
+    for (const target of this.world.ofType(Vehicle)) {
+      if (target.health.depleted) {
+        continue;
+      }
+      const under = patches.find((patch) => this.onPatch(target, patch));
+      if (under === undefined) {
+        continue;
+      }
+      const result = this.damage.resolveSplash(target, under.patch.perSecond * TICK_SECONDS);
+      if (result === undefined) {
+        continue;
+      }
+      this.events.emit('Hit', {
+        target: target.id,
+        attacker: under.owner,
+        weapon: 'Napalm',
+        face: result.face,
+        damage: result.damage,
+        healthLeft: result.healthLeft,
+        destroyed: result.destroyed,
+        point: under.transform.position,
+        continuous: true,
+        burning: true,
+      });
+      if (result.destroyed) {
+        this.world.remove(target.id);
+      } else if (under.burn !== undefined) {
+        target.burning.ignite(under.burn, under.owner);
+      }
+    }
+    for (const patch of patches) {
+      if (patch.step(TICK_SECONDS)) {
+        this.world.remove(patch.id);
+      }
+    }
+  }
+
+  /** Whether any of `vehicle`'s hull lies within `patch`'s radius. */
+  private onPatch(vehicle: Vehicle, patch: Hazard): boolean {
+    const centre = patch.transform.position;
+    const nearest = closestPointOnHull(vehicle.def.hull, vehicle.transform, centre);
+    return nearest.distanceTo(centre) <= patch.patch.radius;
   }
 
   /** Afterburn: every burning tank the flames have moved off takes its tick of fire. */
@@ -661,6 +795,7 @@ export class Simulation {
     }
     const flightTime =
       arc.flightTime + ((arc.flightTimeAtMax ?? arc.flightTime) - arc.flightTime) * reach;
+    const apex = arc.apex + ((arc.apexAtMax ?? arc.apex) - arc.apex) * reach;
     const cover = this.world.ofType(Prop).map((prop) => ({
       center: prop.transform.position,
       heading: prop.transform.heading,
@@ -670,18 +805,19 @@ export class Simulation {
     const shape = {
       launchHeight: arc.launchHeight,
       landHeight: def.projectile.radius,
-      apex: arc.apex,
+      apex,
     };
     // Over cover its arc clears; down at the near face of the first it can't (or would land in).
     const blocked = firstBlockingBox(shot.origin, landing, cover, shape, margin);
     const trigger = shot.mount.hardpoint.trigger;
     if (blocked === undefined) {
-      return { landing, trigger, flightTime };
+      return { landing, trigger, flightTime, apex };
     }
     return {
       landing: shot.origin.lerp(landing, blocked.fraction),
       trigger,
       flightTime: flightTime * blocked.fraction,
+      apex,
       rebound: blocked.normal,
     };
   }

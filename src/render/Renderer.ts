@@ -37,6 +37,9 @@ import { castsShadow } from './shadows';
 import { createBloom } from './bloom';
 import type { CasingKind } from './vfx/Casings';
 import type { TrailedShell } from './vfx/ShellTrails';
+import type { ScatterSpot } from './vfx/Scatter';
+import type { DrawnPatch } from './vfx/FireGlows';
+import { Hazard } from '../sim/hazards/Hazard';
 import type { TrailedSlug } from './vfx/SlugTrails';
 import type { TrackedTank } from './vfx/TreadMarks';
 import { CRATE_HEIGHT } from './views/PropView';
@@ -183,6 +186,7 @@ export class Renderer {
       frameSeconds,
     );
     this.burnFlames(entities);
+    this.drawNapalm(entities);
     const followed = this.bridge.drawnTransform(followId);
     if (followed !== undefined) {
       this.sliceCamera.follow(followed.position, frameSeconds, this.shaker.update(frameSeconds));
@@ -250,6 +254,34 @@ export class Renderer {
         this.vfx.burst('burning', drawn.position, 0.8, Vec2.ZERO);
       }
     }
+  }
+
+  /**
+   * The flame projector (walker spike): each droplet in the air where it is
+   * drawn, at its height on the arc, and each napalm patch.
+   */
+  private drawNapalm(entities: readonly Entity[]): void {
+    const droplets: ScatterSpot[] = [];
+    const patches: DrawnPatch[] = [];
+    for (const entity of entities) {
+      if (entity instanceof Hazard) {
+        patches.push({
+          position: entity.transform.position,
+          radius: entity.patch.radius,
+          strength: entity.strength,
+        });
+        continue;
+      }
+      if (!(entity instanceof Projectile) || entity.weapon.projectile.look !== 'fuel') {
+        continue;
+      }
+      const drawn = this.bridge.drawnTransform(entity.id);
+      const height = entity.airHeight;
+      if (drawn !== undefined && height !== undefined) {
+        droplets.push({ position: drawn.position, height, radius: 0, chance: 1 });
+      }
+    }
+    this.vfx.napalm(droplets, patches);
   }
 
   /** Gauss slugs as drawn this frame (interpolated), for their trails of light. */
@@ -427,7 +459,8 @@ export class Renderer {
   ): void {
     const view = this.bridge.viewOf(shooter);
     // A flamer fires every tick: no recoil.
-    if ((view instanceof TankView || view instanceof WalkerView) && look !== 'flame') {
+    const flamer = look === 'flame' || look === 'fuel';
+    if ((view instanceof TankView || view instanceof WalkerView) && !flamer) {
       view.recoil(hardpoint);
     }
     const height = FLIGHT_HEIGHT[look];
@@ -440,6 +473,10 @@ export class Renderer {
       for (const effect of FLAME_BURSTS) {
         this.vfx.burst(effect, origin, height, forward, scale, stretch.speed, stretch.spread);
       }
+      this.vfx.flashFlameLight(origin, height);
+    } else if (look === 'fuel') {
+      // The flame projector: a short lick of fire at the nozzle; the stream is `drawNapalm`.
+      this.vfx.burst('flameJet', origin, height, forward, scale, 0.12, 2);
       this.vfx.flashFlameLight(origin, height);
     } else if (look === 'slug' || look === 'rail') {
       this.vfx.burst('muzzleSlug', origin, height, forward, scale);

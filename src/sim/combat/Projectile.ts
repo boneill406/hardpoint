@@ -1,6 +1,7 @@
 import type { EntityId, EntitySnapshot } from '../core/Entity';
 import { Entity } from '../core/Entity';
 import { Vec2 } from '../core/Vec2';
+import { arcHeight } from './landing';
 import type { CastHit } from '../physics/PhysicsWorld';
 import type { WeaponDef } from './WeaponDef';
 import type { WeaponSlot } from '../vehicles/VehicleDef';
@@ -40,6 +41,8 @@ export interface ArcLaunch {
   readonly trigger: WeaponSlot;
   /** Seconds in the air (from range, and cut short if cover stopped it). */
   readonly flightTime: number;
+  /** The arc's extra height at mid-flight (u): `arc.apex`, or more at longer range with `apexAtMax`. */
+  readonly apex: number;
   /** Set when cover stopped it: the face it came down against; a grenade bounces back off it. */
   readonly rebound?: Vec2;
 }
@@ -78,6 +81,8 @@ export class Projectile extends Entity {
     readonly owner: EntityId,
     /** A lobbed shot's landing point (`projectile.arc`); the simulation works it out at firing. */
     readonly arc?: ArcLaunch,
+    /** A continuous weapon's burst it belongs to (the flame projector's droplets), as on `ShotFired`. */
+    readonly burst?: number,
   ) {
     super({ position: origin, heading });
     this.grenade =
@@ -138,6 +143,26 @@ export class Projectile extends Entity {
       return undefined;
     }
     return Math.min(1, this.age / this.flightTime);
+  }
+
+  /**
+   * A lobbed shot's height above the floor (u) while in the air (`arcHeight`,
+   * the curve the sim clears cover with); undefined once landed or if not lobbed.
+   */
+  get airHeight(): number | undefined {
+    const progress = this.arcProgress;
+    const arc = this.weapon.projectile.arc;
+    if (progress === undefined || arc === undefined || this.arc === undefined) {
+      return undefined;
+    }
+    return arcHeight(
+      {
+        launchHeight: arc.launchHeight,
+        landHeight: this.weapon.projectile.radius,
+        apex: this.arc.apex,
+      },
+      progress,
+    );
   }
 
   /** Seconds in the air, as worked out at firing. */

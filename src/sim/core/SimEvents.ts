@@ -94,7 +94,10 @@ export interface SimEvents {
     readonly continuous?: boolean;
     /** A flame's hit: which burst (one trigger hold) it came from, as on `ShotFired`. */
     readonly burst?: number;
-    /** Afterburn damage from being set on fire. */
+    /**
+     * Fire that is no weapon's shot: afterburn from being set alight, or a
+     * napalm patch (`Hazard`) under the tank. Counts for kills only.
+     */
     readonly burning?: boolean;
   };
   /** A hitscan shot (the railgun) ended: its line, from the muzzle to where it stopped, for the beam. */
