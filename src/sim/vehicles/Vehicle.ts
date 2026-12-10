@@ -223,6 +223,10 @@ export class Vehicle extends Entity implements VehicleView {
           ? this.activeCommand.firePrimary
           : this.activeCommand.fireSecondary;
       mount.weapon.update(dt, held);
+      mount.updatePlanted(this.linear.length(), dt);
+      if (!mount.planted) {
+        continue; // a mortar waits until the vehicle has settled
+      }
       if ((held || mount.weapon.firesUnheld()) && mount.weapon.tryFire()) {
         shots.push({
           mount,

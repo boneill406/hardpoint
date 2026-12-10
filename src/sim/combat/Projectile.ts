@@ -36,12 +36,10 @@ const TIME_EPSILON = 1e-9;
 export interface ArcLaunch {
   readonly landing: Vec2;
   readonly trigger: WeaponSlot;
-  /**
-   * Set when tall cover (a pillar) is in the way: the shot comes down at its
-   * face instead (`landing`), after this fraction of the full flight time,
-   * and a grenade bounces back off it (this is the face's normal).
-   */
-  readonly blocked?: { readonly flightFraction: number; readonly normal: Vec2 };
+  /** Seconds in the air (from range, and cut short if cover stopped it). */
+  readonly flightTime: number;
+  /** Set when cover stopped it: the face it came down against; a grenade bounces back off it. */
+  readonly rebound?: Vec2;
 }
 
 /** Grenade state (`WeaponDef.grenade`). */
@@ -113,10 +111,9 @@ export class Projectile extends Entity {
     return Math.min(1, this.age / this.flightTime);
   }
 
-  /** Seconds in the air: the weapon's flight time, cut short if tall cover was in the way. */
+  /** Seconds in the air, as worked out at firing. */
   private get flightTime(): number {
-    const full = this.weapon.projectile.arc?.flightTime ?? 0;
-    return full * (this.arc?.blocked?.flightFraction ?? 1);
+    return this.arc?.flightTime ?? 0;
   }
 
   /**
@@ -218,8 +215,8 @@ export class Projectile extends Entity {
         return { kind: 'expired' }; // a shell that just lands (the mortar's, later) goes off here
       }
       grenade.rolling = this.velocity.scale(this.weapon.grenade.rollFraction);
-      if (launch.blocked !== undefined) {
-        this.bounce(launch.blocked.normal); // came down against a pillar: rebound off it
+      if (launch.rebound !== undefined) {
+        this.bounce(launch.rebound); // came down against cover: rebound off it
       }
     }
     return this.roll(dt, cast);

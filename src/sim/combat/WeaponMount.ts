@@ -24,6 +24,8 @@ export class WeaponMount {
   private clear = 1;
   private previousClear = 1;
   private muzzleIndex = 0;
+  /** Seconds the vehicle has been slower than this weapon's `stationary.maxSpeed`. */
+  private stillFor = 0;
 
   constructor(
     readonly hardpoint: HardpointDef,
@@ -70,7 +72,23 @@ export class WeaponMount {
     this.previousClear = this.clear;
   }
 
+  /** Once per tick with the vehicle's speed (u/s): how long it has been still enough for this weapon. */
+  updatePlanted(speed: number, dt: number): void {
+    const stationary = this.weapon.def.stationary;
+    this.stillFor =
+      stationary !== undefined && speed < stationary.maxSpeed ? this.stillFor + dt : 0;
+  }
+
+  /** Whether this weapon may fire now: always, unless it needs the vehicle planted (`stationary`). */
+  get planted(): boolean {
+    const stationary = this.weapon.def.stationary;
+    return stationary === undefined || this.stillFor + 1e-9 >= stationary.settleTime;
+  }
+
   snapshot(): Readonly<Record<string, number>>[] {
-    return [...this.weapon.snapshot(), { clearance: this.clear, muzzle: this.muzzleIndex }];
+    return [
+      ...this.weapon.snapshot(),
+      { clearance: this.clear, muzzle: this.muzzleIndex, stillFor: this.stillFor },
+    ];
   }
 }

@@ -182,7 +182,7 @@ export class ProjectileView implements EntityView {
     const look = projectile.weapon.projectile.look;
     this.look = look;
     if (look === 'grenade') {
-      this.buildGrenade(scene, name);
+      this.buildGrenade(scene, name, visualScaleOf(projectile.weapon));
     } else if (look === 'shell') {
       this.buildShell(scene, name, visualScaleOf(projectile.weapon));
     } else if (look === 'missile') {
@@ -251,7 +251,7 @@ export class ProjectileView implements EntityView {
    * landed it sits on the floor (`arcProgress` undefined) and the shadow goes.
    */
   private placeGrenade(transform: Transform): void {
-    const radius = GRENADE.diameter / 2;
+    const radius = this.projectile.weapon.projectile.radius;
     const progress = this.projectile.arcProgress;
     const arc = this.projectile.weapon.projectile.arc;
     // The sim's own curve (`arcHeight`), so what you see clears exactly what the sim says it clears.
@@ -270,10 +270,10 @@ export class ProjectileView implements EntityView {
     }
   }
 
-  private buildGrenade(scene: Scene, name: string): void {
+  private buildGrenade(scene: Scene, name: string, scale: number): void {
     const ball = MeshBuilder.CreateSphere(
       `${name}-ball`,
-      { diameter: GRENADE.diameter, segments: 8 },
+      { diameter: GRENADE.diameter * scale, segments: 8 },
       scene,
     );
     ball.material = this.materials.grenade;
@@ -281,7 +281,7 @@ export class ProjectileView implements EntityView {
     ball.parent = this.root;
     const shadow = MeshBuilder.CreateDisc(
       `${name}-shadow`,
-      { radius: GRENADE.shadow / 2, tessellation: 16 },
+      { radius: (GRENADE.shadow / 2) * scale, tessellation: 16 },
       scene,
     );
     shadow.rotation.x = Math.PI / 2;

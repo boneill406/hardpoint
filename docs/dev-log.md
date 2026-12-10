@@ -41,6 +41,18 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Mortar (branch `spike/walker`)
+**Built (Brendan: "now do the mortar"):** `MORTAR` in the picker, on the grenade's lobbed flight.
+- **Range and flight:** `arc { minRange 8, maxRange 35, apex 8 }`. Aiming inside 8 u lands at 8 (the dead zone). Flight time grows with range: new `arc.flightTimeAtMax`, interpolated from 1.5 s at 8 u to 2.2 s at 35 u.
+- **Scatter:** new `arc.scatterAtMax` (1.5 u). The landing moves by up to `1.5 × range / 35` in a random direction from the sim `Rng` (uniform over the disc), then is kept inside the walls and checked against cover as for grenades (the 8 u apex clears every prop unless the shell comes down on it).
+- **Damage:** explodes on landing, 42 splash over 2.5 u. Single shell, 3 s reload.
+- **Planted firing:** new `WeaponDef.stationary { maxSpeed 0.3, settleTime 0.5 }`. `WeaponMount.updatePlanted` counts how long the vehicle has been below 0.3 u/s; `Vehicle.fireWeapons` skips the weapon until 0.5 s. No `FireLimiter` change; the reload still runs while moving. HUD: the reload bar reads "Stop to fire" when not planted.
+- **Render (minimal):** the grenade look drawn at the def's `visualScale` (1.6); the shell lands at its own radius. No landing ring yet.
+- `ArcLaunch` now carries its own `flightTime` (shortened when cover stops the shot) and `rebound`, replacing the `blocked` flag.
+Tests: `WeaponMount.planted`, and in Rapier: fires once planted then every 3 s, holds fire while moving, flight time by range, scatter within bounds and seed-dependent, the 8 u minimum, clears a pillar, a direct landing deals ~42.
+**Trade-offs:** T-136.
+**Issues:** none beyond a test helper (`Vec2` has no `equals`).
+
 ## 2026-12-10 · Walker spike · Grenade launcher (branch `spike/walker`)
 **Built (Brendan: launchers next, grenade launcher first; functionality over cosmetics):** `GRENADE_LAUNCHER` in the picker.
 - **Lobbed flight:** `projectile.arc { minRange 4, maxRange 14, flightTime 0.6, apex 2 }`. At firing, `Simulation.arcLaunch` works out the landing point (`combat/landing`: the aim point along the shot, clamped to range, inside the walls, off the top of any prop to its nearest edge) and the projectile flies straight there in 0.6 s touching nothing (T-134).

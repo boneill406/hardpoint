@@ -55,6 +55,8 @@ export interface ReloadGauge {
   /** 0 just fired … 1 ready. */
   readonly progress: number;
   readonly ready: boolean;
+  /** False while a weapon that needs the vehicle planted (the mortar) can't fire because it's moving. */
+  readonly planted: boolean;
 }
 
 export interface HeatGauge {
@@ -141,7 +143,7 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
     1,
     ...statuses.map((status) => (status.kind === 'reload' ? status.progress : 1)),
   );
-  return { kind: 'reload', name, slot, progress, ready: weapon.canFire() };
+  return { kind: 'reload', name, slot, progress, ready: weapon.canFire(), planted: mount.planted };
 }
 
 /** A spin-up gun's spin, as an optional gauge field. */

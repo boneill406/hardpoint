@@ -45,8 +45,16 @@ export interface WeaponDef {
       readonly launchHeight: number;
       readonly minRange: number;
       readonly maxRange: number;
+      /** Seconds in the air at `minRange` (and at every range without `flightTimeAtMax`). */
       readonly flightTime: number;
+      /** Seconds in the air at `maxRange`; in between it grows with range (the mortar). */
+      readonly flightTimeAtMax?: number;
       readonly apex: number;
+      /**
+       * Random landing error (the mortar): up to this far (u) from the aim
+       * point at `maxRange`, growing from nothing with range. From the sim's `Rng`.
+       */
+      readonly scatterAtMax?: number;
     };
   };
   /**
@@ -95,6 +103,15 @@ export interface WeaponDef {
     readonly impulse: number;
     /** u/s²; the same for every target for now (later perhaps per chassis: grip, braced legs). */
     readonly deceleration: number;
+  };
+  /**
+   * Fires only when the vehicle is planted (the mortar, weapons design §10):
+   * slower than `maxSpeed` u/s for at least `settleTime` s. The trigger can be
+   * held while moving; the shot goes once it has settled.
+   */
+  readonly stationary?: {
+    readonly maxSpeed: number;
+    readonly settleTime: number;
   };
   /**
    * Render only (the sim ignores it): how big this weapon's shells, trails,

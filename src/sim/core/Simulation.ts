@@ -431,9 +431,19 @@ export class Simulation {
       arc.minRange,
       arc.maxRange,
     );
+    const range = landing.distanceTo(shot.origin);
+    const reach =
+      arc.maxRange > arc.minRange ? (range - arc.minRange) / (arc.maxRange - arc.minRange) : 0;
+    if (arc.scatterAtMax !== undefined) {
+      // Uniform over a disc that grows with range (no draw for weapons without scatter).
+      const radius = arc.scatterAtMax * (range / arc.maxRange) * Math.sqrt(this.rng.next());
+      landing = landing.add(Vec2.fromHeading(this.rng.range(-Math.PI, Math.PI)).scale(radius));
+    }
     if (this.arena !== undefined) {
       landing = insideFloor(landing, this.arena.halfWidth, this.arena.halfDepth, margin);
     }
+    const flightTime =
+      arc.flightTime + ((arc.flightTimeAtMax ?? arc.flightTime) - arc.flightTime) * reach;
     const cover = this.world.ofType(Prop).map((prop) => ({
       center: prop.transform.position,
       heading: prop.transform.heading,
@@ -449,12 +459,13 @@ export class Simulation {
     const blocked = firstBlockingBox(shot.origin, landing, cover, shape, margin);
     const trigger = shot.mount.hardpoint.trigger;
     if (blocked === undefined) {
-      return { landing, trigger };
+      return { landing, trigger, flightTime };
     }
     return {
       landing: shot.origin.lerp(landing, blocked.fraction),
       trigger,
-      blocked: { flightFraction: blocked.fraction, normal: blocked.normal },
+      flightTime: flightTime * blocked.fraction,
+      rebound: blocked.normal,
     };
   }
 

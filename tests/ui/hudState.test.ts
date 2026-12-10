@@ -23,7 +23,14 @@ describe('hudState', () => {
     const state = hudState(playerTank());
     expect(state.armor).toEqual({ current: 100, max: 100, fraction: 1, critical: false });
     expect(state.weapons).toEqual([
-      { kind: 'reload', name: 'Light cannon', slot: 'primary', progress: 1, ready: true },
+      {
+        kind: 'reload',
+        name: 'Light cannon',
+        slot: 'primary',
+        progress: 1,
+        ready: true,
+        planted: true,
+      },
       {
         kind: 'heat',
         name: 'Machine gun',

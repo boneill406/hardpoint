@@ -259,7 +259,8 @@ To build:
 - ~~**Arc projectile option**~~ Done: `projectile.arc { minRange, maxRange, flightTime, apex }`.
 - ~~**Grenade rolling phase**~~ Done.
 - ~~**Detonate on release**~~ Done: the grenade reads its trigger each tick; `SemiLimiter` makes it one per pull.
-- **Stationary firing:** `WeaponDef.stationary { maxSpeed, settleTime }`, checked in `Vehicle.fireWeapons` against how long the vehicle has been still. No `FireLimiter` change needed.
+- ~~**Stationary firing**~~ Done: `WeaponDef.stationary { maxSpeed, settleTime }`, tracked per mount (`WeaponMount.planted`); the HUD reads "Stop to fire".
+- ~~**Mortar range, flight and scatter**~~ Done: `arc.flightTimeAtMax`, `arc.scatterAtMax` (sim `Rng`).
 - **Landing ring** at the target point; for enemy mortars it's the warning.
 - **Render:** arcing shells, ground shadow, mortar launch thump and smoke. On the walker, the feet plant when the mortar is planted.
 
@@ -396,4 +397,4 @@ Mods that fit (upgrade cards):
 
 ## Playground (now)
 
-On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec), grenade launcher. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.
+On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec), grenade launcher, mortar. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.

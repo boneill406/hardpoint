@@ -1,7 +1,13 @@
 import type { WaveStatus } from '../sim/modes/WaveSurvivalMode';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
 import { amountLabel } from './amountLabel';
-import { hudState, type ChargeGauge, type HeatGauge, type WeaponGauge } from './hudState';
+import {
+  hudState,
+  type ChargeGauge,
+  type HeatGauge,
+  type ReloadGauge,
+  type WeaponGauge,
+} from './hudState';
 import { waveHudState } from './waveHud';
 
 /** Styles live with the component: the HUD is the only HTML in the game so far. */
@@ -178,7 +184,7 @@ export class Hud {
     }
     if (gauge.kind === 'reload') {
       row.fill.style.width = percent(gauge.progress);
-      row.value.textContent = gauge.ready ? 'Ready' : 'Reloading';
+      row.value.textContent = reloadText(gauge);
       row.root.classList.toggle('ready', gauge.ready);
       return;
     }
@@ -264,4 +270,12 @@ function heatText(gauge: HeatGauge): string {
   }
   const heat = `${Math.round(gauge.heat * 100)}%`;
   return gauge.spin === undefined ? heat : `Spin ${Math.round(gauge.spin * 100)}% · ${heat}`;
+}
+
+/** "Reloading", "Ready", or for the mortar while moving, what to do about it. */
+function reloadText(gauge: ReloadGauge): string {
+  if (!gauge.ready) {
+    return 'Reloading';
+  }
+  return gauge.planted ? 'Ready' : 'Stop to fire';
 }

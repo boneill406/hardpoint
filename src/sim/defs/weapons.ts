@@ -225,6 +225,46 @@ export const GRENADE_LAUNCHER: WeaponDef = {
 };
 
 /**
+ * Launcher family, mortar (weapons design §10): long-range artillery that
+ * shells what's behind cover. 8–35 u (a real dead zone up close), a high arc
+ * (8 u) taking 1.5–2.2 s by range, landing within ±1.5 u at full range. 42
+ * splash over 2.5 u. One shell per 3 s, and only when planted: slower than
+ * 0.3 u/s for 0.5 s. Starting numbers.
+ */
+export const MORTAR: WeaponDef = {
+  name: 'Mortar',
+  size: 'large',
+  barrel: { length: 0.8, radius: 0.13, look: 'tube-brake', collides: true },
+  muzzles: [{ right: 0 }],
+  // All splash: the shell lands and goes off. Kept equal for the record.
+  damage: 42,
+  projectile: {
+    // Unused: a lobbed shot's speed comes from its range and flight time.
+    speed: 16,
+    radius: 0.14,
+    lifetime: 3,
+    // Drawn as the grenade's lobbed round, bigger (`visualScale`).
+    look: 'grenade',
+    arc: {
+      launchHeight: 0.85,
+      minRange: 8,
+      maxRange: 35,
+      flightTime: 1.5,
+      flightTimeAtMax: 2.2,
+      apex: 8,
+      scatterAtMax: 1.5,
+    },
+  },
+  splash: { radius: 2.5, damage: 42 },
+  spread: 0,
+  // Chips crates once they have health (weapons design §10); splash never breaks them yet.
+  breaksCover: false,
+  limiters: [{ kind: 'reload', seconds: 3 }],
+  stationary: { maxSpeed: 0.3, settleTime: 0.5 },
+  visualScale: 1.6,
+};
+
+/**
  * Every weapon by id (walker spike weapon picker; later builds and upgrade
  * cards reference weapons by these ids). Labels come from each def's `name`.
  */
@@ -233,6 +273,7 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'heavy-cannon': HEAVY_CANNON,
   autocannon: AUTOCANNON,
   'grenade-launcher': GRENADE_LAUNCHER,
+  mortar: MORTAR,
   'machine-gun': MACHINE_GUN,
   'heavy-mg': HEAVY_MG,
   'chain-gun': CHAIN_GUN,
