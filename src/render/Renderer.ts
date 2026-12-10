@@ -418,9 +418,9 @@ export class Renderer {
       this.vfx.burst('muzzleCannon', origin, height, forward, scale);
       this.vfx.burst('muzzleSmoke', origin, height, forward, scale);
       this.vfx.flashLight(origin, height, scale);
-    } else if (look === 'slug') {
+    } else if (look === 'slug' || look === 'rail') {
       this.vfx.burst('muzzleSlug', origin, height, forward, scale);
-      this.vfx.flashSlugLight(origin, height);
+      this.vfx.flashSlugLight(origin, height, look === 'rail');
     } else if (look === 'grenade') {
       // A soft thump: a puff of smoke out of the tube, no flash.
       this.vfx.burst('muzzleSmoke', origin, height, forward, 0.6 * scale);
@@ -430,6 +430,11 @@ export class Renderer {
     } else {
       this.vfx.burst('muzzleMg', origin, height, forward, scale);
     }
+  }
+
+  /** A railgun shot (`BeamFired`): the beam along its line, at the height it flew. */
+  beam(from: Vec2, to: Vec2, scale = 1): void {
+    this.vfx.beam(from, to, scale);
   }
 
   /**

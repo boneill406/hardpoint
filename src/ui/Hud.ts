@@ -272,8 +272,11 @@ function heatText(gauge: HeatGauge): string {
   return gauge.spin === undefined ? heat : `Spin ${Math.round(gauge.spin * 100)}% · ${heat}`;
 }
 
-/** "Reloading", "Ready", or for the mortar while moving, what to do about it. */
+/** "Reloading", "Ready", "Charging" (the railgun), or for the mortar while moving, what to do about it. */
 function reloadText(gauge: ReloadGauge): string {
+  if (gauge.charging === true) {
+    return 'Charging';
+  }
   if (!gauge.ready) {
     return 'Reloading';
   }

@@ -256,6 +256,16 @@ export class GameSession {
    * the world when its impact is delivered (it is parked a tick), but if
    * several ticks ran this frame it may be gone: then 1.
    */
+  /** The visual scale of `shooter`'s weapon called `weapon`; 1 if the shooter is gone. */
+  private scaleOfWeapon(shooter: EntityId, weapon: string): number {
+    const vehicle = this.simulation.world.get(shooter);
+    const mount =
+      vehicle instanceof Vehicle
+        ? vehicle.mounts.find((candidate) => candidate.weapon.def.name === weapon)
+        : undefined;
+    return mount === undefined ? 1 : visualScaleOf(mount.weapon.def);
+  }
+
   private scaleOfShot(id: EntityId): number {
     const shot = this.simulation.world.get(id);
     return shot instanceof Projectile ? visualScaleOf(shot.weapon) : 1;
@@ -273,8 +283,8 @@ export class GameSession {
    */
   private scheduleCasing(shot: ShotRef): void {
     const look = this.lookOf(shot);
-    if (look === 'missile' || look === 'grenade' || look === 'slug') {
-      return; // rockets, grenades and gauss slugs leave no casing
+    if (look === 'missile' || look === 'grenade' || look === 'slug' || look === 'rail') {
+      return; // rockets, grenades and gauss and rail shots leave no casing
     }
     const kind: CasingKind = look === 'shell' ? 'cannon' : 'mg';
     const delayTicks = Math.round(CASINGS[kind].delay * TICK_RATE);
@@ -348,6 +358,9 @@ export class GameSession {
     events.on('ProjectileImpact', ({ projectile, point, look, target, normal }) =>
       renderer.impact(point, look, this.surfaceOf(target), normal, this.scaleOfShot(projectile)),
     );
+    events.on('BeamFired', ({ shooter, weapon, from, to }) =>
+      renderer.beam(from, to, this.scaleOfWeapon(shooter, weapon)),
+    );
     events.on('Explosion', ({ point, radius }) => {
       renderer.blast(point, radius);
       if (point.distanceTo(this.playerTank.transform.position) <= SHAKE_TRAUMA.nearbyRadius) {
@@ -375,6 +388,8 @@ export class GameSession {
           renderer.shake(SHAKE_TRAUMA.playerHeavyMg * scale);
         } else if (look === 'slug') {
           renderer.shake(SHAKE_TRAUMA.playerSlug);
+        } else if (look === 'rail') {
+          renderer.shake(SHAKE_TRAUMA.playerRail);
         }
       }
       renderer.shotFired(

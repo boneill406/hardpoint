@@ -1,4 +1,4 @@
-import { SLUG_TRAIL } from './effects';
+import { SLUG_TRAIL, type LightTrailDef } from './effects';
 
 /** How one piece of a slug's trail looks at a given age. */
 export interface SlugTrailLook {
@@ -14,7 +14,7 @@ export interface SlugTrailLook {
  * and width for `hold`, then dimming, narrowing and cooling from cyan to deep
  * blue over `fade`. Pure, so the timing is unit-tested.
  */
-export function slugTrailLook(age: number, def = SLUG_TRAIL): SlugTrailLook {
+export function slugTrailLook(age: number, def: LightTrailDef = SLUG_TRAIL): SlugTrailLook {
   const t = Math.min(1, Math.max(0, (age - def.hold) / def.fade));
   const { start, end } = def.colour;
   return {

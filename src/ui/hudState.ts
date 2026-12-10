@@ -57,6 +57,8 @@ export interface ReloadGauge {
   readonly ready: boolean;
   /** False while a weapon that needs the vehicle planted (the mortar) can't fire because it's moving. */
   readonly planted: boolean;
+  /** A charge-and-release weapon (the railgun) being charged: the bar shows the charge. */
+  readonly charging?: boolean;
 }
 
 export interface HeatGauge {
@@ -138,6 +140,20 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
         ...spinOf(statuses),
       };
     }
+  }
+  const release = statuses.find((status) => status.kind === 'release');
+  if (release !== undefined) {
+    // The railgun: the bar fills with the recharge, then again with the charge.
+    const charging = release.phase === 'charging' || release.phase === 'charged';
+    return {
+      kind: 'reload',
+      name,
+      slot,
+      progress: release.progress,
+      ready: release.phase !== 'recharging',
+      planted: mount.planted,
+      charging,
+    };
   }
   const progress = Math.min(
     1,

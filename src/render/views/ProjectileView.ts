@@ -31,6 +31,8 @@ export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = {
   grenade: 0.85,
   // The gauss gun's barrel, on the main gun's hardpoint.
   slug: 0.87,
+  // The railgun: hitscan, drawn as a beam (`BeamFired`), not as a projectile.
+  rail: 0.87,
 };
 
 /** Shell proportions after the prototype's (body, pointed nose, driving band), in u. */
@@ -75,6 +77,8 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   // A bright comet tail that moves with the slug, so it reads as a projectile;
   // the faint wake it leaves behind is `SlugTrails`.
   slug: { length: 2.5, opacity: 0.85 },
+  // Nothing in flight: the beam is the effect.
+  rail: { length: 0, opacity: 0 },
 };
 
 const STREAK_WIDTH: Readonly<Record<Look, number>> = {
@@ -83,6 +87,7 @@ const STREAK_WIDTH: Readonly<Record<Look, number>> = {
   missile: MISSILE.diameter * 0.6,
   grenade: GRENADE.diameter * 0.5,
   slug: SLUG.glow,
+  rail: 0.01,
 };
 
 interface Materials {
@@ -138,6 +143,7 @@ function materialsFor(scene: Scene): Materials {
       missile: glowing('missile-streak-mat', '#ff9a3c', STREAK.missile.opacity),
       grenade: glowing('grenade-streak-mat', '#000000', 0),
       slug: glowing('slug-streak-mat', '#8fd8ff', STREAK.slug.opacity),
+      rail: glowing('rail-streak-mat', '#000000', 0),
     },
   };
   sharedMaterials.set(scene, materials);
@@ -207,6 +213,8 @@ export class ProjectileView implements EntityView {
       this.buildMissile(scene, name);
     } else if (look === 'slug') {
       this.buildSlug(scene, name, visualScaleOf(projectile.weapon));
+    } else if (look === 'rail') {
+      // Hitscan: nothing to draw in flight; `BeamFired` draws the beam.
     } else {
       this.buildTracer(scene, name, visualScaleOf(projectile.weapon));
     }

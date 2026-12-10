@@ -18,6 +18,12 @@ describe.each(Object.values(WEAPONS))('$name def', (def: WeaponDef) => {
     expect(def.limiters.length).toBeGreaterThan(0);
   });
 
+  it('a hitscan shot crosses its range in the tick it fires', () => {
+    if (def.projectile.hitscan === true) {
+      expect(def.projectile.lifetime).toBeLessThanOrEqual(1 / 60 + 1e-9);
+    }
+  });
+
   it('pierces a whole number of things, losing damage each time', () => {
     if (def.pierce !== undefined) {
       expect(Number.isInteger(def.pierce.count) && def.pierce.count > 0).toBe(true);
@@ -46,6 +52,11 @@ describe.each(Object.values(WEAPONS))('$name def', (def: WeaponDef) => {
           expect(wholeTicks(seconds), `${def.name} charge`).toBe(true);
         }
         expect(Number.isInteger(limiter.magazine)).toBe(true);
+      } else if (limiter.kind === 'release') {
+        const { chargeSeconds, maxHold, rechargeSeconds } = limiter;
+        for (const seconds of [chargeSeconds, maxHold, rechargeSeconds]) {
+          expect(wholeTicks(seconds), `${def.name} release`).toBe(true);
+        }
       } else {
         expect(Number.isInteger(limiter.roundsToOverheat)).toBe(true);
         expect(wholeTicks(1 / limiter.coolPerSecond), `${def.name} full cool`).toBe(true);

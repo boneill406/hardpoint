@@ -33,7 +33,7 @@ const SPLASH_RAY_RADIUS = 0.02;
 const MAX_SPLASH_PASSES = 4;
 
 /** Bodies one projectile sweep may pass (its shooter, then what it pierces); more is unheard of. */
-const MAX_SWEEP_PASSES = 6;
+const MAX_SWEEP_PASSES = 12;
 
 /** How far `point` is along `from` → `to`, 0 … 1 (0 for a zero-length path). */
 function fractionAlong(from: Vec2, to: Vec2, point: Vec2): number {
@@ -410,10 +410,12 @@ export class Simulation {
           this.hitCover(target, projectile);
         }
         this.explode(projectile, target instanceof Vehicle ? target.id : undefined);
+        this.reportBeam(projectile);
         continue;
       }
       if (result.kind === 'expired') {
         this.explode(projectile, undefined);
+        this.reportBeam(projectile);
       }
       this.world.remove(projectile.id);
     }
@@ -452,6 +454,19 @@ export class Simulation {
       ignore = hit.body;
     }
     return undefined;
+  }
+
+  /** A hitscan shot has ended (stopped, or at full range): report its line for the beam effect. */
+  private reportBeam(projectile: Projectile): void {
+    if (projectile.weapon.projectile.hitscan !== true) {
+      return;
+    }
+    this.events.emit('BeamFired', {
+      shooter: projectile.owner,
+      weapon: projectile.weapon.name,
+      from: projectile.origin,
+      to: projectile.transform.position,
+    });
   }
 
   /** Tanks and crates can be pierced; pillars (and walls, which aren't entities) stop every shot. */

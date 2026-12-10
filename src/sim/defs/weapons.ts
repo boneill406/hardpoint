@@ -295,6 +295,37 @@ export const GAUSS_GUN: WeaponDef = {
   visualScale: 1.2,
 };
 
+/**
+ * Penetrator family, top end (weapons design §10): hold 1.2 s to charge and it
+ * fires by itself once charged (Brendan; let go early and nothing fires), then
+ * 2 s to recharge. Hitscan: an instant line through every tank and crate in
+ * it (100% → 70% → 49% …), stopped by pillars and walls. The turret turns at
+ * half speed while charging. Starting numbers.
+ */
+export const RAILGUN: WeaponDef = {
+  name: 'Railgun',
+  size: 'large',
+  barrel: { length: 1.4, radius: 0.07, look: 'thin-tube', collides: true },
+  muzzles: [{ right: 0 }],
+  damage: 70,
+  // Hitscan: its 60 u range (3600 u/s × one tick) in the tick it fires.
+  projectile: { speed: 3600, radius: 0.06, lifetime: 1 / 60, look: 'rail', hitscan: true },
+  pierce: { count: 8, falloff: 0.7 },
+  spread: 0,
+  // Pierced, left standing (as the gauss gun); chipped later, with crate health.
+  breaksCover: false,
+  limiters: [
+    {
+      kind: 'release',
+      chargeSeconds: 1.2,
+      maxHold: 0,
+      rechargeSeconds: 2,
+      traverseWhileCharging: 0.5,
+    },
+  ],
+  visualScale: 1.6,
+};
+
 export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'light-cannon': LIGHT_CANNON,
   'heavy-cannon': HEAVY_CANNON,
@@ -302,6 +333,7 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'grenade-launcher': GRENADE_LAUNCHER,
   mortar: MORTAR,
   'gauss-gun': GAUSS_GUN,
+  railgun: RAILGUN,
   'machine-gun': MACHINE_GUN,
   'heavy-mg': HEAVY_MG,
   'chain-gun': CHAIN_GUN,

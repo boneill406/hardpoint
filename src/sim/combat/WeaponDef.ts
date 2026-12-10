@@ -23,7 +23,14 @@ export interface WeaponDef {
     /** Seconds before an unobstructed shot disappears (whole ticks). */
     readonly lifetime: number;
     /** How the render layer draws it: a heavy shell, a bright tracer streak, a missile, or a grenade. */
-    readonly look: 'shell' | 'tracer' | 'missile' | 'grenade' | 'slug';
+    readonly look: 'shell' | 'tracer' | 'missile' | 'grenade' | 'slug' | 'rail';
+    /**
+     * Hitscan (the railgun): the shot crosses its whole range (`speed` ×
+     * `lifetime`, with `lifetime` one tick) in the tick it fires, so it is
+     * resolved at once by the ordinary sweep. When it ends the sim reports
+     * `BeamFired` (from the muzzle to where it stopped) for the beam effect.
+     */
+    readonly hitscan?: boolean;
     /**
      * Rockets (walker spike): leaves the muzzle at this speed (u/s) and
      * accelerates at `acceleration` (u/s²) up to `speed`. Omitted: flies at
@@ -152,7 +159,23 @@ export type LimiterDef =
   | ChargeLimiterDef
   | MagazineLimiterDef
   | SpinLimiterDef
-  | SemiLimiterDef;
+  | SemiLimiterDef
+  | ReleaseLimiterDef;
+
+/**
+ * Charge and release (the railgun): hold `chargeSeconds` to charge; it fires
+ * once charged, by itself after `maxHold` s held or when let go sooner. Let go
+ * before it's charged: nothing. Then `rechargeSeconds`. All whole ticks.
+ */
+export interface ReleaseLimiterDef {
+  readonly kind: 'release';
+  readonly chargeSeconds: number;
+  /** Seconds it can be held once charged before it fires by itself; 0 fires the moment it's charged. */
+  readonly maxHold: number;
+  readonly rechargeSeconds: number;
+  /** × the turret's traverse rate while charging. */
+  readonly traverseWhileCharging: number;
+}
 
 /** Semi-auto: one shot per pull of the trigger (the grenade launcher). Holding never fires a second. */
 export interface SemiLimiterDef {

@@ -41,6 +41,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Railgun (branch `spike/walker`)
+**Built (Brendan approved the plan, with two tweaks: it fires by itself once charged, no holding it charged; a thicker ribbon than the gauss gun's):** `RAILGUN` in the picker, the penetrator family's top end.
+- **Def:** 70 damage, pierces up to 8 tanks or crates at ×0.7 each (100% → 70% → 49% …), crates left standing; pillars and walls stop it. 60 u range. `visualScale` 1.6.
+- **Hitscan:** new `projectile.hitscan`: an ordinary `Projectile` that crosses its whole range in the tick it fires (3600 u/s × one tick), so the gauss gun's sweep resolves it (pierce, faces, barrels, impacts, `Hit`s, run stats) with no new projectile code; the sweep's cap on bodies passed went 6 → 12. When it ends (stopped, or at full range) the sim emits the new **`BeamFired { shooter, weapon, from, to }`**.
+- **`ReleaseLimiter`** (`kind: 'release'`): holding charges it over 1.2 s; it fires once charged, by itself after `maxHold` s (0 now; e.g. 0.5 gives a short window where letting go fires it). Let go early: nothing, the charge is lost. 2 s recharge, and the next charge needs a fresh pull. While charging the turret turns at half speed (`traverseFactor`). Uses the existing `firesUnheld` hook; no interface change.
+- **HUD:** the bar fills with the charge ("Charging"), then empties and refills with the recharge.
+- **Render:** on `BeamFired` a 0.18 u white-blue ribbon from muzzle to end point, holding 0.06 s, then fading and thinning over 0.4 s (`RAIL_BEAM`; `SlugTrails` now takes a `LightTrailDef`, one instance for slug wakes, one for beams). Blue muzzle flash, a brighter blue light, a strong player shake (0.6), the slug's pops and sparks at each tank (at the railgun's scale). No casing; nothing drawn in flight.
+Tests: `ReleaseLimiter` (fires at full charge, early release, fresh pull, recharge, hold window both ways, turret slow, progress), and in Rapier: all hits in the firing tick, 70/49/34.3 ratios, a pillar stops it (beam ends at its face), crates pierced and standing, full 60 u range; the HUD gauge; def checks (hitscan within one tick, release timings).
+**Trade-offs:** none new. Charging aim line still to do (with the indicators pass).
+
 ## 2026-12-10 · Walker spike · Gauss slug look (branch `spike/walker`)
 **Built (Brendan: light magnetic blue, "a new kind of trail… kind of like in Halo"; muzzle flash and sparks included):** a new projectile look, `'slug'`, for the gauss gun. Render-only apart from the look name.
 - **Slug** (`ProjectileView`): a white-hot core rod inside a wider see-through blue one, both self-lit so bloom catches them; clipped at the muzzle like the tracer.

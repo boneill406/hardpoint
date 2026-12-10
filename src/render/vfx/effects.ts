@@ -408,6 +408,7 @@ const IMPACTS: Readonly<
     missile: ['sparks'],
     grenade: [],
     slug: ['flashSlug', 'sparksSlug'],
+    rail: ['flashSlug', 'sparksSlug'],
   },
   stone: {
     shell: ['flash', 'dust', 'chips'],
@@ -415,6 +416,7 @@ const IMPACTS: Readonly<
     missile: ['dust', 'chips'],
     grenade: [],
     slug: ['flashSlug', 'sparksSlug', 'dustSmall'],
+    rail: ['flashSlug', 'sparksSlug', 'dustSmall'],
   },
   wood: {
     shell: ['flash', 'woodDust', 'splinters'],
@@ -424,6 +426,7 @@ const IMPACTS: Readonly<
     grenade: [],
     // Passing through a crate (it stays standing): a pop and a little dust.
     slug: ['flashSlug', 'dustSmall'],
+    rail: ['flashSlug', 'dustSmall'],
   },
 };
 
@@ -547,7 +550,26 @@ export const SLUG_LIGHT = { colour: [0.45, 0.75, 1], intensity: 2 } as const;
  * and over `fade` s (after `hold`) dims, narrows to `endWidth` × and cools
  * from cyan to a deeper blue. Additive, so it glows over anything.
  */
-export const SLUG_TRAIL = {
+/** A trail of light (`SlugTrails`): the gauss slug's wake, and the railgun's beam. */
+export interface LightTrailDef {
+  /** u, at `visualScale` 1. */
+  readonly width: number;
+  /** Fraction of `width` it narrows to by the end of the fade. */
+  readonly endWidth: number;
+  /** Seconds at full brightness and width before fading. */
+  readonly hold: number;
+  readonly fade: number;
+  readonly colour: {
+    readonly start: readonly [number, number, number];
+    readonly end: readonly [number, number, number];
+  };
+  /** Brightness at birth (additive: 1 is full). */
+  readonly opacity: number;
+  /** Pieces alive at once. */
+  readonly capacity: number;
+}
+
+export const SLUG_TRAIL: LightTrailDef = {
   /** u, at `visualScale` 1 (0.24 read as a thick laser; the bright moving part is the slug's own streak). */
   width: 0.06,
   /** Fraction of `width` it narrows to by the end of the fade. */
@@ -559,7 +581,25 @@ export const SLUG_TRAIL = {
   opacity: 0.45,
   /** Trail pieces alive at once (one per slug per frame). */
   capacity: 256,
-} as const;
+};
+
+/**
+ * The railgun's beam (walker spike): a thicker, brighter ribbon from the
+ * muzzle to where the shot stopped, laid at once, holding a moment, then
+ * fading and thinning over ~0.4 s (Brendan: thicker than the gauss wake).
+ */
+export const RAIL_BEAM: LightTrailDef = {
+  width: 0.18,
+  endWidth: 0.4,
+  hold: 0.06,
+  fade: 0.4,
+  colour: { start: [0.85, 0.97, 1], end: [0.2, 0.45, 1] },
+  opacity: 1,
+  capacity: 16,
+};
+
+/** A railgun shot's muzzle light: the gauss gun's blue, brighter. */
+export const RAIL_LIGHT = { intensity: 4.5 } as const;
 
 /** Screen shake (M6-1b, plan D6): trauma decays over ~0.5 s; full trauma nudges the camera 0.6 u. */
 export const SHAKE = { decayPerSecond: 2, maxOffset: 0.6, frequency: 9 } as const;
@@ -577,6 +617,8 @@ export const SHAKE_TRAUMA = {
   missileBlast: 0.18,
   /** Each gauss shot (walker spike): a short, sharp crack. */
   playerSlug: 0.25,
+  /** Each railgun shot: a strong kick. */
+  playerRail: 0.6,
 } as const;
 
 /** A tank that takes damage glows white-hot for this long (M6-1b, plan D8). */

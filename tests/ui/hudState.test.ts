@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vec2 } from '../../src/sim/core/Vec2';
 import { ScriptedController } from '../../src/sim/debug/ScriptedController';
-import { AUTOCANNON, LIGHT_CANNON } from '../../src/sim/defs/weapons';
+import { AUTOCANNON, LIGHT_CANNON, RAILGUN } from '../../src/sim/defs/weapons';
 import { PLAYER_TANK, WALKER } from '../../src/sim/defs/vehicles';
 import { IDLE_COMMAND } from '../../src/sim/vehicles/VehicleCommand';
 import type { Vehicle } from '../../src/sim/vehicles/Vehicle';
@@ -166,5 +166,34 @@ describe('hudState, missile pod (walker spike)', () => {
     for (let i = 0; i < 55; i++) gun.weapon.update(TICK, false);
     expect(pips()).toEqual([1, 1, 1, 1, 1, 1]);
     expect(hudState(tank).weapons[0]).toMatchObject({ reloading: false, loaded: 6 });
+  });
+});
+
+describe('hudState, railgun (walker spike)', () => {
+  it('ready, then the bar fills with the charge ("Charging"), then empties and refills over the recharge', () => {
+    const tank = createVehicle(
+      { ...PLAYER_TANK, loadout: { main: RAILGUN } },
+      {
+        transform: { position: Vec2.ZERO, heading: 0 },
+        faction: 'player',
+        controller: new ScriptedController(() => IDLE_COMMAND),
+      },
+    );
+    const [gun] = tank.mounts;
+    if (gun === undefined) throw new Error('setup');
+    const gauge = (): unknown => hudState(tank).weapons[0];
+    expect(gauge()).toMatchObject({ progress: 1, ready: true, charging: false });
+    for (let i = 0; i < 37; i++) gun.weapon.update(TICK, true);
+    expect(gauge()).toMatchObject({ ready: true, charging: true });
+    expect((gauge() as { progress: number }).progress).toBeCloseTo(0.5, 9);
+    let fired = false;
+    while (!fired) {
+      gun.weapon.update(TICK, true);
+      fired = gun.weapon.tryFire();
+    }
+    for (let i = 0; i < 60; i++) gun.weapon.update(TICK, false);
+    expect(gauge()).toMatchObject({ ready: false, charging: false });
+    const { progress } = gauge() as { progress: number };
+    expect(progress).toBeCloseTo(0.5, 1);
   });
 });

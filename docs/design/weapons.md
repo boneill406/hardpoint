@@ -281,7 +281,7 @@ Shared: kinetic slugs that **pierce**, damaging each thing they pass through. **
 |---|---|---|
 | Identity | Fast, precise slugs that punch through one thing | Charge, then an instant line through everything in it |
 | Delivery | Very fast projectile (~160 u/s) | **Hitscan**: resolved in the tick it fires |
-| Trigger | Semi-auto | Hold to charge ~1.2 s, release to fire. **Released early: nothing fires** (decided); the charge is lost |
+| Trigger | Semi-auto | Hold to charge ~1.2 s; **fires by itself once charged** (changed 2026-12-10). **Released early: nothing fires** (decided); the charge is lost |
 | Rate | Magazine of 4, 0.35 s between, reload ~2.5 s | One shot, then ~2 s to recharge |
 | Damage | 22; pierces **1** crate or tank, continuing at 60% | 70; through every crate and tank in the line (100% → 70% → 50%…) |
 | Extras | Small knockback | Turret turns slower while charging; bright beam that lingers ~0.4 s, big flash, strong shake |
@@ -290,11 +290,11 @@ Shared: kinetic slugs that **pierce**, damaging each thing they pass through. **
 
 To build:
 - ~~**Pierce (gauss)**~~ Done on `spike/walker`: `WeaponDef.pierce { count, falloff }`; the sweep re-casts past each body (T-137). A barrel hit counts as its tank. **Crates are pierced and stay standing** (Brendan, 2026-12-10); they get chipped once crate health exists.
-- **Hitscan (railgun):** walk a thin cast along the line, piercing, applying `Hit`s with falloff; a new `BeamFired` event (from, to, hits) for the beam effect.
-- **Charge-and-release limiter:** fires on release only if fully charged; otherwise resets.
+- ~~**Hitscan (railgun)**~~ Done on `spike/walker`: a projectile that crosses its range in one tick (`projectile.hitscan`), resolved by the gauss sweep; `BeamFired { shooter, weapon, from, to }` draws the beam.
+- ~~**Charge-and-release limiter**~~ Done: `ReleaseLimiter`. **Changed (Brendan, 2026-12-10):** it fires by itself once charged, rather than on release; it can't be held charged (`maxHold` 0; a short hold window is one def value away). Released early: nothing.
 - ~~**Slug look**~~ Done on `spike/walker`: white-hot core, blue glow, a trail of light that fades in ~0.45 s (`SlugTrails`), blue muzzle flash, light and sparks. The railgun's beam can reuse the trail, thicker and longer.
-- **Charging aim line:** render-only, from the weapon's charge state.
-- **Turret slow while charging:** the same traverse-factor hook as the chain gun.
+- **Charging aim line** (parked with the indicators pass): render-only, from the weapon's charge state.
+- ~~**Turret slow while charging**~~ Done: half speed, through `traverseFactor`.
 
 Mods that fit (upgrade cards):
 - **Capacitor:** faster charge.
@@ -398,4 +398,4 @@ Mods that fit (upgrade cards):
 
 ## Playground (now)
 
-On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec), grenade launcher, mortar, gauss gun. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.
+On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec), grenade launcher, mortar, gauss gun, railgun. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.

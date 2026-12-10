@@ -81,6 +81,12 @@ export interface SimEvents {
    * A splash weapon's shot went off (walker spike missiles): on impact or at
    * the end of its flight. Any splash damage follows as `Hit`s with `splash`.
    */
+  BeamFired: {
+    readonly shooter: EntityId;
+    readonly weapon: string;
+    readonly from: Vec2;
+    readonly to: Vec2;
+  };
   Explosion: {
     readonly point: Vec2;
     readonly radius: number;

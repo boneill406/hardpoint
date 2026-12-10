@@ -6,7 +6,16 @@ export type LimiterStatus =
   | ChargeStatus
   | MagazineStatus
   | SpinStatus
-  | SemiStatus;
+  | SemiStatus
+  | ReleaseStatus;
+
+/** A charge-and-release weapon (the railgun). */
+export interface ReleaseStatus {
+  readonly kind: 'release';
+  readonly phase: 'recharging' | 'ready' | 'charging' | 'charged';
+  /** Through the recharge or the charge, 0 … 1; 1 when ready or charged. */
+  readonly progress: number;
+}
 
 /** Semi-auto: whether the trigger has been let go since the last shot. */
 export interface SemiStatus {

@@ -12,7 +12,7 @@ import type { EntityId } from '../../sim/core/Entity';
 import type { Vec2 } from '../../sim/core/Vec2';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import { RENDER_GROUP } from '../renderGroups';
-import { SLUG_TRAIL } from './effects';
+import type { LightTrailDef } from './effects';
 import { slugTrailLook } from './slugTrailMath';
 
 /**
@@ -46,8 +46,9 @@ interface Piece {
  * laid from where each slug was drawn last frame to where it is now, starting
  * at the muzzle, so the trail has no gaps at any speed or frame rate. Pieces
  * stay put and fade, thin and cool (`slugTrailLook`); a slug that is gone just
- * stops adding them. One box mesh drawn as GPU thin instances (one draw call),
- * reused oldest-first. Render-only.
+ * stops adding them. The railgun's beam uses a second one (`line`), with its
+ * own look (`LightTrailDef`). One flat mesh drawn as GPU thin instances (one
+ * draw call), reused oldest-first. Render-only.
  */
 export class SlugTrails {
   private readonly mesh: Mesh;
@@ -59,13 +60,15 @@ export class SlugTrails {
 
   constructor(
     scene: Scene,
+    name: string,
     private readonly height: number,
+    private readonly def: LightTrailDef,
   ) {
-    const { capacity } = SLUG_TRAIL;
+    const { capacity } = def;
     // A flat 1 × 1 ribbon facing up: one face, no ends, so pieces join without
     // bright seams (boxes stacked their end and side faces into stripes).
-    this.mesh = MeshBuilder.CreateGround('slug-trails', { width: 1, height: 1 }, scene);
-    const material = new StandardMaterial('slug-trail-mat', scene);
+    this.mesh = MeshBuilder.CreateGround(name, { width: 1, height: 1 }, scene);
+    const material = new StandardMaterial(`${name}-mat`, scene);
     // Unlit: the instance colour is the colour. It has to come through emissive: with no
     // lights, Babylon multiplies diffuse by zero (the first version drew black, so nothing showed).
     // Additive, so it glows over anything.
@@ -112,6 +115,11 @@ export class SlugTrails {
     this.redraw(frameSeconds);
   }
 
+  /** A whole line at once (the railgun's beam, `BeamFired`): one piece from `from` to `to`. */
+  line(from: Vec2, to: Vec2, scale: number): void {
+    this.layBetween(from, to, scale);
+  }
+
   clear(): void {
     this.pieces.fill(undefined);
     this.followed.clear();
@@ -132,7 +140,7 @@ export class SlugTrails {
 
   private lay(from: Vec2, to: Vec2, scale: number): void {
     this.pieces[this.next] = { from, to, scale, age: 0 };
-    this.next = (this.next + 1) % SLUG_TRAIL.capacity;
+    this.next = (this.next + 1) % this.def.capacity;
   }
 
   /** Ages each piece and rewrites its matrix (it narrows) and colour (it dims and cools). */
@@ -144,7 +152,7 @@ export class SlugTrails {
         continue;
       }
       piece.age += frameSeconds;
-      const look = slugTrailLook(piece.age);
+      const look = slugTrailLook(piece.age, this.def);
       if (look.opacity <= 0) {
         this.pieces[i] = undefined;
         hidden.copyToArray(this.matrices, i * 16);
@@ -164,7 +172,7 @@ export class SlugTrails {
   private pieceMatrix(piece: Piece, width: number): Matrix {
     const along = piece.to.sub(piece.from);
     const middle = piece.from.lerp(piece.to, 0.5);
-    const across = SLUG_TRAIL.width * piece.scale * width;
+    const across = this.def.width * piece.scale * width;
     const scaling = new Vector3(across, 1, along.length());
     const rotation = Quaternion.RotationYawPitchRoll(toBabylonRotationY(along.heading()), 0, 0);
     return Matrix.Compose(scaling, rotation, toBabylonPosition(middle, this.height));
@@ -172,7 +180,7 @@ export class SlugTrails {
 
   private hideAll(): void {
     const hidden = Matrix.Translation(0, -100, 0);
-    for (let i = 0; i < SLUG_TRAIL.capacity; i++) {
+    for (let i = 0; i < this.def.capacity; i++) {
       hidden.copyToArray(this.matrices, i * 16);
     }
     this.colours.fill(0);

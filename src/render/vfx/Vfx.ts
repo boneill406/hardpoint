@@ -12,6 +12,9 @@ import {
   MISSILE_BLAST_LIGHT,
   MUZZLE_LIGHT,
   SLUG_LIGHT,
+  SLUG_TRAIL,
+  RAIL_BEAM,
+  RAIL_LIGHT,
   SMOKE_COLUMN,
   type BurstEffectDef,
   type EffectName,
@@ -59,6 +62,7 @@ export class Vfx {
   private readonly chunks: CrateChunks;
   private readonly treads: TreadMarks;
   private readonly slugTrails: SlugTrails;
+  private readonly beams: SlugTrails;
 
   /** Trail heights: where cannon shells and missiles fly (u), where their smoke is laid. */
   constructor(
@@ -81,7 +85,8 @@ export class Vfx {
     this.casings = new Casings(scene);
     this.chunks = new CrateChunks(scene);
     this.treads = new TreadMarks(scene);
-    this.slugTrails = new SlugTrails(scene, slugTrailHeight);
+    this.slugTrails = new SlugTrails(scene, 'slug-trails', slugTrailHeight, SLUG_TRAIL);
+    this.beams = new SlugTrails(scene, 'rail-beams', slugTrailHeight, RAIL_BEAM);
     for (const [name, def] of Object.entries(EFFECTS) as [EffectName, BurstEffectDef][]) {
       const systems = Array.from({ length: POOL_SIZE }, (_, i) =>
         this.createSystem(scene, `${name}-${i}`, def),
@@ -118,15 +123,20 @@ export class Vfx {
     this.lights.flash(point, height, MUZZLE_LIGHT.intensity * scale);
   }
 
-  /** A gauss gun fired: the same flash of light, magnetic blue. */
-  flashSlugLight(point: Vec2, height: number): void {
+  /** A gauss gun fired: the same flash of light, magnetic blue (`rail`: the railgun's, brighter). */
+  flashSlugLight(point: Vec2, height: number, rail = false): void {
     this.lights.flash(
       point,
       height,
-      SLUG_LIGHT.intensity,
+      rail ? RAIL_LIGHT.intensity : SLUG_LIGHT.intensity,
       MUZZLE_LIGHT.duration,
       SLUG_LIGHT.colour,
     );
+  }
+
+  /** A railgun fired (`BeamFired`): its beam from the muzzle to where the shot stopped. */
+  beam(from: Vec2, to: Vec2, scale: number): void {
+    this.beams.line(from, to, scale);
   }
 
   /**
@@ -187,6 +197,7 @@ export class Vfx {
     this.trails.update(shells);
     this.missileTrails.update(missiles);
     this.slugTrails.update(slugs, frameSeconds);
+    this.beams.update([], frameSeconds);
     this.treads.update(tanks, frameSeconds);
     this.chunks.update(frameSeconds);
     this.lights.update(frameSeconds);
@@ -200,6 +211,7 @@ export class Vfx {
     this.trails.clear();
     this.missileTrails.clear();
     this.slugTrails.clear();
+    this.beams.clear();
     this.lights.clear();
     this.columns.clear();
     this.scorches.clear();
@@ -217,6 +229,7 @@ export class Vfx {
     this.trails.dispose();
     this.missileTrails.dispose();
     this.slugTrails.dispose();
+    this.beams.dispose();
     this.lights.dispose();
     this.columns.dispose();
     this.scorches.dispose();
