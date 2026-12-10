@@ -39,17 +39,20 @@ export class MuzzleLights {
     });
   }
 
+  /** `colour`: RGB 0..1, default warm (a gauss shot's is blue); changing it needs no shader rebuild. */
   flash(
     point: Vec2,
     height: number,
     intensity: number = MUZZLE_LIGHT.intensity,
     duration: number = MUZZLE_LIGHT.duration,
+    colour: readonly [number, number, number] = MUZZLE_LIGHT.colour,
   ): void {
     const slot = this.slots[this.next];
     if (slot === undefined) {
       return;
     }
     this.next = (this.next + 1) % this.slots.length;
+    slot.light.diffuse.set(colour[0], colour[1], colour[2]);
     slot.light.position = toBabylonPosition(point, height);
     slot.age = 0;
     slot.intensity = intensity;

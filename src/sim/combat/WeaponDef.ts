@@ -23,7 +23,7 @@ export interface WeaponDef {
     /** Seconds before an unobstructed shot disappears (whole ticks). */
     readonly lifetime: number;
     /** How the render layer draws it: a heavy shell, a bright tracer streak, a missile, or a grenade. */
-    readonly look: 'shell' | 'tracer' | 'missile' | 'grenade';
+    readonly look: 'shell' | 'tracer' | 'missile' | 'grenade' | 'slug';
     /**
      * Rockets (walker spike): leaves the muzzle at this speed (u/s) and
      * accelerates at `acceleration` (u/s²) up to `speed`. Omitted: flies at

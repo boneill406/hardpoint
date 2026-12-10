@@ -11,6 +11,7 @@ import {
   MISSILE_TRAIL,
   MISSILE_BLAST_LIGHT,
   MUZZLE_LIGHT,
+  SLUG_LIGHT,
   SMOKE_COLUMN,
   type BurstEffectDef,
   type EffectName,
@@ -24,6 +25,7 @@ import { TreadMarks, type TrackedTank } from './TreadMarks';
 import { Scorches } from './Scorches';
 import { SmokeColumns } from './SmokeColumns';
 import { ShellTrails, type TrailedShell } from './ShellTrails';
+import { SlugTrails, type TrailedSlug } from './SlugTrails';
 import { createParticleTextures } from './particleTextures';
 import { sprayCone } from './sprayCone';
 
@@ -56,9 +58,15 @@ export class Vfx {
   private readonly casings: Casings;
   private readonly chunks: CrateChunks;
   private readonly treads: TreadMarks;
+  private readonly slugTrails: SlugTrails;
 
   /** Trail heights: where cannon shells and missiles fly (u), where their smoke is laid. */
-  constructor(scene: Scene, trailHeight: number, missileTrailHeight: number) {
+  constructor(
+    scene: Scene,
+    trailHeight: number,
+    missileTrailHeight: number,
+    slugTrailHeight: number,
+  ) {
     this.textures = createParticleTextures(scene);
     this.trails = new ShellTrails(scene, this.textures.smoke, SHELL_TRAIL, trailHeight);
     this.missileTrails = new ShellTrails(
@@ -73,6 +81,7 @@ export class Vfx {
     this.casings = new Casings(scene);
     this.chunks = new CrateChunks(scene);
     this.treads = new TreadMarks(scene);
+    this.slugTrails = new SlugTrails(scene, slugTrailHeight);
     for (const [name, def] of Object.entries(EFFECTS) as [EffectName, BurstEffectDef][]) {
       const systems = Array.from({ length: POOL_SIZE }, (_, i) =>
         this.createSystem(scene, `${name}-${i}`, def),
@@ -107,6 +116,17 @@ export class Vfx {
   /** A cannon fired: light the area around its muzzle for a moment, brighter for a bigger gun. */
   flashLight(point: Vec2, height: number, scale = 1): void {
     this.lights.flash(point, height, MUZZLE_LIGHT.intensity * scale);
+  }
+
+  /** A gauss gun fired: the same flash of light, magnetic blue. */
+  flashSlugLight(point: Vec2, height: number): void {
+    this.lights.flash(
+      point,
+      height,
+      SLUG_LIGHT.intensity,
+      MUZZLE_LIGHT.duration,
+      SLUG_LIGHT.colour,
+    );
   }
 
   /**
@@ -160,11 +180,13 @@ export class Vfx {
   update(
     shells: readonly TrailedShell[],
     missiles: readonly TrailedShell[],
+    slugs: readonly TrailedSlug[],
     tanks: readonly TrackedTank[],
     frameSeconds: number,
   ): void {
     this.trails.update(shells);
     this.missileTrails.update(missiles);
+    this.slugTrails.update(slugs, frameSeconds);
     this.treads.update(tanks, frameSeconds);
     this.chunks.update(frameSeconds);
     this.lights.update(frameSeconds);
@@ -177,6 +199,7 @@ export class Vfx {
   clear(): void {
     this.trails.clear();
     this.missileTrails.clear();
+    this.slugTrails.clear();
     this.lights.clear();
     this.columns.clear();
     this.scorches.clear();
@@ -193,6 +216,7 @@ export class Vfx {
   dispose(): void {
     this.trails.dispose();
     this.missileTrails.dispose();
+    this.slugTrails.dispose();
     this.lights.dispose();
     this.columns.dispose();
     this.scorches.dispose();

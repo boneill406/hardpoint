@@ -29,12 +29,19 @@ export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = {
   missile: 0.85,
   // Leaves the tube at gun height; `GRENADE` draws the arc down to the floor.
   grenade: 0.85,
+  // The gauss gun's barrel, on the main gun's hardpoint.
+  slug: 0.87,
 };
 
 /** Shell proportions after the prototype's (body, pointed nose, driving band), in u. */
 const SHELL = { diameter: 0.12, body: 0.24, nose: 0.12, band: 0.04 };
 /** The MG tracer: a thin self-lit rod. */
 const TRACER = { width: 0.035, length: 0.35 };
+/**
+ * A gauss slug (walker spike): a white-hot core inside a blue glow, both
+ * self-lit so bloom picks them up. Its trail of light is `SlugTrails`.
+ */
+const SLUG = { core: 0.04, glow: 0.11, length: 0.45 };
 /** A missile (walker spike): slim dark body, pointed nose, bright exhaust at the tail. */
 const MISSILE = { diameter: 0.09, body: 0.32, nose: 0.1, flame: 0.14 };
 /**
@@ -65,6 +72,8 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   missile: { length: 0.8, opacity: 0.6 },
   // Slow and lobbed: no streak.
   grenade: { length: 0, opacity: 0 },
+  // Its trail of light (`SlugTrails`) does the streak's job.
+  slug: { length: 0, opacity: 0 },
 };
 
 const STREAK_WIDTH: Readonly<Record<Look, number>> = {
@@ -72,6 +81,7 @@ const STREAK_WIDTH: Readonly<Record<Look, number>> = {
   tracer: TRACER.width,
   missile: MISSILE.diameter * 0.6,
   grenade: GRENADE.diameter * 0.5,
+  slug: SLUG.core,
 };
 
 interface Materials {
@@ -79,6 +89,8 @@ interface Materials {
   readonly band: StandardMaterial;
   readonly nose: StandardMaterial;
   readonly tracer: StandardMaterial;
+  readonly slugCore: StandardMaterial;
+  readonly slugGlow: StandardMaterial;
   readonly missile: StandardMaterial;
   readonly grenade: StandardMaterial;
   readonly shadow: StandardMaterial;
@@ -113,6 +125,8 @@ function materialsFor(scene: Scene): Materials {
     band: solid('shell-band-mat', '#2b2f2e'),
     nose: solid('shell-nose-mat', '#6b7270'),
     tracer: glowing('tracer-mat', '#ffc46b', 1),
+    slugCore: glowing('slug-core-mat', '#eaf8ff', 1),
+    slugGlow: glowing('slug-glow-mat', '#4fb8ff', 0.55),
     missile: solid('missile-mat', '#3a3f3c'),
     grenade: solid('grenade-mat', '#3d4a2a'),
     shadow: shadowMaterial(scene),
@@ -122,6 +136,7 @@ function materialsFor(scene: Scene): Materials {
       tracer: glowing('tracer-streak-mat', '#ffb04a', STREAK.tracer.opacity),
       missile: glowing('missile-streak-mat', '#ff9a3c', STREAK.missile.opacity),
       grenade: glowing('grenade-streak-mat', '#000000', 0),
+      slug: glowing('slug-streak-mat', '#000000', 0),
     },
   };
   sharedMaterials.set(scene, materials);
@@ -165,8 +180,10 @@ export class ProjectileView implements EntityView {
   private readonly streak: Mesh;
   private readonly materials: Materials;
   private readonly look: Look;
-  /** The tracer's rod, clipped so it never reaches back past the muzzle. */
-  private rod: Mesh | undefined;
+  /** The tracer's rod (or a slug's core and glow), clipped so it never reaches back past the muzzle. */
+  private readonly rods: Mesh[] = [];
+  /** Full length of those rods (u). */
+  private rodLength = TRACER.length;
   /** A missile's motor flame, shown once the motor lights. */
   private flame: Mesh | undefined;
   /** A grenade's shadow on the floor while it's in the air. */
@@ -187,6 +204,8 @@ export class ProjectileView implements EntityView {
       this.buildShell(scene, name, visualScaleOf(projectile.weapon));
     } else if (look === 'missile') {
       this.buildMissile(scene, name);
+    } else if (look === 'slug') {
+      this.buildSlug(scene, name, visualScaleOf(projectile.weapon));
     } else {
       this.buildTracer(scene, name, visualScaleOf(projectile.weapon));
     }
@@ -231,12 +250,11 @@ export class ProjectileView implements EntityView {
 
   /** A tracer just out of the barrel shows only the part that has left it, not a rod over the turret. */
   private clipRod(sinceMuzzle: number): void {
-    if (this.rod === undefined) {
-      return;
+    const length = Math.max(0.001, Math.min(this.rodLength, sinceMuzzle));
+    for (const rod of this.rods) {
+      rod.scaling.z = length / this.rodLength;
+      rod.position.z = -length / 2;
     }
-    const length = Math.max(0.001, Math.min(TRACER.length, sinceMuzzle));
-    this.rod.scaling.z = length / TRACER.length;
-    this.rod.position.z = -length / 2;
   }
 
   dispose(): void {
@@ -376,7 +394,28 @@ export class ProjectileView implements EntityView {
     // A heavier gun's tracer is thicker, not longer (the length is clipped each frame).
     rod.scaling.x = scale;
     rod.scaling.y = scale;
-    this.rod = rod;
+    this.rods.push(rod);
+  }
+
+  /** A white-hot core rod inside a wider, see-through blue one. */
+  private buildSlug(scene: Scene, name: string, scale: number): void {
+    this.rodLength = SLUG.length;
+    const parts: [string, number, StandardMaterial][] = [
+      ['core', SLUG.core, this.materials.slugCore],
+      ['glow', SLUG.glow, this.materials.slugGlow],
+    ];
+    for (const [part, width, material] of parts) {
+      const rod = MeshBuilder.CreateBox(
+        `${name}-${part}`,
+        { width: width * scale, height: width * scale, depth: SLUG.length },
+        scene,
+      );
+      rod.material = material;
+      rod.isPickable = false;
+      rod.parent = this.root;
+      rod.position.z = -SLUG.length / 2;
+      this.rods.push(rod);
+    }
   }
 
   /** Lays a cylinder (built along y) along the flight axis (+z), centred at `z`. */

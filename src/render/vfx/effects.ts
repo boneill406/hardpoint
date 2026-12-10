@@ -62,7 +62,10 @@ export type EffectName =
   | 'missileBlast'
   | 'missileSparks'
   | 'missileSmoke'
-  | 'missileExhaust';
+  | 'missileExhaust'
+  | 'muzzleSlug'
+  | 'flashSlug'
+  | 'sparksSlug';
 
 export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
   // A missile going off (walker spike): a punchy ball of fire, about the splash's size.
@@ -265,6 +268,51 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     blend: 'add',
     stretched: true,
   },
+  // Gauss muzzle (walker spike): a quick white-blue crack of light, a little wider than the MG's.
+  muzzleSlug: {
+    texture: 'soft',
+    count: 4,
+    lifetime: [0.04, 0.07],
+    size: [0.35, 0.55],
+    growth: 1.6,
+    speed: [3, 7],
+    lift: 0.05,
+    spread: 0.2,
+    gravity: 0,
+    colour: { start: [0.85, 0.97, 1, 1], end: [0.25, 0.55, 1, 0] },
+    blend: 'add',
+    stretched: false,
+  },
+  // A slug striking anything: a small white-blue pop.
+  flashSlug: {
+    texture: 'soft',
+    count: 1,
+    lifetime: [0.06, 0.06],
+    size: [0.8, 0.8],
+    growth: 1.4,
+    speed: [0, 0],
+    lift: 0,
+    spread: 0,
+    gravity: 0,
+    colour: { start: [0.85, 0.97, 1, 1], end: [0.3, 0.6, 1, 0] },
+    blend: 'add',
+    stretched: false,
+  },
+  // A slug on armour: fast blue-white sparks, cooling to deep blue.
+  sparksSlug: {
+    texture: 'spark',
+    count: 14,
+    lifetime: [0.12, 0.28],
+    size: [0.12, 0.18],
+    growth: 0.4,
+    speed: [5, 11],
+    lift: 0.3,
+    spread: 0.9,
+    gravity: -9,
+    colour: { start: [0.8, 0.95, 1, 1], end: [0.2, 0.45, 1, 0] },
+    blend: 'add',
+    stretched: true,
+  },
   // Shell on stone (walls, pillars): a grey puff that swells and settles.
   dust: {
     texture: 'smoke',
@@ -354,12 +402,19 @@ export type ImpactLook = WeaponDef['projectile']['look'];
 const IMPACTS: Readonly<
   Record<ImpactSurface, Readonly<Record<ImpactLook, readonly EffectName[]>>>
 > = {
-  metal: { shell: ['flash', 'sparks'], tracer: ['sparksSmall'], missile: ['sparks'], grenade: [] },
+  metal: {
+    shell: ['flash', 'sparks'],
+    tracer: ['sparksSmall'],
+    missile: ['sparks'],
+    grenade: [],
+    slug: ['flashSlug', 'sparksSlug'],
+  },
   stone: {
     shell: ['flash', 'dust', 'chips'],
     tracer: ['dustSmall'],
     missile: ['dust', 'chips'],
     grenade: [],
+    slug: ['flashSlug', 'sparksSlug', 'dustSmall'],
   },
   wood: {
     shell: ['flash', 'woodDust', 'splinters'],
@@ -367,6 +422,8 @@ const IMPACTS: Readonly<
     missile: ['woodDust', 'splinters'],
     // Grenades bounce and roll; they never "impact" (their blast is the effect).
     grenade: [],
+    // Passing through a crate (it stays standing): a pop and a little dust.
+    slug: ['flashSlug', 'dustSmall'],
   },
 };
 
@@ -480,6 +537,30 @@ export const MUZZLE_LIGHT = {
   duration: 0.08,
 } as const;
 
+/** A gauss shot's muzzle light (walker spike): the same flash, magnetic blue. */
+export const SLUG_LIGHT = { colour: [0.45, 0.75, 1], intensity: 2 } as const;
+
+/**
+ * A gauss slug's trail (walker spike, Brendan: "a new kind of trail… kind of
+ * like in Halo"): not smoke but a ribbon of light laid along the slug's exact
+ * path. Each piece stays where it was laid at full brightness for `hold` s,
+ * then over `fade` s dims, narrows to `endWidth` × and cools from a bright
+ * cyan to a deeper blue. Additive, so it glows (and blooms) over anything.
+ */
+export const SLUG_TRAIL = {
+  /** u, at `visualScale` 1. */
+  width: 0.09,
+  /** Fraction of `width` it narrows to by the end of the fade. */
+  endWidth: 0.25,
+  hold: 0.05,
+  fade: 0.4,
+  colour: { start: [0.6, 0.9, 1], end: [0.15, 0.4, 1] },
+  /** Brightness at birth (additive: 1 is full). */
+  opacity: 0.9,
+  /** Trail pieces alive at once (one per slug per frame). */
+  capacity: 256,
+} as const;
+
 /** Screen shake (M6-1b, plan D6): trauma decays over ~0.5 s; full trauma nudges the camera 0.6 u. */
 export const SHAKE = { decayPerSecond: 2, maxOffset: 0.6, frequency: 9 } as const;
 
@@ -494,6 +575,8 @@ export const SHAKE_TRAUMA = {
   nearbyRadius: 12,
   /** A missile going off within `nearbyRadius` (walker spike): a light thump each, so a salvo rumbles. */
   missileBlast: 0.18,
+  /** Each gauss shot (walker spike): a short, sharp crack. */
+  playerSlug: 0.25,
 } as const;
 
 /** A tank that takes damage glows white-hot for this long (M6-1b, plan D8). */

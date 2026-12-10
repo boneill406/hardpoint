@@ -281,7 +281,7 @@ export const GAUSS_GUN: WeaponDef = {
   muzzles: [{ right: 0 }],
   damage: 22,
   // 0.6 s at 160 u/s: ~96 u, past any wall in the arena.
-  projectile: { speed: 160, radius: 0.05, lifetime: 0.6, look: 'tracer' },
+  projectile: { speed: 160, radius: 0.05, lifetime: 0.6, look: 'slug' },
   pierce: { count: 1, falloff: 0.6 },
   spread: 0,
   // Goes through crates and leaves them standing (Brendan, 2026-12-10); chips them later, with crate health.

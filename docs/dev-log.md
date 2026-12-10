@@ -41,6 +41,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Gauss slug look (branch `spike/walker`)
+**Built (Brendan: light magnetic blue, "a new kind of trail… kind of like in Halo"; muzzle flash and sparks included):** a new projectile look, `'slug'`, for the gauss gun. Render-only apart from the look name.
+- **Slug** (`ProjectileView`): a white-hot core rod inside a wider see-through blue one, both self-lit so bloom catches them; clipped at the muzzle like the tracer.
+- **Trail of light** (`render/vfx/SlugTrails`): each frame a straight bar is laid from where the slug was drawn last frame to where it is now (from the muzzle on the first), so there are no gaps at 160 u/s or any frame rate. Bars stay where they were laid: full cyan for 0.05 s, then over 0.4 s they dim, narrow to a quarter and cool to deep blue (`slugTrailLook`, pure, tested; numbers in `SLUG_TRAIL`). One box mesh drawn as up to 256 thin instances, additive (one draw call).
+- **Firing:** a white-blue muzzle flash (`muzzleSlug`), the muzzle light in blue (`MuzzleLights.flash` takes a colour; changing a light's colour needs no shader rebuild), a light camera crack for the player (`SHAKE_TRAUMA.playerSlug` 0.25), no casing.
+- **Impacts:** a white-blue pop (`flashSlug`) and blue sparks (`sparksSlug`) on tanks and stone; a pop and a little dust passing through a crate.
+Tests: the trail's hold, fade, narrowing and colour.
+**Trade-offs:** none new. Not checked in a browser by Claude (the picker needs a key press in game).
+
 ## 2026-12-10 · Walker spike · Run stats: hits per tank
 **Changed (Brendan: a slug through two tanks, or a blast across several, should count each):** `RunStats` counts a **hit** once per shot per enemy tank (a missile's direct hit and splash on the same tank stay one), and a shot as **landed** if it hit any tank. The summary row reads "15 hits · 12 / 20 shots landed (60%)": accuracy is landed / fired, so it never passes 100%. Replaces the M5-5 rule "one shot = at most one hit".
 Tests: three-tank blast, missile direct + splash, slug through two tanks, the new format.

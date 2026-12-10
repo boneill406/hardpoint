@@ -1,0 +1,155 @@
+import {
+  Color3,
+  Constants,
+  Matrix,
+  MeshBuilder,
+  Quaternion,
+  StandardMaterial,
+  Vector3,
+} from '@babylonjs/core';
+import type { Mesh, Scene } from '@babylonjs/core';
+import type { EntityId } from '../../sim/core/Entity';
+import type { Vec2 } from '../../sim/core/Vec2';
+import { toBabylonPosition, toBabylonRotationY } from '../coords';
+import { RENDER_GROUP } from '../renderGroups';
+import { SLUG_TRAIL } from './effects';
+import { slugTrailLook } from './slugTrailMath';
+
+/** One slug as drawn this frame: where it is, where it left the muzzle, and its gun's `visualScale`. */
+export interface TrailedSlug {
+  readonly id: EntityId;
+  readonly position: Vec2;
+  readonly origin: Vec2;
+  readonly scale: number;
+}
+
+interface Piece {
+  from: Vec2;
+  to: Vec2;
+  scale: number;
+  age: number;
+}
+
+/**
+ * Gauss slug trails (walker spike): each frame, a straight piece of light is
+ * laid from where each slug was drawn last frame to where it is now, starting
+ * at the muzzle, so the trail has no gaps at any speed or frame rate. Pieces
+ * stay put and fade, thin and cool (`slugTrailLook`); a slug that is gone just
+ * stops adding them. One box mesh drawn as GPU thin instances (one draw call),
+ * reused oldest-first. Render-only.
+ */
+export class SlugTrails {
+  private readonly mesh: Mesh;
+  private readonly matrices: Float32Array;
+  private readonly colours: Float32Array;
+  private readonly pieces: (Piece | undefined)[];
+  private next = 0;
+  private readonly last = new Map<EntityId, Vec2>();
+
+  constructor(
+    scene: Scene,
+    private readonly height: number,
+  ) {
+    const { capacity } = SLUG_TRAIL;
+    this.mesh = MeshBuilder.CreateBox('slug-trails', { size: 1 }, scene);
+    const material = new StandardMaterial('slug-trail-mat', scene);
+    // Unlit: the instance colour is the colour. Additive, so it glows over anything.
+    material.disableLighting = true;
+    material.diffuseColor = Color3.White();
+    material.emissiveColor = Color3.Black();
+    material.alphaMode = Constants.ALPHA_ADD;
+    material.alpha = 0.999;
+    material.disableDepthWrite = true;
+    this.mesh.material = material;
+    this.mesh.isPickable = false;
+    this.mesh.hasVertexAlpha = true;
+    this.mesh.renderingGroupId = RENDER_GROUP.effects;
+    // Pieces are spread across the arena: the mesh's own bounds mean nothing.
+    this.mesh.alwaysSelectAsActiveMesh = true;
+    this.matrices = new Float32Array(capacity * 16);
+    this.colours = new Float32Array(capacity * 4);
+    this.pieces = Array.from({ length: capacity }, () => undefined);
+    this.hideAll();
+    this.mesh.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
+    this.mesh.thinInstanceSetBuffer('color', this.colours, 4, false);
+  }
+
+  /** Once per frame with the slugs as drawn: lay this frame's pieces, then age and redraw every piece. */
+  update(slugs: readonly TrailedSlug[], frameSeconds: number): void {
+    const live = new Set<EntityId>();
+    for (const slug of slugs) {
+      live.add(slug.id);
+      const from = this.last.get(slug.id) ?? slug.origin;
+      if (from.distanceTo(slug.position) > 0.001) {
+        this.lay(from, slug.position, slug.scale);
+      }
+      this.last.set(slug.id, slug.position);
+    }
+    for (const id of this.last.keys()) {
+      if (!live.has(id)) {
+        this.last.delete(id);
+      }
+    }
+    this.redraw(frameSeconds);
+  }
+
+  clear(): void {
+    this.pieces.fill(undefined);
+    this.last.clear();
+    this.hideAll();
+    this.mesh.thinInstanceBufferUpdated('matrix');
+    this.mesh.thinInstanceBufferUpdated('color');
+  }
+
+  dispose(): void {
+    this.mesh.dispose(false, true);
+  }
+
+  private lay(from: Vec2, to: Vec2, scale: number): void {
+    this.pieces[this.next] = { from, to, scale, age: 0 };
+    this.next = (this.next + 1) % SLUG_TRAIL.capacity;
+  }
+
+  /** Ages each piece and rewrites its matrix (it narrows) and colour (it dims and cools). */
+  private redraw(frameSeconds: number): void {
+    const hidden = Matrix.Translation(0, -100, 0);
+    for (let i = 0; i < this.pieces.length; i++) {
+      const piece = this.pieces[i];
+      if (piece === undefined) {
+        continue;
+      }
+      piece.age += frameSeconds;
+      const look = slugTrailLook(piece.age);
+      if (look.opacity <= 0) {
+        this.pieces[i] = undefined;
+        hidden.copyToArray(this.matrices, i * 16);
+        this.colours.set([0, 0, 0, 0], i * 4);
+        continue;
+      }
+      this.pieceMatrix(piece, look.width).copyToArray(this.matrices, i * 16);
+      const [r, g, b] = look.colour;
+      // Additive: dim by scaling the colour itself, as well as alpha.
+      this.colours.set([r * look.opacity, g * look.opacity, b * look.opacity, look.opacity], i * 4);
+    }
+    this.mesh.thinInstanceBufferUpdated('matrix');
+    this.mesh.thinInstanceBufferUpdated('color');
+  }
+
+  /** A flat bar from `from` to `to`, `width` × the trail's width across, centred between them. */
+  private pieceMatrix(piece: Piece, width: number): Matrix {
+    const along = piece.to.sub(piece.from);
+    const middle = piece.from.lerp(piece.to, 0.5);
+    const across = SLUG_TRAIL.width * piece.scale * width;
+    const scaling = new Vector3(across, across * 0.5, along.length());
+    const rotation = Quaternion.RotationYawPitchRoll(toBabylonRotationY(along.heading()), 0, 0);
+    return Matrix.Compose(scaling, rotation, toBabylonPosition(middle, this.height));
+  }
+
+  private hideAll(): void {
+    const hidden = Matrix.Translation(0, -100, 0);
+    for (let i = 0; i < SLUG_TRAIL.capacity; i++) {
+      hidden.copyToArray(this.matrices, i * 16);
+    }
+    this.colours.fill(0);
+  }
+}

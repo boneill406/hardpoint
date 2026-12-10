@@ -292,6 +292,7 @@ To build:
 - ~~**Pierce (gauss)**~~ Done on `spike/walker`: `WeaponDef.pierce { count, falloff }`; the sweep re-casts past each body (T-137). A barrel hit counts as its tank. **Crates are pierced and stay standing** (Brendan, 2026-12-10); they get chipped once crate health exists.
 - **Hitscan (railgun):** walk a thin cast along the line, piercing, applying `Hit`s with falloff; a new `BeamFired` event (from, to, hits) for the beam effect.
 - **Charge-and-release limiter:** fires on release only if fully charged; otherwise resets.
+- ~~**Slug look**~~ Done on `spike/walker`: white-hot core, blue glow, a trail of light that fades in ~0.45 s (`SlugTrails`), blue muzzle flash, light and sparks. The railgun's beam can reuse the trail, thicker and longer.
 - **Charging aim line:** render-only, from the weapon's charge state.
 - **Turret slow while charging:** the same traverse-factor hook as the chain gun.
 

@@ -36,6 +36,7 @@ import { castsShadow } from './shadows';
 import { createBloom } from './bloom';
 import type { CasingKind } from './vfx/Casings';
 import type { TrailedShell } from './vfx/ShellTrails';
+import type { TrailedSlug } from './vfx/SlugTrails';
 import type { TrackedTank } from './vfx/TreadMarks';
 import { CRATE_HEIGHT } from './views/PropView';
 import { Vfx } from './vfx/Vfx';
@@ -147,7 +148,7 @@ export class Renderer {
     }
 
     this.bridge = new RenderBridge(this.scene, options);
-    this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.shell, FLIGHT_HEIGHT.missile);
+    this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.shell, FLIGHT_HEIGHT.missile, FLIGHT_HEIGHT.slug);
     this.instrumentation = new SceneInstrumentation(this.scene);
     // Groups after the arena keep its depth buffer: silhouettes test against it,
     // tanks and effects depth-sort against everything before them (RENDER_GROUP).
@@ -176,6 +177,7 @@ export class Renderer {
     this.vfx.update(
       this.drawnTrailed(entities, 'shell'),
       this.drawnTrailed(entities, 'missile'),
+      this.drawnSlugs(entities),
       this.drawnTanks(entities),
       frameSeconds,
     );
@@ -233,6 +235,26 @@ export class Renderer {
       }
     }
     return shells;
+  }
+
+  /** Gauss slugs as drawn this frame (interpolated), for their trails of light. */
+  private drawnSlugs(entities: readonly Entity[]): TrailedSlug[] {
+    const slugs: TrailedSlug[] = [];
+    for (const entity of entities) {
+      if (!(entity instanceof Projectile) || entity.weapon.projectile.look !== 'slug') {
+        continue;
+      }
+      const drawn = this.bridge.drawnTransform(entity.id);
+      if (drawn !== undefined) {
+        slugs.push({
+          id: entity.id,
+          position: drawn.position,
+          origin: entity.origin,
+          scale: visualScaleOf(entity.weapon),
+        });
+      }
+    }
+    return slugs;
   }
 
   /** Draw calls in the last rendered frame (M7 performance, shown by the FPS counter). */
@@ -395,6 +417,9 @@ export class Renderer {
       this.vfx.burst('muzzleCannon', origin, height, forward, scale);
       this.vfx.burst('muzzleSmoke', origin, height, forward, scale);
       this.vfx.flashLight(origin, height, scale);
+    } else if (look === 'slug') {
+      this.vfx.burst('muzzleSlug', origin, height, forward, scale);
+      this.vfx.flashSlugLight(origin, height);
     } else if (look === 'grenade') {
       // A soft thump: a puff of smoke out of the tube, no flash.
       this.vfx.burst('muzzleSmoke', origin, height, forward, 0.6 * scale);
