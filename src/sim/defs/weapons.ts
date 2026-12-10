@@ -323,6 +323,9 @@ export const RAILGUN: WeaponDef = {
       traverseWhileCharging: 0.5,
     },
   ],
+  // A little more shove than the gauss gun's 30 (Brendan), on every tank it passes.
+  // Slides (speed² / 2 × 15): insurgent (mass 20) 2 u/s → ~0.13 u; player tank (30) ~0.06 u.
+  knockback: { impulse: 40, deceleration: 15 },
   visualScale: 1.6,
 };
 

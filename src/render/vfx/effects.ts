@@ -589,7 +589,8 @@ export const SLUG_TRAIL: LightTrailDef = {
  * fading and thinning over ~0.4 s (Brendan: thicker than the gauss wake).
  */
 export const RAIL_BEAM: LightTrailDef = {
-  width: 0.18,
+  // 0.18 was too thick (Brendan); still twice the gauss wake.
+  width: 0.12,
   endWidth: 0.4,
   hold: 0.06,
   fade: 0.4,
