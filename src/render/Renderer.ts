@@ -251,6 +251,7 @@ export class Renderer {
           position: drawn.position,
           origin: entity.origin,
           scale: visualScaleOf(entity.weapon),
+          simPosition: () => entity.transform.position,
         });
       }
     }

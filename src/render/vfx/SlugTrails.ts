@@ -15,12 +15,23 @@ import { RENDER_GROUP } from '../renderGroups';
 import { SLUG_TRAIL } from './effects';
 import { slugTrailLook } from './slugTrailMath';
 
-/** One slug as drawn this frame: where it is, where it left the muzzle, and its gun's `visualScale`. */
+/**
+ * One slug as drawn this frame: where it is, where it left the muzzle, its
+ * gun's `visualScale`, and where the sim has it (read again once it's gone:
+ * the point it stopped at).
+ */
 export interface TrailedSlug {
   readonly id: EntityId;
   readonly position: Vec2;
   readonly origin: Vec2;
   readonly scale: number;
+  readonly simPosition: () => Vec2;
+}
+
+interface Followed {
+  last: Vec2;
+  readonly scale: number;
+  readonly simPosition: () => Vec2;
 }
 
 interface Piece {
@@ -31,7 +42,7 @@ interface Piece {
 }
 
 /**
- * Gauss slug trails (walker spike): each frame, a straight piece of light is
+ * Gauss slug trails (walker spike): each frame, a flat straight piece of light is
  * laid from where each slug was drawn last frame to where it is now, starting
  * at the muzzle, so the trail has no gaps at any speed or frame rate. Pieces
  * stay put and fade, thin and cool (`slugTrailLook`); a slug that is gone just
@@ -44,19 +55,23 @@ export class SlugTrails {
   private readonly colours: Float32Array;
   private readonly pieces: (Piece | undefined)[];
   private next = 0;
-  private readonly last = new Map<EntityId, Vec2>();
+  private readonly followed = new Map<EntityId, Followed>();
 
   constructor(
     scene: Scene,
     private readonly height: number,
   ) {
     const { capacity } = SLUG_TRAIL;
-    this.mesh = MeshBuilder.CreateBox('slug-trails', { size: 1 }, scene);
+    // A flat 1 × 1 ribbon facing up: one face, no ends, so pieces join without
+    // bright seams (boxes stacked their end and side faces into stripes).
+    this.mesh = MeshBuilder.CreateGround('slug-trails', { width: 1, height: 1 }, scene);
     const material = new StandardMaterial('slug-trail-mat', scene);
-    // Unlit: the instance colour is the colour. Additive, so it glows over anything.
+    // Unlit: the instance colour is the colour. It has to come through emissive: with no
+    // lights, Babylon multiplies diffuse by zero (the first version drew black, so nothing showed).
+    // Additive, so it glows over anything.
     material.disableLighting = true;
-    material.diffuseColor = Color3.White();
-    material.emissiveColor = Color3.Black();
+    material.diffuseColor = Color3.Black();
+    material.emissiveColor = Color3.White();
     material.alphaMode = Constants.ALPHA_ADD;
     material.alpha = 0.999;
     material.disableDepthWrite = true;
@@ -79,15 +94,19 @@ export class SlugTrails {
     const live = new Set<EntityId>();
     for (const slug of slugs) {
       live.add(slug.id);
-      const from = this.last.get(slug.id) ?? slug.origin;
-      if (from.distanceTo(slug.position) > 0.001) {
-        this.lay(from, slug.position, slug.scale);
+      const followed = this.followed.get(slug.id);
+      this.layBetween(followed?.last ?? slug.origin, slug.position, slug.scale);
+      if (followed === undefined) {
+        this.followed.set(slug.id, { last: slug.position, ...slug });
+      } else {
+        followed.last = slug.position;
       }
-      this.last.set(slug.id, slug.position);
     }
-    for (const id of this.last.keys()) {
+    for (const [id, followed] of this.followed) {
       if (!live.has(id)) {
-        this.last.delete(id);
+        // Gone: the drawn slug lags the sim, so finish the trail where it really stopped.
+        this.layBetween(followed.last, followed.simPosition(), followed.scale);
+        this.followed.delete(id);
       }
     }
     this.redraw(frameSeconds);
@@ -95,7 +114,7 @@ export class SlugTrails {
 
   clear(): void {
     this.pieces.fill(undefined);
-    this.last.clear();
+    this.followed.clear();
     this.hideAll();
     this.mesh.thinInstanceBufferUpdated('matrix');
     this.mesh.thinInstanceBufferUpdated('color');
@@ -103,6 +122,12 @@ export class SlugTrails {
 
   dispose(): void {
     this.mesh.dispose(false, true);
+  }
+
+  private layBetween(from: Vec2, to: Vec2, scale: number): void {
+    if (from.distanceTo(to) > 0.001) {
+      this.lay(from, to, scale);
+    }
   }
 
   private lay(from: Vec2, to: Vec2, scale: number): void {
@@ -135,12 +160,12 @@ export class SlugTrails {
     this.mesh.thinInstanceBufferUpdated('color');
   }
 
-  /** A flat bar from `from` to `to`, `width` × the trail's width across, centred between them. */
+  /** A flat ribbon from `from` to `to`, `width` × the trail's width across, centred between them. */
   private pieceMatrix(piece: Piece, width: number): Matrix {
     const along = piece.to.sub(piece.from);
     const middle = piece.from.lerp(piece.to, 0.5);
     const across = SLUG_TRAIL.width * piece.scale * width;
-    const scaling = new Vector3(across, across * 0.5, along.length());
+    const scaling = new Vector3(across, 1, along.length());
     const rotation = Quaternion.RotationYawPitchRoll(toBabylonRotationY(along.heading()), 0, 0);
     return Matrix.Compose(scaling, rotation, toBabylonPosition(middle, this.height));
   }

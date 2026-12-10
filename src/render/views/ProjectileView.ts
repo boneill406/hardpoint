@@ -41,7 +41,7 @@ const TRACER = { width: 0.035, length: 0.35 };
  * A gauss slug (walker spike): a white-hot core inside a blue glow, both
  * self-lit so bloom picks them up. Its trail of light is `SlugTrails`.
  */
-const SLUG = { core: 0.04, glow: 0.11, length: 0.45 };
+const SLUG = { core: 0.022, glow: 0.05, length: 0.5 };
 /** A missile (walker spike): slim dark body, pointed nose, bright exhaust at the tail. */
 const MISSILE = { diameter: 0.09, body: 0.32, nose: 0.1, flame: 0.14 };
 /**
@@ -72,8 +72,9 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   missile: { length: 0.8, opacity: 0.6 },
   // Slow and lobbed: no streak.
   grenade: { length: 0, opacity: 0 },
-  // Its trail of light (`SlugTrails`) does the streak's job.
-  slug: { length: 0, opacity: 0 },
+  // A bright comet tail that moves with the slug, so it reads as a projectile;
+  // the faint wake it leaves behind is `SlugTrails`.
+  slug: { length: 2.5, opacity: 0.85 },
 };
 
 const STREAK_WIDTH: Readonly<Record<Look, number>> = {
@@ -81,7 +82,7 @@ const STREAK_WIDTH: Readonly<Record<Look, number>> = {
   tracer: TRACER.width,
   missile: MISSILE.diameter * 0.6,
   grenade: GRENADE.diameter * 0.5,
-  slug: SLUG.core,
+  slug: SLUG.glow,
 };
 
 interface Materials {
@@ -136,7 +137,7 @@ function materialsFor(scene: Scene): Materials {
       tracer: glowing('tracer-streak-mat', '#ffb04a', STREAK.tracer.opacity),
       missile: glowing('missile-streak-mat', '#ff9a3c', STREAK.missile.opacity),
       grenade: glowing('grenade-streak-mat', '#000000', 0),
-      slug: glowing('slug-streak-mat', '#000000', 0),
+      slug: glowing('slug-streak-mat', '#8fd8ff', STREAK.slug.opacity),
     },
   };
   sharedMaterials.set(scene, materials);

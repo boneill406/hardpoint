@@ -542,21 +542,21 @@ export const SLUG_LIGHT = { colour: [0.45, 0.75, 1], intensity: 2 } as const;
 
 /**
  * A gauss slug's trail (walker spike, Brendan: "a new kind of trail… kind of
- * like in Halo"): not smoke but a ribbon of light laid along the slug's exact
- * path. Each piece stays where it was laid at full brightness for `hold` s,
- * then over `fade` s dims, narrows to `endWidth` × and cools from a bright
- * cyan to a deeper blue. Additive, so it glows (and blooms) over anything.
+ * like in Halo"): not smoke but a faint flat ribbon of light laid along the
+ * slug's exact path: the wake it leaves. Each piece stays where it was laid
+ * and over `fade` s (after `hold`) dims, narrows to `endWidth` × and cools
+ * from cyan to a deeper blue. Additive, so it glows over anything.
  */
 export const SLUG_TRAIL = {
-  /** u, at `visualScale` 1 (0.09 was too thin to see under the game camera). */
-  width: 0.24,
+  /** u, at `visualScale` 1 (0.24 read as a thick laser; the bright moving part is the slug's own streak). */
+  width: 0.06,
   /** Fraction of `width` it narrows to by the end of the fade. */
-  endWidth: 0.35,
-  hold: 0.05,
-  fade: 0.4,
-  colour: { start: [0.6, 0.9, 1], end: [0.15, 0.4, 1] },
-  /** Brightness at birth (additive: 1 is full). */
-  opacity: 1,
+  endWidth: 0.5,
+  hold: 0,
+  fade: 0.35,
+  colour: { start: [0.55, 0.85, 1], end: [0.15, 0.4, 1] },
+  /** Brightness at birth (additive: 1 is full): a faint wake, so the slug itself stands out. */
+  opacity: 0.45,
   /** Trail pieces alive at once (one per slug per frame). */
   capacity: 256,
 } as const;

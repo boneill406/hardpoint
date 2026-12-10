@@ -48,7 +48,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 - **Firing:** a white-blue muzzle flash (`muzzleSlug`), the muzzle light in blue (`MuzzleLights.flash` takes a colour; changing a light's colour needs no shader rebuild), a light camera crack for the player (`SHAKE_TRAUMA.playerSlug` 0.25), no casing.
 - **Impacts:** a white-blue pop (`flashSlug`) and blue sparks (`sparksSlug`) on tanks and stone; a pop and a little dust passing through a crate.
 Tests: the trail's hold, fade, narrowing and colour.
-**Trade-offs:** none new. Not checked in a browser by Claude (the picker needs a key press in game).
+**Issues (Brendan's playtests):**
+- First version invisible: with lighting off, Babylon multiplies a material's diffuse by zero, so the trail drew black (nothing, under additive blending). The colour now comes through emissive.
+- The trail stopped short of the impact (it followed the drawn slug, which lags the sim); it now finishes at the slug's real end point when it disappears.
+- Then: far too thick, bright stripes at intervals, and it read as a laser. The stripes were the box pieces' end and side faces adding up; pieces are now a flat ribbon. The whole path appeared at once at full brightness (160 u/s), so it read as a beam: the slug now has a bright 2.5 u comet streak that moves with it, the trail is a faint wake (0.06 u, 45%, fades in 0.35 s), and the slug is about half as thick.
+- Claude's headless check couldn't show it: headless Chrome runs at 4–8 fps, so the slug lived and died between frames.
+**Trade-offs:** none new.
 
 ## 2026-12-10 · Walker spike · Run stats: hits per tank
 **Changed (Brendan: a slug through two tanks, or a blast across several, should count each):** `RunStats` counts a **hit** once per shot per enemy tank (a missile's direct hit and splash on the same tank stay one), and a shot as **landed** if it hit any tank. The summary row reads "15 hits · 12 / 20 shots landed (60%)": accuracy is landed / fired, so it never passes 100%. Replaces the M5-5 rule "one shot = at most one hit".
