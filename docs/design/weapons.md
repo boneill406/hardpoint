@@ -261,7 +261,7 @@ To build:
 - ~~**Detonate on release**~~ Done: the grenade reads its trigger each tick; `SemiLimiter` makes it one per pull.
 - ~~**Stationary firing**~~ Done: `WeaponDef.stationary { maxSpeed, settleTime }`, tracked per mount (`WeaponMount.planted`); the HUD reads "Stop to fire".
 - ~~**Mortar range, flight and scatter**~~ Done: `arc.flightTimeAtMax`, `arc.scatterAtMax` (sim `Rng`).
-- **Landing ring** at the target point; for enemy mortars it's the warning.
+- **Landing ring** at the target point; for enemy mortars it's the warning. *Parked (Brendan, 2026-12-10):* goes with the later indicators and crosshair pass, not weapon dev.
 - **Render:** arcing shells, ground shadow, mortar launch thump and smoke. On the walker, the feet plant when the mortar is planted.
 
 Mods that fit (upgrade cards):
