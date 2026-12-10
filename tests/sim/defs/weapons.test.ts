@@ -22,6 +22,8 @@ describe.each(Object.values(WEAPONS))('$name def', (def: WeaponDef) => {
     for (const limiter of def.limiters) {
       if (limiter.kind === 'reload' || limiter.kind === 'windup') {
         expect(wholeTicks(limiter.seconds), `${def.name} ${limiter.kind}`).toBe(true);
+      } else if (limiter.kind === 'semi') {
+        // No timings.
       } else if (limiter.kind === 'spin') {
         // Rates in between whole ticks average out (the limiter carries the fraction); spin times are free.
         expect(limiter.maxRate).toBeGreaterThan(limiter.minRate);

@@ -22,8 +22,8 @@ export interface WeaponDef {
     readonly radius: number;
     /** Seconds before an unobstructed shot disappears (whole ticks). */
     readonly lifetime: number;
-    /** How the render layer draws it: a heavy shell, a bright tracer streak, or a missile. */
-    readonly look: 'shell' | 'tracer' | 'missile';
+    /** How the render layer draws it: a heavy shell, a bright tracer streak, a missile, or a grenade. */
+    readonly look: 'shell' | 'tracer' | 'missile' | 'grenade';
     /**
      * Rockets (walker spike): leaves the muzzle at this speed (u/s) and
      * accelerates at `acceleration` (u/s²) up to `speed`. Omitted: flies at
@@ -33,6 +33,36 @@ export interface WeaponDef {
     readonly acceleration?: number;
     /** Seconds a rocket coasts at `launchSpeed` before its motor lights and it accelerates. */
     readonly ignition?: number;
+    /**
+     * Lobbed (launchers, weapons design §10): the shot flies to the aim point,
+     * clamped to `minRange`–`maxRange` u and to the arena, in `flightTime` s,
+     * over everything (no collisions in the air). `apex` (u) is how high the
+     * render layer draws the arc; the sim is flat. `speed` is then unused.
+     */
+    readonly arc?: {
+      readonly minRange: number;
+      readonly maxRange: number;
+      readonly flightTime: number;
+      readonly apex: number;
+    };
+  };
+  /**
+   * A grenade (weapons design §10, after Halo): after landing it bounces and
+   * rolls, then goes off by its splash. Released within `tapWindow` s of
+   * firing: a `tapFuse` s fuse (from firing). Held longer: it goes off when
+   * the trigger is let go, or at `maxFuse` s. Touching any tank sets it off at
+   * once. Needs `projectile.arc` and `splash`.
+   */
+  readonly grenade?: {
+    readonly tapWindow: number;
+    readonly tapFuse: number;
+    readonly maxFuse: number;
+    /** On landing it keeps this fraction of its flight's ground speed, and rolls on. */
+    readonly rollFraction: number;
+    /** Rolling slows by this much, u/s². */
+    readonly rollFriction: number;
+    /** Speed kept bouncing off cover or a wall. */
+    readonly bounce: number;
   };
   /**
    * Explodes on impact and at the end of its flight (walker spike): vehicles
@@ -90,7 +120,13 @@ export type LimiterDef =
   | WindupLimiterDef
   | ChargeLimiterDef
   | MagazineLimiterDef
-  | SpinLimiterDef;
+  | SpinLimiterDef
+  | SemiLimiterDef;
+
+/** Semi-auto: one shot per pull of the trigger (the grenade launcher). Holding never fires a second. */
+export interface SemiLimiterDef {
+  readonly kind: 'semi';
+}
 
 /**
  * Spin-up (the chain gun, weapons design §10): holding the trigger spins the

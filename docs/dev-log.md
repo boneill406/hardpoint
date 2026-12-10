@@ -41,6 +41,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Grenade launcher (branch `spike/walker`)
+**Built (Brendan: launchers next, grenade launcher first; functionality over cosmetics):** `GRENADE_LAUNCHER` in the picker.
+- **Lobbed flight:** `projectile.arc { minRange 4, maxRange 14, flightTime 0.6, apex 2 }`. At firing, `Simulation.arcLaunch` works out the landing point (`combat/landing`: the aim point along the shot, clamped to range, inside the walls, off the top of any prop to its nearest edge) and the projectile flies straight there in 0.6 s touching nothing (T-134).
+- **Grenade:** `WeaponDef.grenade`. On landing it keeps 35% of its ground speed and rolls, slowing at 6 u/s², casting each tick: cover and walls bounce it (keeping half its speed, `Projectile.bounce`), any tank sets it off at once (`touched` → `explode`, full splash at contact). Fuse (Brendan's, after Halo): let go within 0.25 s → goes off 1 s after firing; held → goes off when let go, or at 3 s. The fuse reads the shooter's trigger each tick (`ArcLaunch.trigger`). Splash 18 within 1.8 u, by the missile code.
+- **Firing:** new `SemiLimiter` (one shot per pull) with a 6-round magazine, 2/s, 2.5 s reload; HUD shows the magazine pips.
+- **Render (minimal, for readability):** a small dark ball drawn on a parabola from the tube to the floor (`arcProgress`), a shadow disc under it in the air, a puff of smoke from the tube; no casings, no impact effects (the blast is the effect).
+Tests: landing math, `SemiLimiter`, and in Rapier: tap fuse at 1 s near the aim point, held until let go, 3 s maximum, over a crate, clamped to 14 u, rolling into a tank sets it off.
+**Trade-offs:** T-134, T-135.
+**Issues:** test expectations only (release tick; a target's barrel caught the grenade).
+
 ## 2026-12-09 · Walker spike · Machine guns to spec; chain gun (branch `spike/walker`)
 **Built (Brendan):**
 - **Light MG:** already at spec (3 damage, 12/s, 30 rounds to overheat, 1°); unchanged.

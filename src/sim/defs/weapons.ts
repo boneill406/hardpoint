@@ -186,6 +186,45 @@ export const AUTOCANNON: WeaponDef = {
 };
 
 /**
+ * Launcher family base (weapons design §10): lobs grenades over nearby cover
+ * to the aim point (4–14 u, 0.6 s in the air), where they bounce and roll.
+ * Tap: a 1 s fuse. Hold: it goes off when you let go (3 s at most). Touching
+ * a tank sets it off. Semi-auto, 2/s, 6 rounds, 2.5 s reload. Starting numbers.
+ */
+export const GRENADE_LAUNCHER: WeaponDef = {
+  name: 'Grenade launcher',
+  size: 'large',
+  barrel: { length: 0.6, radius: 0.11, look: 'tube-brake', collides: true },
+  muzzles: [{ right: 0 }],
+  // Grenades never hit directly; all their damage is splash. Kept equal for the record.
+  damage: 18,
+  projectile: {
+    // Unused: a lobbed shot's speed comes from its range and flight time (here up to ~23 u/s).
+    speed: 23,
+    radius: 0.1,
+    // A safety net only: the fuse always decides first (3 s at most).
+    lifetime: 5,
+    look: 'grenade',
+    arc: { minRange: 4, maxRange: 14, flightTime: 0.6, apex: 2 },
+  },
+  grenade: {
+    tapWindow: 0.25,
+    tapFuse: 1,
+    maxFuse: 3,
+    rollFraction: 0.35,
+    rollFriction: 6,
+    bounce: 0.5,
+  },
+  splash: { radius: 1.8, damage: 18 },
+  spread: 0,
+  breaksCover: false,
+  limiters: [
+    { kind: 'semi' },
+    { kind: 'magazine', rounds: 6, interval: 30 / 60, reloadSeconds: 2.5 },
+  ],
+};
+
+/**
  * Every weapon by id (walker spike weapon picker; later builds and upgrade
  * cards reference weapons by these ids). Labels come from each def's `name`.
  */
@@ -193,6 +232,7 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'light-cannon': LIGHT_CANNON,
   'heavy-cannon': HEAVY_CANNON,
   autocannon: AUTOCANNON,
+  'grenade-launcher': GRENADE_LAUNCHER,
   'machine-gun': MACHINE_GUN,
   'heavy-mg': HEAVY_MG,
   'chain-gun': CHAIN_GUN,

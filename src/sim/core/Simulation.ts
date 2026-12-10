@@ -3,7 +3,9 @@ import { Arena } from '../arena/Arena';
 import { Prop } from '../arena/Prop';
 import type { FaceRule } from '../combat/ArmorDef';
 import { DamageResolver } from '../combat/DamageResolver';
-import { Projectile } from '../combat/Projectile';
+import { Projectile, type ArcLaunch } from '../combat/Projectile';
+import { insideFloor, lobLanding, outsideBox } from '../combat/landing';
+import type { Shot } from '../combat/WeaponMount';
 import { closestPointOnHull, splashDamage } from '../combat/splash';
 import { NAV_GRID } from '../defs/ai';
 import { capsuleAxis, segmentDistance } from './segments';
@@ -28,6 +30,8 @@ import { WorldQueries } from './WorldQueries';
 const SPLASH_RAY_RADIUS = 0.02;
 /** Tanks a splash line may pass through on its way to a target (more is unheard of). */
 const MAX_SPLASH_PASSES = 4;
+/** A lobbed shot lands at least this far (u) beyond its own radius from walls and cover. */
+const LANDING_CLEARANCE = 0.05;
 
 /** A turn may not deepen a barrel's overlap by more than this (u): float noise only. */
 const DEPTH_EPSILON = 1e-4;
@@ -170,7 +174,13 @@ export class Simulation {
           heading: shot.heading,
         });
         this.world.add(
-          new Projectile(shot.origin, shot.heading, shot.mount.weapon.def, vehicle.id),
+          new Projectile(
+            shot.origin,
+            shot.heading,
+            shot.mount.weapon.def,
+            vehicle.id,
+            this.arcLaunch(vehicle, shot),
+          ),
         );
       }
       this.emitTelegraphs(vehicle);
@@ -349,10 +359,27 @@ export class Simulation {
   private advanceProjectiles(): void {
     for (const projectile of this.world.ofType(Projectile)) {
       const ignore = this.bodies.bodyOf(projectile.owner);
-      const result = projectile.step(TICK_SECONDS, (from, to, radius) =>
-        this.physics.castCircle(from, to, radius, ignore),
+      const result = projectile.step(
+        TICK_SECONDS,
+        (from, to, radius) => this.physics.castCircle(from, to, radius, ignore),
+        this.triggerHeld(projectile),
       );
       if (result.kind === 'flying') {
+        continue;
+      }
+      if (result.kind === 'touched') {
+        // A rolling grenade: a tank sets it off; cover and walls bounce it.
+        if (this.bodies.entityOf(result.hit.body) instanceof Vehicle) {
+          this.explode(projectile, undefined);
+          this.world.remove(projectile.id);
+        } else {
+          projectile.bounce(result.hit.normal);
+        }
+        continue;
+      }
+      if (result.kind === 'detonated') {
+        this.explode(projectile, undefined);
+        this.world.remove(projectile.id);
         continue;
       }
       if (result.kind === 'hit') {
@@ -381,6 +408,49 @@ export class Simulation {
       }
       this.world.remove(projectile.id);
     }
+  }
+
+  /**
+   * Where a lobbed shot comes down (launchers, weapons design §10): toward the
+   * shooter's aim point along the shot, within the weapon's range, inside the
+   * walls, and off the top of any cover it would land on. Undefined for shots
+   * that aren't lobbed.
+   */
+  private arcLaunch(vehicle: Vehicle, shot: Shot): ArcLaunch | undefined {
+    const def = shot.mount.weapon.def;
+    const arc = def.projectile.arc;
+    if (arc === undefined) {
+      return undefined;
+    }
+    const margin = def.projectile.radius + LANDING_CLEARANCE;
+    let landing = lobLanding(
+      shot.origin,
+      shot.heading,
+      vehicle.command.aimPoint,
+      arc.minRange,
+      arc.maxRange,
+    );
+    if (this.arena !== undefined) {
+      landing = insideFloor(landing, this.arena.halfWidth, this.arena.halfDepth, margin);
+    }
+    for (const prop of this.world.ofType(Prop)) {
+      landing = outsideBox(
+        landing,
+        { center: prop.transform.position, heading: prop.transform.heading, ...prop.size },
+        margin,
+      );
+    }
+    return { landing, trigger: shot.mount.hardpoint.trigger };
+  }
+
+  /** Whether the trigger that fired `projectile` is still held (a grenade's fuse follows it); false once its shooter is gone. */
+  private triggerHeld(projectile: Projectile): boolean {
+    const trigger = projectile.arc?.trigger;
+    const shooter = this.world.get(projectile.owner);
+    if (trigger === undefined || !(shooter instanceof Vehicle)) {
+      return false;
+    }
+    return trigger === 'primary' ? shooter.command.firePrimary : shooter.command.fireSecondary;
   }
 
   /**

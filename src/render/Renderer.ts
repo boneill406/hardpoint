@@ -395,6 +395,9 @@ export class Renderer {
       this.vfx.burst('muzzleCannon', origin, height, forward, scale);
       this.vfx.burst('muzzleSmoke', origin, height, forward, scale);
       this.vfx.flashLight(origin, height, scale);
+    } else if (look === 'grenade') {
+      // A soft thump: a puff of smoke out of the tube, no flash.
+      this.vfx.burst('muzzleSmoke', origin, height, forward, 0.6 * scale);
     } else if (look === 'missile') {
       this.vfx.burst('missileExhaust', origin, height, forward.scale(-1));
       this.vfx.burst('muzzleSmoke', origin, height, forward.scale(-1));

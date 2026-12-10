@@ -255,10 +255,10 @@ Shared: shells are lobbed, so they fly **over cover** and land at the point you 
 **How the arc works in a flat sim:** when fired, the shell takes a target point: the aim point, clamped to the weapon's range and scattered for the mortar. It then flies straight along the ground plane, timed to arrive after its flight time, without colliding in flight. On arrival it explodes (the mortar) or starts rolling (a grenade). Splash reuses the missile code; cover blocks it the same way, except for the prop the shell lands on. Height only exists in the render layer: a parabola from flight progress, plus a shadow blob on the floor.
 
 To build:
-- **Shots carry a target point:** add the aim point to `Shot`, `Projectile` and `ShotFired`.
-- **Arc projectile option:** `projectile.arc { minRange, maxRange, flightTime, apex }`.
-- **Grenade rolling phase:** after landing, collisions on; bounces off walls and crates (reflect along the hit normal, lose speed), explodes on touching a vehicle or on its fuse.
-- **Detonate on release:** the weapon tracks its live remote grenade and the trigger; it needs a tap / hold split like `ChargeLimiter`'s.
+- ~~**Shots carry a target point**~~ Done: the landing point is worked out at firing (`ArcLaunch`).
+- ~~**Arc projectile option**~~ Done: `projectile.arc { minRange, maxRange, flightTime, apex }`.
+- ~~**Grenade rolling phase**~~ Done.
+- ~~**Detonate on release**~~ Done: the grenade reads its trigger each tick; `SemiLimiter` makes it one per pull.
 - **Stationary firing:** `WeaponDef.stationary { maxSpeed, settleTime }`, checked in `Vehicle.fireWeapons` against how long the vehicle has been still. No `FireLimiter` change needed.
 - **Landing ring** at the target point; for enemy mortars it's the warning.
 - **Render:** arcing shells, ground shadow, mortar launch thump and smoke. On the walker, the feet plant when the mortar is planted.
@@ -396,4 +396,4 @@ Mods that fit (upgrade cards):
 
 ## Playground (now)
 
-On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec). In the sandbox, `?dummies=on` dummies respawn 2 s after dying.
+On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec), grenade launcher. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.

@@ -1,6 +1,18 @@
 /** What a limiter tells the HUD (M3-6): a reload bar or a heat bar. */
 export type LimiterStatus =
-  ReloadStatus | HeatStatus | WindupStatus | ChargeStatus | MagazineStatus | SpinStatus;
+  | ReloadStatus
+  | HeatStatus
+  | WindupStatus
+  | ChargeStatus
+  | MagazineStatus
+  | SpinStatus
+  | SemiStatus;
+
+/** Semi-auto: whether the trigger has been let go since the last shot. */
+export interface SemiStatus {
+  readonly kind: 'semi';
+  readonly armed: boolean;
+}
 
 /** A spin-up weapon (chain gun): how fast its barrels turn. */
 export interface SpinStatus {

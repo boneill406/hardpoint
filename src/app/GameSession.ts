@@ -273,8 +273,8 @@ export class GameSession {
    */
   private scheduleCasing(shot: ShotRef): void {
     const look = this.lookOf(shot);
-    if (look === 'missile') {
-      return; // rockets leave no casing
+    if (look === 'missile' || look === 'grenade') {
+      return; // rockets and grenades leave no casing
     }
     const kind: CasingKind = look === 'shell' ? 'cannon' : 'mg';
     const delayTicks = Math.round(CASINGS[kind].delay * TICK_RATE);

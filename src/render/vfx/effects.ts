@@ -349,17 +349,24 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
 export type ImpactSurface = 'metal' | 'stone' | 'wood';
 
 /** The projectile's look: a cannon shell, an MG tracer or a missile (`ProjectileImpact.look`). */
-export type ImpactLook = 'shell' | 'tracer' | 'missile';
+export type ImpactLook = WeaponDef['projectile']['look'];
 
 const IMPACTS: Readonly<
   Record<ImpactSurface, Readonly<Record<ImpactLook, readonly EffectName[]>>>
 > = {
-  metal: { shell: ['flash', 'sparks'], tracer: ['sparksSmall'], missile: ['sparks'] },
-  stone: { shell: ['flash', 'dust', 'chips'], tracer: ['dustSmall'], missile: ['dust', 'chips'] },
+  metal: { shell: ['flash', 'sparks'], tracer: ['sparksSmall'], missile: ['sparks'], grenade: [] },
+  stone: {
+    shell: ['flash', 'dust', 'chips'],
+    tracer: ['dustSmall'],
+    missile: ['dust', 'chips'],
+    grenade: [],
+  },
   wood: {
     shell: ['flash', 'woodDust', 'splinters'],
     tracer: ['dustSmall'],
     missile: ['woodDust', 'splinters'],
+    // Grenades bounce and roll; they never "impact" (their blast is the effect).
+    grenade: [],
   },
 };
 

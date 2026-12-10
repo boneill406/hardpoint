@@ -26,6 +26,8 @@ export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = {
   tracer: 0.82,
   // The walker's arm guns (walker spike, T-128).
   missile: 0.85,
+  // Leaves the tube at gun height; `GRENADE` draws the arc down to the floor.
+  grenade: 0.85,
 };
 
 /** Shell proportions after the prototype's (body, pointed nose, driving band), in u. */
@@ -34,6 +36,12 @@ const SHELL = { diameter: 0.12, body: 0.24, nose: 0.12, band: 0.04 };
 const TRACER = { width: 0.035, length: 0.35 };
 /** A missile (walker spike): slim dark body, pointed nose, bright exhaust at the tail. */
 const MISSILE = { diameter: 0.09, body: 0.32, nose: 0.1, flame: 0.14 };
+/**
+ * A grenade (launchers): a small dark ball, drawn on an arc while in the air
+ * (the sim is flat) with a shadow on the floor below so you can see where it
+ * will come down, then rolling on the floor.
+ */
+const GRENADE = { diameter: 0.2, shadow: 0.32 };
 
 /**
  * Motion streak: a fixed-length trail behind each shot, fading from `opacity`
@@ -54,12 +62,15 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   tracer: { length: 2.4, opacity: 0.75 },
   // Slower than shells: a short streak is enough; the smoke trail does the rest.
   missile: { length: 0.8, opacity: 0.6 },
+  // Slow and lobbed: no streak.
+  grenade: { length: 0, opacity: 0 },
 };
 
 const STREAK_WIDTH: Readonly<Record<Look, number>> = {
   shell: SHELL.diameter * 0.7,
   tracer: TRACER.width,
   missile: MISSILE.diameter * 0.6,
+  grenade: GRENADE.diameter * 0.5,
 };
 
 interface Materials {
@@ -68,6 +79,8 @@ interface Materials {
   readonly nose: StandardMaterial;
   readonly tracer: StandardMaterial;
   readonly missile: StandardMaterial;
+  readonly grenade: StandardMaterial;
+  readonly shadow: StandardMaterial;
   readonly flame: StandardMaterial;
   readonly streak: Readonly<Record<Look, StandardMaterial>>;
 }
@@ -100,15 +113,28 @@ function materialsFor(scene: Scene): Materials {
     nose: solid('shell-nose-mat', '#6b7270'),
     tracer: glowing('tracer-mat', '#ffc46b', 1),
     missile: solid('missile-mat', '#3a3f3c'),
+    grenade: solid('grenade-mat', '#3d4a2a'),
+    shadow: shadowMaterial(scene),
     flame: glowing('missile-flame-mat', '#ffb347', 1),
     streak: {
       shell: glowing('shell-streak-mat', '#c9c9b8', STREAK.shell.opacity),
       tracer: glowing('tracer-streak-mat', '#ffb04a', STREAK.tracer.opacity),
       missile: glowing('missile-streak-mat', '#ff9a3c', STREAK.missile.opacity),
+      grenade: glowing('grenade-streak-mat', '#000000', 0),
     },
   };
   sharedMaterials.set(scene, materials);
   return materials;
+}
+
+/** A soft dark disc for a grenade's shadow: unlit, see-through. */
+function shadowMaterial(scene: Scene): StandardMaterial {
+  const material = new StandardMaterial('grenade-shadow-mat', scene);
+  material.diffuseColor = Color3.Black();
+  material.specularColor = Color3.Black();
+  material.disableLighting = true;
+  material.alpha = 0.35;
+  return material;
 }
 
 /**
@@ -142,6 +168,8 @@ export class ProjectileView implements EntityView {
   private rod: Mesh | undefined;
   /** A missile's motor flame, shown once the motor lights. */
   private flame: Mesh | undefined;
+  /** A grenade's shadow on the floor while it's in the air. */
+  private shadow: Mesh | undefined;
 
   constructor(
     scene: Scene,
@@ -152,7 +180,9 @@ export class ProjectileView implements EntityView {
     this.root = new TransformNode(name, scene);
     const look = projectile.weapon.projectile.look;
     this.look = look;
-    if (look === 'shell') {
+    if (look === 'grenade') {
+      this.buildGrenade(scene, name);
+    } else if (look === 'shell') {
       this.buildShell(scene, name, visualScaleOf(projectile.weapon));
     } else if (look === 'missile') {
       this.buildMissile(scene, name);
@@ -176,6 +206,10 @@ export class ProjectileView implements EntityView {
   }
 
   update(transform: Transform): void {
+    if (this.look === 'grenade') {
+      this.placeGrenade(transform);
+      return;
+    }
     const tip = this.tipAt(transform.position, transform.heading);
     this.root.position = toBabylonPosition(tip, FLIGHT_HEIGHT[this.look]);
     this.root.rotation.y = toBabylonRotationY(transform.heading);
@@ -207,6 +241,50 @@ export class ProjectileView implements EntityView {
   dispose(): void {
     // Materials are shared; keep them for the next shot.
     this.root.dispose(false, false);
+    this.shadow?.dispose(false, false);
+  }
+
+  /**
+   * A grenade in the air rises and falls on a parabola (`arc.apex` high) from
+   * the tube down to the floor, with its shadow on the floor below; once
+   * landed it sits on the floor (`arcProgress` undefined) and the shadow goes.
+   */
+  private placeGrenade(transform: Transform): void {
+    const radius = GRENADE.diameter / 2;
+    const progress = this.projectile.arcProgress;
+    const apex = this.projectile.weapon.projectile.arc?.apex ?? 0;
+    const height =
+      progress === undefined
+        ? radius
+        : FLIGHT_HEIGHT.grenade +
+          (radius - FLIGHT_HEIGHT.grenade) * progress +
+          apex * 4 * progress * (1 - progress);
+    this.root.position = toBabylonPosition(transform.position, height);
+    this.streak.isVisible = false;
+    if (this.shadow !== undefined) {
+      this.shadow.isVisible = progress !== undefined;
+      this.shadow.position = toBabylonPosition(transform.position, 0.02);
+    }
+  }
+
+  private buildGrenade(scene: Scene, name: string): void {
+    const ball = MeshBuilder.CreateSphere(
+      `${name}-ball`,
+      { diameter: GRENADE.diameter, segments: 8 },
+      scene,
+    );
+    ball.material = this.materials.grenade;
+    ball.isPickable = false;
+    ball.parent = this.root;
+    const shadow = MeshBuilder.CreateDisc(
+      `${name}-shadow`,
+      { radius: GRENADE.shadow / 2, tessellation: 16 },
+      scene,
+    );
+    shadow.rotation.x = Math.PI / 2;
+    shadow.material = this.materials.shadow;
+    shadow.isPickable = false;
+    this.shadow = shadow;
   }
 
   /** The trail behind the tip: a fixed length, but never reaching back past the muzzle. */
