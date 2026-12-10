@@ -41,6 +41,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Run stats: hits per tank
+**Changed (Brendan: a slug through two tanks, or a blast across several, should count each):** `RunStats` counts a **hit** once per shot per enemy tank (a missile's direct hit and splash on the same tank stay one), and a shot as **landed** if it hit any tank. The summary row reads "15 hits · 12 / 20 shots landed (60%)": accuracy is landed / fired, so it never passes 100%. Replaces the M5-5 rule "one shot = at most one hit".
+Tests: three-tank blast, missile direct + splash, slug through two tanks, the new format.
+
 ## 2026-12-10 · Walker spike · Gauss gun (branch `spike/walker`)
 **Built (Brendan approved the plan; crates stay standing):** `GAUSS_GUN` in the picker, the penetrator family's base.
 - **Def:** 22 damage, slugs at 160 u/s (lifetime 0.6 s), no spread, semi-auto, magazine of 4 at 0.35 s (21 ticks), 2.5 s reload, a small shove (`knockback` 30). Tracer look at `visualScale` 1.2 for now.

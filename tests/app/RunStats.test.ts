@@ -38,8 +38,8 @@ describe('RunStats', () => {
     stats.onShotFired(shot(ENEMY, 'Insurgent cannon'));
     stats.onHit(hit(PLAYER, ENEMY, 'Cannon', 32.5));
     expect(stats.summary().weapons).toEqual([
-      { weapon: 'Machine gun', fired: 1, hit: 0 },
-      { weapon: 'Cannon', fired: 2, hit: 1 },
+      { weapon: 'Machine gun', fired: 1, hit: 0, landed: 0 },
+      { weapon: 'Cannon', fired: 2, hit: 1, landed: 1 },
     ]);
   });
 
@@ -47,8 +47,8 @@ describe('RunStats', () => {
     const stats = new RunStats(PLAYER, ['Cannon', 'Machine gun']);
     stats.onShotFired(shot(PLAYER, 'Machine gun'));
     expect(stats.summary().weapons).toEqual([
-      { weapon: 'Cannon', fired: 0, hit: 0 },
-      { weapon: 'Machine gun', fired: 1, hit: 0 },
+      { weapon: 'Cannon', fired: 0, hit: 0, landed: 0 },
+      { weapon: 'Machine gun', fired: 1, hit: 0, landed: 0 },
     ]);
   });
 
@@ -82,19 +82,44 @@ describe('summary formatting', () => {
     expect(formatRunTime(9)).toBe('0:09');
   });
 
-  it('shows accuracy as hits / shots and a rounded percentage', () => {
-    expect(formatAccuracy({ weapon: 'Cannon', fired: 20, hit: 12 })).toBe('12 / 20 hits (60%)');
-    expect(formatAccuracy({ weapon: 'Cannon', fired: 3, hit: 1 })).toBe('1 / 3 hits (33%)');
-    expect(formatAccuracy({ weapon: 'Cannon', fired: 0, hit: 0 })).toBe('no shots');
+  it('shows tanks hit, then shots landed out of shots fired with a rounded percentage', () => {
+    expect(formatAccuracy({ weapon: 'Cannon', fired: 20, hit: 12, landed: 12 })).toBe(
+      '12 hits · 12 / 20 shots landed (60%)',
+    );
+    expect(formatAccuracy({ weapon: 'Gauss gun', fired: 3, hit: 4, landed: 1 })).toBe(
+      '4 hits · 1 / 3 shots landed (33%)',
+    );
+    expect(formatAccuracy({ weapon: 'Cannon', fired: 0, hit: 0, landed: 0 })).toBe('no shots');
   });
 });
 
-describe('RunStats, splash (walker spike)', () => {
-  it('a missile that damages several tanks counts as one hit', () => {
+describe('RunStats, one shot hitting several tanks (walker spike)', () => {
+  it('a blast across three tanks is three hits from one landed shot', () => {
+    const stats = new RunStats(PLAYER);
+    stats.onShotFired(shot(PLAYER, 'Mortar'));
+    for (const target of [2, 3, 4]) {
+      stats.onHit({ ...hit(PLAYER, target, 'Mortar', 20), projectile: 40, splash: true });
+    }
+    expect(stats.summary().weapons).toEqual([{ weapon: 'Mortar', fired: 1, hit: 3, landed: 1 }]);
+  });
+
+  it("a missile's direct hit and its splash on the same tank are one hit", () => {
     const stats = new RunStats(PLAYER);
     stats.onShotFired(shot(PLAYER, 'Missile pod'));
     stats.onHit({ ...hit(PLAYER, 2, 'Missile pod', 6.5), projectile: 40 });
+    stats.onHit({ ...hit(PLAYER, 2, 'Missile pod', 3), projectile: 40, splash: true });
     stats.onHit({ ...hit(PLAYER, 3, 'Missile pod', 3), projectile: 40, splash: true });
-    expect(stats.summary().weapons).toEqual([{ weapon: 'Missile pod', fired: 1, hit: 1 }]);
+    expect(stats.summary().weapons).toEqual([
+      { weapon: 'Missile pod', fired: 1, hit: 2, landed: 1 },
+    ]);
+  });
+
+  it('a gauss slug through two tanks is two hits', () => {
+    const stats = new RunStats(PLAYER);
+    stats.onShotFired(shot(PLAYER, 'Gauss gun'));
+    stats.onShotFired(shot(PLAYER, 'Gauss gun'));
+    stats.onHit({ ...hit(PLAYER, 2, 'Gauss gun', 22), projectile: 40 });
+    stats.onHit({ ...hit(PLAYER, 3, 'Gauss gun', 13.2), projectile: 40 });
+    expect(stats.summary().weapons).toEqual([{ weapon: 'Gauss gun', fired: 2, hit: 2, landed: 1 }]);
   });
 });
