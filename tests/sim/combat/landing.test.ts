@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { insideFloor, lobLanding, outsideBox } from '../../../src/sim/combat/landing';
+import { insideFloor, lobLanding, outsideBox, pathIntoBox } from '../../../src/sim/combat/landing';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 
 describe('lob landing', () => {
@@ -21,5 +21,14 @@ describe('lob landing', () => {
     expect(near.x).toBeCloseTo(0.2, 9);
     expect(near.z).toBeCloseTo(8.9, 9);
     expect(outsideBox(new Vec2(0, 7), crate, 0.1)).toEqual(new Vec2(0, 7));
+  });
+
+  it('finds where a path first enters a box, and the face it meets', () => {
+    const pillar = { center: new Vec2(0, 10), heading: 0, width: 2, depth: 2 };
+    const hit = pathIntoBox(Vec2.ZERO, new Vec2(0, 20), pillar, 0);
+    expect(hit?.fraction).toBeCloseTo(0.45, 9); // enters at z = 9
+    expect(hit?.normal.z).toBeCloseTo(-1, 9);
+    expect(pathIntoBox(Vec2.ZERO, new Vec2(0, 8), pillar, 0)).toBeUndefined(); // stops short
+    expect(pathIntoBox(new Vec2(3, 0), new Vec2(3, 20), pillar, 0)).toBeUndefined(); // passes beside
   });
 });

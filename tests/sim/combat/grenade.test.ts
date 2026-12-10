@@ -15,7 +15,7 @@ import { CANNON_TANK } from '../vehicles/testVehicles';
 
 const TICK = 1 / 60;
 
-function room(crates: ArenaDef['crates'] = []): ArenaDef {
+function room(crates: ArenaDef['crates'] = [], pillars: ArenaDef['pillars'] = []): ArenaDef {
   return {
     name: 'Range',
     width: 60,
@@ -23,7 +23,7 @@ function room(crates: ArenaDef['crates'] = []): ArenaDef {
     wall: { thickness: 1, height: 2 },
     playerStart: { position: Vec2.ZERO, heading: 0 },
     gates: [],
-    pillars: [],
+    pillars,
     crates,
   };
 }
@@ -33,6 +33,7 @@ interface Setup {
   /** Ticks (from 0) the trigger is held for. */
   readonly holdTicks: number;
   readonly crates?: ArenaDef['crates'];
+  readonly pillars?: ArenaDef['pillars'];
   /** An idle insurgent here, side-on (its barrel pointing away across the shot). */
   readonly target?: Vec2;
 }
@@ -48,7 +49,7 @@ async function lob(setup: Setup, seconds = 4): Promise<Result> {
   const simulation = new Simulation({
     seed: 1,
     physics: await RapierPhysicsWorld.create(),
-    arena: room(setup.crates),
+    arena: room(setup.crates, setup.pillars),
     populate: (sim) => {
       sim.world.add(
         createVehicle(
@@ -113,6 +114,20 @@ describe('grenade launcher (real Rapier)', () => {
     const crate = { center: new Vec2(0, 5), width: 1.5, depth: 1.5 };
     const { explosions } = await lob({ aim: new Vec2(0, 9), holdTicks: 3, crates: [crate] });
     expect(explosions[0]?.point.z).toBeGreaterThan(6);
+  });
+
+  it('a pillar in the way stops it: it comes down at the pillar and bounces back', async () => {
+    const pillar = { center: new Vec2(0, 6), width: 1.5, depth: 1.5 };
+    const { explosions } = await lob({ aim: new Vec2(0, 10), holdTicks: 3, pillars: [pillar] });
+    const z = explosions[0]?.point.z ?? 99;
+    expect(z).toBeLessThan(5.25); // in front of the pillar's near face
+    expect(z).toBeGreaterThan(3);
+  });
+
+  it('aimed at the pillar itself, it still comes down on the near side', async () => {
+    const pillar = { center: new Vec2(0, 8), width: 1.5, depth: 1.5 };
+    const { explosions } = await lob({ aim: new Vec2(0, 8.6), holdTicks: 3, pillars: [pillar] });
+    expect(explosions[0]?.point.z).toBeLessThan(7.25);
   });
 
   it('aimed too far, it lands at its 14 u maximum', async () => {

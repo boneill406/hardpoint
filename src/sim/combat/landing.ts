@@ -62,3 +62,54 @@ export function outsideBox(point: Vec2, box: FloorBox, margin: number): Vec2 {
   }
   return box.center.add(right.scale(x)).add(forward.scale(Math.sign(z || 1) * halfZ));
 }
+
+/** Where a path first meets a box: how far along (0..1) and the face's outward normal. */
+export interface BoxHit {
+  readonly fraction: number;
+  readonly normal: Vec2;
+}
+
+/**
+ * Where the straight path `from` → `to` first enters `box` grown by `margin`
+ * (a slab test in the box's own frame), or undefined if it misses, or starts
+ * inside it.
+ */
+export function pathIntoBox(
+  from: Vec2,
+  to: Vec2,
+  box: FloorBox,
+  margin: number,
+): BoxHit | undefined {
+  const forward = Vec2.fromHeading(box.heading);
+  const right = Vec2.fromHeading(box.heading + Math.PI / 2);
+  const start = from.sub(box.center);
+  const path = to.sub(from);
+  const axes = [
+    { axis: right, half: box.width / 2 + margin },
+    { axis: forward, half: box.depth / 2 + margin },
+  ];
+  let enter = 0;
+  let exit = 1;
+  let normal: Vec2 | undefined;
+  for (const { axis, half } of axes) {
+    const p = start.dot(axis);
+    const d = path.dot(axis);
+    if (Math.abs(d) < 1e-12) {
+      if (Math.abs(p) > half) {
+        return undefined;
+      }
+      continue;
+    }
+    const near = (-Math.sign(d) * half - p) / d;
+    const far = (Math.sign(d) * half - p) / d;
+    if (near > enter) {
+      enter = near;
+      normal = axis.scale(-Math.sign(d));
+    }
+    exit = Math.min(exit, far);
+    if (enter > exit) {
+      return undefined;
+    }
+  }
+  return normal === undefined ? undefined : { fraction: enter, normal };
+}

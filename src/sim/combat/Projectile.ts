@@ -36,6 +36,12 @@ const TIME_EPSILON = 1e-9;
 export interface ArcLaunch {
   readonly landing: Vec2;
   readonly trigger: WeaponSlot;
+  /**
+   * Set when tall cover (a pillar) is in the way: the shot comes down at its
+   * face instead (`landing`), after this fraction of the full flight time,
+   * and a grenade bounces back off it (this is the face's normal).
+   */
+  readonly blocked?: { readonly flightFraction: number; readonly normal: Vec2 };
 }
 
 /** Grenade state (`WeaponDef.grenade`). */
@@ -86,7 +92,7 @@ export class Projectile extends Entity {
     }
     const arc = this.weapon.projectile.arc;
     if (arc !== undefined && this.arc !== undefined) {
-      return this.arc.landing.sub(this.origin).scale(1 / arc.flightTime);
+      return this.arc.landing.sub(this.origin).scale(1 / this.flightTime);
     }
     return Vec2.fromHeading(this.transform.heading).scale(this.speed);
   }
@@ -101,7 +107,13 @@ export class Projectile extends Entity {
     if (arc === undefined || this.grenade?.rolling !== undefined || this.impacted) {
       return undefined;
     }
-    return Math.min(1, this.age / arc.flightTime);
+    return Math.min(1, this.age / this.flightTime);
+  }
+
+  /** Seconds in the air: the weapon's flight time, cut short if tall cover was in the way. */
+  private get flightTime(): number {
+    const full = this.weapon.projectile.arc?.flightTime ?? 0;
+    return full * (this.arc?.blocked?.flightFraction ?? 1);
   }
 
   /**
@@ -194,7 +206,7 @@ export class Projectile extends Entity {
     }
     const { heading } = this.transform;
     if (grenade?.rolling === undefined) {
-      const t = Math.min(1, this.age / arc.flightTime);
+      const t = this.flightTime > 0 ? Math.min(1, this.age / this.flightTime) : 1;
       this.setTransform({ position: this.origin.lerp(launch.landing, t), heading });
       if (t < 1 - TIME_EPSILON) {
         return { kind: 'flying' };
@@ -203,6 +215,9 @@ export class Projectile extends Entity {
         return { kind: 'expired' }; // a shell that just lands (the mortar's, later) goes off here
       }
       grenade.rolling = this.velocity.scale(this.weapon.grenade.rollFraction);
+      if (launch.blocked !== undefined) {
+        this.bounce(launch.blocked.normal); // came down against a pillar: rebound off it
+      }
     }
     return this.roll(dt, cast);
   }
