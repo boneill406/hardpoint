@@ -268,12 +268,40 @@ export const MORTAR: WeaponDef = {
  * Every weapon by id (walker spike weapon picker; later builds and upgrade
  * cards reference weapons by these ids). Labels come from each def's `name`.
  */
+/**
+ * Penetrator family, base (weapons design §10): fast, precise slugs that punch
+ * through one tank or crate and carry on at 60%; pillars and walls stop them.
+ * Semi-auto, a magazine of 4 at 0.35 s, 2.5 s to reload. A small shove.
+ * Starting numbers.
+ */
+export const GAUSS_GUN: WeaponDef = {
+  name: 'Gauss gun',
+  size: 'large',
+  barrel: { length: 1.15, radius: 0.07, look: 'thin-tube', collides: true },
+  muzzles: [{ right: 0 }],
+  damage: 22,
+  // 0.6 s at 160 u/s: ~96 u, past any wall in the arena.
+  projectile: { speed: 160, radius: 0.05, lifetime: 0.6, look: 'tracer' },
+  pierce: { count: 1, falloff: 0.6 },
+  spread: 0,
+  // Goes through crates and leaves them standing (Brendan, 2026-12-10); chips them later, with crate health.
+  breaksCover: false,
+  limiters: [
+    { kind: 'semi' },
+    { kind: 'magazine', rounds: 4, interval: 21 / 60, reloadSeconds: 2.5 },
+  ],
+  // Slides (speed² / 2 × 15): insurgent (mass 20) 1.5 u/s → ~0.08 u; player tank (30) ~0.03 u.
+  knockback: { impulse: 30, deceleration: 15 },
+  visualScale: 1.2,
+};
+
 export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'light-cannon': LIGHT_CANNON,
   'heavy-cannon': HEAVY_CANNON,
   autocannon: AUTOCANNON,
   'grenade-launcher': GRENADE_LAUNCHER,
   mortar: MORTAR,
+  'gauss-gun': GAUSS_GUN,
   'machine-gun': MACHINE_GUN,
   'heavy-mg': HEAVY_MG,
   'chain-gun': CHAIN_GUN,

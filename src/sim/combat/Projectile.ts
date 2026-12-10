@@ -28,6 +28,8 @@ export interface ProjectileSnapshot extends EntitySnapshot {
   readonly vz: number;
   readonly age: number;
   readonly impacted: number;
+  readonly damageScale: number;
+  readonly piercesLeft: number;
 }
 
 const TIME_EPSILON = 1e-9;
@@ -62,6 +64,10 @@ export class Projectile extends Entity {
   private age = 0;
   private impacted = false;
   private readonly grenade: GrenadeState | undefined;
+  /** Pierce state (`WeaponDef.pierce`): what it has passed through, and what's left. */
+  private readonly passed: EntityId[] = [];
+  private piercesLeft: number;
+  private scale = 1;
 
   constructor(
     /** Where it left the muzzle; the view's motion streak never reaches back past it. */
@@ -78,6 +84,29 @@ export class Projectile extends Entity {
       weapon.grenade === undefined
         ? undefined
         : { rolling: undefined, held: true, releasedAt: undefined };
+    this.piercesLeft = weapon.pierce?.count ?? 0;
+  }
+
+  /** × the weapon's damage: 1, falling by the pierce falloff with each thing passed through. */
+  get damageScale(): number {
+    return this.scale;
+  }
+
+  /** Whether it would pass through the next tank or crate it meets. */
+  get canPierce(): boolean {
+    return this.piercesLeft > 0;
+  }
+
+  /** Whether it has already passed through `id` (the sweep ignores it from then on). */
+  hasPassed(id: EntityId): boolean {
+    return this.passed.includes(id);
+  }
+
+  /** It went through `id`: one pierce used, and it carries on weaker. */
+  pierce(id: EntityId): void {
+    this.passed.push(id);
+    this.piercesLeft--;
+    this.scale *= this.weapon.pierce?.falloff ?? 1;
   }
 
   /** u/s while flying (or a grenade rolling); zero once it has hit something. */
@@ -278,6 +307,8 @@ export class Projectile extends Entity {
       vz: velocity.z,
       age: this.age,
       impacted: this.impacted ? 1 : 0,
+      damageScale: this.scale,
+      piercesLeft: this.piercesLeft,
     };
   }
 }

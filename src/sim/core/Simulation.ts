@@ -12,11 +12,11 @@ import { NAV_GRID } from '../defs/ai';
 import { capsuleAxis, segmentDistance } from './segments';
 import type { ArenaDef } from '../arena/ArenaDef';
 import { PhysicsBridge } from '../physics/PhysicsBridge';
-import type { PhysicsWorld, Segment } from '../physics/PhysicsWorld';
+import type { CastHit, PhysicsWorld, Segment } from '../physics/PhysicsWorld';
 import type { GameMode, ModeContext } from '../modes/GameMode';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { PlayerId, VehicleCommand } from '../vehicles/VehicleCommand';
-import type { EntityId, EntitySnapshot } from './Entity';
+import type { Entity, EntityId, EntitySnapshot } from './Entity';
 import { EventBus } from './EventBus';
 import { Rng } from './Rng';
 import type { SimDebugAction } from './SimDebugAction';
@@ -31,6 +31,15 @@ import { WorldQueries } from './WorldQueries';
 const SPLASH_RAY_RADIUS = 0.02;
 /** Tanks a splash line may pass through on its way to a target (more is unheard of). */
 const MAX_SPLASH_PASSES = 4;
+
+/** Bodies one projectile sweep may pass (its shooter, then what it pierces); more is unheard of. */
+const MAX_SWEEP_PASSES = 6;
+
+/** How far `point` is along `from` → `to`, 0 … 1 (0 for a zero-length path). */
+function fractionAlong(from: Vec2, to: Vec2, point: Vec2): number {
+  const length = from.distanceTo(to);
+  return length > 0 ? from.distanceTo(point) / length : 0;
+}
 /** A lobbed shot lands at least this far (u) beyond its own radius from walls and cover. */
 const LANDING_CLEARANCE = 0.05;
 
@@ -359,10 +368,9 @@ export class Simulation {
    */
   private advanceProjectiles(): void {
     for (const projectile of this.world.ofType(Projectile)) {
-      const ignore = this.bodies.bodyOf(projectile.owner);
       const result = projectile.step(
         TICK_SECONDS,
-        (from, to, radius) => this.physics.castCircle(from, to, radius, ignore),
+        (from, to, radius) => this.sweep(projectile, from, to, radius),
         this.triggerHeld(projectile),
       );
       if (result.kind === 'flying') {
@@ -409,6 +417,68 @@ export class Simulation {
       }
       this.world.remove(projectile.id);
     }
+  }
+
+  /**
+   * A projectile's sweep for this tick: the first thing it stops at, with
+   * `fraction` along the whole of `from` → `to`. It passes its own shooter
+   * and anything it has already pierced (casting again from there, ignoring
+   * that body: the cast ignores one body at a time). A piercing shot
+   * (`WeaponDef.pierce`, the gauss gun) that meets a tank or crate with a
+   * pierce left hits it here (`pierceThrough`) and carries on.
+   */
+  private sweep(projectile: Projectile, from: Vec2, to: Vec2, radius: number): CastHit | undefined {
+    let start = from;
+    let ignore = this.bodies.bodyOf(projectile.owner);
+    for (let pass = 0; pass < MAX_SWEEP_PASSES; pass++) {
+      const hit = this.physics.castCircle(start, to, radius, ignore);
+      if (hit === undefined) {
+        return undefined;
+      }
+      const struck = this.bodies.entityOf(hit.body);
+      const centre = start.lerp(to, hit.fraction);
+      const passes =
+        struck !== undefined &&
+        (struck.id === projectile.owner ||
+          projectile.hasPassed(struck.id) ||
+          (projectile.canPierce && this.pierceable(struck)));
+      if (!passes) {
+        return { ...hit, fraction: fractionAlong(from, to, centre) };
+      }
+      if (struck.id !== projectile.owner && !projectile.hasPassed(struck.id)) {
+        this.pierceThrough(projectile, struck, hit);
+      }
+      start = centre;
+      ignore = hit.body;
+    }
+    return undefined;
+  }
+
+  /** Tanks and crates can be pierced; pillars (and walls, which aren't entities) stop every shot. */
+  private pierceable(entity: Entity): boolean {
+    return entity instanceof Vehicle || (entity instanceof Prop && entity.destructible);
+  }
+
+  /**
+   * A piercing shot passes through `target`: it reports the impact and damages a
+   * tank (a barrel hit counts as the tank; a crate stays standing), then carries
+   * on weaker.
+   */
+  private pierceThrough(projectile: Projectile, target: Entity, hit: CastHit): void {
+    const part = this.bodies.isBarrel(hit.collider) ? 'barrel' : 'body';
+    this.events.emit('ProjectileImpact', {
+      projectile: projectile.id,
+      weapon: projectile.weapon.name,
+      look: projectile.weapon.projectile.look,
+      target: target.id,
+      part,
+      point: hit.point,
+      normal: hit.normal,
+    });
+    if (target instanceof Vehicle) {
+      this.damageVehicle(target, projectile, hit, part);
+    }
+    projectile.pierce(target.id);
   }
 
   /**
@@ -498,6 +568,7 @@ export class Simulation {
       shotHeading: projectile.transform.heading,
       normal: hit.normal,
       part,
+      scale: projectile.damageScale,
     });
     if (result === undefined) {
       return;

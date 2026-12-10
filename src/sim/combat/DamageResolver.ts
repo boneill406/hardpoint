@@ -19,6 +19,8 @@ export interface VehicleHit {
   readonly shotHeading: number;
   readonly normal: Vec2;
   readonly part: 'body' | 'barrel';
+  /** × the weapon's damage (a slug that has already pierced something); 1 when omitted. */
+  readonly scale?: number;
 }
 
 /**
@@ -47,7 +49,8 @@ export class DamageResolver {
             },
             this.faceRule,
           );
-    const damage = target.health.damage(hit.weapon.damage * target.armor.multiplier(face));
+    const base = hit.weapon.damage * (hit.scale ?? 1);
+    const damage = target.health.damage(base * target.armor.multiplier(face));
     return {
       face,
       damage,

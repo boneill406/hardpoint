@@ -41,6 +41,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Gauss gun (branch `spike/walker`)
+**Built (Brendan approved the plan; crates stay standing):** `GAUSS_GUN` in the picker, the penetrator family's base.
+- **Def:** 22 damage, slugs at 160 u/s (lifetime 0.6 s), no spread, semi-auto, magazine of 4 at 0.35 s (21 ticks), 2.5 s reload, a small shove (`knockback` 30). Tracer look at `visualScale` 1.2 for now.
+- **Pierce:** new `WeaponDef.pierce { count 1, falloff 0.6 }`. Every projectile's sweep now goes through `Simulation.sweep`: when the cast meets the shooter or something already pierced, it casts again from there ignoring that body (the cast ignores one body at a time). A piercing slug that meets a tank or crate with a pierce left reports `ProjectileImpact`, damages a tank (`Hit`, knockback), records it (`Projectile.pierce`) and carries on at 60% for the rest of the tick. Pillars and walls stop it; so does the next tank or crate once the pierce is used.
+- **Details:** a barrel hit counts as the tank (barrel damage, then the hull is skipped). A tank the slug destroys is still pierced. Crates are pierced and stay standing (option 1). `DamageResolver` takes an optional `scale`. Run stats count one hit per slug, however many tanks it hits.
+Tests (Rapier): through one tank into the next at 60%, a third untouched, a pillar stops it, through a crate (still standing) at 60%, barrel then the tank behind, a destroyed tank still pierced, the fire rhythm; a def check for `pierce`.
+**Trade-offs:** T-137.
+**Issues:** none (a test helper counted crates wrongly).
+
 ## 2026-12-10 · Walker spike · Mortar (branch `spike/walker`)
 **Built (Brendan: "now do the mortar"):** `MORTAR` in the picker, on the grenade's lobbed flight.
 - **Range and flight:** `arc { minRange 8, maxRange 35, apex 8 }`. Aiming inside 8 u lands at 8 (the dead zone). Flight time grows with range: new `arc.flightTimeAtMax`, interpolated from 1.5 s at 8 u to 2.2 s at 35 u.

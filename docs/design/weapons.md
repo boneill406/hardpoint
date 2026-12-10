@@ -289,7 +289,7 @@ Shared: kinetic slugs that **pierce**, damaging each thing they pass through. **
 | HUD | Pips | Charge ring at the crosshair |
 
 To build:
-- **Pierce (gauss):** the projectile carries on after a hit, with a pierce count and damage falloff. It must skip what it already passed through: `PhysicsWorld.castCircle` ignores only one body today, so either an ignore list in the cast (a listed-interface change; ask at build time) or re-cast from just beyond each hit, as the splash line-of-sight check does.
+- ~~**Pierce (gauss)**~~ Done on `spike/walker`: `WeaponDef.pierce { count, falloff }`; the sweep re-casts past each body (T-137). A barrel hit counts as its tank. **Crates are pierced and stay standing** (Brendan, 2026-12-10); they get chipped once crate health exists.
 - **Hitscan (railgun):** walk a thin cast along the line, piercing, applying `Hit`s with falloff; a new `BeamFired` event (from, to, hits) for the beam effect.
 - **Charge-and-release limiter:** fires on release only if fully charged; otherwise resets.
 - **Charging aim line:** render-only, from the weapon's charge state.
@@ -397,4 +397,4 @@ Mods that fit (upgrade cards):
 
 ## Playground (now)
 
-On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec), grenade launcher, mortar. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.
+On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec), grenade launcher, mortar, gauss gun. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.

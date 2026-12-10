@@ -18,6 +18,14 @@ describe.each(Object.values(WEAPONS))('$name def', (def: WeaponDef) => {
     expect(def.limiters.length).toBeGreaterThan(0);
   });
 
+  it('pierces a whole number of things, losing damage each time', () => {
+    if (def.pierce !== undefined) {
+      expect(Number.isInteger(def.pierce.count) && def.pierce.count > 0).toBe(true);
+      expect(def.pierce.falloff).toBeGreaterThan(0);
+      expect(def.pierce.falloff).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('times every limiter in whole 60 Hz ticks (even cadence, exact lockouts)', () => {
     for (const limiter of def.limiters) {
       if (limiter.kind === 'reload' || limiter.kind === 'windup') {

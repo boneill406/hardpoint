@@ -105,6 +105,17 @@ export interface WeaponDef {
     readonly deceleration: number;
   };
   /**
+   * Slugs that punch through (the gauss gun, weapons design §10): the shot
+   * passes through up to `count` tanks or crates, damaging each tank it passes
+   * (a crate stays standing), and carries on at `falloff` × its damage each
+   * time. Pillars and walls stop it as usual.
+   */
+  readonly pierce?: {
+    readonly count: number;
+    /** Damage multiplier after each thing pierced (0.6: 100% → 60%). */
+    readonly falloff: number;
+  };
+  /**
    * Fires only when the vehicle is planted (the mortar, weapons design §10):
    * slower than `maxSpeed` u/s for at least `settleTime` s. The trigger can be
    * held while moving; the shot goes once it has settled.
