@@ -11,6 +11,7 @@ import {
 import { Projectile } from '../sim/combat/Projectile';
 import { TICK_RATE } from '../sim/core/time';
 import { TickQueue } from './TickQueue';
+import type { WeaponDef } from '../sim/combat/WeaponDef';
 import type { SimEvents } from '../sim/core/SimEvents';
 import { Prop } from '../sim/arena/Prop';
 import type { EntityId } from '../sim/core/Entity';
@@ -414,6 +415,7 @@ export class GameSession {
         shot.heading,
         this.lookOf(shot),
         scale,
+        flameReachFraction(shot.reach, weapon),
       );
       this.scheduleCasing(shot);
       this.telegraphs.end(shot.shooter, shot.hardpoint);
@@ -456,4 +458,10 @@ function findPlayerTank(simulation: Simulation, playerId: PlayerId): Vehicle {
     throw new Error(`No vehicle for player ${playerId}`);
   }
   return tank;
+}
+
+/** A flame's reach as a fraction of its range (1 when unstopped, or not a flame). */
+function flameReachFraction(reach: number | undefined, weapon: WeaponDef | undefined): number {
+  const range = weapon?.cone?.range;
+  return reach === undefined || range === undefined || range <= 0 ? 1 : reach / range;
 }

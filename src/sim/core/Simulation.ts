@@ -180,6 +180,7 @@ export class Simulation {
     for (const vehicle of vehicles) {
       for (const shot of vehicle.fireWeapons(TICK_SECONDS, this.rng)) {
         const burst = this.burstOf(vehicle, shot);
+        const reach = this.flameReach(vehicle, shot);
         this.events.emit('ShotFired', {
           shooter: vehicle.id,
           slot: shot.mount.hardpoint.trigger,
@@ -188,6 +189,7 @@ export class Simulation {
           origin: shot.origin,
           heading: shot.heading,
           ...(burst === undefined ? {} : { burst }),
+          ...(reach === undefined ? {} : { reach }),
         });
         if (shot.mount.weapon.def.cone !== undefined) {
           this.flame(vehicle, shot, burst ?? 0);
@@ -527,6 +529,34 @@ export class Simulation {
         target.burning.ignite(def.burn, shooter.id);
       }
     }
+  }
+
+  /**
+   * How far a cone weapon's flame gets along its line of fire before cover
+   * stops it (tanks it passes, as the damage does), at most its range;
+   * undefined for other weapons. For the render layer only.
+   */
+  private flameReach(shooter: Vehicle, shot: Shot): number | undefined {
+    const cone = shot.mount.weapon.def.cone;
+    if (cone === undefined) {
+      return undefined;
+    }
+    const end = shot.origin.add(Vec2.fromHeading(shot.heading).scale(cone.range));
+    let from = shot.origin;
+    let ignore = this.bodies.bodyOf(shooter.id);
+    for (let pass = 0; pass < MAX_SWEEP_PASSES; pass++) {
+      const hit = this.physics.castCircle(from, end, SPLASH_RAY_RADIUS, ignore);
+      if (hit === undefined) {
+        return cone.range;
+      }
+      const centre = from.lerp(end, hit.fraction);
+      if (!(this.bodies.entityOf(hit.body) instanceof Vehicle)) {
+        return shot.origin.distanceTo(centre);
+      }
+      from = centre;
+      ignore = hit.body;
+    }
+    return cone.range;
   }
 
   /** Afterburn: every burning tank the flames have moved off takes its tick of fire. */

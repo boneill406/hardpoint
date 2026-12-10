@@ -99,9 +99,16 @@ export class Vfx {
   /**
    * Fires one burst of `effect` at `point`, `height` u up, spraying out of the
    * surface along its ground-plane `normal` (zero: up and all round).
-   * `scale` sizes its particles (a weapon's `visualScale`).
+   * `scale` sizes its particles (a weapon's `visualScale`); `speedScale` × their speed.
    */
-  burst(effect: EffectName, point: Vec2, height: number, normal: Vec2, scale = 1): void {
+  burst(
+    effect: EffectName,
+    point: Vec2,
+    height: number,
+    normal: Vec2,
+    scale = 1,
+    speedScale = 1,
+  ): void {
     const pool = this.pools.get(effect);
     const system = pool?.systems[pool.next];
     if (pool === undefined || system === undefined) {
@@ -113,6 +120,9 @@ export class Vfx {
     system.emitter = toBabylonPosition(point, height);
     system.direction1 = new Vector3(a.x, a.y, a.z);
     system.direction2 = new Vector3(b.x, b.y, b.z);
+    // `speedScale` shortens how far the burst travels (a flame stopped by cover).
+    system.minEmitPower = def.speed[0] * speedScale;
+    system.maxEmitPower = def.speed[1] * speedScale;
     // Particles take their scale when emitted, so ones already out keep theirs.
     system.minScaleX = system.maxScaleX = scale;
     system.minScaleY = system.maxScaleY = scale;

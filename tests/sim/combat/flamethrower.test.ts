@@ -164,4 +164,20 @@ describe('flamethrower (real Rapier)', () => {
     const { shots } = await burn({ trigger: (tick) => tick < 10 || (tick >= 20 && tick < 30) }, 40);
     expect(new Set(shots.map((shot) => shot.burst)).size).toBe(2);
   });
+
+  it('reports how far the flame gets: its full range in the open', async () => {
+    const { shots } = await burn({}, 2);
+    expect(shots[0]?.reach).toBeCloseTo(6, 6);
+  });
+
+  it('a pillar or crate in the line of fire cuts the reach short at its face; a tank does not', async () => {
+    const pillar = await burn({ pillars: [{ center: new Vec2(0, 5), width: 1, depth: 1 }] }, 2);
+    const [shot] = pillar.shots;
+    // The thin cast stops against the face at z = 4.5.
+    expect((shot?.origin.z ?? 0) + (shot?.reach ?? 0)).toBeCloseTo(4.5 - 0.02, 2);
+    const crate = await burn({ crates: [{ center: new Vec2(0, 4), width: 1, depth: 1 }] }, 2);
+    expect((crate.shots[0]?.origin.z ?? 0) + (crate.shots[0]?.reach ?? 0)).toBeCloseTo(3.48, 2);
+    const tank = await burn({ targets: [new Vec2(0, 4.5)] }, 2);
+    expect(tank.shots[0]?.reach).toBeCloseTo(6, 6);
+  });
 });

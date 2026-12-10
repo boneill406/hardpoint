@@ -43,6 +43,12 @@ export interface SimEvents {
      * trigger hold share this number, so stats can count it as one shot.
      */
     readonly burst?: number;
+    /**
+     * A cone weapon: how far (u) its flame gets along the line of fire before
+     * cover (a wall, pillar or crate) stops it, at most its range. Tanks don't
+     * stop it. The render layer stops the fire there.
+     */
+    readonly reach?: number;
   };
   /**
    * A projectile struck something and stopped. `target` is the vehicle or prop
