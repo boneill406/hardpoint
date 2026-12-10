@@ -32,9 +32,9 @@ import { ShellTrails, type TrailedShell } from './ShellTrails';
 import { SlugTrails, type TrailedSlug } from './SlugTrails';
 import { createParticleTextures } from './particleTextures';
 import { sprayCone } from './sprayCone';
+import { POOL_SIZE, systemCapacity } from './particleBudget';
 
 /** Particle systems kept per effect: up to this many bursts of one effect can overlap. */
-const POOL_SIZE = 6;
 /** Particle lifetimes and speeds in the defs are per second; Babylon steps `updateSpeed` per 60 Hz frame. */
 const SECONDS_PER_FRAME = 1 / 60;
 
@@ -254,8 +254,7 @@ export class Vfx {
   }
 
   private createSystem(scene: Scene, name: string, def: BurstEffectDef): ParticleSystem {
-    // Room for two overlapping bursts in one system.
-    const system = new ParticleSystem(`vfx-${name}`, Math.max(4, def.count * 2), scene);
+    const system = new ParticleSystem(`vfx-${name}`, systemCapacity(def), scene);
     system.particleTexture = this.textures[def.texture];
     system.emitter = Vector3.Zero();
     system.minEmitBox = Vector3.Zero();
