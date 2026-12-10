@@ -41,6 +41,18 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Swarm launcher, heavy rocket retuned (branch `spike/walker`)
+**Heavy rocket (Brendan: slower reload, a little more damage):** reload 3.5 → **5 s**, direct 40 → **48**, splash 25 → **30**.
+
+**Built (Brendan: go ahead with the swarm launcher, as designed in weapons.md):** `SWARM_LAUNCHER` in the picker.
+- **Rack (`VolleyLimiter`, new limiter kind `volley`):** hold as long as you like; release fires all 18 rounds 2 ticks apart (~0.57 s), then the rack reloads in one go (6 s), during which the trigger does nothing. Shots come with the trigger up (`firesUnheld`). No interface change. HUD: the pod's pips (all lit while held, refilling left to right over the reload).
+- **Painting (`WeaponDef.paint`, `combat/Painter` on the `WeaponMount`):** each tick before firing, `Simulation.paintTargets`: while the trigger is held and the rack is loaded, every enemy with any of its hull in a 12° cone, 30 u along the turret's aim (`hullInCone`), that a thin line from the turret pivot reaches (`lineReaches`), counts toward 0.25 s; then it's painted (max 6; it stays painted until release, even out of the cone; out of the cone before that, its time starts again). On release the painted list goes to the volley and clears. In snapshots.
+- **Homing (`projectile.homing { turnRate 4 }`):** each rocket gets the next painted target in turn at launch (`ProjectileLaunch.target`; 18 on one, 9 + 9, 3 each on six); once its motor lights (0.1 s) it turns toward that tank's position, capped. No target, or it's gone: straight. `Projectile.steersBy` / `Simulation.steerPoint` handle guided (aim point) and homing (target) rockets the same way. Fanned 20°, 4 → 30 u/s, 1.6 s; 4 direct + 1.5 splash over 0.5 u; doesn't break crates.
+- **Fix:** `Projectile.motorLit` now allows for float error (6 ticks of 1/60 came to just under the 0.1 s ignition).
+- **Render/UI:** small missiles (`visualScale` 0.6) with smoke trails; `ui/PaintMarkers`: red corner brackets over each tank the player's launcher has painted (plain first version).
+Tests: `VolleyLimiter` (hold fires nothing, release and tap fire the rack, reload in one go, status), `Painter` (0.25 s, restart on leaving, cap, stays painted, targets in turn), homing (coast then turn capped, no target no turn), HUD pips; in Rapier: paint one tank and most of 18 hit it, two tanks get 9 each and both are hit, a pillar or the aim line keeps a tank unpainted (rockets unguided), holding during the reload paints and fires nothing.
+**Trade-offs:** T-141.
+
 ## 2026-12-10 · Walker spike · Heavy rocket, guided (branch `spike/walker`)
 **Built (Brendan approved the plan; no re-grab once the trigger is let go):** `HEAVY_ROCKET` in the picker, the rocket family's heavy variant.
 - **Guidance:** new optional `projectile.guidance { turnRate }` (2 rad/s). Each tick, before it moves, a guided rocket turns toward its shooter's aim point (capped) while the trigger that fired it is still held; the first tick it isn't, it stops steering for good (`Projectile.isGuided`). No aim point: it holds its heading. The shooter gone counts as let go.

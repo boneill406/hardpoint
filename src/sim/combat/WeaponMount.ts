@@ -1,5 +1,6 @@
 import type { Vec2 } from '../core/Vec2';
 import type { HardpointDef } from '../vehicles/VehicleDef';
+import { Painter } from './Painter';
 import { Weapon } from './Weapon';
 import type { WeaponDef } from './WeaponDef';
 
@@ -21,6 +22,8 @@ export interface Shot {
  */
 export class WeaponMount {
   readonly weapon: Weapon;
+  /** A swarm launcher's target painting (`WeaponDef.paint`); undefined for other weapons. */
+  readonly painter: Painter | undefined;
   private clear = 1;
   private previousClear = 1;
   private muzzleIndex = 0;
@@ -32,6 +35,7 @@ export class WeaponMount {
     weaponDef: WeaponDef,
   ) {
     this.weapon = new Weapon(weaponDef);
+    this.painter = weaponDef.paint === undefined ? undefined : new Painter(weaponDef.paint);
   }
 
   /**
@@ -89,6 +93,7 @@ export class WeaponMount {
     return [
       ...this.weapon.snapshot(),
       { clearance: this.clear, muzzle: this.muzzleIndex, stillFor: this.stillFor },
+      ...(this.painter === undefined ? [] : [this.painter.snapshot()]),
     ];
   }
 }

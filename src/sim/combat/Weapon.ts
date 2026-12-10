@@ -1,3 +1,4 @@
+import { VolleyLimiter } from './limiters/VolleyLimiter';
 import { ReleaseLimiter } from './limiters/ReleaseLimiter';
 import { SemiLimiter } from './limiters/SemiLimiter';
 import { SpinLimiter } from './limiters/SpinLimiter';
@@ -139,6 +140,8 @@ function createLimiter(def: LimiterDef): FireLimiter {
       return new SpinLimiter(def);
     case 'semi':
       return new SemiLimiter();
+    case 'volley':
+      return new VolleyLimiter(def);
     case 'release':
       return new ReleaseLimiter(def);
   }

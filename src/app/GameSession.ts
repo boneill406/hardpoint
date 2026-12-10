@@ -28,6 +28,7 @@ import { PlayerController } from '../sim/vehicles/controllers/PlayerController';
 import type { WeaponMount } from '../sim/combat/WeaponMount';
 import { Vehicle } from '../sim/vehicles/Vehicle';
 import type { PlayerId } from '../sim/vehicles/VehicleCommand';
+import { PaintMarkers } from '../ui/PaintMarkers';
 import { AiStateLabels } from '../ui/AiStateLabels';
 import { EdgeIndicators, type EdgeTarget } from '../ui/EdgeIndicators';
 import { HealthOverlay } from '../ui/HealthOverlay';
@@ -80,6 +81,7 @@ export class GameSession {
   /** Flame and burn damage summed into a few numbers a second. */
   private readonly tally = new DamageTally();
   private readonly aiLabels: AiStateLabels | undefined;
+  private readonly paintMarkers = new PaintMarkers(document.body);
   private readonly edges: EdgeIndicators;
   /** Casings waiting to be thrown out (the cannon's comes a moment after the shot). */
   private readonly casings = new TickQueue<ShotRef & { readonly kind: CasingKind }>();
@@ -177,6 +179,10 @@ export class GameSession {
     }
     this.overlay?.update(vehicles, projector, frameSeconds);
     this.aiLabels?.update(vehicles, projector.vehicle);
+    this.paintMarkers.update(
+      this.playerTank.mounts.flatMap((mount) => mount.painter?.targets ?? []),
+      (id) => renderer.screenPositionOf(id, 0.8),
+    );
     this.telegraphs.update((shooter, hardpoint) => {
       const vehicle = vehicles.find((candidate) => candidate.id === shooter);
       return vehicle && renderer.muzzleScreenPosition(vehicle, hardpoint, MUZZLE_SIGN_HEIGHT);
@@ -215,6 +221,7 @@ export class GameSession {
     this.telegraphs.dispose();
     this.overlay?.dispose();
     this.aiLabels?.dispose();
+    this.paintMarkers.dispose();
     this.edges.dispose();
   }
 

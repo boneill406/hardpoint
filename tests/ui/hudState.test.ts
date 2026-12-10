@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vec2 } from '../../src/sim/core/Vec2';
 import { ScriptedController } from '../../src/sim/debug/ScriptedController';
-import { AUTOCANNON, LIGHT_CANNON, RAILGUN } from '../../src/sim/defs/weapons';
+import { AUTOCANNON, LIGHT_CANNON, RAILGUN, SWARM_LAUNCHER } from '../../src/sim/defs/weapons';
 import { PLAYER_TANK, WALKER } from '../../src/sim/defs/vehicles';
 import { IDLE_COMMAND } from '../../src/sim/vehicles/VehicleCommand';
 import type { Vehicle } from '../../src/sim/vehicles/Vehicle';
@@ -195,5 +195,35 @@ describe('hudState, railgun (walker spike)', () => {
     expect(gauge()).toMatchObject({ ready: false, charging: false });
     const { progress } = gauge() as { progress: number };
     expect(progress).toBeCloseTo(0.5, 1);
+  });
+});
+
+describe('hudState, swarm launcher (walker spike)', () => {
+  it('a full rack of pips, all lit while held; empty after the volley, refilling left to right', () => {
+    const tank = createVehicle(
+      { ...PLAYER_TANK, loadout: { main: SWARM_LAUNCHER } },
+      {
+        transform: { position: Vec2.ZERO, heading: 0 },
+        faction: 'player',
+        controller: new ScriptedController(() => IDLE_COMMAND),
+      },
+    );
+    const [launcher] = tank.mounts;
+    if (launcher === undefined) throw new Error('setup');
+    const gauge = (): unknown => hudState(tank).weapons[0];
+    expect(gauge()).toMatchObject({ kind: 'charge', phase: 'idle', loaded: 18 });
+    launcher.weapon.update(TICK, true);
+    const held = gauge() as { phase: string; armed: boolean[] };
+    expect(held.phase).toBe('charging');
+    expect(held.armed.every(Boolean)).toBe(true);
+    for (let i = 0; i < 40; i++) {
+      launcher.weapon.update(TICK, false);
+      launcher.weapon.tryFire();
+    }
+    // Early in the 6 s reload: the second pip hasn't started filling.
+    const reloading = gauge() as { reloading: boolean; loaded: number; rounds: number[] };
+    expect(reloading.reloading).toBe(true);
+    expect(reloading.loaded).toBe(0);
+    expect(reloading.rounds[1]).toBe(0);
   });
 });

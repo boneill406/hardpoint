@@ -49,6 +49,12 @@ export interface WeaponDef {
      */
     readonly guidance?: { readonly turnRate: number };
     /**
+     * Homes on a target tank (walker spike, the swarm launcher's micro-rockets):
+     * once its motor lights it turns toward the target the launcher painted at
+     * up to `turnRate` rad/s; with no target, or once it is gone, it flies straight.
+     */
+    readonly homing?: { readonly turnRate: number };
+    /**
      * Lobbed (launchers, weapons design §10): the shot flies to the aim point,
      * clamped to `minRange`–`maxRange` u and to the arena, in `flightTime` s,
      * over any cover its arc clears (`landing.firstBlockingBox`: the arc's
@@ -115,6 +121,19 @@ export interface WeaponDef {
     readonly mergeRadius: number;
     readonly maxPatches: number;
     readonly patch: FirePatchDef;
+  };
+  /**
+   * Target painting (walker spike, the swarm launcher): while the trigger is
+   * held with the rack loaded, an enemy tank with any of its hull inside a
+   * cone `angle` wide and `range` long along the turret's aim, in line of
+   * sight, for `paintSeconds`, is painted; at most `maxTargets`. Release fires
+   * the volley at them in turn (`projectile.homing`), and the paint clears.
+   */
+  readonly paint?: {
+    readonly range: number;
+    readonly angle: number;
+    readonly paintSeconds: number;
+    readonly maxTargets: number;
   };
   /** Full width of the random spread cone (rad); 0 = perfectly accurate. */
   readonly spread: number;
@@ -198,7 +217,20 @@ export type LimiterDef =
   | MagazineLimiterDef
   | SpinLimiterDef
   | SemiLimiterDef
-  | ReleaseLimiterDef;
+  | ReleaseLimiterDef
+  | VolleyLimiterDef;
+
+/**
+ * Hold, then release the whole rack (the swarm launcher, `VolleyLimiter`):
+ * `rounds` fire `interval` s apart once the trigger is let go, then the rack
+ * reloads in one go in `reloadSeconds`.
+ */
+export interface VolleyLimiterDef {
+  readonly kind: 'volley';
+  readonly rounds: number;
+  readonly interval: number;
+  readonly reloadSeconds: number;
+}
 
 /**
  * Charge and release (the railgun): hold `chargeSeconds` to charge; it fires

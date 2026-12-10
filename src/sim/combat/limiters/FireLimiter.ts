@@ -7,7 +7,20 @@ export type LimiterStatus =
   | MagazineStatus
   | SpinStatus
   | SemiStatus
-  | ReleaseStatus;
+  | ReleaseStatus
+  | VolleyStatus;
+
+/** A hold-then-release rack (the swarm launcher). */
+export interface VolleyStatus {
+  readonly kind: 'volley';
+  /** `held`: the trigger is down and the rack is loaded (the launcher paints targets). */
+  readonly phase: 'ready' | 'held' | 'firing' | 'reloading';
+  /** Rounds still in the rack. */
+  readonly loaded: number;
+  readonly rounds: number;
+  /** 0 … 1 through the reload while reloading; 1 otherwise. */
+  readonly reload: number;
+}
 
 /** A charge-and-release weapon (the railgun). */
 export interface ReleaseStatus {

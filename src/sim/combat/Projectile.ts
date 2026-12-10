@@ -53,6 +53,8 @@ export interface ProjectileLaunch {
   readonly arc?: ArcLaunch;
   readonly burst?: number;
   readonly trigger?: WeaponSlot;
+  /** What a homing rocket chases (`projectile.homing`): a tank the launcher painted. */
+  readonly target?: EntityId;
 }
 
 /** Grenade state (`WeaponDef.grenade`). */
@@ -87,6 +89,8 @@ export class Projectile extends Entity {
   readonly burst: number | undefined;
   /** The trigger that fired it: a grenade's fuse and a guided rocket's steering follow it. */
   readonly trigger: WeaponSlot | undefined;
+  /** A homing rocket's target (`projectile.homing`), if it has one. */
+  readonly target: EntityId | undefined;
 
   constructor(
     /** Where it left the muzzle; the view's motion streak never reaches back past it. */
@@ -101,6 +105,7 @@ export class Projectile extends Entity {
     this.arc = launch.arc;
     this.burst = launch.burst;
     this.trigger = launch.trigger ?? launch.arc?.trigger;
+    this.target = launch.target;
     this.guiding = weapon.projectile.guidance !== undefined;
     this.grenade =
       weapon.grenade === undefined
@@ -203,7 +208,7 @@ export class Projectile extends Entity {
   /** Whether a rocket's motor has lit (always true for shells and bullets): the view shows its flame. */
   get motorLit(): boolean {
     const { ignition } = this.weapon.projectile;
-    return ignition === undefined || this.age >= ignition;
+    return ignition === undefined || this.age + TIME_EPSILON >= ignition;
   }
 
   /** True from the tick it hit something until it is removed. */
@@ -221,7 +226,7 @@ export class Projectile extends Entity {
     dt: number,
     cast: SweepCast,
     triggerHeld = false,
-    aimPoint: Vec2 | undefined = undefined,
+    steerToward: Vec2 | undefined = undefined,
   ): ProjectileStep {
     if (this.impacted) {
       return { kind: 'spent' };
@@ -229,7 +234,7 @@ export class Projectile extends Entity {
     if (this.weapon.projectile.arc !== undefined && this.arc !== undefined) {
       return this.stepLobbed(dt, cast, triggerHeld, this.arc);
     }
-    this.steer(dt, triggerHeld, aimPoint);
+    this.steer(dt, triggerHeld, steerToward);
     const { position, heading } = this.transform;
     const target = position.add(this.velocity.scale(dt));
     const hit = cast(position, target, this.weapon.projectile.radius);
@@ -246,32 +251,48 @@ export class Projectile extends Entity {
     return { kind: 'flying' };
   }
 
+  /**
+   * What it steers toward this tick: the simulation passes its shooter's aim
+   * point (a guided rocket still being steered) or its target's position (a
+   * homing rocket whose motor has lit). Undefined: it flies straight.
+   */
+  get steersBy(): 'aim' | 'target' | undefined {
+    if (this.weapon.projectile.guidance !== undefined && this.guiding) {
+      return 'aim';
+    }
+    if (this.weapon.projectile.homing !== undefined && this.target !== undefined && this.motorLit) {
+      return 'target';
+    }
+    return undefined;
+  }
+
   /** Whether a guided rocket is still steering (its trigger hasn't been let go yet). */
   get isGuided(): boolean {
     return this.guiding;
   }
 
   /**
-   * A guided rocket (`projectile.guidance`, the heavy rocket): while the
-   * trigger that fired it stays held, it turns toward `aimPoint` at up to
-   * `turnRate`. Let go once and it flies straight for good (Brendan: no
-   * re-grab). With no aim point it holds its heading.
+   * Steering, capped at the turn rate. A guided rocket (`projectile.guidance`,
+   * the heavy rocket) turns toward its shooter's aim point while the trigger
+   * that fired it stays held; let go once and it flies straight for good
+   * (Brendan: no re-grab). A homing rocket (`projectile.homing`, the swarm)
+   * turns toward its target once its motor lights. Nothing to steer toward:
+   * it holds its heading.
    */
-  private steer(dt: number, triggerHeld: boolean, aimPoint: Vec2 | undefined): void {
-    const guidance = this.weapon.projectile.guidance;
-    if (guidance === undefined || !this.guiding) {
-      return;
-    }
-    if (!triggerHeld) {
+  private steer(dt: number, triggerHeld: boolean, toward: Vec2 | undefined): void {
+    const { guidance, homing } = this.weapon.projectile;
+    if (guidance !== undefined && this.guiding && !triggerHeld) {
       this.guiding = false;
-      return;
     }
+    const by = this.steersBy;
+    const turnRate =
+      by === 'aim' ? guidance?.turnRate : by === 'target' ? homing?.turnRate : undefined;
     const { position, heading } = this.transform;
-    if (aimPoint === undefined || aimPoint.distanceTo(position) < 1e-6) {
+    if (turnRate === undefined || toward === undefined || toward.distanceTo(position) < 1e-6) {
       return;
     }
-    const wanted = aimPoint.sub(position).heading();
-    const maxTurn = guidance.turnRate * dt;
+    const wanted = toward.sub(position).heading();
+    const maxTurn = turnRate * dt;
     const turn = Math.max(-maxTurn, Math.min(maxTurn, angleDelta(heading, wanted)));
     this.setTransform({ position, heading: wrapAngle(heading + turn) });
   }

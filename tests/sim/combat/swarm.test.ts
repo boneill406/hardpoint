@@ -1,0 +1,190 @@
+import { describe, expect, it } from 'vitest';
+import type { ArenaDef } from '../../../src/sim/arena/ArenaDef';
+import { Projectile } from '../../../src/sim/combat/Projectile';
+import { Simulation } from '../../../src/sim/core/Simulation';
+import type { SimEvents } from '../../../src/sim/core/SimEvents';
+import { Vec2 } from '../../../src/sim/core/Vec2';
+import { TICK_SECONDS } from '../../../src/sim/core/time';
+import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
+import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
+import { SWARM_LAUNCHER } from '../../../src/sim/defs/weapons';
+import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
+import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
+import { IDLE_COMMAND } from '../../../src/sim/vehicles/VehicleCommand';
+import type { VehicleDef } from '../../../src/sim/vehicles/VehicleDef';
+import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
+import { CANNON_TANK } from '../vehicles/testVehicles';
+
+// Weapons design §10, rockets: the swarm launcher paints, then its rockets home.
+
+const TOUGH: VehicleDef = { ...INSURGENT_TANK, health: 1000 };
+
+describe('homing rocket (Projectile)', () => {
+  const noHit = (): undefined => undefined;
+  const make = (target?: number): Projectile => {
+    const rocket = new Projectile(Vec2.ZERO, 0, SWARM_LAUNCHER, 1, {
+      trigger: 'primary',
+      ...(target === undefined ? {} : { target }),
+    });
+    rocket.assignId(99);
+    return rocket;
+  };
+
+  it('coasts straight until its motor lights, then turns toward its target at up to 4 rad/s', () => {
+    const rocket = make(2);
+    const ignitionTicks = Math.round((SWARM_LAUNCHER.projectile.ignition ?? 0) / TICK_SECONDS);
+    for (let i = 0; i < ignitionTicks; i++) {
+      expect(rocket.steersBy).toBeUndefined();
+      rocket.step(TICK_SECONDS, noHit, false, new Vec2(10, 0));
+    }
+    expect(rocket.transform.heading).toBe(0);
+    expect(rocket.steersBy).toBe('target');
+    rocket.step(TICK_SECONDS, noHit, false, new Vec2(10, 0));
+    expect(rocket.transform.heading).toBeCloseTo(4 * TICK_SECONDS, 9);
+  });
+
+  it('without a target it never steers', () => {
+    const rocket = make();
+    for (let i = 0; i < 20; i++) {
+      rocket.step(TICK_SECONDS, noHit, false, new Vec2(10, 0));
+    }
+    expect(rocket.steersBy).toBeUndefined();
+    expect(rocket.transform.heading).toBe(0);
+  });
+});
+
+interface Setup {
+  readonly trigger: (tick: number) => boolean;
+  readonly aim?: (tick: number) => Vec2;
+  readonly targets: readonly Vec2[];
+  readonly pillars?: ArenaDef['pillars'];
+}
+
+interface Run {
+  readonly shots: SimEvents['ShotFired'][];
+  readonly hits: SimEvents['Hit'][];
+  /** Painted target ids after each tick. */
+  readonly painted: number[][];
+  /** Targets of the rockets launched, in order (undefined: unguided). */
+  readonly launched: (number | undefined)[];
+}
+
+/** A swarm launcher tank at the origin facing +z (id 1); side-on targets 2, 3, …. */
+async function swarm(setup: Setup, ticks: number): Promise<Run> {
+  const simulation = new Simulation({
+    seed: 1,
+    physics: await RapierPhysicsWorld.create(),
+    arena: {
+      name: 'Range',
+      width: 80,
+      depth: 80,
+      wall: { thickness: 1, height: 2 },
+      playerStart: { position: Vec2.ZERO, heading: 0 },
+      gates: [],
+      pillars: setup.pillars ?? [],
+      crates: [],
+    },
+    populate: (sim) => {
+      sim.world.add(
+        createVehicle(
+          { ...CANNON_TANK, loadout: { main: SWARM_LAUNCHER } },
+          {
+            transform: { position: Vec2.ZERO, heading: 0 },
+            faction: 'player',
+            controller: new ScriptedController((tick) => ({
+              ...IDLE_COMMAND,
+              aimPoint: setup.aim?.(tick) ?? new Vec2(0, 20),
+              firePrimary: setup.trigger(tick),
+            })),
+          },
+        ),
+      );
+      for (const at of setup.targets) {
+        sim.world.add(
+          createVehicle(TOUGH, {
+            transform: { position: at, heading: Math.PI / 2 },
+            faction: 'insurgent',
+            controller: new ScriptedController(() => IDLE_COMMAND),
+          }),
+        );
+      }
+    },
+  });
+  const shots: SimEvents['ShotFired'][] = [];
+  const hits: SimEvents['Hit'][] = [];
+  const painted: number[][] = [];
+  const launched: (number | undefined)[] = [];
+  const known = new Set<number>();
+  simulation.events.on('ShotFired', (shot) => shots.push(shot));
+  simulation.events.on('Hit', (hit) => hits.push(hit));
+  for (let tick = 0; tick < ticks; tick++) {
+    simulation.tick(new Map());
+    simulation.events.flush();
+    const shooter = simulation.world.get(1);
+    painted.push(
+      shooter instanceof Vehicle ? [...(shooter.mounts[0]?.painter?.targets ?? [])] : [],
+    );
+    for (const rocket of simulation.world.ofType(Projectile)) {
+      if (!known.has(rocket.id)) {
+        known.add(rocket.id);
+        launched.push(rocket.target);
+      }
+    }
+  }
+  simulation.dispose();
+  return { shots, hits, painted, launched };
+}
+
+const directHits = (hits: readonly SimEvents['Hit'][], target: number): number =>
+  hits.filter((hit) => hit.target === target && hit.splash !== true).length;
+
+describe('swarm launcher (real Rapier)', () => {
+  it('held on a tank for 0.25 s paints it; release ripples 18 rockets at it, most of which hit', async () => {
+    const release = 60;
+    const run = await swarm(
+      { trigger: (tick) => tick < release, targets: [new Vec2(0, 18)] },
+      release + 120,
+    );
+    expect(run.painted[release - 1]).toEqual([2]);
+    expect(run.shots).toHaveLength(18);
+    expect(run.launched.every((target) => target === 2)).toBe(true);
+    expect(directHits(run.hits, 2)).toBeGreaterThanOrEqual(15);
+  });
+
+  it('two painted tanks share the volley, 9 each, and both are hit', async () => {
+    // Sweep the aim across both (left, then right), then release.
+    const aim = (tick: number): Vec2 => (tick < 40 ? new Vec2(-6, 18) : new Vec2(6, 18));
+    const run = await swarm(
+      { trigger: (tick) => tick < 90, aim, targets: [new Vec2(-6, 18), new Vec2(6, 18)] },
+      220,
+    );
+    expect(run.painted[89]).toEqual([2, 3]);
+    expect(run.launched.filter((target) => target === 2)).toHaveLength(9);
+    expect(run.launched.filter((target) => target === 3)).toHaveLength(9);
+    expect(directHits(run.hits, 2)).toBeGreaterThan(5);
+    expect(directHits(run.hits, 3)).toBeGreaterThan(5);
+  });
+
+  it('a tank behind a pillar or off the aim line is not painted; the rockets fly unguided', async () => {
+    const run = await swarm(
+      {
+        trigger: (tick) => tick < 60,
+        targets: [new Vec2(0, 18), new Vec2(12, 10)],
+        pillars: [{ center: new Vec2(0, 12), width: 2, depth: 2 }],
+      },
+      70,
+    );
+    expect(run.painted[59]).toEqual([]);
+    expect(run.launched.every((target) => target === undefined)).toBe(true);
+  });
+
+  it('holding again while the rack reloads paints nothing and fires nothing', async () => {
+    // Tap at tick 0 (18 rockets out by ~tick 36), then hold on the tank from tick 50.
+    const run = await swarm(
+      { trigger: (tick) => tick === 0 || (tick >= 50 && tick < 200), targets: [new Vec2(0, 18)] },
+      200,
+    );
+    expect(run.shots).toHaveLength(18);
+    expect(run.painted[199]).toEqual([]);
+  });
+});

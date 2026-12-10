@@ -215,12 +215,13 @@ Shared: self-propelled (pop, coast, kick), splash, smoke trails. Cover blocks sp
 Fallback: if guiding the heavy rocket doesn't play well, it becomes a dumb heavy rocket (a def change).
 
 To build:
-- **Painting / targeting step in the sim:** while held, test enemies against the aim cone with line of sight; paint timers; up to N targets; reset when the trigger is released.
-- **Homing projectiles:** a target id and a capped turn rate, steered in `Projectile.step`. Deterministic.
-- ~~**Guided projectiles**~~ Done on `spike/walker` (2026-12-10): `projectile.guidance { turnRate }`; each tick, while the trigger that fired it is held, the rocket turns toward the shooter's aim point at up to `turnRate`. **Let go once and it flies straight for good** (Brendan: no re-grab); also straight once the shooter is gone. The heavy rocket is in the picker: 40 direct + 25 splash (3 u), 3 → 25 u/s after a 0.25 s coast, 2 rad/s, one per pull (`semi`), 3.5 s reload, knockback 80.
+- ~~**Painting / targeting step in the sim**~~ Done on `spike/walker` (2026-12-10): `WeaponDef.paint { range 30, angle 12°, paintSeconds 0.25, maxTargets 6 }`; `Painter` on the mount; `Simulation.paintTargets` tests enemies' hulls against the cone along the turret's aim (`hullInCone`) with line of sight from the turret pivot, while the trigger is held and the rack is loaded. Painted stays painted until release.
+- ~~**Homing projectiles**~~ Done: `projectile.homing { turnRate }`; each rocket gets the next painted target in turn at launch and, once its motor lights, turns toward that tank's position (pure pursuit, T-141). Target gone: straight on.
+- ~~**Swarm rack**~~ Done: `VolleyLimiter` (hold as long as you like; release ripples the whole rack 2 ticks apart; reloads in one go, 6 s). The swarm launcher is in the picker: 18 × (4 + 1.5 splash over 0.5 u), fanned 20°, 4 → 30 u/s, 4 rad/s.
+- ~~**Guided projectiles**~~ Done on `spike/walker` (2026-12-10): `projectile.guidance { turnRate }`; each tick, while the trigger that fired it is held, the rocket turns toward the shooter's aim point at up to `turnRate`. **Let go once and it flies straight for good** (Brendan: no re-grab); also straight once the shooter is gone. The heavy rocket is in the picker: 48 direct + 30 splash (3 u), 3 → 25 u/s after a 0.25 s coast, 2 rad/s, one per pull (`semi`), 5 s reload, knockback 80 (Brendan: slower reload, a little more damage than the first 40 / 25 and 3.5 s).
 - **Knockback** (shared with the heavy cannon).
 - Bigger blast effect for the heavy rocket.
-- **HUD:** paint markers over targets (placed like the telegraph signs), rack pips.
+- **HUD:** ~~paint markers~~ first version done (`ui/PaintMarkers`: red corner brackets over painted tanks while held; the indicators pass may restyle it); ~~rack pips~~ done (the pod's pips).
 - **Later:** a "missile lock" warning when enemies get lock-on weapons.
 
 Mods that fit (upgrade cards):

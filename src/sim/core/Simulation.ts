@@ -6,7 +6,7 @@ import { DamageResolver } from '../combat/DamageResolver';
 import { Projectile, type ArcLaunch } from '../combat/Projectile';
 import { firstBlockingBox, insideFloor, lobLanding } from '../combat/landing';
 import { PROP_HEIGHT } from '../defs/arenas';
-import type { Shot } from '../combat/WeaponMount';
+import type { Shot, WeaponMount } from '../combat/WeaponMount';
 import { closestPointOnHull, splashDamage } from '../combat/splash';
 import { hullInCone } from '../combat/cone';
 import type { WeaponDef } from '../combat/WeaponDef';
@@ -180,6 +180,9 @@ export class Simulation {
       this.checkMuzzleClearance(vehicle);
     }
     for (const vehicle of vehicles) {
+      this.paintTargets(vehicle);
+    }
+    for (const vehicle of vehicles) {
       for (const shot of vehicle.fireWeapons(TICK_SECONDS, this.rng)) {
         const burst = this.burstOf(vehicle, shot);
         const reach = this.flameReach(vehicle, shot);
@@ -202,6 +205,7 @@ export class Simulation {
             arc: this.arcLaunch(vehicle, shot),
             trigger: shot.mount.hardpoint.trigger,
             ...(burst === undefined ? {} : { burst }),
+            ...this.homingTarget(shot),
           }),
         );
       }
@@ -386,7 +390,7 @@ export class Simulation {
         TICK_SECONDS,
         (from, to, radius) => this.sweep(projectile, from, to, radius),
         this.triggerHeld(projectile),
-        this.shooterAim(projectile),
+        this.steerPoint(projectile),
       );
       if (result.kind === 'flying') {
         continue;
@@ -820,13 +824,73 @@ export class Simulation {
     };
   }
 
-  /** Where `projectile`'s shooter is aiming (a guided rocket steers there); undefined once it is gone. */
-  private shooterAim(projectile: Projectile): Vec2 | undefined {
-    if (!projectile.isGuided) {
+  /** A swarm rocket's target: the next the launcher painted, in turn (none: it flies straight). */
+  private homingTarget(shot: Shot): { target?: EntityId } {
+    const target = shot.mount.painter?.nextTarget();
+    return target === undefined ? {} : { target };
+  }
+
+  /**
+   * Swarm launchers paint (walker spike): while a launcher's trigger is held
+   * with its rack loaded, every enemy tank with any of its hull in the paint
+   * cone along the turret's aim, that a thin line from the turret pivot
+   * reaches (cover blocks; other tanks don't), counts toward being painted.
+   */
+  private paintTargets(vehicle: Vehicle): void {
+    for (const mount of vehicle.mounts) {
+      const { painter } = mount;
+      const paint = mount.weapon.def.paint;
+      if (painter === undefined || paint === undefined) {
+        continue;
+      }
+      const held =
+        mount.hardpoint.trigger === 'primary'
+          ? vehicle.command.firePrimary
+          : vehicle.command.fireSecondary;
+      const rack = mount.weapon.describe().find((status) => status.kind === 'volley');
+      const loaded = rack?.kind === 'volley' && (rack.phase === 'ready' || rack.phase === 'held');
+      const painting = held && loaded;
+      painter.update(TICK_SECONDS, painting, painting ? this.inPaintCone(vehicle, mount) : []);
+    }
+  }
+
+  /** Enemies of `vehicle` in `mount`'s paint cone and in sight from its turret pivot. */
+  private inPaintCone(vehicle: Vehicle, mount: WeaponMount): EntityId[] {
+    const paint = mount.weapon.def.paint;
+    if (paint === undefined) {
+      return [];
+    }
+    const from = vehicle.mountOrigin(mount);
+    const cone = { nozzle: from, heading: vehicle.mountFacing(mount), ...paint };
+    const seen: EntityId[] = [];
+    for (const target of this.world.ofType(Vehicle)) {
+      if (target.faction === vehicle.faction || target.health.depleted) {
+        continue;
+      }
+      const touch = hullInCone(target.def.hull, target.transform, cone);
+      if (touch !== undefined && this.lineReaches(from, target, touch)) {
+        seen.push(target.id);
+      }
+    }
+    return seen;
+  }
+
+  /**
+   * Where a steered rocket turns toward this tick: its shooter's aim point (a
+   * guided rocket) or its target's position (a homing one); undefined once
+   * that vehicle is gone, so it flies straight.
+   */
+  private steerPoint(projectile: Projectile): Vec2 | undefined {
+    const by = projectile.steersBy;
+    if (by === undefined) {
       return undefined;
     }
-    const shooter = this.world.get(projectile.owner);
-    return shooter instanceof Vehicle ? shooter.command.aimPoint : undefined;
+    const id = by === 'aim' ? projectile.owner : projectile.target;
+    const vehicle = id === undefined ? undefined : this.world.get(id);
+    if (!(vehicle instanceof Vehicle) || vehicle.health.depleted) {
+      return undefined;
+    }
+    return by === 'aim' ? vehicle.command.aimPoint : vehicle.transform.position;
   }
 
   /** Whether the trigger that fired `projectile` is still held (a grenade's fuse and a guided rocket follow it); false once its shooter is gone. */

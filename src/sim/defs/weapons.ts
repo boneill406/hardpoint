@@ -132,15 +132,16 @@ export const MISSILE_POD: WeaponDef = {
  * steer in yourself. While the trigger stays held it turns toward the
  * crosshair at up to 2 rad/s; let go and it flies straight for good (no
  * re-grab, Brendan). Pops out at 3 u/s, coasts 0.25 s, then climbs to 25 u/s:
- * easy to see coming. 40 direct, 25 splash over 3 u, a hard shove. One per
- * pull (holding to steer never fires a second); 3.5 s reload. Starting numbers.
+ * easy to see coming. 48 direct, 30 splash over 3 u, a hard shove. One per
+ * pull (holding to steer never fires a second); 5 s reload (Brendan: was
+ * 40 / 25 and 3.5 s). Starting numbers.
  */
 export const HEAVY_ROCKET: WeaponDef = {
   name: 'Heavy rocket',
   size: 'large',
   barrel: { length: 0.6, radius: 0.15, look: 'tube-brake', collides: false },
   muzzles: [{ right: 0 }],
-  damage: 40,
+  damage: 48,
   projectile: {
     speed: 25,
     launchSpeed: 3,
@@ -152,12 +153,46 @@ export const HEAVY_ROCKET: WeaponDef = {
     look: 'missile',
     guidance: { turnRate: 2 },
   },
-  splash: { radius: 3, damage: 25 },
+  splash: { radius: 3, damage: 30 },
   spread: 0,
   breaksCover: true,
-  limiters: [{ kind: 'semi' }, { kind: 'reload', seconds: 3.5 }],
+  limiters: [{ kind: 'semi' }, { kind: 'reload', seconds: 5 }],
   knockback: { impulse: 80, deceleration: 15 },
   visualScale: 1.8,
+};
+
+/**
+ * Rockets family, swarm (weapons design §10, Brendan's idea): hold to paint,
+ * release to fire. While held, enemies with any of their hull in a 12° cone
+ * along the turret's aim (out to 30 u, in sight) for 0.25 s are painted, up
+ * to 6. Letting go ripples all 18 micro-rockets out over ~0.57 s, fanned 20°,
+ * split in turn between the painted targets; once a rocket's motor lights it
+ * homes at up to 4 rad/s. Nothing painted: they fly on unguided, in the fan.
+ * 4 each + 1.5 splash (0.5 u); 72 direct if all 18 hit one tank. The rack
+ * reloads in one go in 6 s. Starting numbers.
+ */
+export const SWARM_LAUNCHER: WeaponDef = {
+  name: 'Swarm launcher',
+  size: 'large',
+  barrel: { length: 0.35, radius: 0.14, look: 'tube-brake', collides: false },
+  muzzles: [{ right: -0.12 }, { right: 0 }, { right: 0.12 }],
+  damage: 4,
+  projectile: {
+    speed: 30,
+    launchSpeed: 4,
+    ignition: 0.1,
+    acceleration: 120,
+    radius: 0.05,
+    lifetime: 1.6,
+    look: 'missile',
+    homing: { turnRate: 4 },
+  },
+  splash: { radius: 0.5, damage: 1.5 },
+  spread: degToRad(20),
+  breaksCover: false,
+  paint: { range: 30, angle: degToRad(12), paintSeconds: 0.25, maxTargets: 6 },
+  limiters: [{ kind: 'volley', rounds: 18, interval: 2 / 60, reloadSeconds: 6 }],
+  visualScale: 0.6,
 };
 
 /**
@@ -457,5 +492,6 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'chain-gun': CHAIN_GUN,
   'missile-pod': MISSILE_POD,
   'heavy-rocket': HEAVY_ROCKET,
+  'swarm-launcher': SWARM_LAUNCHER,
   'insurgent-cannon': INSURGENT_CANNON,
 };
