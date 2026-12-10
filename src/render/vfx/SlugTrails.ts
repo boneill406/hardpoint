@@ -98,7 +98,7 @@ export class SlugTrails {
     for (const slug of slugs) {
       live.add(slug.id);
       const followed = this.followed.get(slug.id);
-      this.layBetween(followed?.last ?? slug.origin, slug.position, slug.scale);
+      this.layStretch(followed?.last ?? slug.origin, slug.position, slug.scale, frameSeconds);
       if (followed === undefined) {
         this.followed.set(slug.id, { last: slug.position, ...slug });
       } else {
@@ -108,16 +108,18 @@ export class SlugTrails {
     for (const [id, followed] of this.followed) {
       if (!live.has(id)) {
         // Gone: the drawn slug lags the sim, so finish the trail where it really stopped.
-        this.layBetween(followed.last, followed.simPosition(), followed.scale);
+        this.layStretch(followed.last, followed.simPosition(), followed.scale, frameSeconds);
         this.followed.delete(id);
       }
     }
     this.redraw(frameSeconds);
   }
 
-  /** A whole line at once (the railgun's beam, `BeamFired`): one piece from `from` to `to`. */
+  /** A whole line at once (the railgun's beam, `BeamFired`): one piece from `from` to `to`, all the same age. */
   line(from: Vec2, to: Vec2, scale: number): void {
-    this.layBetween(from, to, scale);
+    if (from.distanceTo(to) > 0.001) {
+      this.lay(from, to, scale, 0);
+    }
   }
 
   clear(): void {
@@ -132,14 +134,30 @@ export class SlugTrails {
     this.mesh.dispose(false, true);
   }
 
-  private layBetween(from: Vec2, to: Vec2, scale: number): void {
-    if (from.distanceTo(to) > 0.001) {
-      this.lay(from, to, scale);
+  /**
+   * The stretch a slug covered during the last frame, as short pieces (about
+   * `pieceLength` u) aged by when the slug passed each one: the start a whole
+   * frame ago, the end just now. So the trail fades and narrows smoothly along
+   * its length; one piece per frame faded in steps, a frame's travel (~2.7 u)
+   * at a time (Brendan).
+   */
+  private layStretch(from: Vec2, to: Vec2, scale: number, frameSeconds: number): void {
+    const length = from.distanceTo(to);
+    if (length <= 0.001) {
+      return;
+    }
+    const count = Math.max(1, Math.ceil(length / this.def.pieceLength));
+    for (let i = 0; i < count; i++) {
+      const start = from.lerp(to, i / count);
+      const end = from.lerp(to, (i + 1) / count);
+      const passedAt = (i + 0.5) / count; // 0 a frame ago … 1 now
+      // `redraw` adds this frame's time straight after, leaving (1 − passedAt) × frame.
+      this.lay(start, end, scale, -passedAt * frameSeconds);
     }
   }
 
-  private lay(from: Vec2, to: Vec2, scale: number): void {
-    this.pieces[this.next] = { from, to, scale, age: 0 };
+  private lay(from: Vec2, to: Vec2, scale: number, age: number): void {
+    this.pieces[this.next] = { from, to, scale, age };
     this.next = (this.next + 1) % this.def.capacity;
   }
 

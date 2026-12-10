@@ -567,6 +567,8 @@ export interface LightTrailDef {
   readonly opacity: number;
   /** Pieces alive at once. */
   readonly capacity: number;
+  /** A moving trail is laid in pieces about this long (u), each aged by when the slug passed it, so it fades smoothly. */
+  readonly pieceLength: number;
 }
 
 export const SLUG_TRAIL: LightTrailDef = {
@@ -579,8 +581,9 @@ export const SLUG_TRAIL: LightTrailDef = {
   colour: { start: [0.55, 0.85, 1], end: [0.15, 0.4, 1] },
   /** Brightness at birth (additive: 1 is full): a faint wake, so the slug itself stands out. */
   opacity: 0.45,
-  /** Trail pieces alive at once (one per slug per frame). */
-  capacity: 256,
+  /** Trail pieces alive at once (a 60 u shot is ~240 pieces; they live 0.35 s). */
+  capacity: 1024,
+  pieceLength: 0.25,
 };
 
 /**
@@ -597,6 +600,8 @@ export const RAIL_BEAM: LightTrailDef = {
   colour: { start: [0.85, 0.97, 1], end: [0.2, 0.45, 1] },
   opacity: 1,
   capacity: 16,
+  // Unused: a beam is laid whole, all one age.
+  pieceLength: 0.25,
 };
 
 /** A railgun shot's muzzle light: the gauss gun's blue, brighter. */

@@ -63,6 +63,7 @@ Tests: the trail's hold, fade, narrowing and colour.
 - First version invisible: with lighting off, Babylon multiplies a material's diffuse by zero, so the trail drew black (nothing, under additive blending). The colour now comes through emissive.
 - The trail stopped short of the impact (it followed the drawn slug, which lags the sim); it now finishes at the slug's real end point when it disappears.
 - Then: far too thick, bright stripes at intervals, and it read as a laser. The stripes were the box pieces' end and side faces adding up; pieces are now a flat ribbon. The whole path appeared at once at full brightness (160 u/s), so it read as a beam: the slug now has a bright 2.5 u comet streak that moves with it, the trail is a faint wake (0.06 u, 45%, fades in 0.35 s), and the slug is about half as thick.
+- Then (Brendan): the wake faded in sections, each frame's piece (~2.7 u) dimming and narrowing as a block. Each frame's stretch is now laid as ~0.25 u pieces aged by when the slug passed each one (`pieceLength`), so it fades smoothly along its length.
 - Claude's headless check couldn't show it: headless Chrome runs at 4–8 fps, so the slug lived and died between frames.
 **Trade-offs:** none new.
 
