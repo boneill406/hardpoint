@@ -64,6 +64,32 @@ describe('HeatLimiter', () => {
     const limiter = new HeatLimiter(DEF);
     fire(limiter, 3);
     wait(limiter, 10, false);
-    expect(limiter.snapshot()).toEqual({ heat: 0, overheated: 0 });
+    expect(limiter.snapshot()).toEqual({ heat: 0, overheated: 0, firing: 0 });
+  });
+});
+
+describe('HeatLimiter, turret slow while firing (flame projector)', () => {
+  const SLOW: HeatLimiterDef = { ...DEF, traverseWhileFiring: 0.5 };
+
+  it('slows the turret while the trigger is held, not when released', () => {
+    const limiter = new HeatLimiter(SLOW);
+    expect(limiter.traverseFactor()).toBe(1);
+    wait(limiter, 0.1, true);
+    expect(limiter.traverseFactor()).toBe(0.5);
+    wait(limiter, 0.1, false);
+    expect(limiter.traverseFactor()).toBe(1);
+  });
+
+  it('gives full speed back while overheated, trigger still held', () => {
+    const limiter = new HeatLimiter(SLOW);
+    fire(limiter, 30);
+    wait(limiter, 0.1, true);
+    expect(limiter.traverseFactor()).toBe(1);
+  });
+
+  it('a weapon without the option never slows the turret', () => {
+    const limiter = new HeatLimiter(DEF);
+    wait(limiter, 0.1, true);
+    expect(limiter.traverseFactor()).toBe(1);
   });
 });

@@ -15,6 +15,8 @@ const EPSILON = 1e-9;
 export class HeatLimiter implements FireLimiter {
   private heat = 0;
   private overheated = false;
+  /** Trigger held and not locked out this tick: `traverseWhileFiring` applies. */
+  private firing = false;
 
   constructor(private readonly def: HeatLimiterDef) {}
 
@@ -31,7 +33,8 @@ export class HeatLimiter implements FireLimiter {
   }
 
   update(dt: number, triggerHeld: boolean): void {
-    if (triggerHeld && !this.overheated) {
+    this.firing = triggerHeld && !this.overheated;
+    if (this.firing) {
       return;
     }
     this.heat = Math.max(0, this.heat - this.def.coolPerSecond * dt);
@@ -40,11 +43,16 @@ export class HeatLimiter implements FireLimiter {
     }
   }
 
+  /** The flame projector slows the turret while it fires (`traverseWhileFiring`); others never do. */
+  traverseFactor(): number {
+    return this.firing ? (this.def.traverseWhileFiring ?? 1) : 1;
+  }
+
   describe(): LimiterStatus {
     return { kind: 'heat', heat: this.heat, overheated: this.overheated };
   }
 
   snapshot(): Readonly<Record<string, number>> {
-    return { heat: this.heat, overheated: this.overheated ? 1 : 0 };
+    return { heat: this.heat, overheated: this.overheated ? 1 : 0, firing: this.firing ? 1 : 0 };
   }
 }

@@ -740,6 +740,23 @@ export const RAIL_BEAM: LightTrailDef = {
 /** A railgun shot's muzzle light: the gauss gun's blue, brighter. */
 export const RAIL_LIGHT = { intensity: 4.5 } as const;
 
+/**
+ * The cone the flame effects are tuned for (the flamethrower's). Other cone
+ * weapons stretch them: speed by their reach, spread by their width.
+ */
+export const FLAME_SHAPE = { range: 6, angle: (25 * Math.PI) / 180 } as const;
+
+/**
+ * How a flame burst is stretched from `FLAME_SHAPE` for a weapon whose flame
+ * gets `reach` u (cut short by cover) in a cone `angle` wide.
+ */
+export function flameStretch(reach: number, angle: number): { speed: number; spread: number } {
+  return {
+    speed: reach / FLAME_SHAPE.range,
+    spread: Math.tan(angle / 2) / Math.tan(FLAME_SHAPE.angle / 2),
+  };
+}
+
 /** What a flamethrower throws each tick it fires. */
 export const FLAME_BURSTS: readonly EffectName[] = [
   'flameJet',

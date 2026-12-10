@@ -41,6 +41,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Flame projector (branch `spike/walker`)
+**Built (Brendan approved the plan; burning ground stays napalm's, no ground fire on either stream):** `FLAME_PROJECTOR` in the picker, the flamer for reach.
+- **Def:** 12° cone out to 11 u, 22/s (side), the same burning (8/s for 1.5 s). Heat: 240 ticks (4 s) of fire from cold, cools fully in 3.5 s, fires again at 30%. Longer, thinner nozzle (1.0 u).
+- **Turret slow while firing:** new optional `HeatLimiterDef.traverseWhileFiring` (0.5): the limiter reports it through the existing `traverseFactor` hook while the trigger is held and it isn't locked out; full speed when released or overheated. No interface change.
+- **Everything else is the flamethrower's:** cone delivery, hull-in-cone check, line of sight, burning, burst stats, reach stopped by cover.
+- **Render:** the flame effects are tuned for the flamethrower's 6 u, 25° cone; each burst is now stretched from it for the firing weapon (`flameStretch`: speed × reach / 6, spread × the cone's width), so the projector throws a tighter, longer rod with the same effects. `Vfx.burst` gained `spreadScale`.
+Tests: `HeatLimiter` slow while firing (and not when released, overheated, or without the option); in Rapier: 22/s × side at 10 u, misses a tank just off the line that the flamethrower hits, 4 s of fire, the turret at half speed while firing; `flameStretch`.
+**Trade-offs:** none new.
+
 ## 2026-12-10 · Walker spike · Flamethrower (branch `spike/walker`)
 **Built (Brendan approved the plan; tanks don't shield each other from flames, and flames hit at the side multiplier):** `FLAMETHROWER` in the picker, the flamer family's base.
 - **Cone delivery:** new `WeaponDef.cone { range 6, angle 25° }` (first 35°). Each tick it fires there is no projectile: `Simulation.flame` gives every other tank whose nearest hull point is in range and inside the cone, and that a thin line from the nozzle reaches (`blastReaches`: cover blocks, tanks don't), 30/s × one tick at the side multiplier (`resolveSplash`). Crates stop it (no crate health yet).

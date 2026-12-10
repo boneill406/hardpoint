@@ -5,6 +5,7 @@ import {
   CASINGS,
   SHAKE_TRAUMA,
   visualScaleOf,
+  flameStretch,
   type ImpactLook,
   type ImpactSurface,
 } from '../render/vfx/effects';
@@ -415,7 +416,7 @@ export class GameSession {
         shot.heading,
         this.lookOf(shot),
         scale,
-        flameReachFraction(shot.reach, weapon),
+        flameStretchOf(shot.reach, weapon),
       );
       this.scheduleCasing(shot);
       this.telegraphs.end(shot.shooter, shot.hardpoint);
@@ -460,8 +461,13 @@ function findPlayerTank(simulation: Simulation, playerId: PlayerId): Vehicle {
   return tank;
 }
 
-/** A flame's reach as a fraction of its range (1 when unstopped, or not a flame). */
-function flameReachFraction(reach: number | undefined, weapon: WeaponDef | undefined): number {
-  const range = weapon?.cone?.range;
-  return reach === undefined || range === undefined || range <= 0 ? 1 : reach / range;
+/** How a flame's burst is stretched for the weapon's reach and cone; unstretched for other shots. */
+function flameStretchOf(
+  reach: number | undefined,
+  weapon: WeaponDef | undefined,
+): { speed: number; spread: number } {
+  const cone = weapon?.cone;
+  return reach === undefined || cone === undefined
+    ? { speed: 1, spread: 1 }
+    : flameStretch(reach, cone.angle);
 }

@@ -248,6 +248,8 @@ export interface HeatLimiterDef {
   readonly coolPerSecond: number;
   /** After overheating, the weapon fires again once heat has fallen to this (0..1). */
   readonly rearmAt: number;
+  /** × the turret's traverse rate while the trigger is held and it isn't locked out (the flame projector). */
+  readonly traverseWhileFiring?: number;
 }
 
 /** Hold the trigger this long before each shot: the enemy fire telegraph (M4 plan D11). */

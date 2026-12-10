@@ -320,6 +320,8 @@ Shared: short range, continuous fire while held, damage every tick to everything
 | While firing | | Turret slowed | |
 | Hardpoint | Medium | Large | Medium |
 
+**Flame projector:** built on `spike/walker` (2026-12-10) as in the table; neither stream leaves burning ground (Brendan: that stays napalm's; a "gelled fuel" projector mod could add it once fire patches exist).
+
 **Burning (decided):** a tank set alight keeps burning for 1.5 s after leaving the flame, at ~8/s, with flames on it. **Napalm patches hurt your own tank too** (decided): the risk that pays for the area denial.
 
 To build:
@@ -398,4 +400,4 @@ Mods that fit (upgrade cards):
 
 ## Playground (now)
 
-On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec), grenade launcher, mortar, gauss gun, railgun, flamethrower. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.
+On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec), grenade launcher, mortar, gauss gun, railgun, flamethrower, flame projector. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.

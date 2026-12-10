@@ -354,6 +354,38 @@ export const FLAMETHROWER: WeaponDef = {
   limiters: [{ kind: 'heat', roundsToOverheat: 180, coolPerSecond: 0.4, rearmAt: 0.3 }],
 };
 
+/**
+ * Flamer family, reach (weapons design §10): a narrow, longer stream. Every
+ * tank in a 12° cone out to 11 u that the nozzle can see takes 22/s (side
+ * multiplier) and burns as the flamethrower's do. 4 s of fire from cold,
+ * slower to cool (3.5 s); the turret turns at half speed while it fires.
+ * No burning ground: that's napalm's (Brendan). Starting numbers.
+ */
+export const FLAME_PROJECTOR: WeaponDef = {
+  name: 'Flame projector',
+  size: 'large',
+  barrel: { length: 1.0, radius: 0.08, look: 'thin-tube', collides: true },
+  muzzles: [{ right: 0 }],
+  // Per second (`cone`).
+  damage: 22,
+  // Unused (a cone fires no projectile) except `look`, for the render layer.
+  projectile: { speed: 26, radius: 0.1, lifetime: 0.25, look: 'flame' },
+  cone: { range: 11, angle: degToRad(12) },
+  burn: { seconds: 1.5, perSecond: 8 },
+  spread: 0,
+  breaksCover: false,
+  // 240 ticks (4 s) of fire from cold; cools fully in 3.5 s; fires again at 30%.
+  limiters: [
+    {
+      kind: 'heat',
+      roundsToOverheat: 240,
+      coolPerSecond: 1 / 3.5,
+      rearmAt: 0.3,
+      traverseWhileFiring: 0.5,
+    },
+  ],
+};
+
 export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'light-cannon': LIGHT_CANNON,
   'heavy-cannon': HEAVY_CANNON,
@@ -363,6 +395,7 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'gauss-gun': GAUSS_GUN,
   railgun: RAILGUN,
   flamethrower: FLAMETHROWER,
+  'flame-projector': FLAME_PROJECTOR,
   'machine-gun': MACHINE_GUN,
   'heavy-mg': HEAVY_MG,
   'chain-gun': CHAIN_GUN,

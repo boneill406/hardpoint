@@ -413,8 +413,8 @@ export class Renderer {
   /**
    * A gun fired (`ShotFired`, M6-2a): its barrel recoils, fire and (for the
    * cannon) smoke leave the muzzle along the shot, and a cannon lights its
-   * surroundings for a moment. `scale` is the gun's `visualScale`; `reach`, for a flame,
-   * the fraction of its range it gets before cover stops it.
+   * surroundings for a moment. `scale` is the gun's `visualScale`; `stretch`, for a flame,
+   * how its burst is stretched for its reach and cone (`flameStretch`).
    */
   shotFired(
     shooter: EntityId,
@@ -423,7 +423,7 @@ export class Renderer {
     heading: number,
     look: ImpactLook,
     scale = 1,
-    reach = 1,
+    stretch: { readonly speed: number; readonly spread: number } = { speed: 1, spread: 1 },
   ): void {
     const view = this.bridge.viewOf(shooter);
     // A flamer fires every tick: no recoil.
@@ -437,9 +437,8 @@ export class Renderer {
       this.vfx.burst('muzzleSmoke', origin, height, forward, scale);
       this.vfx.flashLight(origin, height, scale);
     } else if (look === 'flame') {
-      // `reach`: the fraction of its range the flame gets before cover stops it.
       for (const effect of FLAME_BURSTS) {
-        this.vfx.burst(effect, origin, height, forward, scale, reach);
+        this.vfx.burst(effect, origin, height, forward, scale, stretch.speed, stretch.spread);
       }
       this.vfx.flashFlameLight(origin, height);
     } else if (look === 'slug' || look === 'rail') {
