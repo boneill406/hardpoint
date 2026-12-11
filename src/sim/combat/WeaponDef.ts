@@ -1,5 +1,6 @@
 import type { FirePatchDef } from '../hazards/FirePatch';
 import type { MineDef } from '../hazards/Mine';
+import type { SmokeDef } from '../hazards/Smoke';
 import type { BurnDef } from '../vehicles/Burning';
 /**
  * A weapon as plain data (CLAUDE.md rule 8), in designer terms: seconds,
@@ -38,7 +39,8 @@ export interface WeaponDef {
       | 'laser'
       | 'plasma'
       | 'mine'
-      | 'emp';
+      | 'emp'
+      | 'smoke';
     /**
      * Hitscan (the railgun): the shot crosses its whole range (`speed` ×
      * `lifetime`, with `lifetime` one tick) in the tick it fires, so it is
@@ -161,6 +163,12 @@ export interface WeaponDef {
     /** At most this many of one layer's mines lie on the field; laying another fizzles the oldest. */
     readonly maxOnField: number;
   };
+  /**
+   * A smoke launcher (walker spike; Brendan): each shot pops a smoke screen (a
+   * `Hazard`) round the tank, centred `ahead` u along the turret, instead of
+   * launching a projectile. It blocks sight, not shots.
+   */
+  readonly smoke?: SmokeDef;
   readonly napalm?: {
     readonly douseRadius: number;
     readonly mergeRadius: number;

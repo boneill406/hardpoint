@@ -9,6 +9,8 @@ export interface SightLine {
   readonly viewer?: EntityId;
   /** The thing looked at: reaching it counts as clear, even if the ray touches it first. */
   readonly target?: EntityId;
+  /** See through smoke (walls and tanks still block): is smoke all that's in the way? */
+  readonly throughSmoke?: boolean;
 }
 
 /**
@@ -22,7 +24,8 @@ export interface SimQueries {
   vehicle(id: EntityId): VehicleView | undefined;
   /**
    * True if nothing solid lies between `from` and `to` (walls, cover, other
-   * tanks), testing a thin circle swept along the line (M4 plan D5).
+   * tanks), testing a thin circle swept along the line (M4 plan D5), and no
+   * smoke screen crosses it (walker spike), unless `throughSmoke`.
    */
   lineOfSight(from: Vec2, to: Vec2, line?: SightLine): boolean;
   /**

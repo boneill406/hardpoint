@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { angleDelta, degToRad } from '../../../../src/sim/core/angles';
 import { Vec2 } from '../../../../src/sim/core/Vec2';
+import type { AiDef } from '../../../../src/sim/ai/AiDef';
 import { INSURGENT_AI } from '../../../../src/sim/defs/ai';
 import { AiController } from '../../../../src/sim/vehicles/controllers/AiController';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../../src/sim/vehicles/VehicleCommand';
@@ -18,11 +19,11 @@ interface Scene {
 }
 
 /** An insurgent at `from` and the player at the origin, facing +z. */
-function scene(from = new Vec2(0, 15)): Scene {
+function scene(from = new Vec2(0, 15), def: AiDef = INSURGENT_AI): Scene {
   const world = new FakeWorld();
   const player = world.add(fakeVehicle(1, 'player', Vec2.ZERO));
   const me = world.add(fakeVehicle(2, 'insurgent', from, Math.PI));
-  const ai = new AiController(INSURGENT_AI);
+  const ai = new AiController(def);
   const s: Scene = {
     world,
     ai,
@@ -216,5 +217,67 @@ describe('AiController: Engage', () => {
     s.player.transform = { position: new Vec2(0, -19), heading: 0 };
     s.decide();
     expect(s.ai.debug.state).toBe('reposition');
+  });
+});
+
+describe('AiController: smoke (walker spike)', () => {
+  const blind = (chance: number): AiDef => ({
+    ...INSURGENT_AI,
+    engage: { ...ENGAGE, blindFire: { ...ENGAGE.blindFire, chance } },
+  });
+  /** Smoke from here on: only lines that look through smoke are clear. */
+  const smokeFalls = (s: Scene): void => {
+    s.world.sight = (_from, _to, line) => line?.throughSmoke === true;
+  };
+  /** Runs `ticks` decisions, the turret following the aim each time; counts trigger pulls. */
+  const track = (s: Scene, ticks: number): { fired: number; aims: Vec2[] } => {
+    let fired = 0;
+    const aims: Vec2[] = [];
+    for (let i = 0; i < ticks; i++) {
+      const command = s.decide();
+      fired += command.firePrimary ? 1 : 0;
+      if (command.aimPoint !== undefined) {
+        aims.push(command.aimPoint);
+        s.me.turret.heading = command.aimPoint.sub(s.me.turretPivot()).heading();
+      }
+    }
+    return { fired, aims };
+  };
+
+  it('when smoke hides the player and the roll says so, it fires blind at where it last saw them for 1.5 s', () => {
+    const s = scene(new Vec2(0, 15), blind(1));
+    arriveAndEngage(s);
+    track(s, 5);
+    smokeFalls(s);
+    const window = track(s, ENGAGE.blindFire.seconds * 60);
+    expect(window.fired).toBeGreaterThan(0);
+    expect(s.ai.debug.state).toBe('engage');
+    // Its aim wanders round the player's last spot, never further than the scatter.
+    for (const aim of window.aims) {
+      expect(aim.distanceTo(s.player.transform.position)).toBeLessThanOrEqual(
+        ENGAGE.blindFire.scatter + 1e-9,
+      );
+    }
+    // Then it gives up shooting and, after the usual lost-sight time, moves.
+    const after = track(s, 2);
+    expect(after.fired).toBe(0);
+    track(s, ENGAGE.lostSightTime * 60);
+    expect(s.ai.debug.state).not.toBe('engage');
+  });
+
+  it('when the roll says no, it holds fire as soon as smoke hides the player', () => {
+    const s = scene(new Vec2(0, 15), blind(0));
+    arriveAndEngage(s);
+    track(s, 5);
+    smokeFalls(s);
+    expect(track(s, 60).fired).toBe(0);
+  });
+
+  it('never fires blind at a wall: only smoke counts', () => {
+    const s = scene(new Vec2(0, 15), blind(1));
+    arriveAndEngage(s);
+    track(s, 5);
+    s.world.sight = () => false;
+    expect(track(s, 60).fired).toBe(0);
   });
 });

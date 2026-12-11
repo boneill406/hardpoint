@@ -46,7 +46,8 @@ import { ELECTRIC, type ElectrifiedBody } from './vfx/ElectricArcs';
 import type { TrailedSlug } from './vfx/SlugTrails';
 import type { TrackedTank } from './vfx/TreadMarks';
 import { CRATE_HEIGHT } from './views/PropView';
-import { Vfx } from './vfx/Vfx';
+import { Vfx, type DrawnSmoke } from './vfx/Vfx';
+import type { Point3 } from './vfx/jaggedLine';
 import { TankView } from './views/TankView';
 import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
@@ -111,6 +112,8 @@ export interface DebugState {
  */
 /** Spark bursts a second on a tank an EMP has knocked out (cosmetic). */
 const CRACKLE_RATE = 14;
+/** Where EMP bolts meet what they struck (u up): a tank's hull, a mine's lid. */
+const BOLT_HEIGHT = { tank: 0.65, other: 0.14 };
 /** Spark bursts a second on a mine an EMP has knocked out. */
 const MINE_CRACKLE_RATE = 2;
 
@@ -119,6 +122,8 @@ export class Renderer {
   private readonly scene: Scene;
   private readonly sliceCamera: SliceCamera;
   private readonly bridge: RenderBridge;
+  /** Tanks drawn last frame, so EMP bolts know a hull from a mine. */
+  private drawnTankIds = new Set<EntityId>();
   private readonly arenaView: ArenaView;
   private readonly vfx: Vfx;
   private readonly shaker = new CameraShake(SHAKE);
@@ -196,6 +201,11 @@ export class Renderer {
     this.burnFlames(entities);
     this.drawNapalm(entities);
     this.drawDisabled(entities, frameSeconds);
+    this.drawSmoke(entities, frameSeconds);
+    this.drawnTankIds = new Set(
+      entities.filter((entity) => entity instanceof Vehicle).map((entity) => entity.id),
+    );
+    this.vfx.drawEmpBolts(frameSeconds, this.boltLocator);
     this.chargeGlows(entities);
     const followed = this.bridge.drawnTransform(followId);
     if (followed !== undefined) {
@@ -319,9 +329,40 @@ export class Renderer {
     this.vfx.electrify(electrified, frameSeconds);
   }
 
-  /** An EMP went off (`EmpBurst`): its ring, flash and crackle. */
-  empBurst(point: Vec2, radius: number): void {
-    this.vfx.empBurst(point, radius);
+  /** An EMP went off (`EmpBurst`): a flash, and lightning to each tank and mine it knocked out. */
+  empBurst(point: Vec2, radius: number, struck: readonly EntityId[]): void {
+    this.vfx.empBurst(point, radius, struck, this.boltLocator);
+  }
+
+  /** A smoke launcher fired (`SmokePopped`): smoke thrown out round the tank. */
+  smokePopped(point: Vec2): void {
+    this.vfx.smokePop(point);
+  }
+
+  /** Where an EMP bolt meets an entity: a tank's hull top, a mine's lid, as drawn now. */
+  private readonly boltLocator = (id: EntityId): Point3 | undefined => {
+    const drawn = this.bridge.drawnTransform(id);
+    if (drawn === undefined) {
+      return undefined;
+    }
+    const height = this.drawnTankIds.has(id) ? BOLT_HEIGHT.tank : BOLT_HEIGHT.other;
+    return { x: drawn.position.x, y: height, z: drawn.position.z };
+  };
+
+  /** The smoke screens this frame, for the cloud (walker spike). */
+  private drawSmoke(entities: readonly Entity[], frameSeconds: number): void {
+    const screens: DrawnSmoke[] = [];
+    for (const entity of entities) {
+      const smoke = entity instanceof Hazard ? entity.smoke : undefined;
+      if (smoke !== undefined) {
+        screens.push({
+          position: entity.transform.position,
+          radius: smoke.def.radius,
+          strength: smoke.strength,
+        });
+      }
+    }
+    this.vfx.smokeScreens(screens, frameSeconds);
   }
 
   private drawNapalm(entities: readonly Entity[]): void {
@@ -582,6 +623,8 @@ export class Renderer {
     } else if (look === 'emp') {
       // A soft thump off the rear deck, like a grenade's.
       this.vfx.burst('muzzleSmoke', origin, height, forward, 0.5);
+    } else if (look === 'smoke') {
+      // Nothing at the hardpoint: the screen pops from the turret (`SmokePopped`).
     } else if (look === 'mine') {
       // Laid, not fired: a little dust where it drops.
       this.vfx.burst('dustSmall', origin, 0.05, forward, 0.6);

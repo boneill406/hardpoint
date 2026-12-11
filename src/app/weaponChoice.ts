@@ -24,11 +24,12 @@ export function refitsFor(vehicle: Vehicle, slot: WeaponSlot, weaponId: string):
 
 /**
  * Which slots a weapon may be picked for (walker spike picker; Brendan):
- * deployables (the mine layer, the EMP launcher) only in utility, every
+ * deployables (the mine layer, the EMP and smoke launchers) only in utility, every
  * other weapon only in primary or secondary.
  */
 export function slotsFor(weapon: WeaponDef): readonly WeaponSlot[] {
-  const deployable = weapon.deploy !== undefined || weapon.emp !== undefined;
+  const deployable =
+    weapon.deploy !== undefined || weapon.emp !== undefined || weapon.smoke !== undefined;
   return deployable ? ['utility'] : ['primary', 'secondary'];
 }
 

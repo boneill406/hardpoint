@@ -72,5 +72,7 @@ export const INSURGENT_AI: AiDef = {
     coverRadius: 2,
     coverBonus: 4,
     minMove: 3,
+    // Walker spike starting values: half the time, for 1.5 s, ±1.5 u.
+    blindFire: { chance: 0.5, seconds: 1.5, scatter: 1.5 },
   },
 };

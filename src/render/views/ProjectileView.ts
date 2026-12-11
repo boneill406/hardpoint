@@ -44,6 +44,8 @@ export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = {
   plasma: 0.87,
   // A mine lies on the floor: `MineView`, never a projectile.
   mine: 0.05,
+  // A smoke launcher fires nothing: the screen is `Vfx.smokeScreens`.
+  smoke: 0.05,
   // Thrown from the rear deck; drawn on its arc like a grenade.
   emp: 0.6,
 };
@@ -107,6 +109,7 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   // Slow: a short tail, so the ball reads as moving.
   plasma: { length: 1.2, opacity: 0.5 },
   mine: { length: 0, opacity: 0 },
+  smoke: { length: 0, opacity: 0 },
   emp: { length: 0, opacity: 0 },
 };
 
@@ -122,6 +125,7 @@ const STREAK_WIDTH: Readonly<Record<Look, number>> = {
   laser: 0.01,
   plasma: PLASMA.core,
   mine: 0.01,
+  smoke: 0.01,
   emp: 0.01,
 };
 
@@ -202,6 +206,7 @@ function materialsFor(scene: Scene): Materials {
       laser: glowing('laser-streak-mat', '#000000', 0),
       plasma: glowing('plasma-streak-mat', '#5cff7f', STREAK.plasma.opacity),
       mine: glowing('mine-streak-mat', '#000000', 0),
+      smoke: glowing('smoke-streak-mat', '#000000', 0),
       emp: glowing('emp-streak-mat', '#000000', 0),
     },
   };

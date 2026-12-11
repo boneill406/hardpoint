@@ -1,16 +1,10 @@
-import {
-  Color3,
-  Constants,
-  Mesh,
-  StandardMaterial,
-  VertexBuffer,
-  VertexData,
-} from '@babylonjs/core';
+import { Color3, Constants, StandardMaterial } from '@babylonjs/core';
+import type { Mesh } from '@babylonjs/core';
 import type { Scene } from '@babylonjs/core';
 import type { EntityId } from '../../sim/core/Entity';
 import type { Transform } from '../../sim/core/Transform';
-import { RENDER_GROUP } from '../renderGroups';
 import { jaggedLine, type Point3 } from './jaggedLine';
+import { createRibbon, layRibbon } from './ribbons';
 
 /** How the arcs on one kind of body look (walker spike). Sizes in u. */
 export interface ArcLook {
@@ -78,7 +72,7 @@ export class ElectricArcs {
     this.material.backFaceCulling = false;
     this.material.alphaMode = Constants.ALPHA_ADD;
     for (let i = 0; i < ELECTRIC.maxBodies * ELECTRIC.maxArcs; i++) {
-      this.arcs.push(band(scene, `electric-arc-${i}`, ELECTRIC.arcPoints, this.material));
+      this.arcs.push(createRibbon(scene, `electric-arc-${i}`, ELECTRIC.arcPoints, this.material));
     }
   }
 
@@ -97,7 +91,7 @@ export class ElectricArcs {
       shapes.arcs.slice(0, ELECTRIC.maxArcs).forEach((arc, j) => {
         const mesh = this.arcs[i * ELECTRIC.maxArcs + j];
         if (mesh !== undefined) {
-          place(mesh, arc, body.transform, body.look.width);
+          layRibbon(mesh, toWorld(arc, body.transform), body.look.width);
           mesh.isVisible = true;
         }
       });
@@ -144,53 +138,15 @@ function randomArc(body: ElectrifiedBody): Point3[] {
   return jaggedLine(spot(), spot(), ELECTRIC.arcPoints, jitter, Math.random);
 }
 
-/** A pooled ribbon of `points` vertex pairs, hidden until placed. */
-function band(scene: Scene, name: string, points: number, material: StandardMaterial): Mesh {
-  const mesh = new Mesh(name, scene);
-  const data = new VertexData();
-  data.positions = new Array<number>(points * 2 * 3).fill(0);
-  const indices: number[] = [];
-  for (let i = 0; i < points - 1; i++) {
-    const a = i * 2;
-    const b = (i + 1) * 2;
-    indices.push(a, a + 1, b + 1, a, b + 1, b);
-  }
-  data.indices = indices;
-  data.applyToMesh(mesh, true);
-  mesh.material = material;
-  mesh.isPickable = false;
-  mesh.isVisible = false;
-  mesh.alwaysSelectAsActiveMesh = true;
-  mesh.renderingGroupId = RENDER_GROUP.effects;
-  return mesh;
-}
-
-/**
- * Lays a ribbon along `points` (local to the body) in world space: each point
- * becomes a pair of vertices `width` apart, across the line in the ground
- * plane, so it faces the high camera.
- */
-function place(mesh: Mesh, points: readonly Point3[], at: Transform, width: number): void {
+/** Turns points local to a body (x right, z forward, y up) into world space. */
+function toWorld(points: readonly Point3[], at: Transform): Point3[] {
   const { position, heading } = at;
   const sin = Math.sin(heading);
   const cos = Math.cos(heading);
-  // Local (x right, z forward) → world: forward = (sin, cos), right = (cos, −sin).
-  const world = points.map(({ x, y, z }) => ({
+  // Forward = (sin, cos), right = (cos, −sin).
+  return points.map(({ x, y, z }) => ({
     x: position.x + x * cos + z * sin,
     y,
     z: position.z - x * sin + z * cos,
   }));
-  const half = width / 2;
-  const positions: number[] = [];
-  world.forEach((point, i) => {
-    const next = world[Math.min(world.length - 1, i + 1)] ?? point;
-    const previous = world[Math.max(0, i - 1)] ?? point;
-    const dx = next.x - previous.x;
-    const dz = next.z - previous.z;
-    const length = Math.hypot(dx, dz) || 1;
-    const ax = (-dz / length) * half;
-    const az = (dx / length) * half;
-    positions.push(point.x - ax, point.y, point.z - az, point.x + ax, point.y, point.z + az);
-  });
-  mesh.updateVerticesData(VertexBuffer.PositionKind, positions);
 }

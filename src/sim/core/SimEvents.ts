@@ -101,8 +101,18 @@ export interface SimEvents {
      */
     readonly burning?: boolean;
   };
-  /** An EMP went off (walker spike): the ring effect. Tanks it caught follow as `VehicleDisabled`. */
-  EmpBurst: { readonly point: Vec2; readonly radius: number; readonly attacker: EntityId };
+  /**
+   * An EMP went off (walker spike). `struck`: every tank and mine it knocked
+   * out (bolts jump to each). The tanks follow as `VehicleDisabled`.
+   */
+  EmpBurst: {
+    readonly point: Vec2;
+    readonly radius: number;
+    readonly attacker: EntityId;
+    readonly struck: readonly EntityId[];
+  };
+  /** A smoke launcher popped a screen (walker spike), centred at `point`. */
+  SmokePopped: { readonly point: Vec2; readonly radius: number; readonly owner: EntityId };
   /** An EMP knocked out a tank's weapons and turret for `seconds` (walker spike). */
   VehicleDisabled: { readonly vehicle: EntityId; readonly seconds: number };
   /** A mine went off (walker spike): its blast follows as `Explosion` and splash `Hit`s. */

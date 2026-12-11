@@ -40,6 +40,11 @@ export class AiController implements Controller {
   private holding = false;
   private needsSpot = true;
   private allyInLine = false;
+  /** Where it last aimed at the target while it could see it (blind fire into smoke). */
+  private lastSeen: Vec2 | undefined;
+  private sawTarget = false;
+  /** Ticks of blind fire left. */
+  private blindTicks = 0;
 
   constructor(private readonly def: AiDef) {
     this.follower = new PathFollower(def.driving, TICK_SECONDS);
@@ -68,7 +73,7 @@ export class AiController implements Controller {
       return this.reposition(vehicle, target, world, tick);
     }
     if (this.mode === 'engage') {
-      return this.engage(vehicle, target, world);
+      return this.engage(vehicle, target, world, tick);
     }
     return this.advance(vehicle, target, world, tick);
   }
@@ -109,9 +114,18 @@ export class AiController implements Controller {
    * fire when aligned and in sight (plan D9). Leaves when sight is lost for a
    * while, when the target gets behind it, or when it drifts out of range (D10).
    */
-  private engage(self: VehicleView, target: VehicleView, world: SimQueries): VehicleCommand {
+  private engage(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+    tick: number,
+  ): VehicleCommand {
     const { engage } = this.def;
     const seen = this.canSee(self, target, world);
+    this.updateBlindFire(self, target, world, seen, tick);
+    if (this.blindTicks > 0) {
+      return this.fireBlind(self, world, tick);
+    }
     this.ticksWithoutSight = seen ? 0 : this.ticksWithoutSight + 1;
     const toTarget = target.transform.position.sub(self.transform.position);
     const offNose = angleDelta(self.transform.heading, toTarget.heading());
@@ -136,7 +150,61 @@ export class AiController implements Controller {
     this.allyInLine = onTarget && this.allyInLineOfFire(self, target, world);
     const fire = onTarget && !this.allyInLine;
     this.holding = fire;
+    if (seen) {
+      this.lastSeen = aimPoint;
+    }
     return { ...IDLE_COMMAND, turn, aimPoint, firePrimary: fire };
+  }
+
+  /**
+   * The moment smoke (and only smoke) hides the target, roll once whether to
+   * fire blind at where it last saw it (Brendan: "sometimes"). Seeing it
+   * again ends blind fire.
+   */
+  private updateBlindFire(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+    seen: boolean,
+    tick: number,
+  ): void {
+    const justLost = this.sawTarget && !seen;
+    this.sawTarget = seen;
+    if (seen) {
+      this.blindTicks = 0;
+      return;
+    }
+    if (this.blindTicks > 0) {
+      this.blindTicks--;
+      return;
+    }
+    const { blindFire } = this.def.engage;
+    if (!justLost || this.lastSeen === undefined || blindFire.chance <= 0) {
+      return;
+    }
+    const sight = { viewer: self.id, target: target.id, throughSmoke: true };
+    const onlySmoke = world.lineOfSight(self.turretPivot(), target.transform.position, sight);
+    if (onlySmoke && roll(self.id, tick) < blindFire.chance) {
+      this.blindTicks = Math.round(blindFire.seconds / TICK_SECONDS);
+    }
+  }
+
+  /** Shooting into smoke at where the target was, the aim wandering side to side. */
+  private fireBlind(self: VehicleView, world: SimQueries, tick: number): VehicleCommand {
+    const lastSeen = this.lastSeen ?? self.transform.position;
+    const pivot = self.turretPivot();
+    const across = Vec2.fromHeading(lastSeen.sub(pivot).heading() + Math.PI / 2);
+    // About one sweep a second, out of step between tanks.
+    const wander = Math.sin(tick * 0.1 + self.id * 1.7) * this.def.engage.blindFire.scatter;
+    const aimPoint = lastSeen.add(across.scale(wander));
+    const aimError = angleDelta(self.turret.heading, aimPoint.sub(pivot).heading());
+    const { turretTolerance, holdSlack } = this.def.engage;
+    const tolerance = turretTolerance * (this.holding ? holdSlack : 1);
+    // Blind, it can't see allies in the smoke either; the ally check still uses shot lines.
+    this.allyInLine = this.allyInLineAt(self, aimPoint, world);
+    const fire = Math.abs(aimError) <= tolerance && !this.allyInLine;
+    this.holding = fire;
+    return { ...IDLE_COMMAND, aimPoint, firePrimary: fire };
   }
 
   /**
@@ -150,6 +218,14 @@ export class AiController implements Controller {
     const end = pivot.add(Vec2.fromHeading(self.turret.heading).scale(reach));
     const hit = world.firstVehicleHit(pivot, end, this.def.engage.allyCheckRadius, self.id);
     return hit !== undefined && hit.id !== target.id && hit.faction === self.faction;
+  }
+
+  /** The same check toward a point: any ally a shot along the turret would hit before it. */
+  private allyInLineAt(self: VehicleView, point: Vec2, world: SimQueries): boolean {
+    const pivot = self.turretPivot();
+    const end = pivot.add(Vec2.fromHeading(self.turret.heading).scale(pivot.distanceTo(point)));
+    const hit = world.firstVehicleHit(pivot, end, this.def.engage.allyCheckRadius, self.id);
+    return hit !== undefined && hit.faction === self.faction;
   }
 
   private reposition(
@@ -233,6 +309,8 @@ export class AiController implements Controller {
     this.mode = 'reposition';
     this.holding = false;
     this.allyInLine = false;
+    this.blindTicks = 0;
+    this.sawTarget = false;
   }
 
   /** While moving, the turret looks along the path (T-108). */
@@ -240,6 +318,18 @@ export class AiController implements Controller {
     const aim = step.toward === undefined ? {} : { aimPoint: step.toward };
     return { ...IDLE_COMMAND, throttle: step.throttle, turn: step.turn, ...aim };
   }
+}
+
+/**
+ * A deterministic 0 … 1 from a tank and a tick (no `Math.random` in the sim,
+ * and controllers get no `Rng`): an integer hash, the same every replay.
+ */
+function roll(id: number, tick: number): number {
+  let h = Math.imul(id ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(tick, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
 }
 
 /** The closest living vehicle of another faction. */

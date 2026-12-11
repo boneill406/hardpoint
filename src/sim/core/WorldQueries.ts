@@ -8,6 +8,7 @@ import { Vehicle } from '../vehicles/Vehicle';
 import type { VehicleView } from '../vehicles/VehicleView';
 import type { EntityId } from './Entity';
 import type { SightLine, SimQueries } from './SimQueries';
+import { segmentDistance } from './segments';
 import type { Vec2 } from './Vec2';
 import type { World } from './World';
 
@@ -40,12 +41,28 @@ export class WorldQueries implements SimQueries {
   }
 
   lineOfSight(from: Vec2, to: Vec2, line: SightLine = {}): boolean {
+    if (line.throughSmoke !== true && this.smokeCrosses(from, to)) {
+      return false;
+    }
     const ignore = line.viewer === undefined ? undefined : this.bodies.bodyOf(line.viewer);
     const hit = this.physics.castCircle(from, to, SIGHT.radius, ignore);
     if (hit === undefined) {
       return true;
     }
     return line.target !== undefined && this.bodies.entityOf(hit.body)?.id === line.target;
+  }
+
+  /**
+   * True if any smoke screen lies across the line (walker spike): it blocks
+   * sight only, so shots (`firstVehicleHit`, `firstHitPoint`) ignore it. A
+   * line starting or ending inside a cloud is blocked too: you can't see out.
+   */
+  private smokeCrosses(from: Vec2, to: Vec2): boolean {
+    return this.world.ofType(Hazard).some((hazard) => {
+      const smoke = hazard.smoke;
+      const centre = hazard.transform.position;
+      return smoke !== undefined && segmentDistance(from, to, centre, centre) < smoke.radius;
+    });
   }
 
   firstVehicleHit(

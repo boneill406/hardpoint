@@ -49,6 +49,20 @@ export interface EngageDef {
   readonly coverBonus: number;
   /** A new spot when repositioning must be at least this far from where it is (u). */
   readonly minMove: number;
+  readonly blindFire: BlindFireDef;
+}
+
+/**
+ * Firing blind into smoke (walker spike; Brendan: "sometimes"). When smoke,
+ * and only smoke, hides the target it was engaging, it keeps shooting at
+ * where it last saw the target with `chance`, for `seconds`, its aim
+ * wandering up to `scatter` u either side; then it loses sight as usual.
+ */
+export interface BlindFireDef {
+  /** 0 … 1, rolled once each time smoke hides the target. */
+  readonly chance: number;
+  readonly seconds: number;
+  readonly scatter: number;
 }
 
 /** Following a path (M4 plan D4) and getting unstuck (D7). Distances in u, times in s, angles in rad. */

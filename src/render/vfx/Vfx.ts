@@ -21,6 +21,7 @@ import {
   SCATTERED,
   LASER_LIGHT,
   GROUND_SMOKE_CHANCE,
+  SMOKE_SCREEN,
   type ScatterEffectDef,
   type ScatterName,
   type BurstEffectDef,
@@ -33,7 +34,7 @@ import { CrateChunks } from './CrateChunks';
 import { MuzzleLights } from './MuzzleLights';
 import { TreadMarks, type TrackedTank } from './TreadMarks';
 import { Scorches } from './Scorches';
-import { EmpRings, EMP_RING } from './EmpRings';
+import { EmpBolts, EMP_BOLT, type BoltLocator } from './EmpBolts';
 import { ElectricArcs, type ElectrifiedBody } from './ElectricArcs';
 import { SmokeColumns } from './SmokeColumns';
 import { ShellTrails, type TrailedShell } from './ShellTrails';
@@ -46,6 +47,16 @@ import { LaserBeams } from './LaserBeams';
 import { beamIntensity } from '../../sim/combat/beam';
 import type { WeaponDef } from '../../sim/combat/WeaponDef';
 import { POOL_SIZE, systemCapacity } from './particleBudget';
+import type { EntityId } from '../../sim/core/Entity';
+
+/** A smoke screen this frame (walker spike). */
+export interface DrawnSmoke {
+  readonly position: Vec2;
+  /** u: how far it blocks sight now. */
+  readonly radius: number;
+  /** 1 thick … 0 gone. */
+  readonly strength: number;
+}
 
 /** Particle systems kept per effect: up to this many bursts of one effect can overlap. */
 /** Particle lifetimes and speeds in the defs are per second; Babylon steps `updateSpeed` per 60 Hz frame. */
@@ -72,7 +83,7 @@ export class Vfx {
   private readonly lights: MuzzleLights;
   private readonly columns: SmokeColumns;
   private readonly scorches: Scorches;
-  private readonly empRings: EmpRings;
+  private readonly empBolts: EmpBolts;
   private readonly electric: ElectricArcs;
   private readonly casings: Casings;
   private readonly chunks: CrateChunks;
@@ -103,7 +114,7 @@ export class Vfx {
     this.lights = new MuzzleLights(scene);
     this.columns = new SmokeColumns(scene, this.textures.smoke, SMOKE_COLUMN);
     this.scorches = new Scorches(scene, this.textures.soft);
-    this.empRings = new EmpRings(scene);
+    this.empBolts = new EmpBolts(scene);
     this.electric = new ElectricArcs(scene);
     this.casings = new Casings(scene);
     this.chunks = new CrateChunks(scene);
@@ -311,12 +322,58 @@ export class Vfx {
     );
   }
 
-  /** An EMP went off (walker spike): a ring of blue light out to its radius, a flash and a crackle. */
-  empBurst(point: Vec2, radius: number): void {
-    this.empRings.add(point, radius);
-    this.burst('flashSlug', point, EMP_RING.height, Vec2.ZERO, 2.2);
-    this.burst('sparksSlug', point, EMP_RING.height, Vec2.ZERO, 1.4);
-    this.lights.flash(point, 1, SLUG_LIGHT.intensity * 2, 0.2, SLUG_LIGHT.colour);
+  /**
+   * An EMP went off (walker spike; Brendan): a sharp blue-white flash and
+   * lightning to everything it knocked out (`struck`), sparks where it lands.
+   */
+  empBurst(point: Vec2, radius: number, struck: readonly EntityId[], locate: BoltLocator): void {
+    this.empBolts.add(point, radius, struck, locate);
+    this.burst('flashSlug', point, EMP_BOLT.height, Vec2.ZERO, 2.2);
+    this.burst('sparksSlug', point, EMP_BOLT.height, Vec2.ZERO, 1.4);
+    this.lights.flash(point, 1, SLUG_LIGHT.intensity * 2.5, 0.15, SLUG_LIGHT.colour);
+    for (const id of struck) {
+      const at = locate(id);
+      if (at !== undefined) {
+        const where = new Vec2(at.x, at.z);
+        this.burst('sparksSlug', where, at.y, Vec2.ZERO, 0.8);
+        this.burst('flashSlug', where, at.y, Vec2.ZERO, 0.9);
+      }
+    }
+  }
+
+  /** Once per frame: the EMP bolts, following what they struck. */
+  drawEmpBolts(frameSeconds: number, locate: BoltLocator): void {
+    this.empBolts.update(frameSeconds, locate);
+  }
+
+  /**
+   * A smoke launcher fired (walker spike): a thick ring of smoke thrown out
+   * from the screen's centre; the cloud itself is `smokeScreens`.
+   */
+  smokePop(point: Vec2): void {
+    this.burst('smokePop', point, SMOKE_SCREEN.height, Vec2.ZERO);
+    this.burst('muzzleSmoke', point, SMOKE_SCREEN.height, Vec2.ZERO, 1.5);
+  }
+
+  /**
+   * Once per frame: billowing puffs all through each smoke screen, fewer as
+   * it thins, so it hides what's inside it as the sim says it does.
+   */
+  smokeScreens(screens: readonly DrawnSmoke[], frameSeconds: number): void {
+    const spots: ScatterSpot[] = [];
+    for (const screen of screens) {
+      const wanted = SMOKE_SCREEN.puffsPerSecond * screen.strength * frameSeconds;
+      const count = Math.floor(wanted + Math.random());
+      for (let i = 0; i < count; i++) {
+        spots.push({
+          position: screen.position,
+          height: SMOKE_SCREEN.height,
+          radius: screen.radius * SMOKE_SCREEN.spread,
+          chance: 1,
+        });
+      }
+    }
+    this.scatters.get('smokeScreen')?.emit(spots);
   }
 
   /** A tank an EMP knocked out crackles: blue sparks somewhere on it, now and then a small arc flash. */
@@ -330,21 +387,6 @@ export class Vfx {
   /** Once per frame: arcs on every tank and mine an EMP has knocked out. */
   electrify(bodies: readonly ElectrifiedBody[], frameSeconds: number): void {
     this.electric.update(bodies, frameSeconds);
-  }
-
-  /** Sparks spitting off each growing EMP ring (cosmetic randomness), about 40 a second. */
-  private sparkEmpRings(frameSeconds: number): void {
-    for (const { mesh, size } of this.empRings.active()) {
-      const count = Math.floor(40 * frameSeconds + Math.random());
-      for (let i = 0; i < count; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const point = new Vec2(
-          mesh.position.x + Math.sin(angle) * size,
-          mesh.position.z + Math.cos(angle) * size,
-        );
-        this.burst('sparksSlug', point, EMP_RING.height, Vec2.fromHeading(angle), 0.45);
-      }
-    }
   }
 
   /** Once per frame: shell trails along this frame's movement, and fading muzzle lights. */
@@ -364,8 +406,6 @@ export class Vfx {
     this.lights.update(frameSeconds);
     this.columns.update(frameSeconds);
     this.scorches.update(frameSeconds);
-    this.empRings.update(frameSeconds);
-    this.sparkEmpRings(frameSeconds);
     this.casings.update(frameSeconds);
     this.lasers.update(frameSeconds);
   }
@@ -379,7 +419,7 @@ export class Vfx {
     this.lights.clear();
     this.columns.clear();
     this.scorches.clear();
-    this.empRings.clear();
+    this.empBolts.clear();
     this.electric.clear();
     this.casings.clear();
     this.chunks.clear();
@@ -404,7 +444,7 @@ export class Vfx {
     this.lights.dispose();
     this.columns.dispose();
     this.scorches.dispose();
-    this.empRings.dispose();
+    this.empBolts.dispose();
     this.electric.dispose();
     this.casings.dispose();
     this.chunks.dispose();

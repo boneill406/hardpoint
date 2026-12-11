@@ -43,6 +43,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Smoke launcher; EMP bolts replace the ring (branch `spike/walker`)
+
+- **Smoke launcher** (Brendan's picks from two questionnaires): `SMOKE_LAUNCHER`, a utility deployable. A shot pops a `Smoke` `Hazard` 1.5 u ahead of the turret (5.5 u, 9 s, thinning over 2.5 s; 2 charges / 10 s; `SmokePopped`). `WorldQueries.lineOfSight` is blind through clouds (`SightLine.throughSmoke` to ask past them); shots ignore them (T-152). AI: unchanged except blind fire: when smoke alone hides its target, `roll(id, tick) < blindFire.chance` (0.5) fires at the last aim point for 1.5 s, wandering ±1.5 u, then lost sight as usual (T-151). Picker utility slot; casings none.
+- **Render:** a fast outward pop (`smokePop`, kept within D19's 1.5 s) and the cloud (`smokeScreen` scatter: 34 puffs/s × strength, 2.2–3.2 u, fade in, hang, fade out).
+- **EMP burst** (Brendan: the ring looked like one cartoony arc; picked bolts to what it hits, short and sharp, blue-white core): `EmpBolts` replaces `EmpRings` / `jaggedRing` (deleted). `EmpBurst` now lists `struck` (tanks and mines); bolts follow them for 0.4 s, re-shaped every 0.035 s, with a fork, blinking now and then; nothing caught: 4 lashes at the floor (my addition, so a miss still reads). Shared ribbon helpers (`ribbons.ts`) with `ElectricArcs`.
+- Tests: `Smoke.test.ts`, `smoke.test.ts` (placement, sight both ways and through, thinning, shots pass, charges), AI blind fire (fires blind when rolled, not when not, never at walls).
+
 ## 2026-12-10 · Walker spike · EMP look, third pass (branch `spike/walker`)
 
 - Brendan: back to the first, smaller arcs (3 per tank, 0.035 u), still no aura; the grenade at 1.8× was too big, now 1.4× (0.28 u). Mines read well, unchanged.

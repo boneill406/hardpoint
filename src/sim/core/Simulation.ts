@@ -14,6 +14,7 @@ import type { WeaponDef } from '../combat/WeaponDef';
 import { Hazard } from '../hazards/Hazard';
 import { FirePatch } from '../hazards/FirePatch';
 import { Mine } from '../hazards/Mine';
+import { Smoke, type SmokeDef } from '../hazards/Smoke';
 import { NAV_GRID } from '../defs/ai';
 import { capsuleAxis, segmentDistance } from './segments';
 import type { ArenaDef } from '../arena/ArenaDef';
@@ -218,6 +219,11 @@ export class Simulation {
           this.layMine(vehicle, shot);
           continue;
         }
+        const smoke = shot.mount.weapon.def.smoke;
+        if (smoke !== undefined) {
+          this.popSmoke(vehicle, smoke);
+          continue;
+        }
         if (shot.mount.weapon.def.cone !== undefined) {
           this.flame(vehicle, shot, burst ?? 0);
           continue;
@@ -236,6 +242,7 @@ export class Simulation {
     this.stepMines();
     this.burnPatches();
     this.burnVehicles();
+    this.thinSmoke();
     for (const vehicle of vehicles) {
       vehicle.disabled.step(TICK_SECONDS);
     }
@@ -1174,7 +1181,8 @@ export class Simulation {
     const point = projectile.transform.position;
     const shooter = this.world.get(projectile.owner);
     const side = shooter instanceof Vehicle ? shooter.faction : undefined;
-    this.events.emit('EmpBurst', { point, radius: emp.radius, attacker: projectile.owner });
+    const struck: EntityId[] = [];
+    const disabled: EntityId[] = [];
     for (const target of this.world.ofType(Vehicle)) {
       if (target.id === projectile.owner || target.faction === side) {
         continue;
@@ -1182,12 +1190,45 @@ export class Simulation {
       const nearest = closestPointOnHull(target.def.hull, target.transform, point);
       if (nearest.distanceTo(point) <= emp.radius) {
         target.disabled.apply(emp.seconds, emp.speedFactor);
-        this.events.emit('VehicleDisabled', { vehicle: target.id, seconds: emp.seconds });
+        struck.push(target.id);
+        disabled.push(target.id);
       }
     }
     for (const hazard of this.world.ofType(Hazard)) {
       if (hazard.mine !== undefined && hazard.transform.position.distanceTo(point) <= emp.radius) {
         hazard.mine.disable(emp.seconds);
+        struck.push(hazard.id);
+      }
+    }
+    this.events.emit('EmpBurst', {
+      point,
+      radius: emp.radius,
+      attacker: projectile.owner,
+      struck,
+    });
+    for (const vehicle of disabled) {
+      this.events.emit('VehicleDisabled', { vehicle, seconds: emp.seconds });
+    }
+  }
+
+  /**
+   * A smoke launcher fired (walker spike; Brendan: it pops round your own
+   * tank): a smoke screen centred `ahead` u along the turret, so it covers the
+   * tank and the side it faces.
+   */
+  private popSmoke(vehicle: Vehicle, def: SmokeDef): void {
+    const centre = vehicle
+      .turretPivot()
+      .add(Vec2.fromHeading(vehicle.turret.heading).scale(def.ahead));
+    this.world.add(new Hazard(centre, vehicle.id, new Smoke(def)));
+    this.events.emit('SmokePopped', { point: centre, radius: def.radius, owner: vehicle.id });
+  }
+
+  /** Smoke screens age and thin; one that has cleared is removed. */
+  private thinSmoke(): void {
+    for (const hazard of this.world.ofType(Hazard)) {
+      if (hazard.smoke?.step(TICK_SECONDS) === true) {
+        this.world.remove(hazard.id);
       }
     }
   }
