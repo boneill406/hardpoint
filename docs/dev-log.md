@@ -43,6 +43,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Smoke screen, fourth pass (branch `spike/walker`)
+
+- Brendan: the third pass was "wayyy worse", wonky, and didn't look like the smoke used elsewhere (shell trails). Back to particles in that style: the thin-instanced sheets, the `billow` texture and the wisps are gone.
+- `smokeScreen` scatter: the `smoke` texture, mid grey at 0.5 alpha, full from birth, held to 35% of life, then fading (as other smoke); 1.3–1.8 u growing ×2.1, 2.2–3 s; `SmokeScreens` emits 70/s × strength^1.5 at random spots over a disc that spreads from the middle over 0.8 s. Air burst: `smokeBurst`, 24 puffs thrown out 3 u up that slow and fall.
+- Lesson: match an existing look the player already accepts before inventing one; I should have started there.
+
 ## 2026-12-10 · Walker spike · Smoke screen, third pass (branch `spike/walker`)
 
 - Brendan: covers well, specks gone, outline good; but too white, doesn't billow, vanishes abruptly, canisters look weird. Picked an air burst overhead and mid grey.

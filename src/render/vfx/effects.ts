@@ -9,7 +9,7 @@ import type { WeaponDef } from '../../sim/combat/WeaponDef';
 export type Rgba = readonly [number, number, number, number];
 
 /** Which generated texture a particle uses (`particleTextures.ts`). */
-export type ParticleTexture = 'soft' | 'smoke' | 'spark' | 'billow';
+export type ParticleTexture = 'soft' | 'smoke' | 'spark';
 
 /** A one-shot spray of particles from a point (an impact, a flash). */
 export interface BurstEffectDef {
@@ -124,25 +124,27 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
   // A smoke screen's air burst (walker spike; Brendan): a soft grey pop overhead,
   // under a second; the screen's own puffs carry on from it.
   smokeBurst: {
-    texture: 'billow',
-    count: 10,
-    lifetime: [0.5, 0.9],
-    size: [1.2, 1.8],
-    growth: 2,
-    speed: [2, 4],
+    texture: 'smoke',
+    count: 24,
+    lifetime: [1, 1.5],
+    size: [1.1, 1.6],
+    growth: 2.2,
+    speed: [3, 6],
     speedCurve: [
       [0, 1],
-      [0.4, 0.2],
+      [0.35, 0.2],
       [1, 0.05],
     ],
     lift: 0,
     spread: 1,
-    gravity: -0.5,
-    colour: { start: [0.62, 0.63, 0.65, 0.8], end: [0.6, 0.61, 0.63, 0] },
-    fadeFrom: 0.3,
+    // Falls as it spreads: the burst rolls down over the tank.
+    gravity: -1.6,
+    colour: { start: [0.5, 0.5, 0.49, 0.6], end: [0.58, 0.58, 0.56, 0] },
+    fadeFrom: 0.35,
     blend: 'alpha',
     stretched: false,
   },
+
   missileSmoke: {
     texture: 'smoke',
     count: 7,
@@ -913,7 +915,7 @@ export interface ScatterEffectDef extends BurstEffectDef {
   readonly capacity: number;
 }
 
-export type ScatterName = 'fuelStream' | 'groundFire' | 'groundSmoke' | 'smokeWisps';
+export type ScatterName = 'fuelStream' | 'groundFire' | 'groundSmoke' | 'smokeScreen';
 
 /**
  * The flame projector (walker spike). `fuelStream`: short-lived glowing blobs
@@ -981,28 +983,25 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     stretched: false,
     capacity: 1600,
   },
-  // Wisps off a smoke screen's rim and top (walker spike; `SmokeScreens.wispSpots`):
-  // its edge keeps changing, so it billows. Unlit, so pre-shaded to sit with the cloud.
-  smokeWisps: {
-    texture: 'billow',
+  // A smoke screen (walker spike; `SmokeScreens` places them): the same kind of
+  // smoke as shell trails and wreck columns (Brendan): full from birth, held,
+  // then fading; many smaller overlapping puffs, so it reads as one cloud.
+  smokeScreen: {
+    texture: 'smoke',
     count: 1,
-    lifetime: [1.8, 2.6],
-    size: [1, 1.5],
-    growth: 2,
-    speed: [0.2, 0.5],
-    lift: 0.6,
+    lifetime: [2.2, 3],
+    size: [1.3, 1.8],
+    growth: 2.1,
+    speed: [0.15, 0.45],
+    lift: 0.5,
     spread: 1,
-    gravity: 0.2,
-    colour: { start: [0.5, 0.51, 0.53, 0.45], end: [0.55, 0.56, 0.58, 0] },
-    colours: [
-      [0, [0.48, 0.49, 0.51, 0]],
-      [0.2, [0.5, 0.51, 0.53, 0.42]],
-      [1, [0.56, 0.57, 0.59, 0]],
-    ],
+    gravity: 0.05,
+    colour: { start: [0.46, 0.46, 0.45, 0.5], end: [0.58, 0.58, 0.56, 0] },
+    fadeFrom: 0.35,
     blend: 'alpha',
     stretched: false,
-    // Six screens × 14 a second × 2.6 s.
-    capacity: 260,
+    // Six screens × 70 a second × 3 s.
+    capacity: 1300,
   },
 };
 
