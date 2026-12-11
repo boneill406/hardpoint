@@ -1,4 +1,5 @@
-import type { FirePatchDef } from '../hazards/Hazard';
+import type { FirePatchDef } from '../hazards/FirePatch';
+import type { MineDef } from '../hazards/Mine';
 import type { BurnDef } from '../vehicles/Burning';
 /**
  * A weapon as plain data (CLAUDE.md rule 8), in designer terms: seconds,
@@ -35,7 +36,8 @@ export interface WeaponDef {
       | 'flame'
       | 'fuel'
       | 'laser'
-      | 'plasma';
+      | 'plasma'
+      | 'mine';
     /**
      * Hitscan (the railgun): the shot crosses its whole range (`speed` ×
      * `lifetime`, with `lifetime` one tick) in the tick it fires, so it is
@@ -128,6 +130,18 @@ export interface WeaponDef {
    * or keeps alight one of the shooter's within `mergeRadius` u. At most
    * `maxPatches` burn at once (the oldest goes out first).
    */
+  /**
+   * Deployed, not fired (walker spike, weapons design §10 Deployables: the
+   * mine layer): each shot lays a mine (a `Hazard`) at the muzzle point
+   * instead of launching a projectile. Hull hardpoints face along the hull, so
+   * one behind the hull drops mines behind the tank.
+   */
+  readonly deploy?: {
+    /** The mine it lays; its blast is this weapon's `splash`, credited to the layer. */
+    readonly mine: MineDef;
+    /** At most this many of one layer's mines lie on the field; laying another fizzles the oldest. */
+    readonly maxOnField: number;
+  };
   readonly napalm?: {
     readonly douseRadius: number;
     readonly mergeRadius: number;
@@ -238,7 +252,8 @@ export interface BarrelDef {
   /** Half the barrel's widest point, muzzle brake included (u): its collision and clearance radius. */
   readonly radius: number;
   /** How the render layer draws it. */
-  readonly look: 'tube-brake' | 'thin-tube';
+  /** `none`: nothing drawn (a mine layer's chute is part of the hull). */
+  readonly look: 'tube-brake' | 'thin-tube' | 'none';
   /** Whether the barrel is solid against walls, cover and tanks (M3-8b). */
   readonly collides: boolean;
 }
@@ -254,7 +269,16 @@ export type LimiterDef =
   | ReleaseLimiterDef
   | VolleyLimiterDef
   | ReactorLimiterDef
-  | PrimeLimiterDef;
+  | PrimeLimiterDef
+  | StockLimiterDef;
+
+/** Charges that come back one at a time (deployables, `StockLimiter`). */
+export interface StockLimiterDef {
+  readonly kind: 'stock';
+  readonly charges: number;
+  /** Seconds for each missing charge to come back, one after another. */
+  readonly rechargeSeconds: number;
+}
 
 /** Charge, then sustain (the laser, `PrimeLimiter`): hold `seconds`, then it fires every tick while held. */
 export interface PrimeLimiterDef {

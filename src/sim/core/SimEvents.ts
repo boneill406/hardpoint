@@ -101,6 +101,8 @@ export interface SimEvents {
      */
     readonly burning?: boolean;
   };
+  /** A mine went off (walker spike): its blast follows as `Explosion` and splash `Hit`s. */
+  MineDetonated: { readonly mine: EntityId; readonly point: Vec2 };
   /** A hitscan shot (the railgun) ended: its line, from the muzzle to where it stopped, for the beam. */
   BeamFired: {
     readonly shooter: EntityId;

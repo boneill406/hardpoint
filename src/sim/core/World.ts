@@ -36,6 +36,11 @@ export class World {
     }
   }
 
+  /** Whether `id` is marked for removal at the end of this tick. */
+  isRemoving(id: EntityId): boolean {
+    return this.pendingRemovals.has(id);
+  }
+
   get(id: EntityId): Entity | undefined {
     return this.entities.get(id);
   }

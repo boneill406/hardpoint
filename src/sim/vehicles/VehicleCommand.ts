@@ -1,4 +1,5 @@
 import type { Vec2 } from '../core/Vec2';
+import type { WeaponSlot } from './VehicleDef';
 
 /** Identifies a human player (1 in the slice; more with co-op). */
 export type PlayerId = number;
@@ -20,12 +21,26 @@ export interface VehicleCommand {
   readonly aimPoint: Vec2 | undefined;
   readonly firePrimary: boolean;
   readonly fireSecondary: boolean;
+  /** The third trigger (walker spike: deployables). Left out: not held, so AI and old scripts need no change. */
+  readonly fireUtility?: boolean;
   /**
    * Twin-stick movement for legged vehicles (walker spike): the world direction
    * to walk, length 0..1 = how hard. Tracked vehicles ignore it and use
    * `throttle` / `turn`; legged ones ignore those and use this.
    */
   readonly move?: Vec2;
+}
+
+/** Whether `command` holds the trigger for `slot`. */
+export function triggerHeld(command: VehicleCommand, slot: WeaponSlot): boolean {
+  switch (slot) {
+    case 'primary':
+      return command.firePrimary;
+    case 'secondary':
+      return command.fireSecondary;
+    case 'utility':
+      return command.fireUtility === true;
+  }
 }
 
 /** No input: stand still, hold fire. A vehicle starts with this, and a player with no input gets it. */

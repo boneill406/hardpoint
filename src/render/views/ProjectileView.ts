@@ -42,6 +42,8 @@ export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = {
   laser: 0.87,
   // The plasma caster's emitter, on the main gun's hardpoint.
   plasma: 0.87,
+  // A mine lies on the floor: `MineView`, never a projectile.
+  mine: 0.05,
 };
 
 /** Shell proportions after the prototype's (body, pointed nose, driving band), in u. */
@@ -102,6 +104,7 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   laser: { length: 0, opacity: 0 },
   // Slow: a short tail, so the ball reads as moving.
   plasma: { length: 1.2, opacity: 0.5 },
+  mine: { length: 0, opacity: 0 },
 };
 
 const STREAK_WIDTH: Readonly<Record<Look, number>> = {
@@ -115,6 +118,7 @@ const STREAK_WIDTH: Readonly<Record<Look, number>> = {
   fuel: 0.01,
   laser: 0.01,
   plasma: PLASMA.core,
+  mine: 0.01,
 };
 
 interface Materials {
@@ -181,6 +185,7 @@ function materialsFor(scene: Scene): Materials {
       fuel: glowing('fuel-streak-mat', '#000000', 0),
       laser: glowing('laser-streak-mat', '#000000', 0),
       plasma: glowing('plasma-streak-mat', '#5cff7f', STREAK.plasma.opacity),
+      mine: glowing('mine-streak-mat', '#000000', 0),
     },
   };
   sharedMaterials.set(scene, materials);

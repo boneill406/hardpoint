@@ -1,5 +1,6 @@
 import type { SimDebugAction } from '../sim/core/SimDebugAction';
 import { WEAPONS } from '../sim/defs/weapons';
+import type { WeaponDef } from '../sim/combat/WeaponDef';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
 import type { WeaponSlot } from '../sim/vehicles/VehicleDef';
 
@@ -9,16 +10,25 @@ export type WeaponChoice = Partial<Record<WeaponSlot, string>>;
 /**
  * The debug refits that put weapon `weaponId` on every hardpoint of
  * `vehicle` fired by `slot` (walker spike weapon picker). Empty for an
- * unknown id. No size check: any weapon may go on any hardpoint for now.
+ * unknown id, or a weapon that doesn't go in that slot (`slotsFor`). No size check: any weapon may go on any hardpoint for now.
  */
 export function refitsFor(vehicle: Vehicle, slot: WeaponSlot, weaponId: string): SimDebugAction[] {
   const weapon = WEAPONS[weaponId];
-  if (weapon === undefined) {
+  if (weapon === undefined || !slotsFor(weapon).includes(slot)) {
     return [];
   }
   return vehicle.def.hardpoints
     .filter((hardpoint) => hardpoint.trigger === slot)
     .map((hardpoint) => ({ kind: 'refit', vehicle: vehicle.id, hardpoint: hardpoint.id, weapon }));
+}
+
+/**
+ * Which slots a weapon may be picked for (walker spike picker; Brendan):
+ * deployables (a `deploy` weapon, the mine layer) only in utility, every
+ * other weapon only in primary or secondary.
+ */
+export function slotsFor(weapon: WeaponDef): readonly WeaponSlot[] {
+  return weapon.deploy === undefined ? ['primary', 'secondary'] : ['utility'];
 }
 
 /** Every refit a choice needs on a fresh vehicle (a restart keeps the picked weapons). */

@@ -11,8 +11,9 @@ function wholeTicks(seconds: number): boolean {
 // Invariants any tuning must keep (M3 plan D13), not the values themselves.
 // Every registered weapon, so a new def is checked without editing this file.
 describe.each(Object.values(WEAPONS))('$name def', (def: WeaponDef) => {
-  it('has positive damage, speed and radius, and at least one limiter', () => {
-    expect(def.damage).toBeGreaterThan(0);
+  it('has positive damage (a mine layer: its blast), speed and radius, and at least one limiter', () => {
+    const damage = def.deploy === undefined ? def.damage : (def.splash?.damage ?? 0);
+    expect(damage).toBeGreaterThan(0);
     expect(def.projectile.speed).toBeGreaterThan(0);
     expect(def.projectile.radius).toBeGreaterThan(0);
     expect(def.limiters.length).toBeGreaterThan(0);
@@ -68,6 +69,10 @@ describe.each(Object.values(WEAPONS))('$name def', (def: WeaponDef) => {
         expect(wholeTicks(limiter.interval), `${def.name} interval`).toBe(true);
         expect(wholeTicks(limiter.reloadSeconds), `${def.name} reload`).toBe(true);
         expect(Number.isInteger(limiter.rounds)).toBe(true);
+      } else if (limiter.kind === 'stock') {
+        expect(Number.isInteger(limiter.charges)).toBe(true);
+        expect(limiter.charges).toBeGreaterThan(0);
+        expect(wholeTicks(limiter.rechargeSeconds), `${def.name} recharge`).toBe(true);
       } else {
         expect(Number.isInteger(limiter.roundsToOverheat)).toBe(true);
         expect(wholeTicks(1 / limiter.coolPerSecond), `${def.name} full cool`).toBe(true);

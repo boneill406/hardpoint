@@ -27,7 +27,11 @@ export function intentToCommand(
   twinStick = false,
 ): VehicleCommand {
   const aimPoint = aimToPoint(intent.aim, tank.position);
-  const fire = { firePrimary: intent.firePrimary, fireSecondary: intent.fireSecondary };
+  const fire = {
+    firePrimary: intent.firePrimary,
+    fireSecondary: intent.fireSecondary,
+    fireUtility: intent.fireUtility,
+  };
   if (twinStick) {
     return { throttle: 0, turn: 0, aimPoint, ...fire, move: driveToMove(intent.drive) };
   }

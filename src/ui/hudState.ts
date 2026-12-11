@@ -119,6 +119,21 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
         reloading: false,
       };
     }
+    if (status.kind === 'stock') {
+      // Mines (walker spike): the pod's pips, full ones first, the one coming back next.
+      const { rounds, count } = status;
+      return {
+        kind: 'charge',
+        name,
+        slot,
+        phase: 'idle',
+        volley: 0,
+        armed: rounds.map(() => false),
+        rounds,
+        loaded: count,
+        reloading: false,
+      };
+    }
     if (status.kind === 'reactor') {
       const { energy, locked, rearmAt } = status;
       const prime = statuses.find((entry) => entry.kind === 'prime');

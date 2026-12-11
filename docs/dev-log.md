@@ -41,6 +41,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Mines and the utility trigger (branch `spike/walker`)
+**Built:** the first deployable (weapons design §10), Brendan's picks from two questionnaires: enemies-only trigger, splash chains, AI avoids mines in sight, recharge with the oldest fizzling at the cap (ammo pickups to the backlog); the interface changes approved.
+- **Utility trigger:** `WeaponSlot` gains `'utility'`; `VehicleCommand.fireUtility?` (optional, so AI and scripts are unchanged) read through `triggerHeld`; `PlayerIntent.fireUtility`, `KEYBOARD_BINDINGS.fireUtility` (E), `PAD.buttons.x` in every scheme, `FireLatch`, `InputGate`, `intentToCommand`.
+- **`Hazard` split:** the effect is a component, `FirePatch` (the napalm code moved there unchanged) or `Mine`; `Simulation.firePatches()` feeds the fire code. Still one level below `Entity`.
+- **Mines:** `MINE_LAYER` (`deploy { mine { armSeconds 1, triggerRadius 1.2 }, maxOnField 4 }`, splash 40 / 2 u, `semi` + `StockLimiter` 3 / 6 s) on the player tank's new `rear` hull hardpoint. `layMine`, `stepMines` (decide, then detonate, so chains ripple a tick apart), `detonate` → `blast` (the old `explode` body, now shared; trips mines in radius, T-148). `MineDetonated` event. `World.isRemoving`. AI: `MINE_AVOIDANCE` in `findPath` for enemy mines in line of sight. T-147.
+- **Render / HUD:** `MineView` (disc + lamp; `mineBlinkRate`, pure), barrel look `none`, a small dust puff when one drops, no casing; rocket blast on detonation. HUD stock pips (`hudState`). Picker: utility slot, and `slotsFor` keeps deployables in utility only (Brendan noticed any weapon could go there).
+- **EMP** idea recorded in weapons design §10 Deployables, to plan after mines.
+
+**Tests:** mines in real Rapier (lays 1.5 u behind, one per press; 3 charges then one back after 6 s; own tank never sets it off; arms at 1 s with an enemy beside it; not beyond the radius; blast hurts both and credits the layer; 5th fizzles the oldest; chains a tick apart; AI paths round seen enemy mines, own side straight); `StockLimiter`, `Mine`, `FirePatch` units; E and pad X mappings; `FireLatch` utility; hud pips; picker slots; `mineBlinkRate`. 975 pass. **Not yet run in the browser** (rendering is verified by playing).
+
 ## 2026-12-10 · Walker spike · Plasma caster, second pass (branch `spike/walker`)
 **Built (Brendan's notes):**
 - **Faster:** 25 → 40 u/s (still slower than any gun's round, so dodgeable); lifetime 1.6 → 1.2 s (48 u).

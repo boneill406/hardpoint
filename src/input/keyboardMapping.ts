@@ -35,5 +35,6 @@ export function keyboardIntent(
     aim: state.aimPoint === undefined ? { kind: 'none' } : { kind: 'point', point: state.aimPoint },
     firePrimary: held(bindings.firePrimary) || clicked(bindings.mousePrimary),
     fireSecondary: held(bindings.fireSecondary) || clicked(bindings.mouseSecondary),
+    fireUtility: held(bindings.fireUtility),
   };
 }

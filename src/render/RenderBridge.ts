@@ -8,6 +8,7 @@ import { Vehicle } from '../sim/vehicles/Vehicle';
 import { Hazard } from '../sim/hazards/Hazard';
 import type { EntityView } from './views/EntityView';
 import { HazardView } from './views/HazardView';
+import { MineView } from './views/MineView';
 import { ProjectileView } from './views/ProjectileView';
 import { PropView } from './views/PropView';
 import { TankView } from './views/TankView';
@@ -35,6 +36,8 @@ export class RenderBridge {
   private readonly views = new Map<EntityId, EntityView>();
   /** Where each entity was drawn this frame, so the camera can follow exactly what's on screen. */
   private readonly drawn = new Map<EntityId, Transform>();
+  /** This frame's tanks, for views that react to them (a mine's blink). */
+  private vehicles: readonly Vehicle[] = [];
 
   constructor(
     private readonly scene: Scene,
@@ -45,6 +48,7 @@ export class RenderBridge {
   sync(entities: readonly Entity[], alpha: number, frameSeconds: number): void {
     const frame = { seconds: frameSeconds, alpha: this.options.interpolate ? alpha : 1 };
     const live = new Set<EntityId>();
+    this.vehicles = entities.filter((entity): entity is Vehicle => entity instanceof Vehicle);
     for (const entity of entities) {
       live.add(entity.id);
       const transform = this.transformToDraw(entity, alpha);
@@ -102,6 +106,9 @@ export class RenderBridge {
   private createView(entity: Entity): EntityView {
     if (entity instanceof Projectile) {
       return new ProjectileView(this.scene, `projectile-${entity.id}`, entity);
+    }
+    if (entity instanceof Hazard && entity.mine !== undefined) {
+      return new MineView(this.scene, `mine-${entity.id}`, entity, () => this.vehicles);
     }
     if (entity instanceof Hazard) {
       return new HazardView(this.scene, `hazard-${entity.id}`);

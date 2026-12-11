@@ -28,6 +28,7 @@ export class InputGate {
       drive: { kind: 'tank', throttle: 0, turn: 0 },
       firePrimary: false,
       fireSecondary: false,
+      fireUtility: false,
     };
   }
 }
@@ -39,5 +40,5 @@ function holdsAnything(intent: PlayerIntent): boolean {
     drive.kind === 'tank'
       ? drive.throttle !== 0 || drive.turn !== 0
       : drive.direction.length() !== 0;
-  return driving || intent.firePrimary || intent.fireSecondary;
+  return driving || intent.firePrimary || intent.fireSecondary || intent.fireUtility;
 }

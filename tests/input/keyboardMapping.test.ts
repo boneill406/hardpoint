@@ -42,6 +42,11 @@ describe('keyboardIntent', () => {
     expect(intent(['KeyW']).firePrimary).toBe(false);
   });
 
+  it('E is the utility trigger (mines); nothing else fires it', () => {
+    expect(intent(['KeyE']).fireUtility).toBe(true);
+    expect(intent(['Space', 'KeyF'], [0, 2]).fireUtility).toBe(false);
+  });
+
   it('aims at the ground point under the cursor, or nowhere when there is none', () => {
     const point = new Vec2(3, 4);
     expect(intent([], [], point).aim).toEqual({ kind: 'point', point });

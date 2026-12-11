@@ -12,6 +12,8 @@ import { hullInCone } from '../combat/cone';
 import { beamIntensity } from '../combat/beam';
 import type { WeaponDef } from '../combat/WeaponDef';
 import { Hazard } from '../hazards/Hazard';
+import { FirePatch } from '../hazards/FirePatch';
+import { Mine } from '../hazards/Mine';
 import { NAV_GRID } from '../defs/ai';
 import { capsuleAxis, segmentDistance } from './segments';
 import type { ArenaDef } from '../arena/ArenaDef';
@@ -19,7 +21,7 @@ import { PhysicsBridge } from '../physics/PhysicsBridge';
 import type { CastHit, PhysicsWorld, Segment } from '../physics/PhysicsWorld';
 import type { GameMode, ModeContext } from '../modes/GameMode';
 import { Vehicle } from '../vehicles/Vehicle';
-import type { PlayerId, VehicleCommand } from '../vehicles/VehicleCommand';
+import { triggerHeld, type PlayerId, type VehicleCommand } from '../vehicles/VehicleCommand';
 import type { Entity, EntityId, EntitySnapshot } from './Entity';
 import { EventBus } from './EventBus';
 import { Rng } from './Rng';
@@ -212,6 +214,10 @@ export class Simulation {
           this.burnWithBeam(vehicle, shot, beam, burst ?? 0);
           continue;
         }
+        if (shot.mount.weapon.def.deploy !== undefined) {
+          this.layMine(vehicle, shot);
+          continue;
+        }
         if (shot.mount.weapon.def.cone !== undefined) {
           this.flame(vehicle, shot, burst ?? 0);
           continue;
@@ -227,6 +233,7 @@ export class Simulation {
       }
       this.emitTelegraphs(vehicle);
     }
+    this.stepMines();
     this.burnPatches();
     this.burnVehicles();
     this.advanceProjectiles();
@@ -638,22 +645,39 @@ export class Simulation {
     point: Vec2,
     napalm: NonNullable<WeaponDef['napalm']>,
   ): void {
-    const alight = this.world.ofType(Hazard).filter((patch) => patch.alight);
+    const alight = this.firePatches();
     const near = alight.find(
-      (patch) =>
-        patch.owner === projectile.owner &&
-        patch.transform.position.distanceTo(point) <= napalm.mergeRadius,
+      ({ hazard }) =>
+        hazard.owner === projectile.owner &&
+        hazard.transform.position.distanceTo(point) <= napalm.mergeRadius,
     );
     if (near !== undefined) {
-      near.refresh();
+      near.fire.refresh();
       return;
     }
     // Oldest first: the world keeps entities in the order they were added.
-    for (const patch of alight.slice(0, Math.max(0, alight.length + 1 - napalm.maxPatches))) {
-      patch.extinguish();
-      this.world.remove(patch.id);
+    for (const { hazard, fire } of alight.slice(
+      0,
+      Math.max(0, alight.length + 1 - napalm.maxPatches),
+    )) {
+      fire.extinguish();
+      this.world.remove(hazard.id);
     }
-    this.world.add(new Hazard(point, napalm.patch, projectile.weapon.burn, projectile.owner));
+    this.world.add(
+      new Hazard(point, projectile.owner, new FirePatch(napalm.patch, projectile.weapon.burn)),
+    );
+  }
+
+  /** The fire patches still burning, oldest first. */
+  private firePatches(): { readonly hazard: Hazard; readonly fire: FirePatch }[] {
+    const patches: { hazard: Hazard; fire: FirePatch }[] = [];
+    for (const hazard of this.world.ofType(Hazard)) {
+      const fire = hazard.fire;
+      if (fire?.alight === true) {
+        patches.push({ hazard, fire });
+      }
+    }
+    return patches;
   }
 
   /**
@@ -663,7 +687,7 @@ export class Simulation {
    * and goes once it is out.
    */
   private burnPatches(): void {
-    const patches = this.world.ofType(Hazard).filter((patch) => patch.alight);
+    const patches = this.firePatches();
     if (patches.length === 0) {
       return;
     }
@@ -675,40 +699,43 @@ export class Simulation {
       if (under === undefined) {
         continue;
       }
-      const result = this.damage.resolveSplash(target, under.patch.perSecond * TICK_SECONDS);
+      const result = this.damage.resolveSplash(target, under.fire.def.perSecond * TICK_SECONDS);
       if (result === undefined) {
         continue;
       }
       this.events.emit('Hit', {
         target: target.id,
-        attacker: under.owner,
+        attacker: under.hazard.owner,
         weapon: 'Napalm',
         face: result.face,
         damage: result.damage,
         healthLeft: result.healthLeft,
         destroyed: result.destroyed,
-        point: under.transform.position,
+        point: under.hazard.transform.position,
         continuous: true,
         burning: true,
       });
       if (result.destroyed) {
         this.world.remove(target.id);
-      } else if (under.burn !== undefined) {
-        target.burning.ignite(under.burn, under.owner);
+      } else if (under.fire.burn !== undefined) {
+        target.burning.ignite(under.fire.burn, under.hazard.owner);
       }
     }
-    for (const patch of patches) {
-      if (patch.step(TICK_SECONDS)) {
-        this.world.remove(patch.id);
+    for (const { hazard, fire } of patches) {
+      if (fire.step(TICK_SECONDS)) {
+        this.world.remove(hazard.id);
       }
     }
   }
 
   /** Whether any of `vehicle`'s hull lies within `patch`'s radius. */
-  private onPatch(vehicle: Vehicle, patch: Hazard): boolean {
-    const centre = patch.transform.position;
+  private onPatch(
+    vehicle: Vehicle,
+    patch: { readonly hazard: Hazard; readonly fire: FirePatch },
+  ): boolean {
+    const centre = patch.hazard.transform.position;
     const nearest = closestPointOnHull(vehicle.def.hull, vehicle.transform, centre);
-    return nearest.distanceTo(centre) <= patch.patch.radius;
+    return nearest.distanceTo(centre) <= patch.fire.def.radius;
   }
 
   /** Afterburn: every burning tank the flames have moved off takes its tick of fire. */
@@ -926,10 +953,7 @@ export class Simulation {
       if (painter === undefined || paint === undefined) {
         continue;
       }
-      const held =
-        mount.hardpoint.trigger === 'primary'
-          ? vehicle.command.firePrimary
-          : vehicle.command.fireSecondary;
+      const held = triggerHeld(vehicle.command, mount.hardpoint.trigger);
       const rack = mount.weapon.describe().find((status) => status.kind === 'volley');
       const loaded = rack?.kind === 'volley' && rack.phase !== 'firing' && rack.loaded > 0;
       const painting = held && loaded;
@@ -987,7 +1011,7 @@ export class Simulation {
     if (trigger === undefined || !(shooter instanceof Vehicle)) {
       return false;
     }
-    return trigger === 'primary' ? shooter.command.firePrimary : shooter.command.fireSecondary;
+    return triggerHeld(shooter.command, trigger);
   }
 
   /**
@@ -1039,30 +1063,48 @@ export class Simulation {
   }
 
   /**
-   * A splash weapon's shot goes off (walker spike): every vehicle within the
-   * radius takes falloff damage, measured to the nearest point of its hull,
-   * if a thin line from the blast reaches it (cover blocks splash). Not the
-   * shooter, and not `direct`, the vehicle the shot itself just hit.
+   * A splash weapon's shot goes off (walker spike): its blast, sparing the
+   * shooter and `direct`, the vehicle the shot itself just hit.
    */
   private explode(projectile: Projectile, direct: EntityId | undefined): void {
     const { splash } = projectile.weapon;
     if (splash === undefined) {
       return;
     }
-    const blast = projectile.transform.position;
-    this.events.emit('Explosion', {
-      point: blast,
-      radius: splash.radius,
+    const spared = direct === undefined ? [projectile.owner] : [projectile.owner, direct];
+    this.blast({
+      point: projectile.transform.position,
+      splash,
       weapon: projectile.weapon.name,
       attacker: projectile.owner,
+      spared,
+      projectile: projectile.id,
     });
+  }
+
+  /**
+   * A blast (walker spike): every vehicle within the radius, but the `spared`,
+   * takes falloff damage, measured to the nearest point of its hull, if a thin
+   * line from the blast reaches it (cover blocks splash). Mines within the
+   * radius are tripped and go off next tick, so they chain (Brendan).
+   */
+  private blast(blast: {
+    readonly point: Vec2;
+    readonly splash: NonNullable<WeaponDef['splash']>;
+    readonly weapon: string;
+    readonly attacker: EntityId;
+    readonly spared: readonly EntityId[];
+    readonly projectile?: EntityId;
+  }): void {
+    const { point, splash, weapon, attacker, spared, projectile } = blast;
+    this.events.emit('Explosion', { point, radius: splash.radius, weapon, attacker });
     for (const target of this.world.ofType(Vehicle)) {
-      if (target.id === projectile.owner || target.id === direct) {
+      if (spared.includes(target.id)) {
         continue;
       }
-      const nearest = closestPointOnHull(target.def.hull, target.transform, blast);
-      const amount = splashDamage(splash, nearest.distanceTo(blast));
-      if (amount <= 0 || !this.blastReaches(blast, target)) {
+      const nearest = closestPointOnHull(target.def.hull, target.transform, point);
+      const amount = splashDamage(splash, nearest.distanceTo(point));
+      if (amount <= 0 || !this.blastReaches(point, target)) {
         continue;
       }
       const result = this.damage.resolveSplash(target, amount);
@@ -1071,20 +1113,102 @@ export class Simulation {
       }
       this.events.emit('Hit', {
         target: target.id,
-        attacker: projectile.owner,
-        weapon: projectile.weapon.name,
+        attacker,
+        weapon,
         face: result.face,
         damage: result.damage,
         healthLeft: result.healthLeft,
         destroyed: result.destroyed,
         point: nearest,
-        projectile: projectile.id,
+        ...(projectile === undefined ? {} : { projectile }),
         splash: true,
       });
       if (result.destroyed) {
         this.world.remove(target.id);
       }
     }
+    for (const hazard of this.world.ofType(Hazard)) {
+      const near = hazard.transform.position.distanceTo(point) <= splash.radius;
+      if (hazard.mine !== undefined && near && !this.world.isRemoving(hazard.id)) {
+        hazard.mine.trip();
+      }
+    }
+  }
+
+  /**
+   * A mine layer fired (walker spike): a mine at the clear muzzle point, armed
+   * after its delay. Past the weapon's `maxOnField`, the layer's oldest mine
+   * fizzles (removed quietly; Brendan).
+   */
+  private layMine(vehicle: Vehicle, shot: Shot): void {
+    const deploy = shot.mount.weapon.def.deploy;
+    if (deploy === undefined) {
+      return;
+    }
+    const { splash, name } = shot.mount.weapon.def;
+    if (splash === undefined) {
+      throw new RangeError(`Mine layer "${name}" has no splash for its mines' blast`);
+    }
+    const own = this.world
+      .ofType(Hazard)
+      .filter(
+        (hazard) =>
+          hazard.mine !== undefined &&
+          hazard.owner === vehicle.id &&
+          !this.world.isRemoving(hazard.id),
+      );
+    for (const old of own.slice(0, Math.max(0, own.length + 1 - deploy.maxOnField))) {
+      this.world.remove(old.id);
+    }
+    const mine = new Mine(deploy.mine, vehicle.faction, { splash, weapon: name });
+    this.world.add(new Hazard(shot.origin, vehicle.id, mine));
+  }
+
+  /**
+   * Mines (walker spike): each ages; a tripped one goes off; an armed one
+   * goes off when an enemy of its layer's side has any of its hull within the
+   * trigger radius. Its blast is its layer's weapon's `splash`, sparing no one
+   * (it hurts its own side too; weapons design §10).
+   */
+  private stepMines(): void {
+    // Decide first, then go off: a mine tripped by one going off now waits a tick, so chains ripple.
+    const going: { hazard: Hazard; mine: Mine }[] = [];
+    for (const hazard of this.world.ofType(Hazard)) {
+      const mine = hazard.mine;
+      if (mine === undefined || this.world.isRemoving(hazard.id)) {
+        continue;
+      }
+      mine.step(TICK_SECONDS);
+      if (mine.isTripped || (mine.armed && this.enemyOnMine(hazard, mine))) {
+        going.push({ hazard, mine });
+      }
+    }
+    for (const { hazard, mine } of going) {
+      this.detonate(hazard, mine);
+    }
+  }
+
+  private enemyOnMine(hazard: Hazard, mine: Mine): boolean {
+    const centre = hazard.transform.position;
+    return this.world.ofType(Vehicle).some((vehicle) => {
+      if (vehicle.faction === mine.faction || vehicle.health.depleted) {
+        return false;
+      }
+      const nearest = closestPointOnHull(vehicle.def.hull, vehicle.transform, centre);
+      return nearest.distanceTo(centre) <= mine.def.triggerRadius;
+    });
+  }
+
+  private detonate(hazard: Hazard, mine: Mine): void {
+    this.world.remove(hazard.id);
+    this.events.emit('MineDetonated', { mine: hazard.id, point: hazard.transform.position });
+    this.blast({
+      point: hazard.transform.position,
+      splash: mine.blast.splash,
+      weapon: mine.blast.weapon,
+      attacker: hazard.owner,
+      spared: [],
+    });
   }
 
   /**

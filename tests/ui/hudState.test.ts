@@ -19,7 +19,7 @@ function playerTank(): Vehicle {
 const TICK = 1 / 60;
 
 describe('hudState', () => {
-  it('a fresh tank: full armor, cannon ready, MG cold, with the re-arm marker at 30%', () => {
+  it('a fresh tank: full armor, cannon ready, MG cold (re-arm marker at 30%), 3 mines', () => {
     const state = hudState(playerTank());
     expect(state.armor).toEqual({ current: 100, max: 100, fraction: 1, critical: false });
     expect(state.weapons).toEqual([
@@ -38,6 +38,17 @@ describe('hudState', () => {
         heat: 0,
         overheated: false,
         rearmAt: 0.3,
+      },
+      {
+        kind: 'charge',
+        name: 'Mine layer',
+        slot: 'utility',
+        phase: 'idle',
+        volley: 0,
+        armed: [false, false, false],
+        rounds: [1, 1, 1],
+        loaded: 3,
+        reloading: false,
       },
     ]);
   });

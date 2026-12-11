@@ -625,6 +625,8 @@ const IMPACTS: Readonly<
     fuel: [],
     laser: [],
     plasma: ['flashPlasma', 'sparksPlasma'],
+    // A mine is laid, never fired at anything; its blast is `Explosion`.
+    mine: [],
   },
   stone: {
     shell: ['flash', 'dust', 'chips'],
@@ -637,6 +639,7 @@ const IMPACTS: Readonly<
     fuel: [],
     laser: [],
     plasma: ['flashPlasma', 'sparksPlasma', 'dustSmall'],
+    mine: [],
   },
   wood: {
     shell: ['flash', 'woodDust', 'splinters'],
@@ -652,6 +655,7 @@ const IMPACTS: Readonly<
     laser: [],
     // Breaks the crate: the crate's own break effects do the rest.
     plasma: ['flashPlasma', 'sparksPlasma'],
+    mine: [],
   },
 };
 
@@ -717,10 +721,11 @@ export const SHELL_TRAIL: TrailDef = {
 
 /** How far back (u) each barrel look kicks when it fires, and how long it takes to return (s). */
 export const RECOIL: Readonly<
-  Record<'tube-brake' | 'thin-tube', { readonly kick: number; readonly returnTime: number }>
+  Record<WeaponDef['barrel']['look'], { readonly kick: number; readonly returnTime: number }>
 > = {
   'tube-brake': { kick: 0.3, returnTime: 0.28 },
   'thin-tube': { kick: 0.04, returnTime: 0.06 },
+  none: { kick: 0, returnTime: 0.06 },
 };
 
 /** A missile's splash radius (u): its blast is drawn at full size; others in proportion. */
@@ -752,9 +757,10 @@ export function gunRecoil(weapon: WeaponDef): {
  * weapon's visual scale squared, so the heavy cannon rocks clearly (~2°) and
  * the light one barely (~1°). MGs don't rock it.
  */
-export const HULL_KICK: Readonly<Record<'tube-brake' | 'thin-tube', number>> = {
+export const HULL_KICK: Readonly<Record<WeaponDef['barrel']['look'], number>> = {
   'tube-brake': 0.7,
   'thin-tube': 0,
+  none: 0,
 };
 
 /** The cannon's muzzle-flash light: warm, brief, lighting the ground and nearby tanks. */

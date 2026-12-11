@@ -267,11 +267,14 @@ export class Renderer {
     const patches: DrawnPatch[] = [];
     for (const entity of entities) {
       if (entity instanceof Hazard) {
-        patches.push({
-          position: entity.transform.position,
-          radius: entity.patch.radius,
-          strength: entity.strength,
-        });
+        const fire = entity.fire;
+        if (fire !== undefined) {
+          patches.push({
+            position: entity.transform.position,
+            radius: fire.def.radius,
+            strength: fire.strength,
+          });
+        }
         continue;
       }
       if (!(entity instanceof Projectile) || entity.weapon.projectile.look !== 'fuel') {
@@ -514,6 +517,9 @@ export class Renderer {
     } else if (look === 'slug' || look === 'rail') {
       this.vfx.burst('muzzleSlug', origin, height, forward, scale);
       this.vfx.flashSlugLight(origin, height, look === 'rail');
+    } else if (look === 'mine') {
+      // Laid, not fired: a little dust where it drops.
+      this.vfx.burst('dustSmall', origin, 0.05, forward, 0.6);
     } else if (look === 'plasma') {
       this.vfx.burst('muzzlePlasma', origin, height, forward, scale);
       this.vfx.flashPlasmaLight(origin, height);

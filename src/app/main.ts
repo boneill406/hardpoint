@@ -35,7 +35,13 @@ import { DEBUG_PARAM_SPECS, readDebugParams, type DebugParams } from './debugPar
 import { currentDevValues, devQuery } from './devQuery';
 import { GameFlow, type FlowState } from './GameFlow';
 import { GameSession } from './GameSession';
-import { fittedWeaponId, refitsFor, refitsForChoice, type WeaponChoice } from './weaponChoice';
+import {
+  fittedWeaponId,
+  refitsFor,
+  refitsForChoice,
+  slotsFor,
+  type WeaponChoice,
+} from './weaponChoice';
 import { HitStop } from './HitStop';
 import { formatAccuracy, formatRunTime, type RunStatsSummary } from './RunStats';
 
@@ -203,7 +209,7 @@ async function start(): Promise<void> {
   const pendingDebug: SimDebugAction[] = [];
   const weaponPicker = new WeaponPicker(
     document.body,
-    Object.entries(WEAPONS).map(([id, def]) => ({ id, name: def.name })),
+    Object.entries(WEAPONS).map(([id, def]) => ({ id, name: def.name, slots: slotsFor(def) })),
     (slot, weaponId) => {
       weaponChoice[slot] = weaponId;
       pendingDebug.push(...refitsFor(session.playerTank, slot, weaponId));
@@ -213,6 +219,7 @@ async function start(): Promise<void> {
     weaponPicker.show({
       primary: fittedWeaponId(session.playerTank, 'primary'),
       secondary: fittedWeaponId(session.playerTank, 'secondary'),
+      utility: fittedWeaponId(session.playerTank, 'utility'),
     });
   showFitted();
   const gate = new InputGate();

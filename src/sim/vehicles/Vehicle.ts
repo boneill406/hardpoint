@@ -11,7 +11,7 @@ import type { Controller } from './controllers/Controller';
 import type { Faction } from './Faction';
 import type { Locomotion, LocomotionSnapshot } from './locomotion/Locomotion';
 import { Turret, type TurretSnapshot } from './Turret';
-import { IDLE_COMMAND, type VehicleCommand } from './VehicleCommand';
+import { IDLE_COMMAND, triggerHeld, type VehicleCommand } from './VehicleCommand';
 import { Burning } from './Burning';
 import { Reactor } from './Reactor';
 import { DEFAULT_REACTOR } from '../defs/reactor';
@@ -229,10 +229,7 @@ export class Vehicle extends Entity implements VehicleView {
     const shots: Shot[] = [];
     this.reactor.update(dt);
     for (const mount of this.mounts) {
-      const held =
-        mount.hardpoint.trigger === 'primary'
-          ? this.activeCommand.firePrimary
-          : this.activeCommand.fireSecondary;
+      const held = triggerHeld(this.activeCommand, mount.hardpoint.trigger);
       mount.weapon.update(dt, held);
       mount.updatePlanted(this.linear.length(), dt);
       if (!mount.planted) {

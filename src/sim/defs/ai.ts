@@ -28,6 +28,14 @@ export const VEHICLE_AVOIDANCE = { radius: 2.5, cost: 4 };
  */
 export const FIRE_AVOIDANCE = { margin: 1.2, cost: 12 };
 
+/**
+ * Path cost near enemy mines the AI can see (walker spike; Brendan): cells
+ * within the trigger radius + `margin` u (about a hull's half-width plus a
+ * little) cost `cost` extra, more than fire, since a mine hurts more. Mines
+ * behind cover go unseen, and catch it out.
+ */
+export const MINE_AVOIDANCE = { margin: 1.2, cost: 30 };
+
 /** The slice's insurgent (M4 plan starting values). */
 export const INSURGENT_AI: AiDef = {
   driving: {

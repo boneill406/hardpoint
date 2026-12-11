@@ -28,6 +28,8 @@ export interface PlayerIntent {
   readonly aim: AimIntent;
   readonly firePrimary: boolean;
   readonly fireSecondary: boolean;
+  /** The utility trigger (walker spike: deployables, the mine layer). */
+  readonly fireUtility: boolean;
 }
 
 export const NO_INTENT: PlayerIntent = {
@@ -35,6 +37,7 @@ export const NO_INTENT: PlayerIntent = {
   aim: { kind: 'none' },
   firePrimary: false,
   fireSecondary: false,
+  fireUtility: false,
 };
 
 /** True if the intent asks for anything; used to decide which device the player is using. */
@@ -44,5 +47,11 @@ export function hasInput(intent: PlayerIntent): boolean {
     drive.kind === 'tank'
       ? drive.throttle !== 0 || drive.turn !== 0
       : drive.direction.length() !== 0;
-  return driving || intent.aim.kind !== 'none' || intent.firePrimary || intent.fireSecondary;
+  return (
+    driving ||
+    intent.aim.kind !== 'none' ||
+    intent.firePrimary ||
+    intent.fireSecondary ||
+    intent.fireUtility
+  );
 }

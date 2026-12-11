@@ -10,7 +10,16 @@ export type LimiterStatus =
   | ReleaseStatus
   | VolleyStatus
   | ReactorStatus
-  | PrimeStatus;
+  | PrimeStatus
+  | StockStatus;
+
+/** Charges that come back one at a time (the mine layer). */
+export interface StockStatus {
+  readonly kind: 'stock';
+  readonly count: number;
+  /** One entry per charge, in fixed places: 1 ready, the one coming back 0 … 1, the rest 0. */
+  readonly rounds: readonly number[];
+}
 
 /** Charge, then sustain (the laser). */
 export interface PrimeStatus {

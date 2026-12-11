@@ -96,6 +96,15 @@ describe('gamepadIntent', () => {
     });
   });
 
+  describe('utility (all schemes)', () => {
+    it('X is the utility trigger (mines) in every scheme', () => {
+      for (const scheme of Object.values(PAD_SCHEMES)) {
+        expect(gamepadIntent(pad({}, { [PAD.buttons.x]: 1 }), scheme).fireUtility).toBe(true);
+        expect(gamepadIntent(pad(), scheme).fireUtility).toBe(false);
+      }
+    });
+  });
+
   describe('aim (all schemes)', () => {
     it('right stick gives a world aim direction; at rest it gives none', () => {
       const aim = gamepadIntent(pad({ [PAD.axes.rightY]: -1 }), PAD_SCHEMES.tank).aim;

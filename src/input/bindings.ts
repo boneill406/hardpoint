@@ -9,6 +9,8 @@ export interface KeyboardBindings {
   readonly right: readonly string[];
   readonly firePrimary: readonly string[];
   readonly fireSecondary: readonly string[];
+  /** Deployables (walker spike: mines). */
+  readonly fireUtility: readonly string[];
   /** `MouseEvent.button` values: 0 = left, 2 = right. */
   readonly mousePrimary: readonly number[];
   readonly mouseSecondary: readonly number[];
@@ -21,6 +23,7 @@ export const KEYBOARD_BINDINGS: KeyboardBindings = {
   right: ['KeyD', 'ArrowRight'],
   firePrimary: ['Space'],
   fireSecondary: ['KeyF'],
+  fireUtility: ['KeyE'],
   mousePrimary: [0],
   mouseSecondary: [2],
 };
@@ -31,7 +34,7 @@ export const KEYBOARD_BINDINGS: KeyboardBindings = {
  */
 export const PAD = {
   axes: { leftX: 0, leftY: 1, rightX: 2, rightY: 3 },
-  buttons: { a: 0, b: 1, lb: 4, rb: 5, lt: 6, rt: 7, start: 9, dpadUp: 12, dpadDown: 13 },
+  buttons: { a: 0, b: 1, x: 2, lb: 4, rb: 5, lt: 6, rt: 7, start: 9, dpadUp: 12, dpadDown: 13 },
 } as const;
 
 export type PadSchemeName = 'tank' | 'direct' | 'triggers';
@@ -50,12 +53,29 @@ export interface PadScheme {
   readonly drive: PadSchemeName;
   readonly firePrimary: number;
   readonly fireSecondary: number;
+  /** Deployables (walker spike: mines). */
+  readonly fireUtility: number;
 }
 
 export const PAD_SCHEMES: Readonly<Record<PadSchemeName, PadScheme>> = {
-  tank: { drive: 'tank', firePrimary: PAD.buttons.rt, fireSecondary: PAD.buttons.lt },
-  direct: { drive: 'direct', firePrimary: PAD.buttons.rt, fireSecondary: PAD.buttons.lt },
-  triggers: { drive: 'triggers', firePrimary: PAD.buttons.rb, fireSecondary: PAD.buttons.lb },
+  tank: {
+    drive: 'tank',
+    firePrimary: PAD.buttons.rt,
+    fireSecondary: PAD.buttons.lt,
+    fireUtility: PAD.buttons.x,
+  },
+  direct: {
+    drive: 'direct',
+    firePrimary: PAD.buttons.rt,
+    fireSecondary: PAD.buttons.lt,
+    fireUtility: PAD.buttons.x,
+  },
+  triggers: {
+    drive: 'triggers',
+    firePrimary: PAD.buttons.rb,
+    fireSecondary: PAD.buttons.lb,
+    fireUtility: PAD.buttons.x,
+  },
 };
 
 /**
@@ -67,6 +87,7 @@ export const WALKER_PAD_SCHEME: PadScheme = {
   drive: 'direct',
   firePrimary: PAD.buttons.rt,
   fireSecondary: PAD.buttons.lt,
+  fireUtility: PAD.buttons.x,
 };
 
 /** Stick input inside this radius counts as zero (worn sticks rest slightly off-centre). */

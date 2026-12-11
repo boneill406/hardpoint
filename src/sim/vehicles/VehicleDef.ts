@@ -34,8 +34,11 @@ export interface VehicleDef {
   readonly reactor?: ReactorDef;
 }
 
-/** Which trigger fires a weapon: primary (cannon) or secondary (machine gun), GDD §3. */
-export type WeaponSlot = 'primary' | 'secondary';
+/**
+ * Which trigger fires a weapon: primary (cannon) or secondary (machine gun),
+ * GDD §3; utility (deployables: mines; walker spike, weapons design §4).
+ */
+export type WeaponSlot = 'primary' | 'secondary' | 'utility';
 
 /** Weapons only fit hardpoints of their size (validated when a vehicle is built). */
 export type HardpointSize = 'small' | 'large';

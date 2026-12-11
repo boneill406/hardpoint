@@ -101,8 +101,8 @@ export class KeyboardMouseDevice implements InputDevice {
   }
 
   private isBound(code: string): boolean {
-    const { forward, back, left, right, firePrimary, fireSecondary } = this.bindings;
-    return [forward, back, left, right, firePrimary, fireSecondary].some((codes) =>
+    const { forward, back, left, right, firePrimary, fireSecondary, fireUtility } = this.bindings;
+    return [forward, back, left, right, firePrimary, fireSecondary, fireUtility].some((codes) =>
       codes.includes(code),
     );
   }

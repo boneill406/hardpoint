@@ -2,6 +2,7 @@ import { VolleyLimiter } from './limiters/VolleyLimiter';
 import { ReactorLimiter } from './limiters/ReactorLimiter';
 import { PrimeLimiter } from './limiters/PrimeLimiter';
 import type { Reactor } from '../vehicles/Reactor';
+import { StockLimiter } from './limiters/StockLimiter';
 import { ReleaseLimiter } from './limiters/ReleaseLimiter';
 import { SemiLimiter } from './limiters/SemiLimiter';
 import { SpinLimiter } from './limiters/SpinLimiter';
@@ -177,5 +178,7 @@ function createLimiter(def: LimiterDef, weapon: string, reactor?: Reactor): Fire
       return new VolleyLimiter(def);
     case 'release':
       return new ReleaseLimiter(def);
+    case 'stock':
+      return new StockLimiter(def);
   }
 }

@@ -9,17 +9,25 @@ import type { VehicleCommand } from '../sim/vehicles/VehicleCommand';
 export class FireLatch {
   private primary = false;
   private secondary = false;
+  private utility = false;
 
   /** This frame's command, with any fire press still waiting for a tick added in. */
   apply(command: VehicleCommand): VehicleCommand {
     this.primary ||= command.firePrimary;
     this.secondary ||= command.fireSecondary;
-    return { ...command, firePrimary: this.primary, fireSecondary: this.secondary };
+    this.utility ||= command.fireUtility === true;
+    return {
+      ...command,
+      firePrimary: this.primary,
+      fireSecondary: this.secondary,
+      fireUtility: this.utility,
+    };
   }
 
   /** Ticks ran with the last applied command, so pending presses have been seen. */
   consumed(): void {
     this.primary = false;
     this.secondary = false;
+    this.utility = false;
   }
 }

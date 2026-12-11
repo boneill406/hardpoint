@@ -21,10 +21,23 @@ describe('FireLatch', () => {
     expect(latch.apply(IDLE_COMMAND).firePrimary).toBe(false);
   });
 
-  it('latches the two triggers independently and leaves the rest of the command alone', () => {
+  it('latches the triggers independently and leaves the rest of the command alone', () => {
     const latch = new FireLatch();
     latch.apply({ ...IDLE_COMMAND, fireSecondary: true, throttle: 1 });
     const next = latch.apply({ ...IDLE_COMMAND, throttle: 0.5 });
-    expect(next).toEqual({ ...IDLE_COMMAND, throttle: 0.5, fireSecondary: true });
+    expect(next).toEqual({
+      ...IDLE_COMMAND,
+      throttle: 0.5,
+      fireSecondary: true,
+      fireUtility: false,
+    });
+  });
+
+  it('keeps a utility press (a mine) until a tick has run', () => {
+    const latch = new FireLatch();
+    latch.apply({ ...IDLE_COMMAND, fireUtility: true });
+    expect(latch.apply(IDLE_COMMAND).fireUtility).toBe(true);
+    latch.consumed();
+    expect(latch.apply(IDLE_COMMAND).fireUtility).toBe(false);
   });
 });

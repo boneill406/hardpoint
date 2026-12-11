@@ -394,11 +394,17 @@ Shared: placed, not fired; they control chokepoints and gates. Gated by **charge
 | Readability | A light that blinks faster as a tank nears | | |
 
 To build:
-- **Utility trigger:** a third trigger on `VehicleCommand`, `PlayerIntent` and the bindings.
-- **`Hazard` entity:** mines, napalm patches and smoke clouds sit in the world and react to what enters them; one new entity type for all three (architecture change; ask once, at build time).
+- ~~**Utility trigger:**~~ Done on `spike/walker` (2026-12-10): `WeaponSlot` `'utility'`, optional `VehicleCommand.fireUtility` (`triggerHeld`), `PlayerIntent.fireUtility`, E / pad X (every pad scheme).
+- ~~**`Hazard` entity:**~~ Done (ADR-0006); since mines, a `Hazard` holds its effect as a component: `FirePatch` or `Mine` (smoke later).
 - **Smoke and sight:** `lineOfSight` and `firstVehicleHit` treat clouds as blocking; projectiles ignore them. The silhouette rule follows.
 - **AI:** avoids mines it can see (path cost, like napalm patches); its aim stops at smoke. Later, an insurgent variant that drops mines while retreating.
 - **Sentry:** a `Vehicle` with no locomotion and an aim-and-fire-only `AiController`; possible with today's classes, so it can wait.
+
+**Mines as built (spike/walker, 2026-12-10; Brendan's picks from a questionnaire):** `MINE_LAYER` on a new rear hull hardpoint (`rear`, utility) of the player tank: press E / pad X to drop one 1.5 u behind the hull (`WeaponDef.deploy`; `semi` + new `StockLimiter`: 3 charges, one back every 6 s). It arms after 1 s; then a tank **of the other side** whose hull comes within 1.2 u sets it off (**your own never go off under you**, Brendan; their blast still hurts you): the weapon's splash, 40 over 2 u, credited to the layer, sparing no one. **A blast reaching a mine trips it, and it goes off a tick later**, so mines chain (Brendan; T-148). At most 4 of yours on the field: a 5th **fizzles the oldest** quietly (Brendan; he leaned toward finite mines topped up by ammo pickups: pickups are on the backlog, recharge stands in). **AI paths round enemy mines it can see** (`MINE_AVOIDANCE`, line of sight at path time; Brendan). Look: a squat dark disc with a red lamp, dark until armed, then blinking 1/s far off up to 8/s as an enemy closes in (`MineView`, `mineBlinkRate`); a rocket's blast when it goes off. HUD: three pips like the pod's. The picker's utility slot lists only deployables, and the gun slots no longer list them (Brendan).
+
+**Ideas (Brendan, 2026-12-10):**
+- **EMP / electronics disabling:** a utility pulse that briefly disables the weapons (and maybe turret traverse or painting) of tanks in a radius. Fits the utility trigger: a status like `Burning` (`Disabled` on `Vehicle`) that `Weapon` checks, a blast-like delivery, an arc of light. Plan after mines.
+- **Ammo pickups** (for mines and other limited stock): a pickup entity, spawning and collecting. Post-slice backlog.
 
 Mods that fit (upgrade cards):
 - **Extra charge.**

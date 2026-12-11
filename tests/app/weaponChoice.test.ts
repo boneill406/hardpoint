@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { fittedWeaponId, refitsFor, refitsForChoice } from '../../src/app/weaponChoice';
+import { fittedWeaponId, refitsFor, refitsForChoice, slotsFor } from '../../src/app/weaponChoice';
 import { Vec2 } from '../../src/sim/core/Vec2';
 import { EventBus } from '../../src/sim/core/EventBus';
 import type { SimEvents } from '../../src/sim/core/SimEvents';
 import { World } from '../../src/sim/core/World';
 import { ScriptedController } from '../../src/sim/debug/ScriptedController';
 import { PLAYER_TANK, WALKER } from '../../src/sim/defs/vehicles';
-import { MISSILE_POD } from '../../src/sim/defs/weapons';
+import { LIGHT_CANNON, MINE_LAYER, MISSILE_POD } from '../../src/sim/defs/weapons';
 import { IDLE_COMMAND } from '../../src/sim/vehicles/VehicleCommand';
 import type { Vehicle } from '../../src/sim/vehicles/Vehicle';
 import type { VehicleDef } from '../../src/sim/vehicles/VehicleDef';
@@ -23,6 +23,17 @@ function build(def: VehicleDef): Vehicle {
 }
 
 describe('weapon picker choices (walker spike)', () => {
+  it('deployables go only in utility; guns only in primary or secondary', () => {
+    expect(slotsFor(MINE_LAYER)).toEqual(['utility']);
+    expect(slotsFor(LIGHT_CANNON)).toEqual(['primary', 'secondary']);
+    const tank = build(PLAYER_TANK);
+    expect(refitsFor(tank, 'utility', 'light-cannon')).toEqual([]);
+    expect(refitsFor(tank, 'primary', 'mine-layer')).toEqual([]);
+    expect(refitsFor(tank, 'utility', 'mine-layer')).toEqual([
+      { kind: 'refit', vehicle: tank.id, hardpoint: 'rear', weapon: MINE_LAYER },
+    ]);
+  });
+
   it("targets the hardpoint each trigger fires: the tank's main and coax, the walker's arms", () => {
     const tank = build(PLAYER_TANK);
     expect(refitsFor(tank, 'primary', 'missile-pod')).toEqual([

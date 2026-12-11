@@ -18,12 +18,15 @@ const CSS = `
 const SLOTS: readonly { readonly slot: WeaponSlot; readonly label: string }[] = [
   { slot: 'primary', label: 'Primary' },
   { slot: 'secondary', label: 'Secondary' },
+  { slot: 'utility', label: 'Utility' },
 ];
 
 /** One weapon the picker offers. */
 export interface WeaponOption {
   readonly id: string;
   readonly name: string;
+  /** The slots it may go in (`slotsFor`): deployables only in utility, the rest only in primary and secondary. */
+  readonly slots: readonly WeaponSlot[];
 }
 
 /**
@@ -31,7 +34,8 @@ export interface WeaponOption {
  * and secondary weapon from every weapon def, mid-run, no restart. Open and
  * close with L. A change is reported at once; the app turns it into a refit
  * the simulation applies on its next tick. Keys and clicks inside it never
- * reach the game. Any weapon in either slot for now; slot rules come later.
+ * reach the game. Any gun in primary or secondary; utility takes only
+ * deployables (Brendan).
  */
 export class WeaponPicker {
   private readonly root: HTMLDivElement;
@@ -89,7 +93,7 @@ export class WeaponPicker {
       const name = document.createElement('span');
       name.textContent = label;
       const select = document.createElement('select');
-      for (const option of options) {
+      for (const option of options.filter((candidate) => candidate.slots.includes(slot))) {
         const element = document.createElement('option');
         element.value = option.id;
         element.textContent = option.name;
@@ -105,7 +109,8 @@ export class WeaponPicker {
     }
     const note = document.createElement('div');
     note.className = 'weapon-picker-note';
-    note.textContent = 'Debug: swaps at once, kept on restart. Any weapon in either slot.';
+    note.textContent =
+      'Debug: swaps at once, kept on restart. Any gun in primary or secondary; utility: deployables.';
     this.root.append(note);
   }
 

@@ -1,6 +1,6 @@
 import type { NavGrid } from '../ai/NavGrid';
 import { Pathfinder } from '../ai/Pathfinder';
-import { FIRE_AVOIDANCE, SIGHT, VEHICLE_AVOIDANCE } from '../defs/ai';
+import { FIRE_AVOIDANCE, MINE_AVOIDANCE, SIGHT, VEHICLE_AVOIDANCE } from '../defs/ai';
 import { Hazard } from '../hazards/Hazard';
 import type { PhysicsBridge } from '../physics/PhysicsBridge';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
@@ -77,14 +77,18 @@ export class WorldQueries implements SimQueries {
             .ofType(Vehicle)
             .filter((vehicle) => vehicle.id !== forVehicle)
             .map((vehicle) => vehicle.transform.position);
-    const fires = this.world
-      .ofType(Hazard)
-      .filter((patch) => patch.alight)
-      .map((patch) => ({
-        centre: patch.transform.position,
-        reach: patch.patch.radius + FIRE_AVOIDANCE.margin,
-      }));
-    if (others.length === 0 && fires.length === 0) {
+    const fires = this.world.ofType(Hazard).flatMap((hazard) =>
+      hazard.fire?.alight === true
+        ? [
+            {
+              centre: hazard.transform.position,
+              reach: hazard.fire.def.radius + FIRE_AVOIDANCE.margin,
+            },
+          ]
+        : [],
+    );
+    const mines = this.minesSeenBy(forVehicle);
+    if (others.length === 0 && fires.length === 0 && mines.length === 0) {
       return this.pathfinder.findPath(grid, from, to);
     }
     const { radius, cost } = VEHICLE_AVOIDANCE;
@@ -92,7 +96,38 @@ export class WorldQueries implements SimQueries {
       const centre = grid.centreOf(cell);
       const nearTank = others.some((position) => position.distanceTo(centre) < radius);
       const nearFire = fires.some((fire) => fire.centre.distanceTo(centre) < fire.reach);
-      return (nearTank ? cost : 0) + (nearFire ? FIRE_AVOIDANCE.cost : 0);
+      const nearMine = mines.some((mine) => mine.centre.distanceTo(centre) < mine.reach);
+      return (
+        (nearTank ? cost : 0) +
+        (nearFire ? FIRE_AVOIDANCE.cost : 0) +
+        (nearMine ? MINE_AVOIDANCE.cost : 0)
+      );
+    });
+  }
+
+  /**
+   * Mines that would go off under `forVehicle` (another side's) and that it
+   * can see from where it is (Brendan: it avoids the mines in sight).
+   */
+  private minesSeenBy(
+    forVehicle: EntityId | undefined,
+  ): { readonly centre: Vec2; readonly reach: number }[] {
+    const viewer = forVehicle === undefined ? undefined : this.world.get(forVehicle);
+    if (!(viewer instanceof Vehicle)) {
+      return [];
+    }
+    const from = viewer.transform.position;
+    return this.world.ofType(Hazard).flatMap((hazard) => {
+      const mine = hazard.mine;
+      const centre = hazard.transform.position;
+      if (
+        mine === undefined ||
+        mine.faction === viewer.faction ||
+        !this.lineOfSight(from, centre, { viewer: viewer.id })
+      ) {
+        return [];
+      }
+      return [{ centre, reach: mine.def.triggerRadius + MINE_AVOIDANCE.margin }];
     });
   }
 }

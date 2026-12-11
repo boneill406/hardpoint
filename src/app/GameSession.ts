@@ -319,7 +319,8 @@ export class GameSession {
       look === 'flame' ||
       look === 'fuel' ||
       look === 'laser' ||
-      look === 'plasma'
+      look === 'plasma' ||
+      look === 'mine'
     ) {
       return; // rockets, grenades, gauss and rail shots, flames and energy weapons leave no casing
     }

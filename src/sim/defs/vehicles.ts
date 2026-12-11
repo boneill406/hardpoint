@@ -1,7 +1,14 @@
 import { degToRad } from '../core/angles';
 import type { HardpointDef, VehicleDef } from '../vehicles/VehicleDef';
 import { TANK_ARMOR } from './armor';
-import { LIGHT_CANNON, HEAVY_MG, INSURGENT_CANNON, MACHINE_GUN, MISSILE_POD } from './weapons';
+import {
+  LIGHT_CANNON,
+  HEAVY_MG,
+  INSURGENT_CANNON,
+  MACHINE_GUN,
+  MINE_LAYER,
+  MISSILE_POD,
+} from './weapons';
 
 // Vehicle tuning (GDD §3, §5; M2 plan D3, D4). Starting values: edit and save,
 // and Vite reloads the game with the new numbers.
@@ -29,6 +36,19 @@ const COAX: HardpointDef = {
   height: 0.11,
 };
 
+/**
+ * The utility hardpoint (walker spike, deployables): behind the hull, so a
+ * mine layer drops its mines just clear of the tank.
+ */
+const REAR: HardpointDef = {
+  id: 'rear',
+  on: 'hull',
+  at: { forward: -1.5, right: 0 },
+  size: 'small',
+  trigger: 'utility',
+  height: 0,
+};
+
 export const PLAYER_TANK: VehicleDef = {
   name: 'Player tank',
   mass: 30,
@@ -53,8 +73,8 @@ export const PLAYER_TANK: VehicleDef = {
     minAimDistance: 1.2,
     pivotForward: TURRET_PIVOT_FORWARD,
   },
-  hardpoints: [MAIN_GUN, COAX],
-  loadout: { main: LIGHT_CANNON, coax: MACHINE_GUN },
+  hardpoints: [MAIN_GUN, COAX, REAR],
+  loadout: { main: LIGHT_CANNON, coax: MACHINE_GUN, rear: MINE_LAYER },
 };
 
 export const INSURGENT_TANK: VehicleDef = {

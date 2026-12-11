@@ -37,6 +37,7 @@ export function gamepadIntent(state: GamepadState, scheme: PadScheme): PlayerInt
     aim: right.length() === 0 ? { kind: 'none' } : { kind: 'direction', direction: right },
     firePrimary: pressed(state, scheme.firePrimary),
     fireSecondary: pressed(state, scheme.fireSecondary),
+    fireUtility: pressed(state, scheme.fireUtility),
   };
 }
 

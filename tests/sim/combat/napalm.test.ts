@@ -8,6 +8,7 @@ import { TICK_SECONDS } from '../../../src/sim/core/time';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
 import { FLAME_PROJECTOR } from '../../../src/sim/defs/weapons';
+import { FirePatch } from '../../../src/sim/hazards/FirePatch';
 import { Hazard } from '../../../src/sim/hazards/Hazard';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
@@ -90,7 +91,7 @@ async function projector(setup: Setup): Promise<Run> {
         );
       }
       for (const { at, owner } of setup.patches ?? []) {
-        sim.world.add(new Hazard(at, PATCH, FLAME_PROJECTOR.burn, owner));
+        sim.world.add(new Hazard(at, owner, new FirePatch(PATCH, FLAME_PROJECTOR.burn)));
       }
     },
   });
@@ -196,7 +197,7 @@ describe('flame projector stream (real Rapier)', () => {
     run(120);
     expect(patchesOf(simulation)).toHaveLength(1);
     // The last droplet (fired on tick 59) landed ~0.5 s ago: almost its full time left.
-    expect(patchesOf(simulation)[0]?.secondsLeft).toBeGreaterThan(PATCH.seconds - 1.2);
+    expect(patchesOf(simulation)[0]?.fire?.secondsLeft).toBeGreaterThan(PATCH.seconds - 1.2);
     simulation.dispose();
   });
 
@@ -308,9 +309,10 @@ describe('napalm patches (real Rapier)', () => {
       patches: [{ at: new Vec2(0, 10), owner: 1 }],
     });
     run(60);
-    const snapshot = simulation.snapshot().entities.find((entity) => 'left' in entity);
+    const snapshot = simulation.snapshot().entities.find((entity) => 'effect' in entity);
     expect(snapshot).toMatchObject({ x: 0, z: 10 });
-    expect((snapshot as { left: number }).left).toBeCloseTo(PATCH.seconds - 1, 6);
+    const { effect } = snapshot as { effect: { left: number } };
+    expect(effect.left).toBeCloseTo(PATCH.seconds - 1, 6);
     simulation.dispose();
   });
 
