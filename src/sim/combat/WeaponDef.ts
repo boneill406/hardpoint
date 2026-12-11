@@ -37,7 +37,8 @@ export interface WeaponDef {
       | 'fuel'
       | 'laser'
       | 'plasma'
-      | 'mine';
+      | 'mine'
+      | 'emp';
     /**
      * Hitscan (the railgun): the shot crosses its whole range (`speed` ×
      * `lifetime`, with `lifetime` one tick) in the tick it fires, so it is
@@ -130,6 +131,16 @@ export interface WeaponDef {
    * or keeps alight one of the shooter's within `mergeRadius` u. At most
    * `maxPatches` burn at once (the oldest goes out first).
    */
+  /**
+   * An EMP (walker spike, Brendan): where the shot goes off (it lands, or
+   * hits something), every tank of another side within `radius` u (cover
+   * doesn't shield it) is disabled for `seconds`: no firing, turret still
+   * (`Disabled`); mines within it are knocked out for as long.
+   */
+  readonly emp?: {
+    readonly radius: number;
+    readonly seconds: number;
+  };
   /**
    * Deployed, not fired (walker spike, weapons design §10 Deployables: the
    * mine layer): each shot lays a mine (a `Hazard`) at the muzzle point

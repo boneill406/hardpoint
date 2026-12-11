@@ -44,6 +44,8 @@ export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = {
   plasma: 0.87,
   // A mine lies on the floor: `MineView`, never a projectile.
   mine: 0.05,
+  // Thrown from the rear deck; drawn on its arc like a grenade.
+  emp: 0.6,
 };
 
 /** Shell proportions after the prototype's (body, pointed nose, driving band), in u. */
@@ -105,6 +107,7 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   // Slow: a short tail, so the ball reads as moving.
   plasma: { length: 1.2, opacity: 0.5 },
   mine: { length: 0, opacity: 0 },
+  emp: { length: 0, opacity: 0 },
 };
 
 const STREAK_WIDTH: Readonly<Record<Look, number>> = {
@@ -119,6 +122,7 @@ const STREAK_WIDTH: Readonly<Record<Look, number>> = {
   laser: 0.01,
   plasma: PLASMA.core,
   mine: 0.01,
+  emp: 0.01,
 };
 
 interface Materials {
@@ -186,6 +190,7 @@ function materialsFor(scene: Scene): Materials {
       laser: glowing('laser-streak-mat', '#000000', 0),
       plasma: glowing('plasma-streak-mat', '#5cff7f', STREAK.plasma.opacity),
       mine: glowing('mine-streak-mat', '#000000', 0),
+      emp: glowing('emp-streak-mat', '#000000', 0),
     },
   };
   sharedMaterials.set(scene, materials);
@@ -276,8 +281,8 @@ export class ProjectileView implements EntityView {
     this.root = new TransformNode(name, scene);
     const look = projectile.weapon.projectile.look;
     this.look = look;
-    if (look === 'grenade') {
-      this.buildGrenade(scene, name, visualScaleOf(projectile.weapon));
+    if (look === 'grenade' || look === 'emp') {
+      this.buildGrenade(scene, name, visualScaleOf(projectile.weapon), look === 'emp');
     } else if (look === 'shell') {
       this.buildShell(scene, name, visualScaleOf(projectile.weapon));
     } else if (look === 'missile') {
@@ -303,7 +308,7 @@ export class ProjectileView implements EntityView {
     if (this.look === 'fuel') {
       return;
     }
-    if (this.look === 'grenade') {
+    if (this.look === 'grenade' || this.look === 'emp') {
       this.placeGrenade(transform);
       return;
     }
@@ -390,7 +395,18 @@ export class ProjectileView implements EntityView {
     }
   }
 
-  private buildGrenade(scene: Scene, name: string, scale: number): void {
+  /** `glowing`: an EMP grenade, with a blue glow round the ball. */
+  private buildGrenade(scene: Scene, name: string, scale: number, glowing = false): void {
+    if (glowing) {
+      const glow = MeshBuilder.CreateSphere(
+        `${name}-glow`,
+        { diameter: GRENADE.diameter * 1.9 * scale, segments: 8 },
+        scene,
+      );
+      glow.material = this.materials.slugGlow;
+      glow.isPickable = false;
+      glow.parent = this.root;
+    }
     const ball = MeshBuilder.CreateSphere(
       `${name}-ball`,
       { diameter: GRENADE.diameter * scale, segments: 8 },

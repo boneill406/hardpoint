@@ -627,6 +627,8 @@ const IMPACTS: Readonly<
     plasma: ['flashPlasma', 'sparksPlasma'],
     // A mine is laid, never fired at anything; its blast is `Explosion`.
     mine: [],
+    // An EMP never hits for damage; its burst is `EmpBurst`.
+    emp: [],
   },
   stone: {
     shell: ['flash', 'dust', 'chips'],
@@ -640,6 +642,8 @@ const IMPACTS: Readonly<
     laser: [],
     plasma: ['flashPlasma', 'sparksPlasma', 'dustSmall'],
     mine: [],
+    // An EMP never hits for damage; its burst is `EmpBurst`.
+    emp: [],
   },
   wood: {
     shell: ['flash', 'woodDust', 'splinters'],
@@ -656,6 +660,8 @@ const IMPACTS: Readonly<
     // Breaks the crate: the crate's own break effects do the rest.
     plasma: ['flashPlasma', 'sparksPlasma'],
     mine: [],
+    // An EMP never hits for damage; its burst is `EmpBurst`.
+    emp: [],
   },
 };
 

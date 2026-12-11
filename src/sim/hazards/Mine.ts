@@ -27,6 +27,8 @@ export interface MineDef {
 export class Mine {
   private age = 0;
   private tripped = false;
+  /** Seconds an EMP keeps it dead (walker spike, Brendan): it can't go off, and reads as unarmed. */
+  private dead = 0;
 
   constructor(
     readonly def: MineDef,
@@ -36,8 +38,19 @@ export class Mine {
     readonly blast: { readonly splash: SplashDef; readonly weapon: string },
   ) {}
 
+  /** Armed: past its delay and not knocked out by an EMP. */
   get armed(): boolean {
-    return this.age + TIME_EPSILON >= this.def.armSeconds;
+    return this.age + TIME_EPSILON >= this.def.armSeconds && !this.isDisabled;
+  }
+
+  /** An EMP knocked it out for `seconds`: it can't go off meanwhile, and a blast won't trip it. */
+  disable(seconds: number): void {
+    this.dead = Math.max(this.dead, seconds);
+    this.tripped = false;
+  }
+
+  get isDisabled(): boolean {
+    return this.dead > TIME_EPSILON;
   }
 
   /** Seconds since it was laid. */
@@ -47,7 +60,9 @@ export class Mine {
 
   /** A blast reached it: it goes off on its next step. */
   trip(): void {
-    this.tripped = true;
+    if (!this.isDisabled) {
+      this.tripped = true;
+    }
   }
 
   /** Whether it was tripped by a blast and goes off now. */
@@ -57,9 +72,10 @@ export class Mine {
 
   step(dt: number): void {
     this.age += dt;
+    this.dead = Math.max(0, this.dead - dt);
   }
 
   snapshot(): Readonly<Record<string, number>> {
-    return { age: this.age, tripped: this.tripped ? 1 : 0 };
+    return { age: this.age, tripped: this.tripped ? 1 : 0, dead: this.dead };
   }
 }

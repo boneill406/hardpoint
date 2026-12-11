@@ -12,7 +12,13 @@ function wholeTicks(seconds: number): boolean {
 // Every registered weapon, so a new def is checked without editing this file.
 describe.each(Object.values(WEAPONS))('$name def', (def: WeaponDef) => {
   it('has positive damage (a mine layer: its blast), speed and radius, and at least one limiter', () => {
-    const damage = def.deploy === undefined ? def.damage : (def.splash?.damage ?? 0);
+    // A mine layer's damage is its blast; an EMP does none, but disables for a while.
+    const damage =
+      def.emp !== undefined
+        ? def.emp.seconds
+        : def.deploy === undefined
+          ? def.damage
+          : (def.splash?.damage ?? 0);
     expect(damage).toBeGreaterThan(0);
     expect(def.projectile.speed).toBeGreaterThan(0);
     expect(def.projectile.radius).toBeGreaterThan(0);

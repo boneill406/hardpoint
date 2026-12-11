@@ -320,7 +320,8 @@ export class GameSession {
       look === 'fuel' ||
       look === 'laser' ||
       look === 'plasma' ||
-      look === 'mine'
+      look === 'mine' ||
+      look === 'emp'
     ) {
       return; // rockets, grenades, gauss and rail shots, flames and energy weapons leave no casing
     }
@@ -405,6 +406,7 @@ export class GameSession {
         renderer.shake(SHAKE_TRAUMA.missileBlast * blastScale(radius));
       }
     });
+    events.on('EmpBurst', ({ point, radius }) => renderer.empBurst(point, radius));
     events.on('GateWarning', ({ gate, seconds }) => {
       renderer.warnGate(gate, seconds);
       this.edges.warnGate(gate, seconds);

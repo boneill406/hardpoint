@@ -572,6 +572,43 @@ export const MINE_LAYER: WeaponDef = {
   limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 4, rechargeSeconds: 6 }],
 };
 
+/**
+ * Deployables, EMP (walker spike; Brendan's picks): press utility to lob an
+ * EMP grenade to the aim point, 4–16 u (thrown from the rear deck, so it
+ * needs no barrel pointing). Where it lands (or what it hits first), every
+ * enemy tank with any of its hull within 5 u is disabled for 2.5 s: it can't
+ * fire (windups and charges cancel) and its turret freezes; it can still
+ * drive. Cover doesn't shield it. Mines within 5 u are knocked out as long.
+ * No damage. 1 charge, back after 15 s. Starting numbers.
+ */
+export const EMP_LAUNCHER: WeaponDef = {
+  name: 'EMP launcher',
+  size: 'small',
+  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
+  muzzles: [{ right: 0 }],
+  damage: 0,
+  projectile: {
+    // Unused: a lobbed shot's speed comes from its range and flight time.
+    speed: 20,
+    radius: 0.12,
+    lifetime: 3,
+    look: 'emp',
+    arc: {
+      launchHeight: 0.6,
+      minRange: 4,
+      maxRange: 16,
+      flightTime: 0.6,
+      flightTimeAtMax: 0.9,
+      apex: 2,
+      apexAtMax: 3.5,
+    },
+  },
+  emp: { radius: 5, seconds: 2.5 },
+  spread: 0,
+  breaksCover: false,
+  limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 1, rechargeSeconds: 15 }],
+};
+
 export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'light-cannon': LIGHT_CANNON,
   'heavy-cannon': HEAVY_CANNON,
@@ -591,5 +628,6 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   laser: LASER,
   plasma: PLASMA_CASTER,
   'mine-layer': MINE_LAYER,
+  'emp-launcher': EMP_LAUNCHER,
   'insurgent-cannon': INSURGENT_CANNON,
 };

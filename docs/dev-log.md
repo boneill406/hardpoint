@@ -41,6 +41,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · EMP launcher (branch `spike/walker`)
+**Built:** Brendan's EMP idea, his picks from two questionnaires: weapons + turret, a lobbed grenade, through cover, knocks out mines; 5 u burst, mines out for the 2.5 s, 4–16 u, 1 charge / 15 s.
+- **Sim:** `Disabled` (`src/sim/vehicles/Disabled.ts`) on `Vehicle`: `fireWeapons` treats triggers as released and skips unheld fire, `aimTurret` returns early, painting stops; ticked down each tick after fire. `WeaponDef.emp { radius, seconds }`; `Simulation.empBurst` runs from `explode` (every way a shot goes off), sparing the shooter's side; mines get `Mine.disable` (not armed, untrippable meanwhile). `Vehicle.lobFacing`: a lobbed weapon on a hull hardpoint throws toward the aim point (T-149). `EMP_LAUNCHER` (arc 4–16 u, `semi` + `stock` 1 / 15 s, look `emp`). Events `EmpBurst`, `VehicleDisabled`. Picker: `slotsFor` puts EMP in utility.
+- **Render:** `EmpRings` (pooled additive tori grown to the burst radius over 0.45 s), flash, sparks and a blue light; disabled tanks crackle (`Renderer.drawDisabled`, ~9 bursts/s, T-150); the grenade with a blue glow; a smoke puff on throwing; no casing.
+
+**Tests:** real Rapier: lands at the aim point and disables only the enemy within 5 u; never its own side; a disabled enemy holding its trigger doesn't fire for 2.5 s, then does; its turret holds still, then turns; a mine beside an enemy goes off only once the EMP wears off. `Disabled` refreshes, never stacks. 987 pass. **Not yet run in the browser.**
+
 ## 2026-12-10 · Walker spike · Mines, first tuning (branch `spike/walker`)
 **Playtest (questionnaire):** the look reads well; chaining mostly works. Changed: blast radius 2 → **2.6 u** ("slightly wider"); **burning napalm touching a mine trips it** (`Simulation.igniteMines`, run in `burnPatches`; it goes off next tick, armed or not). Second round: radius and napalm confirmed; **4 charges** (was 3), still one back every 6 s.
 

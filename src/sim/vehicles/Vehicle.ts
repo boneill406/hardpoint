@@ -13,6 +13,7 @@ import type { Locomotion, LocomotionSnapshot } from './locomotion/Locomotion';
 import { Turret, type TurretSnapshot } from './Turret';
 import { IDLE_COMMAND, triggerHeld, type VehicleCommand } from './VehicleCommand';
 import { Burning } from './Burning';
+import { Disabled } from './Disabled';
 import { Reactor } from './Reactor';
 import { DEFAULT_REACTOR } from '../defs/reactor';
 import { Knockback } from './Knockback';
@@ -32,6 +33,7 @@ export interface VehicleSnapshot extends EntitySnapshot {
   readonly weapons: readonly (readonly Readonly<Record<string, number>>[])[];
   readonly knockback: Readonly<Record<string, number>>;
   readonly burning: Readonly<Record<string, number>>;
+  readonly disabled: Readonly<Record<string, number>>;
   readonly reactor: Readonly<Record<string, number>>;
 }
 
@@ -58,6 +60,8 @@ export class Vehicle extends Entity implements VehicleView {
   private readonly knockback = new Knockback();
   /** On fire (flamers); ticked by the simulation. */
   readonly burning = new Burning();
+  /** Knocked out by an EMP (walker spike): no firing, turret still. */
+  readonly disabled = new Disabled();
   /** The energy pool energy weapons draw on (walker spike; `DEFAULT_REACTOR` unless the def says). */
   readonly reactor: Reactor;
   private activeCommand: VehicleCommand = IDLE_COMMAND;
@@ -188,6 +192,9 @@ export class Vehicle extends Entity implements VehicleView {
    * measured from the turret's pivot so the gun line passes through the aim point.
    */
   aimTurret(dt: number, canFace?: (heading: number) => boolean): void {
+    if (this.disabled.active) {
+      return; // an EMP froze it: it holds where it was
+    }
     // A spun-up chain gun slows the whole turret: the slowest weapon sets the pace.
     const factor = Math.min(1, ...this.mounts.map((mount) => mount.weapon.traverseFactor()));
     this.turret.step(this.activeCommand.aimPoint, this.turretPivot(), dt, canFace, factor);
@@ -229,13 +236,16 @@ export class Vehicle extends Entity implements VehicleView {
     const shots: Shot[] = [];
     this.reactor.update(dt);
     for (const mount of this.mounts) {
-      const held = triggerHeld(this.activeCommand, mount.hardpoint.trigger);
+      // Disabled by an EMP: every trigger counts as released.
+      const held =
+        !this.disabled.active && triggerHeld(this.activeCommand, mount.hardpoint.trigger);
       mount.weapon.update(dt, held);
       mount.updatePlanted(this.linear.length(), dt);
       if (!mount.planted) {
         continue; // a mortar waits until the vehicle has settled
       }
-      if ((held || mount.weapon.firesUnheld()) && mount.weapon.tryFire()) {
+      const unheld = !this.disabled.active && mount.weapon.firesUnheld();
+      if ((held || unheld) && mount.weapon.tryFire()) {
         shots.push({
           mount,
           origin: this.clearMuzzlePosition(mount),
@@ -280,7 +290,25 @@ export class Vehicle extends Entity implements VehicleView {
     const spread = mount.weapon.spread();
     // No draw for accurate weapons, so adding the cannon doesn't shift everyone else's spread.
     const offset = spread > 0 ? rng.range(-spread / 2, spread / 2) : 0;
-    return wrapAngle(this.mountFacing(mount) + offset);
+    return wrapAngle(this.lobFacing(mount) + offset);
+  }
+
+  /**
+   * Which way a shot from `mount` leaves: its facing, except a lobbed weapon
+   * on a hull hardpoint (the EMP launcher on the rear deck), which throws
+   * toward the aim point, since a lob needs no barrel pointing (walker spike).
+   */
+  private lobFacing(mount: WeaponMount): number {
+    const aim = this.activeCommand.aimPoint;
+    if (
+      mount.hardpoint.on !== 'hull' ||
+      mount.weapon.def.projectile.arc === undefined ||
+      aim === undefined
+    ) {
+      return this.mountFacing(mount);
+    }
+    const toward = aim.sub(this.muzzlePosition(mount));
+    return toward.length() < 1e-6 ? this.mountFacing(mount) : toward.heading();
   }
 
   override snapshot(): VehicleSnapshot {
@@ -295,6 +323,7 @@ export class Vehicle extends Entity implements VehicleView {
       weapons: this.mounts.map((mount) => mount.snapshot()),
       knockback: this.knockback.snapshot(),
       burning: this.burning.snapshot(),
+      disabled: this.disabled.snapshot(),
       reactor: this.reactor.snapshot(),
     };
   }

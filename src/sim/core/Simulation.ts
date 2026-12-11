@@ -236,6 +236,9 @@ export class Simulation {
     this.stepMines();
     this.burnPatches();
     this.burnVehicles();
+    for (const vehicle of vehicles) {
+      vehicle.disabled.step(TICK_SECONDS);
+    }
     this.advanceProjectiles();
     for (const impact of this.bodies.newVehicleImpacts()) {
       this.events.emit('VehiclesCollided', impact);
@@ -974,7 +977,8 @@ export class Simulation {
       if (painter === undefined || paint === undefined) {
         continue;
       }
-      const held = triggerHeld(vehicle.command, mount.hardpoint.trigger);
+      const held =
+        !vehicle.disabled.active && triggerHeld(vehicle.command, mount.hardpoint.trigger);
       const rack = mount.weapon.describe().find((status) => status.kind === 'volley');
       const loaded = rack?.kind === 'volley' && rack.phase !== 'firing' && rack.loaded > 0;
       const painting = held && loaded;
@@ -1088,6 +1092,7 @@ export class Simulation {
    * shooter and `direct`, the vehicle the shot itself just hit.
    */
   private explode(projectile: Projectile, direct: EntityId | undefined): void {
+    this.empBurst(projectile);
     const { splash } = projectile.weapon;
     if (splash === undefined) {
       return;
@@ -1152,6 +1157,37 @@ export class Simulation {
       const near = hazard.transform.position.distanceTo(point) <= splash.radius;
       if (hazard.mine !== undefined && near && !this.world.isRemoving(hazard.id)) {
         hazard.mine.trip();
+      }
+    }
+  }
+
+  /**
+   * An EMP shot goes off where it is (walker spike, Brendan): tanks of other
+   * sides with any of their hull within the radius are disabled (cover doesn't
+   * shield them), and mines within it are knocked out for as long.
+   */
+  private empBurst(projectile: Projectile): void {
+    const emp = projectile.weapon.emp;
+    if (emp === undefined) {
+      return;
+    }
+    const point = projectile.transform.position;
+    const shooter = this.world.get(projectile.owner);
+    const side = shooter instanceof Vehicle ? shooter.faction : undefined;
+    this.events.emit('EmpBurst', { point, radius: emp.radius, attacker: projectile.owner });
+    for (const target of this.world.ofType(Vehicle)) {
+      if (target.id === projectile.owner || target.faction === side) {
+        continue;
+      }
+      const nearest = closestPointOnHull(target.def.hull, target.transform, point);
+      if (nearest.distanceTo(point) <= emp.radius) {
+        target.disabled.apply(emp.seconds);
+        this.events.emit('VehicleDisabled', { vehicle: target.id, seconds: emp.seconds });
+      }
+    }
+    for (const hazard of this.world.ofType(Hazard)) {
+      if (hazard.mine !== undefined && hazard.transform.position.distanceTo(point) <= emp.radius) {
+        hazard.mine.disable(emp.seconds);
       }
     }
   }

@@ -33,6 +33,7 @@ import { CrateChunks } from './CrateChunks';
 import { MuzzleLights } from './MuzzleLights';
 import { TreadMarks, type TrackedTank } from './TreadMarks';
 import { Scorches } from './Scorches';
+import { EmpRings, EMP_RING } from './EmpRings';
 import { SmokeColumns } from './SmokeColumns';
 import { ShellTrails, type TrailedShell } from './ShellTrails';
 import { SlugTrails, type TrailedSlug } from './SlugTrails';
@@ -70,6 +71,7 @@ export class Vfx {
   private readonly lights: MuzzleLights;
   private readonly columns: SmokeColumns;
   private readonly scorches: Scorches;
+  private readonly empRings: EmpRings;
   private readonly casings: Casings;
   private readonly chunks: CrateChunks;
   private readonly treads: TreadMarks;
@@ -99,6 +101,7 @@ export class Vfx {
     this.lights = new MuzzleLights(scene);
     this.columns = new SmokeColumns(scene, this.textures.smoke, SMOKE_COLUMN);
     this.scorches = new Scorches(scene, this.textures.soft);
+    this.empRings = new EmpRings(scene);
     this.casings = new Casings(scene);
     this.chunks = new CrateChunks(scene);
     this.treads = new TreadMarks(scene);
@@ -305,6 +308,19 @@ export class Vfx {
     );
   }
 
+  /** An EMP went off (walker spike): a ring of blue light out to its radius, a flash and a crackle. */
+  empBurst(point: Vec2, radius: number): void {
+    this.empRings.add(point, radius);
+    this.burst('flashSlug', point, EMP_RING.height, Vec2.ZERO, 2.2);
+    this.burst('sparksSlug', point, EMP_RING.height, Vec2.ZERO, 1.4);
+    this.lights.flash(point, 1, SLUG_LIGHT.intensity * 2, 0.2, SLUG_LIGHT.colour);
+  }
+
+  /** A tank an EMP knocked out crackles: a few small blue sparks somewhere on it. */
+  crackle(point: Vec2, height: number): void {
+    this.burst('sparksSlug', point, height, Vec2.ZERO, 0.35);
+  }
+
   /** Once per frame: shell trails along this frame's movement, and fading muzzle lights. */
   update(
     shells: readonly TrailedShell[],
@@ -322,6 +338,7 @@ export class Vfx {
     this.lights.update(frameSeconds);
     this.columns.update(frameSeconds);
     this.scorches.update(frameSeconds);
+    this.empRings.update(frameSeconds);
     this.casings.update(frameSeconds);
     this.lasers.update(frameSeconds);
   }
@@ -335,6 +352,7 @@ export class Vfx {
     this.lights.clear();
     this.columns.clear();
     this.scorches.clear();
+    this.empRings.clear();
     this.casings.clear();
     this.chunks.clear();
     this.treads.clear();
@@ -358,6 +376,7 @@ export class Vfx {
     this.lights.dispose();
     this.columns.dispose();
     this.scorches.dispose();
+    this.empRings.dispose();
     this.casings.dispose();
     this.chunks.dispose();
     this.treads.dispose();

@@ -107,6 +107,9 @@ export interface DebugState {
  * simulation state through `RenderBridge`, never writes it. The app layer owns
  * the frame loop and calls `render()` once per animation frame, after the ticks.
  */
+/** Spark bursts a second on a tank an EMP has knocked out (cosmetic). */
+const CRACKLE_RATE = 9;
+
 export class Renderer {
   private readonly engine: Engine;
   private readonly scene: Scene;
@@ -188,6 +191,7 @@ export class Renderer {
     );
     this.burnFlames(entities);
     this.drawNapalm(entities);
+    this.drawDisabled(entities, frameSeconds);
     this.chargeGlows(entities);
     const followed = this.bridge.drawnTransform(followId);
     if (followed !== undefined) {
@@ -262,6 +266,34 @@ export class Renderer {
    * The flame projector (walker spike): each droplet in the air where it is
    * drawn, at its height on the arc, and each napalm patch.
    */
+  /**
+   * Tanks an EMP knocked out crackle (walker spike): about `CRACKLE_RATE`
+   * small blue spark bursts a second each, at random spots on the hull.
+   * Cosmetic randomness, so `Math.random` (render layer, not the sim).
+   */
+  private drawDisabled(entities: readonly Entity[], frameSeconds: number): void {
+    for (const entity of entities) {
+      if (!(entity instanceof Vehicle) || !entity.disabled.active) {
+        continue;
+      }
+      if (Math.random() > CRACKLE_RATE * frameSeconds) {
+        continue;
+      }
+      const drawn = this.bridge.drawnTransform(entity.id) ?? entity.transform;
+      const { length, width } = entity.def.hull;
+      const along = Vec2.fromHeading(drawn.heading).scale((Math.random() - 0.5) * length * 0.8);
+      const across = Vec2.fromHeading(drawn.heading + Math.PI / 2).scale(
+        (Math.random() - 0.5) * width * 0.8,
+      );
+      this.vfx.crackle(drawn.position.add(along).add(across), 0.5 + Math.random() * 0.5);
+    }
+  }
+
+  /** An EMP went off (`EmpBurst`): its ring, flash and crackle. */
+  empBurst(point: Vec2, radius: number): void {
+    this.vfx.empBurst(point, radius);
+  }
+
   private drawNapalm(entities: readonly Entity[]): void {
     const droplets: ScatterSpot[] = [];
     const patches: DrawnPatch[] = [];
@@ -517,6 +549,9 @@ export class Renderer {
     } else if (look === 'slug' || look === 'rail') {
       this.vfx.burst('muzzleSlug', origin, height, forward, scale);
       this.vfx.flashSlugLight(origin, height, look === 'rail');
+    } else if (look === 'emp') {
+      // A soft thump off the rear deck, like a grenade's.
+      this.vfx.burst('muzzleSmoke', origin, height, forward, 0.5);
     } else if (look === 'mine') {
       // Laid, not fired: a little dust where it drops.
       this.vfx.burst('dustSmall', origin, 0.05, forward, 0.6);
