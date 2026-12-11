@@ -217,7 +217,7 @@ Fallback: if guiding the heavy rocket doesn't play well, it becomes a dumb heavy
 To build:
 - ~~**Painting / targeting step in the sim**~~ Done on `spike/walker` (2026-12-10): `WeaponDef.paint { range 30, angle 12°, paintSeconds 0.25, maxTargets 6 }`; `Painter` on the mount; `Simulation.paintTargets` tests enemies' hulls against the cone along the turret's aim (`hullInCone`) with line of sight from the turret pivot, while the trigger is held and the rack is loaded. Painted stays painted until release.
 - ~~**Homing projectiles**~~ Done: `projectile.homing { turnRate }`; each rocket gets the next painted target in turn at launch and, once its motor lights, turns toward that tank's position (pure pursuit, T-141). Target gone: straight on.
-- ~~**Swarm rack**~~ Done: `VolleyLimiter` (hold as long as you like; release ripples every loaded round 2 ticks apart; **each round reloads on its own in 6 s, in fixed pips, like the pod's** (Brendan, 2026-12-10; first built reloading in one go)). The swarm launcher is in the picker: 18 × (4 + 1.5 splash over 0.5 u), fanned 20°, 4 → 30 u/s, 4 rad/s.
+- ~~**Swarm rack**~~ Done: `VolleyLimiter` (hold as long as you like; **each round reloads on its own in 6 s, in fixed pips, like the pod's** (Brendan, 2026-12-10; first built reloading in one go)). **Swarm groups (Brendan, 2026-12-10):** the rack fires in groups of 6, a tick apart; release fires **one group per painted target** (0.2 s between groups), or one unguided group with nothing painted; **at most 3 targets** (18 / 6). The HUD lights the pips the release will fire. The swarm launcher is in the picker: 18 × (4 + 1.5 splash over 0.5 u), fanned 20°, 4 → 30 u/s, 4 rad/s.
 - ~~**Guided projectiles**~~ Done on `spike/walker` (2026-12-10): `projectile.guidance { turnRate }`; each tick, while the trigger that fired it is held, the rocket turns toward the shooter's aim point at up to `turnRate`. **Let go once and it flies straight for good** (Brendan: no re-grab); also straight once the shooter is gone. The heavy rocket is in the picker: 48 direct + 30 splash (3 u), 3 → 25 u/s after a 0.25 s coast, 2 rad/s, one per pull (`semi`), 5 s reload, knockback 80 (Brendan: slower reload, a little more damage than the first 40 / 25 and 3.5 s).
 - **Knockback** (shared with the heavy cannon).
 - Bigger blast effect for the heavy rocket.
@@ -345,6 +345,8 @@ Mods that fit (upgrade cards):
 
 Shared: no ammo or heat of their own; every energy weapon draws on the chassis **reactor** (§3). They answer armor and tracking: the laser rewards staying on a target, plasma ignores armor faces.
 
+**Laser as built (spike/walker, 2026-12-10; Brendan changed the design during the build):** **no ramp.** Hold **0.35 s to charge** (`PrimeLimiter`, like the railgun but shorter; a red glow gathers at the emitter), then a **full-power beam every tick while held**; let go (or run the reactor dry) and it charges again; the charge only counts while the reactor can fire. **No range limit:** it runs until it touches something, **weakening with distance** (`beamIntensity`: full to 6 u, falling evenly to 30% at 30 u and beyond; the beam fades along its length to match). 40/s at full strength, **struck face** multiplier (Brendan). Draws **25/s** (a true 4 s from full; Brendan). Red beam (Brendan). The HUD shows the reactor bar per energy weapon ("Charging", "Locked", re-arm marker at 30%); the shared bar with cost ticks waits for plasma (T-143).
+
 **Reactor (decided):**
 - **Pool:** 100 energy; refills at 25/s, starting 0.5 s after you stop drawing.
 - **At zero:** weapons **lock** until it's back to 30%, like the MG overheating. The chassis never slows (pillar 1).
@@ -364,7 +366,8 @@ Shared: no ammo or heat of their own; every energy weapon draws on the chassis *
 To build:
 - **`Reactor` on `Vehicle`:** one shared pool, ticked once per vehicle tick.
 - **`ReactorLimiter`** per energy weapon, holding the vehicle's reactor; `createLimiter` is passed it. The `FireLimiter` interface doesn't change.
-- **Beam delivery:** per-tick hitscan, sharing the railgun's cast and the flamer's per-tick damage (`FlameTick` becomes a general continuous-damage event); tracks the ramp target.
+- ~~**`Reactor` on `Vehicle`**~~, ~~**`ReactorLimiter`**~~, ~~**beam delivery**~~: done on `spike/walker` (2026-12-10), see below.
+- **Beam delivery (as built):** each tick it fires, a thin cast from the muzzle until it touches something (`WeaponDef.beam`); damage `damage`/s × the tick × `beamIntensity` at the struck face (continuous `Hit`, one burst per hold).
 - **`ignoresFaces`** on the weapon def; `DamageResolver` uses ×1.0.
 - **Render:** beam mesh (shared with the railgun), glowing plasma bolts with a light.
 

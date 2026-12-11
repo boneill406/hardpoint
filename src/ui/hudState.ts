@@ -22,7 +22,7 @@ export interface HudState {
  * One bar per weapon. A reload-only weapon (cannon) shows reload progress; a
  * weapon with heat (MG) shows heat, since its cadence is too short to read.
  */
-export type WeaponGauge = ReloadGauge | HeatGauge | ChargeGauge;
+export type WeaponGauge = ReloadGauge | HeatGauge | ChargeGauge | EnergyGauge;
 
 /**
  * A tap-or-charge weapon (walker spike missile pod): one pip per round, each
@@ -59,6 +59,20 @@ export interface ReloadGauge {
   readonly planted: boolean;
   /** A charge-and-release weapon (the railgun) being charged: the bar shows the charge. */
   readonly charging?: boolean;
+}
+
+/** An energy weapon (the laser): its vehicle's shared reactor. */
+export interface EnergyGauge {
+  readonly kind: 'energy';
+  readonly name: string;
+  readonly slot: WeaponSlot;
+  /** 0 empty … 1 full. */
+  readonly energy: number;
+  /** Ran dry: nothing fires until it is back to `rearmAt` (the bar's marker). */
+  readonly locked: boolean;
+  readonly rearmAt: number;
+  /** Charging up before it fires (the laser's `prime`). */
+  readonly charging: boolean;
 }
 
 export interface HeatGauge {
@@ -105,17 +119,28 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
         reloading: false,
       };
     }
+    if (status.kind === 'reactor') {
+      const { energy, locked, rearmAt } = status;
+      const prime = statuses.find((entry) => entry.kind === 'prime');
+      const charging = prime?.kind === 'prime' && prime.phase === 'charging';
+      return { kind: 'energy', name, slot, energy, locked, rearmAt, charging };
+    }
     if (status.kind === 'volley') {
       // The swarm's rack as the pod's pips (Brendan): fixed places, each
-      // refilling on its own; the loaded ones light while held (all will fire).
+      // refilling on its own; while held, the ones the release will fire light up.
       const { rounds, loaded } = status;
+      // The rounds the release will fire: a group per painted target, or one.
+      const rack = weapon.def.limiters.find((limiter) => limiter.kind === 'volley');
+      const groupSize = rack?.kind === 'volley' ? rack.groupSize : loaded;
+      const groups = Math.max(1, mount.painter?.targets.length ?? 0);
+      const firing = Math.min(loaded, groups * groupSize);
       return {
         kind: 'charge',
         name,
         slot,
         phase: status.phase === 'held' ? 'charging' : status.phase === 'firing' ? 'firing' : 'idle',
-        volley: status.phase === 'held' ? loaded : 0,
-        armed: armedRounds(rounds, status.phase === 'held' ? loaded : 0),
+        volley: status.phase === 'held' ? firing : 0,
+        armed: armedRounds(rounds, status.phase === 'held' ? firing : 0),
         rounds,
         loaded,
         reloading: false,

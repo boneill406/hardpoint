@@ -25,7 +25,8 @@ export interface WeaponDef {
     /** Seconds before an unobstructed shot disappears (whole ticks). */
     readonly lifetime: number;
     /** How the render layer draws it: a heavy shell, a bright tracer streak, a missile, or a grenade. */
-    readonly look: 'shell' | 'tracer' | 'missile' | 'grenade' | 'slug' | 'rail' | 'flame' | 'fuel';
+    readonly look:
+      'shell' | 'tracer' | 'missile' | 'grenade' | 'slug' | 'rail' | 'flame' | 'fuel' | 'laser';
     /**
      * Hitscan (the railgun): the shot crosses its whole range (`speed` ×
      * `lifetime`, with `lifetime` one tick) in the tick it fires, so it is
@@ -123,6 +124,22 @@ export interface WeaponDef {
     readonly patch: FirePatchDef;
   };
   /**
+   * A beam (walker spike, the laser): each tick it fires, a thin line from the
+   * muzzle runs until it touches something (cover, a wall, a tank or a barrel;
+   * `range` is only a cap, past any arena). A tank it touches takes `damage`/s
+   * × the tick × the beam's strength there (`beamIntensity`: full to
+   * `falloff.fullTo` u, down to `farFraction` at `farAt`), at the struck
+   * face's multiplier, like a shell.
+   */
+  readonly beam?: {
+    readonly range: number;
+    readonly falloff: {
+      readonly fullTo: number;
+      readonly farAt: number;
+      readonly farFraction: number;
+    };
+  };
+  /**
    * Target painting (walker spike, the swarm launcher): while the trigger is
    * held with the rack loaded, an enemy tank with any of its hull inside a
    * cone `angle` wide and `range` long along the turret's aim, in line of
@@ -218,17 +235,35 @@ export type LimiterDef =
   | SpinLimiterDef
   | SemiLimiterDef
   | ReleaseLimiterDef
-  | VolleyLimiterDef;
+  | VolleyLimiterDef
+  | ReactorLimiterDef
+  | PrimeLimiterDef;
+
+/** Charge, then sustain (the laser, `PrimeLimiter`): hold `seconds`, then it fires every tick while held. */
+export interface PrimeLimiterDef {
+  readonly kind: 'prime';
+  readonly seconds: number;
+}
+
+/** Draws on the vehicle's shared reactor (energy weapons, `ReactorLimiter`). */
+export interface ReactorLimiterDef {
+  readonly kind: 'reactor';
+  /** Energy per second while it fires. */
+  readonly drawPerSecond: number;
+}
 
 /**
- * Hold, then release the rack (the swarm launcher, `VolleyLimiter`): every
- * loaded round fires, `interval` s apart, once the trigger is let go; each
- * fired round reloads on its own in `reloadSeconds`.
+ * Hold, then release the rack (the swarm launcher, `VolleyLimiter`): the
+ * rack fires in groups of `groupSize`, rounds `interval` s apart and groups
+ * `groupGap` s apart: one group per painted target, or one if none (Brendan).
+ * Each fired round reloads on its own in `reloadSeconds`.
  */
 export interface VolleyLimiterDef {
   readonly kind: 'volley';
   readonly rounds: number;
+  readonly groupSize: number;
   readonly interval: number;
+  readonly groupGap: number;
   readonly reloadSeconds: number;
 }
 

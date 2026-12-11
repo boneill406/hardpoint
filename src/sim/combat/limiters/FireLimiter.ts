@@ -8,7 +8,27 @@ export type LimiterStatus =
   | SpinStatus
   | SemiStatus
   | ReleaseStatus
-  | VolleyStatus;
+  | VolleyStatus
+  | ReactorStatus
+  | PrimeStatus;
+
+/** Charge, then sustain (the laser). */
+export interface PrimeStatus {
+  readonly kind: 'prime';
+  readonly phase: 'idle' | 'charging' | 'live';
+  /** 0 … 1 through the charge; 1 while live. */
+  readonly progress: number;
+}
+
+/** An energy weapon (the laser): its vehicle's shared reactor. */
+export interface ReactorStatus {
+  readonly kind: 'reactor';
+  /** 0 empty … 1 full. */
+  readonly energy: number;
+  /** Ran dry; nothing fires until it is back to `rearmAt`. */
+  readonly locked: boolean;
+  readonly rearmAt: number;
+}
 
 /** A hold-then-release rack (the swarm launcher). */
 export interface VolleyStatus {

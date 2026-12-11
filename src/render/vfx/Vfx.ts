@@ -18,6 +18,7 @@ import {
   RAIL_LIGHT,
   SMOKE_COLUMN,
   SCATTERED,
+  LASER_LIGHT,
   GROUND_SMOKE_CHANCE,
   type ScatterEffectDef,
   type ScatterName,
@@ -38,6 +39,9 @@ import { createParticleTextures } from './particleTextures';
 import { sprayCone } from './sprayCone';
 import { Scatter, type ScatterSpot } from './Scatter';
 import { FireGlows, type DrawnPatch } from './FireGlows';
+import { LaserBeams } from './LaserBeams';
+import { beamIntensity } from '../../sim/combat/beam';
+import type { WeaponDef } from '../../sim/combat/WeaponDef';
 import { POOL_SIZE, systemCapacity } from './particleBudget';
 
 /** Particle systems kept per effect: up to this many bursts of one effect can overlap. */
@@ -72,6 +76,9 @@ export class Vfx {
   private readonly beams: SlugTrails;
   private readonly scatters = new Map<ScatterName, Scatter>();
   private readonly fireGlows: FireGlows;
+  private readonly lasers: LaserBeams;
+  /** Where lasers fly (u): the main gun's height, as for gauss slugs. */
+  private readonly laserHeight: number;
 
   /** Trail heights: where cannon shells and missiles fly (u), where their smoke is laid. */
   constructor(
@@ -111,6 +118,34 @@ export class Vfx {
       this.scatters.set(name, new Scatter(system, def.count));
     }
     this.fireGlows = new FireGlows(scene, this.textures.soft);
+    this.laserHeight = slugTrailHeight;
+    this.lasers = new LaserBeams(scene, slugTrailHeight);
+  }
+
+  /**
+   * A laser fired this tick (walker spike): its beam out to where it touched
+   * (`reach`), fading with distance as its damage does (`beamIntensity`), and
+   * sparks and a red light at the spot, as strong as the beam is there.
+   */
+  laser(
+    key: string,
+    from: Vec2,
+    heading: number,
+    reach: number,
+    beam: NonNullable<WeaponDef['beam']>,
+  ): void {
+    this.lasers.fire(key, from, heading, reach, (distance) => beamIntensity(beam, distance));
+    const strength = beamIntensity(beam, reach);
+    const forward = Vec2.fromHeading(heading);
+    const end = from.add(forward.scale(reach));
+    this.burst('laserBurn', end, this.laserHeight, forward.scale(-1), 0.6 + 0.4 * strength);
+    this.lights.flash(
+      end,
+      this.laserHeight,
+      LASER_LIGHT.intensity * strength,
+      undefined,
+      LASER_LIGHT.colour,
+    );
   }
 
   /**
@@ -263,6 +298,7 @@ export class Vfx {
     this.columns.update(frameSeconds);
     this.scorches.update(frameSeconds);
     this.casings.update(frameSeconds);
+    this.lasers.update(frameSeconds);
   }
 
   /** Removes every particle in flight (a new run starts). */
@@ -281,6 +317,7 @@ export class Vfx {
       scatter.clear();
     }
     this.fireGlows.clear();
+    this.lasers.clear();
     for (const pool of this.pools.values()) {
       for (const system of pool.systems) {
         system.reset();
@@ -304,6 +341,7 @@ export class Vfx {
     }
     this.scatters.clear();
     this.fireGlows.dispose();
+    this.lasers.dispose();
     for (const pool of this.pools.values()) {
       for (const system of pool.systems) {
         system.dispose(false);

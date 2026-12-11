@@ -1,3 +1,4 @@
+import type { ReactorDef } from './Reactor';
 import type { ArmorDef } from '../combat/ArmorDef';
 import type { WeaponDef } from '../combat/WeaponDef';
 
@@ -29,6 +30,8 @@ export interface VehicleDef {
   readonly hardpoints: readonly HardpointDef[];
   /** Which weapon is fitted to which hardpoint (by id). Hardpoints may be left empty. */
   readonly loadout: Readonly<Record<string, WeaponDef>>;
+  /** Energy pool for energy weapons (walker spike); `DEFAULT_REACTOR` when left out. */
+  readonly reactor?: ReactorDef;
 }
 
 /** Which trigger fires a weapon: primary (cannon) or secondary (machine gun), GDD §3. */

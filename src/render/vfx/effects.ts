@@ -80,7 +80,9 @@ export type EffectName =
   | 'flameBody'
   | 'flameSmoke'
   | 'flameEmbers'
-  | 'burning';
+  | 'burning'
+  | 'laserBurn'
+  | 'laserCharge';
 
 export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
   // A missile going off (walker spike): a punchy ball of fire, about the splash's size.
@@ -280,6 +282,38 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     spread: 0.9,
     gravity: -9,
     colour: { start: [1, 0.85, 0.55, 1], end: [1, 0.4, 0.1, 0] },
+    blend: 'add',
+    stretched: true,
+  },
+  // A laser charging (walker spike): a red glow gathering at the emitter, drawn
+  // each frame it charges, bigger as the charge fills (`scale`).
+  laserCharge: {
+    texture: 'soft',
+    count: 1,
+    lifetime: [0.05, 0.08],
+    size: [0.2, 0.26],
+    growth: 0.6,
+    speed: [0, 0.1],
+    lift: 0,
+    spread: 1,
+    gravity: 0,
+    colour: { start: [1, 0.25, 0.12, 0.9], end: [1, 0.1, 0.05, 0] },
+    blend: 'add',
+    stretched: false,
+  },
+  // Where a laser touches (walker spike): a hot red-orange glow and a few sparks
+  // every tick it stays there.
+  laserBurn: {
+    texture: 'spark',
+    count: 2,
+    lifetime: [0.08, 0.18],
+    size: [0.08, 0.12],
+    growth: 0.4,
+    speed: [2, 5],
+    lift: 0.4,
+    spread: 0.9,
+    gravity: -6,
+    colour: { start: [1, 0.55, 0.35, 1], end: [1, 0.15, 0.05, 0] },
     blend: 'add',
     stretched: true,
   },
@@ -541,6 +575,7 @@ const IMPACTS: Readonly<
     // A cone weapon has no impacts (it fires no projectile); fuel lands, it never hits.
     flame: [],
     fuel: [],
+    laser: [],
   },
   stone: {
     shell: ['flash', 'dust', 'chips'],
@@ -551,6 +586,7 @@ const IMPACTS: Readonly<
     rail: ['flashSlug', 'sparksSlug', 'dustSmall'],
     flame: [],
     fuel: [],
+    laser: [],
   },
   wood: {
     shell: ['flash', 'woodDust', 'splinters'],
@@ -563,6 +599,7 @@ const IMPACTS: Readonly<
     rail: ['flashSlug', 'dustSmall'],
     flame: [],
     fuel: [],
+    laser: [],
   },
 };
 
@@ -678,6 +715,24 @@ export const MUZZLE_LIGHT = {
 
 /** A gauss shot's muzzle light (walker spike): the same flash, magnetic blue. */
 export const SLUG_LIGHT = { colour: [0.45, 0.75, 1], intensity: 2 } as const;
+
+/** A laser's red light where it touches, kept alive while it fires (walker spike). */
+export const LASER_LIGHT = { colour: [1, 0.25, 0.15], intensity: 1.4 } as const;
+
+/**
+ * Laser beam look (walker spike, `LaserBeams`; Brendan: red, full power from
+ * the moment it fires): a thin hot core in a wider additive red glow. Widths
+ * in u; colours are emissive. Both fade along the beam with its strength
+ * (`beamIntensity`). `holdSeconds`: how long after its last tick a beam stays
+ * drawn (a little over one tick, so it doesn't flicker between ticks).
+ */
+export const LASER_BEAM = {
+  core: { width: 0.045, colour: [1, 0.85, 0.75] },
+  glow: { width: 0.16, colour: [1, 0.2, 0.08], opacity: 0.8 },
+  /** Rings along the beam's length, so the fade has stops to follow. */
+  segments: 16,
+  holdSeconds: 0.035,
+} as const;
 
 /**
  * A gauss slug's trail (walker spike, Brendan: "a new kind of trail… kind of

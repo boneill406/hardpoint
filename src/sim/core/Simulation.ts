@@ -9,6 +9,7 @@ import { PROP_HEIGHT } from '../defs/arenas';
 import type { Shot, WeaponMount } from '../combat/WeaponMount';
 import { closestPointOnHull, splashDamage } from '../combat/splash';
 import { hullInCone } from '../combat/cone';
+import { beamIntensity } from '../combat/beam';
 import type { WeaponDef } from '../combat/WeaponDef';
 import { Hazard } from '../hazards/Hazard';
 import { NAV_GRID } from '../defs/ai';
@@ -32,6 +33,16 @@ import { WorldQueries } from './WorldQueries';
 
 /** Radius (u) of the line a blast checks to each vehicle: thin, so only real cover blocks it. */
 const SPLASH_RAY_RADIUS = 0.02;
+/** A laser's line (u): thin, so it slips past what it visibly misses. */
+const BEAM_RADIUS = 0.03;
+
+/** One tick of a beam (`Simulation.castBeam`). */
+interface BeamShot {
+  /** How far it got along its line (u): its range, or where it stopped. */
+  readonly reach: number;
+  readonly hit?: CastHit;
+  readonly target?: Vehicle;
+}
 /** Tanks a splash line may pass through on its way to a target (more is unheard of). */
 const MAX_SPLASH_PASSES = 4;
 
@@ -185,7 +196,8 @@ export class Simulation {
     for (const vehicle of vehicles) {
       for (const shot of vehicle.fireWeapons(TICK_SECONDS, this.rng)) {
         const burst = this.burstOf(vehicle, shot);
-        const reach = this.flameReach(vehicle, shot);
+        const beam = this.castBeam(vehicle, shot);
+        const reach = beam?.reach ?? this.flameReach(vehicle, shot);
         this.events.emit('ShotFired', {
           shooter: vehicle.id,
           slot: shot.mount.hardpoint.trigger,
@@ -196,6 +208,10 @@ export class Simulation {
           ...(burst === undefined ? {} : { burst }),
           ...(reach === undefined ? {} : { reach }),
         });
+        if (beam !== undefined) {
+          this.burnWithBeam(vehicle, shot, beam, burst ?? 0);
+          continue;
+        }
         if (shot.mount.weapon.def.cone !== undefined) {
           this.flame(vehicle, shot, burst ?? 0);
           continue;
@@ -482,7 +498,7 @@ export class Simulation {
    */
   private burstOf(vehicle: Vehicle, shot: Shot): number | undefined {
     const def = shot.mount.weapon.def;
-    if (def.cone === undefined && def.napalm === undefined) {
+    if (def.cone === undefined && def.napalm === undefined && def.beam === undefined) {
       return undefined;
     }
     const key = `${vehicle.id}:${shot.mount.hardpoint.id}`;
@@ -824,6 +840,73 @@ export class Simulation {
     };
   }
 
+  /**
+   * A beam weapon's line this tick (walker spike, the laser): a thin cast from
+   * the muzzle along the shot until the first thing
+   * it meets (cover, a tank's hull or barrel; the shooter's own body is
+   * ignored). Undefined for other weapons.
+   */
+  private castBeam(vehicle: Vehicle, shot: Shot): BeamShot | undefined {
+    const def = shot.mount.weapon.def;
+    if (def.beam === undefined) {
+      return undefined;
+    }
+    const end = shot.origin.add(Vec2.fromHeading(shot.heading).scale(def.beam.range));
+    const hit = this.physics.castCircle(
+      shot.origin,
+      end,
+      BEAM_RADIUS,
+      this.bodies.bodyOf(vehicle.id),
+    );
+    const struck = hit === undefined ? undefined : this.bodies.entityOf(hit.body);
+    const target = struck instanceof Vehicle && !struck.health.depleted ? struck : undefined;
+    return {
+      reach: hit === undefined ? def.beam.range : shot.origin.distanceTo(hit.point),
+      ...(hit === undefined ? {} : { hit }),
+      ...(target === undefined ? {} : { target }),
+    };
+  }
+
+  /**
+   * A beam on a tank: a tick of its `damage` per second, weakened by how far
+   * the beam has come (`beamIntensity`), at the struck face's multiplier or
+   * the barrel's, as a continuous `Hit` of this burst. Cover just stops it.
+   */
+  private burnWithBeam(shooter: Vehicle, shot: Shot, beam: BeamShot, burst: number): void {
+    const def = shot.mount.weapon.def;
+    const { hit, target } = beam;
+    if (def.beam === undefined || hit === undefined || target === undefined) {
+      return;
+    }
+    const part = this.bodies.isBarrel(hit.collider) ? 'barrel' : 'body';
+    const result = this.damage.resolve({
+      target,
+      weapon: def,
+      shotHeading: shot.heading,
+      normal: hit.normal,
+      part,
+      scale: TICK_SECONDS * beamIntensity(def.beam, beam.reach),
+    });
+    if (result === undefined) {
+      return;
+    }
+    this.events.emit('Hit', {
+      target: target.id,
+      attacker: shooter.id,
+      weapon: def.name,
+      face: result.face,
+      damage: result.damage,
+      healthLeft: result.healthLeft,
+      destroyed: result.destroyed,
+      point: hit.point,
+      continuous: true,
+      burst,
+    });
+    if (result.destroyed) {
+      this.world.remove(target.id);
+    }
+  }
+
   /** A swarm rocket's target: the next the launcher painted, in turn (none: it flies straight). */
   private homingTarget(shot: Shot): { target?: EntityId } {
     const target = shot.mount.painter?.nextTarget();
@@ -850,7 +933,11 @@ export class Simulation {
       const rack = mount.weapon.describe().find((status) => status.kind === 'volley');
       const loaded = rack?.kind === 'volley' && rack.phase !== 'firing' && rack.loaded > 0;
       const painting = held && loaded;
-      painter.update(TICK_SECONDS, painting, painting ? this.inPaintCone(vehicle, mount) : []);
+      const seen = painting ? this.inPaintCone(vehicle, mount) : [];
+      if (painter.update(TICK_SECONDS, painting, seen)) {
+        // Let go: one group per painted target, or one unguided group.
+        mount.weapon.planVolley(painter.volleyTargets);
+      }
     }
   }
 

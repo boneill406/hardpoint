@@ -37,6 +37,8 @@ export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = {
   flame: 0.87,
   // The flame projector's droplets fly on their arc (`Projectile.airHeight`), drawn by `Vfx.scatter`.
   fuel: 0.85,
+  // The laser's emitter, on the main gun's hardpoint: drawn by `LaserBeams`, never as a projectile.
+  laser: 0.87,
 };
 
 /** Shell proportions after the prototype's (body, pointed nose, driving band), in u. */
@@ -85,6 +87,7 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   rail: { length: 0, opacity: 0 },
   flame: { length: 0, opacity: 0 },
   fuel: { length: 0, opacity: 0 },
+  laser: { length: 0, opacity: 0 },
 };
 
 const STREAK_WIDTH: Readonly<Record<Look, number>> = {
@@ -96,6 +99,7 @@ const STREAK_WIDTH: Readonly<Record<Look, number>> = {
   rail: 0.01,
   flame: 0.01,
   fuel: 0.01,
+  laser: 0.01,
 };
 
 interface Materials {
@@ -154,6 +158,7 @@ function materialsFor(scene: Scene): Materials {
       rail: glowing('rail-streak-mat', '#000000', 0),
       flame: glowing('flame-streak-mat', '#000000', 0),
       fuel: glowing('fuel-streak-mat', '#000000', 0),
+      laser: glowing('laser-streak-mat', '#000000', 0),
     },
   };
   sharedMaterials.set(scene, materials);

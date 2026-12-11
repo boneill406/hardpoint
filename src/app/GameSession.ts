@@ -307,7 +307,8 @@ export class GameSession {
       look === 'slug' ||
       look === 'rail' ||
       look === 'flame' ||
-      look === 'fuel'
+      look === 'fuel' ||
+      look === 'laser'
     ) {
       return; // rockets, grenades, gauss and rail shots and flames leave no casing
     }
@@ -425,6 +426,7 @@ export class GameSession {
         this.lookOf(shot),
         scale,
         flameStretchOf(shot.reach, weapon),
+        beamOf(shot, weapon),
       );
       this.scheduleCasing(shot);
       this.telegraphs.end(shot.shooter, shot.hardpoint);
@@ -467,6 +469,18 @@ function findPlayerTank(simulation: Simulation, playerId: PlayerId): Vehicle {
     throw new Error(`No vehicle for player ${playerId}`);
   }
   return tank;
+}
+
+/** A beam's reach and def (for its falloff); undefined for other shots. */
+function beamOf(
+  shot: SimEvents['ShotFired'],
+  weapon: WeaponDef | undefined,
+): { reach: number; def: NonNullable<WeaponDef['beam']> } | undefined {
+  const def = weapon?.beam;
+  if (def === undefined || shot.reach === undefined) {
+    return undefined;
+  }
+  return { reach: shot.reach, def };
 }
 
 /** How a flame's burst is stretched for the weapon's reach and cone; unstretched for other shots. */

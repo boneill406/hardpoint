@@ -41,6 +41,18 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Laser and reactor; swarm groups (branch `spike/walker`)
+**Swarm groups (Brendan):** the rack fires in **groups of 6** (a tick apart). Release fires one group per painted target, 0.2 s between groups, each group homing on its own target; nothing painted, one unguided group. At most **3** painted. The simulation tells the rack how many groups as the trigger is let go (`Weapon.planVolley` → `VolleyLimiter.planGroups`; the plan lasts one release); `Painter.nextTarget` gives each group its target. HUD: the pips the release will fire light while held. Per-round reload unchanged.
+
+**Laser (Brendan approved the plan: struck face, red, 25/s; then changed it during the build: charge first, no ramp; no range limit, weaker with distance):** `LASER` in the picker.
+- **Reactor:** new `vehicles/Reactor` on every `Vehicle` (`VehicleDef.reactor`, default `DEFAULT_REACTOR` in `defs/reactor.ts`: 100, refills 25/s after 0.5 s without a draw, locks at 0 until 30%), advanced by the vehicle before its weapons fire, in snapshots. New `ReactorLimiter` (kind `reactor`, `drawPerSecond`) draws on it each shot; `WeaponMount` / `Weapon` take the vehicle's reactor and pass it to `createLimiter` (a reactor limiter without one throws). No interface change.
+- **Charge (`PrimeLimiter`, kind `prime`, 0.35 s):** hold to charge, then it fires every tick while held; let go, or miss a tick (reactor dry), and it charges again. `Weapon` updates charge-ups like windups, after the other limiters and only while they'd allow a shot, so it doesn't charge on a locked reactor.
+- **Beam (`WeaponDef.beam { range, falloff }`):** each tick it fires, a thin cast (0.03 u) from the muzzle until it touches something (`range` 100 only caps it); a tank there takes 40/s × the tick × `beamIntensity` (full to 6 u, falling to 30% at 30 u) at the struck face (or the barrel's), as a continuous `Hit` of the hold's burst. Cover stops it. `ShotFired.reach` reports where it stopped. A first version ramped damage over 1.5 s on one target (`BeamLock`); removed when Brendan asked for full power at once.
+- **HUD:** the reactor bar (`EnergyGauge`): energy fill, re-arm marker, "Charging", "Locked" (T-143).
+- **Render:** `LaserBeams`: a red additive glow round a hot core, from the muzzle to where it touched, fading along its length with `beamIntensity` (per-vertex alpha on a ringed tube), held a moment between ticks (T-142); sparks and a red light where it touches, scaled by the strength there; a red glow gathering at the emitter while it charges; no recoil or casings.
+Tests: `Reactor`, `ReactorLimiter` (draw, sharing, lock, needs a reactor), `PrimeLimiter`, `beamIntensity`, `VolleyLimiter` groups and plan, `Painter` groups; in Rapier: laser charge time, full power from the first tick, front face beside the barrel, weaker far away, runs to the far wall, first tank only, pillar and crate stop it, re-charge after letting go, one burst per hold, 4 s from a full reactor then a lockout and a fresh charge; swarm: one unguided group, one group at one tank, two groups at two, three groups max.
+**Trade-offs:** T-142, T-143.
+
 ## 2026-12-10 · Walker spike · Swarm launcher, heavy rocket retuned (branch `spike/walker`)
 **Heavy rocket (Brendan: slower reload, a little more damage):** reload 3.5 → **5 s**, direct 40 → **48**, splash 25 → **30**.
 

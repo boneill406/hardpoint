@@ -45,8 +45,9 @@ export interface SimEvents {
     readonly burst?: number;
     /**
      * A cone weapon: how far (u) its flame gets along the line of fire before
-     * cover (a wall, pillar or crate) stops it, at most its range. Tanks don't
-     * stop it. The render layer stops the fire there.
+     * cover (a wall, pillar or crate) stops it, at most its range; tanks don't
+     * stop it. A beam (the laser): how far it got before the first thing it
+     * met, tanks included. The render layer stops the effect there.
      */
     readonly reach?: number;
   };

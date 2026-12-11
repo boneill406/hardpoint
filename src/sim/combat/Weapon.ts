@@ -1,4 +1,7 @@
 import { VolleyLimiter } from './limiters/VolleyLimiter';
+import { ReactorLimiter } from './limiters/ReactorLimiter';
+import { PrimeLimiter } from './limiters/PrimeLimiter';
+import type { Reactor } from '../vehicles/Reactor';
 import { ReleaseLimiter } from './limiters/ReleaseLimiter';
 import { SemiLimiter } from './limiters/SemiLimiter';
 import { SpinLimiter } from './limiters/SpinLimiter';
@@ -18,23 +21,33 @@ import type { LimiterDef, WeaponDef } from './WeaponDef';
 export class Weapon {
   private readonly limiters: readonly FireLimiter[];
   private readonly windups: readonly WindupLimiter[];
+  /** Charge-ups (the laser): like windups, they only count while the rest would allow a shot. */
+  private readonly primes: readonly FireLimiter[];
   private readonly others: readonly FireLimiter[];
   private wasWindingUp = false;
   private firedThisTick = false;
 
-  constructor(readonly def: WeaponDef) {
+  /** `reactor`: the vehicle's energy pool, for energy weapons (a `reactor` limiter needs one). */
+  constructor(
+    readonly def: WeaponDef,
+    reactor?: Reactor,
+  ) {
     if (def.limiters.length === 0) {
       throw new RangeError(`Weapon "${def.name}" needs at least one limiter`);
     }
-    this.limiters = def.limiters.map(createLimiter);
+    this.limiters = def.limiters.map((limiter) => createLimiter(limiter, def.name, reactor));
     this.windups = this.limiters.filter((limiter) => limiter instanceof WindupLimiter);
-    this.others = this.limiters.filter((limiter) => !(limiter instanceof WindupLimiter));
+    this.primes = this.limiters.filter((limiter) => limiter instanceof PrimeLimiter);
+    this.others = this.limiters.filter(
+      (limiter) => !(limiter instanceof WindupLimiter) && !(limiter instanceof PrimeLimiter),
+    );
   }
 
   /**
    * Advances every limiter by one tick, before this tick's `tryFire`. Windups
-   * advance last, and see the trigger as held only while every other limiter
-   * would allow a shot, so a windup never overlaps a reload (M4-5).
+   * and charge-ups advance last, and see the trigger as held only while every
+   * other limiter would allow a shot, so a windup never overlaps a reload
+   * (M4-5) and a laser doesn't charge on a locked reactor.
    */
   update(dt: number, triggerHeld: boolean): void {
     this.wasWindingUp = this.windingUp;
@@ -43,8 +56,21 @@ export class Weapon {
       limiter.update(dt, triggerHeld);
     }
     const ready = this.others.every((limiter) => limiter.canFire());
-    for (const windup of this.windups) {
-      windup.update(dt, triggerHeld && ready);
+    for (const gated of [...this.primes, ...this.windups]) {
+      gated.update(dt, triggerHeld && ready);
+    }
+  }
+
+  /**
+   * A swarm launcher's next release (walker spike): how many groups to fire,
+   * one per painted target. Only a `VolleyLimiter` cares; the simulation
+   * calls this as the trigger is let go, before the limiters update.
+   */
+  planVolley(groups: number): void {
+    for (const limiter of this.limiters) {
+      if (limiter instanceof VolleyLimiter) {
+        limiter.planGroups(groups);
+      }
     }
   }
 
@@ -124,8 +150,15 @@ export class Weapon {
   }
 }
 
-function createLimiter(def: LimiterDef): FireLimiter {
+function createLimiter(def: LimiterDef, weapon: string, reactor?: Reactor): FireLimiter {
   switch (def.kind) {
+    case 'prime':
+      return new PrimeLimiter(def);
+    case 'reactor':
+      if (reactor === undefined) {
+        throw new RangeError(`Weapon "${weapon}" draws on a reactor, but none was given`);
+      }
+      return new ReactorLimiter(def, reactor);
     case 'reload':
       return new ReloadLimiter(def);
     case 'heat':

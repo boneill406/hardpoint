@@ -36,6 +36,9 @@ const CSS = `
 .hud-reload.ready .hud-fill { background: #e8d9a0; }
 .hud-heat .hud-fill { width: 100%;
   background: linear-gradient(90deg, #c2cc4b 0%, #e3d04a 40%, #e8913a 70%, #e0533d 100%); }
+.hud-energy .hud-fill { background: #ff6a5a; }
+.hud-energy.locked .hud-fill { background: #7a3a34; }
+.hud-energy.locked .hud-value { color: #ff6a50; animation: hud-pulse 0.35s ease-in-out infinite alternate; }
 .hud-heat.overheated .hud-value { color: #ff6a50; animation: hud-pulse 0.35s ease-in-out infinite alternate; }
 @keyframes hud-pulse { from { opacity: 1; } to { opacity: 0.45; } }
 .hud-run { display: flex; justify-content: space-between; margin-bottom: 8px; padding-bottom: 7px;
@@ -167,10 +170,15 @@ export class Hud {
   }
 
   private addWeaponRow(gauge: WeaponGauge): Row {
-    const label = gauge.kind === 'heat' ? `${gauge.name} heat` : gauge.name;
+    const label =
+      gauge.kind === 'heat'
+        ? `${gauge.name} heat`
+        : gauge.kind === 'energy'
+          ? `${gauge.name} · reactor`
+          : gauge.name;
     const row = this.addRow(
       label,
-      gauge.kind === 'heat' ? 'hud-heat' : 'hud-reload',
+      gauge.kind === 'heat' ? 'hud-heat' : gauge.kind === 'energy' ? 'hud-energy' : 'hud-reload',
       gauge.kind === 'charge' ? gauge.rounds.length : 0,
     );
     this.weapons.push(row);
@@ -186,6 +194,19 @@ export class Hud {
       row.fill.style.width = percent(gauge.progress);
       row.value.textContent = reloadText(gauge);
       row.root.classList.toggle('ready', gauge.ready);
+      return;
+    }
+    if (gauge.kind === 'energy') {
+      // The reactor: full bar = full pool; the marker is where a locked reactor frees up.
+      row.fill.style.width = percent(gauge.energy);
+      row.marker.style.display = 'block';
+      row.marker.style.left = percent(gauge.rearmAt);
+      row.value.textContent = gauge.locked
+        ? 'Locked'
+        : gauge.charging
+          ? 'Charging'
+          : `${Math.round(gauge.energy * 100)}%`;
+      row.root.classList.toggle('locked', gauge.locked);
       return;
     }
     // The gradient spans the whole bar (green cold → red full); heat reveals it from the left.

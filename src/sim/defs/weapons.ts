@@ -165,12 +165,12 @@ export const HEAVY_ROCKET: WeaponDef = {
  * Rockets family, swarm (weapons design §10, Brendan's idea): hold to paint,
  * release to fire. While held, enemies with any of their hull in a 12° cone
  * along the turret's aim (out to 30 u, in sight) for 0.25 s are painted, up
- * to 6. Letting go ripples all 18 micro-rockets out over ~0.57 s, fanned 20°,
- * split in turn between the painted targets; once a rocket's motor lights it
- * homes at up to 4 rad/s. Nothing painted: they fly on unguided, in the fan.
- * 4 each + 1.5 splash (0.5 u); 72 direct if all 18 hit one tank. Each
- * round reloads on its own in 6 s, like the pod's (Brendan); a release fires
- * whatever is loaded. Starting numbers.
+ * to 3. The rack is 18 micro-rockets in groups of 6 ("swarm groups",
+ * Brendan): letting go fires one group at each painted target, 0.2 s apart,
+ * each group's six a tick apart, fanned 20°; once a rocket's motor lights it
+ * homes at up to 4 rad/s. Nothing painted: one group, unguided. 4 each + 1.5
+ * splash (0.5 u). Each round reloads on its own in 6 s, like the pod's; a
+ * release fires what is loaded. Starting numbers.
  */
 export const SWARM_LAUNCHER: WeaponDef = {
   name: 'Swarm launcher',
@@ -191,9 +191,46 @@ export const SWARM_LAUNCHER: WeaponDef = {
   splash: { radius: 0.5, damage: 1.5 },
   spread: degToRad(20),
   breaksCover: false,
-  paint: { range: 30, angle: degToRad(12), paintSeconds: 0.25, maxTargets: 6 },
-  limiters: [{ kind: 'volley', rounds: 18, interval: 2 / 60, reloadSeconds: 6 }],
+  paint: { range: 30, angle: degToRad(12), paintSeconds: 0.25, maxTargets: 3 },
+  limiters: [
+    {
+      kind: 'volley',
+      rounds: 18,
+      groupSize: 6,
+      interval: 1 / 60,
+      groupGap: 12 / 60,
+      reloadSeconds: 6,
+    },
+  ],
   visualScale: 0.6,
+};
+
+/**
+ * Energy family, base (weapons design §10): hold 0.35 s to charge, then a
+ * full-power red beam for as long as the trigger stays held (Brendan: no
+ * ramp; "once it fires, it FIRES"). It runs until it touches something, but
+ * weakens with distance (Brendan): 40/s out to 6 u, falling to 30% (12/s) at
+ * 30 u and beyond; at the struck face's multiplier (Brendan), so holding it
+ * on a flank pays. Let go, or run the reactor dry, and it charges again.
+ * Draws 25/s on the vehicle's reactor: 4 s of fire from full. Starting numbers.
+ */
+export const LASER: WeaponDef = {
+  name: 'Laser',
+  size: 'large',
+  barrel: { length: 0.75, radius: 0.06, look: 'thin-tube', collides: true },
+  muzzles: [{ right: 0 }],
+  // Per second, to the tank the beam touches.
+  damage: 40,
+  // Unused (a beam fires no projectile) except `look`, for the render layer.
+  projectile: { speed: 1200, radius: 0.03, lifetime: 1 / 60, look: 'laser' },
+  // `range` only caps the cast: the beam always meets a wall first.
+  beam: { range: 100, falloff: { fullTo: 6, farAt: 30, farFraction: 0.3 } },
+  spread: 0,
+  breaksCover: false,
+  limiters: [
+    { kind: 'prime', seconds: 21 / 60 },
+    { kind: 'reactor', drawPerSecond: 25 },
+  ],
 };
 
 /**
@@ -494,5 +531,6 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'missile-pod': MISSILE_POD,
   'heavy-rocket': HEAVY_ROCKET,
   'swarm-launcher': SWARM_LAUNCHER,
+  laser: LASER,
   'insurgent-cannon': INSURGENT_CANNON,
 };

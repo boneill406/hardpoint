@@ -1,6 +1,7 @@
 import type { Vec2 } from '../core/Vec2';
 import type { HardpointDef } from '../vehicles/VehicleDef';
 import { Painter } from './Painter';
+import type { Reactor } from '../vehicles/Reactor';
 import { Weapon } from './Weapon';
 import type { WeaponDef } from './WeaponDef';
 
@@ -33,9 +34,15 @@ export class WeaponMount {
   constructor(
     readonly hardpoint: HardpointDef,
     weaponDef: WeaponDef,
+    /** The vehicle's energy pool, for energy weapons. */
+    reactor?: Reactor,
   ) {
-    this.weapon = new Weapon(weaponDef);
-    this.painter = weaponDef.paint === undefined ? undefined : new Painter(weaponDef.paint);
+    this.weapon = new Weapon(weaponDef, reactor);
+
+    const rack = weaponDef.limiters.find((limiter) => limiter.kind === 'volley');
+    const groupSize = rack?.kind === 'volley' ? rack.groupSize : 1;
+    this.painter =
+      weaponDef.paint === undefined ? undefined : new Painter(weaponDef.paint, groupSize);
   }
 
   /**

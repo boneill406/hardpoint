@@ -57,6 +57,10 @@ describe.each(Object.values(WEAPONS))('$name def', (def: WeaponDef) => {
         for (const seconds of [chargeSeconds, maxHold, rechargeSeconds]) {
           expect(wholeTicks(seconds), `${def.name} release`).toBe(true);
         }
+      } else if (limiter.kind === 'prime') {
+        expect(wholeTicks(limiter.seconds), `${def.name} prime`).toBe(true);
+      } else if (limiter.kind === 'reactor') {
+        expect(limiter.drawPerSecond).toBeGreaterThan(0);
       } else if (limiter.kind === 'volley') {
         expect(wholeTicks(limiter.interval), `${def.name} interval`).toBe(true);
         expect(wholeTicks(limiter.reloadSeconds), `${def.name} reload`).toBe(true);

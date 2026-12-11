@@ -83,6 +83,7 @@ describe('Vehicle', () => {
       weapons: [],
       knockback: { x: 0, z: 0 },
       burning: { left: 0, perSecond: 0, attacker: 0 },
+      reactor: { energy: 100, sinceDraw: -1, locked: 0 },
     });
   });
 });

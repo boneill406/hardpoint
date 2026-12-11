@@ -7,8 +7,8 @@ import type { WeaponDef } from './WeaponDef';
  * simulation finds in the paint cone builds up time; after `paintSeconds` in
  * it without a break it is painted (at most `maxTargets`; painted stays
  * painted until release, even out of the cone). Letting go hands the painted
- * list to the volley, which takes targets from it in turn, so 18 rockets split
- * as evenly as they can (18 on one, 3 each on six).
+ * list to the volley: one group of rockets (`groupSize`) per target, in the
+ * order they were painted (Brendan).
  */
 export class Painter {
   private readonly timers = new Map<EntityId, number>();
@@ -17,7 +17,16 @@ export class Painter {
   private next = 0;
   private painting = false;
 
-  constructor(private readonly paint: NonNullable<WeaponDef['paint']>) {}
+  constructor(
+    private readonly paint: NonNullable<WeaponDef['paint']>,
+    /** Rockets per group: each painted target gets one group. */
+    private readonly groupSize: number,
+  ) {}
+
+  /** Groups the release that just happened fires: one per painted target (0 if none). */
+  get volleyTargets(): number {
+    return this.volley.length;
+  }
 
   /** Targets painted so far this hold (the view marks them). */
   get targets(): readonly EntityId[] {
@@ -29,13 +38,15 @@ export class Painter {
    * the enemies in the cone and in sight this tick. When painting stops, the
    * painted targets become the volley's.
    */
-  update(dt: number, painting: boolean, seen: readonly EntityId[]): void {
+  /** Returns true on the tick painting stops (the release): the volley's targets are set. */
+  update(dt: number, painting: boolean, seen: readonly EntityId[]): boolean {
     if (!painting) {
-      if (this.painting) {
+      const released = this.painting;
+      if (released) {
         this.release();
       }
       this.painting = false;
-      return;
+      return released;
     }
     this.painting = true;
     for (const id of [...this.timers.keys()]) {
@@ -55,14 +66,15 @@ export class Painter {
         this.timers.set(id, time);
       }
     }
+    return false;
   }
 
-  /** The target for the volley's next rocket, in turn; undefined if nothing was painted. */
+  /** The target for the volley's next rocket: its group's; undefined if nothing was painted. */
   nextTarget(): EntityId | undefined {
     if (this.volley.length === 0) {
       return undefined;
     }
-    const target = this.volley[this.next % this.volley.length];
+    const target = this.volley[Math.floor(this.next / this.groupSize) % this.volley.length];
     this.next++;
     return target;
   }

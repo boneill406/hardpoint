@@ -13,6 +13,8 @@ import type { Locomotion, LocomotionSnapshot } from './locomotion/Locomotion';
 import { Turret, type TurretSnapshot } from './Turret';
 import { IDLE_COMMAND, type VehicleCommand } from './VehicleCommand';
 import { Burning } from './Burning';
+import { Reactor } from './Reactor';
+import { DEFAULT_REACTOR } from '../defs/reactor';
 import { Knockback } from './Knockback';
 import type { VehicleDef } from './VehicleDef';
 import type { WeaponDef } from '../combat/WeaponDef';
@@ -30,6 +32,7 @@ export interface VehicleSnapshot extends EntitySnapshot {
   readonly weapons: readonly (readonly Readonly<Record<string, number>>[])[];
   readonly knockback: Readonly<Record<string, number>>;
   readonly burning: Readonly<Record<string, number>>;
+  readonly reactor: Readonly<Record<string, number>>;
 }
 
 /**
@@ -55,6 +58,8 @@ export class Vehicle extends Entity implements VehicleView {
   private readonly knockback = new Knockback();
   /** On fire (flamers); ticked by the simulation. */
   readonly burning = new Burning();
+  /** The energy pool energy weapons draw on (walker spike; `DEFAULT_REACTOR` unless the def says). */
+  readonly reactor: Reactor;
   private activeCommand: VehicleCommand = IDLE_COMMAND;
 
   constructor(
@@ -68,9 +73,10 @@ export class Vehicle extends Entity implements VehicleView {
     this.turret = new Turret(def.turret, transform.heading);
     this.health = new Health(def.health);
     this.armor = new ArmorProfile(def.armor);
+    this.reactor = new Reactor(def.reactor ?? DEFAULT_REACTOR);
     this.mountList = def.hardpoints.flatMap((hardpoint) => {
       const weapon = def.loadout[hardpoint.id];
-      return weapon === undefined ? [] : [new WeaponMount(hardpoint, weapon)];
+      return weapon === undefined ? [] : [new WeaponMount(hardpoint, weapon, this.reactor)];
     });
   }
 
@@ -90,7 +96,7 @@ export class Vehicle extends Entity implements VehicleView {
     if (hardpoint === undefined) {
       throw new RangeError(`${this.def.name} has no hardpoint "${hardpointId}"`);
     }
-    const mount = new WeaponMount(hardpoint, weapon);
+    const mount = new WeaponMount(hardpoint, weapon, this.reactor);
     this.mountList = [
       ...this.mountList.filter((existing) => existing.hardpoint.id !== hardpointId),
       mount,
@@ -221,6 +227,7 @@ export class Vehicle extends Entity implements VehicleView {
    */
   fireWeapons(dt: number, rng: Rng): Shot[] {
     const shots: Shot[] = [];
+    this.reactor.update(dt);
     for (const mount of this.mounts) {
       const held =
         mount.hardpoint.trigger === 'primary'
@@ -291,6 +298,7 @@ export class Vehicle extends Entity implements VehicleView {
       weapons: this.mounts.map((mount) => mount.snapshot()),
       knockback: this.knockback.snapshot(),
       burning: this.burning.snapshot(),
+      reactor: this.reactor.snapshot(),
     };
   }
 }

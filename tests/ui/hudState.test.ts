@@ -199,7 +199,7 @@ describe('hudState, railgun (walker spike)', () => {
 });
 
 describe('hudState, swarm launcher (walker spike)', () => {
-  it('the pod’s pips: all lit while held; after the volley each refills on its own', () => {
+  it('the pod’s pips: while held, the group that will fire lights; after it, those six refill', () => {
     const tank = createVehicle(
       { ...PLAYER_TANK, loadout: { main: SWARM_LAUNCHER } },
       {
@@ -215,14 +215,16 @@ describe('hudState, swarm launcher (walker spike)', () => {
     launcher.weapon.update(TICK, true);
     const held = gauge() as { phase: string; armed: boolean[] };
     expect(held.phase).toBe('charging');
-    expect(held.armed.every(Boolean)).toBe(true);
-    for (let i = 0; i < 40; i++) {
+    // Nothing painted: one group of six.
+    expect(held.armed.filter(Boolean)).toHaveLength(6);
+    for (let i = 0; i < 20; i++) {
       launcher.weapon.update(TICK, false);
       launcher.weapon.tryFire();
     }
     const after = gauge() as { loaded: number; rounds: number[] };
-    expect(after.loaded).toBe(0);
-    // Fired one after another: each pip is a little behind the one before.
-    expect(after.rounds[0]).toBeGreaterThan(after.rounds[17] ?? 1);
+    expect(after.loaded).toBe(12);
+    // Fired a tick apart: each of the six is a little behind the one before; the rest stay full.
+    expect(after.rounds[0]).toBeGreaterThan(after.rounds[5] ?? 1);
+    expect(after.rounds[6]).toBe(1);
   });
 });

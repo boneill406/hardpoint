@@ -1,3 +1,4 @@
+import type { WeaponDef } from '../sim/combat/WeaponDef';
 import {
   Color3,
   Color4,
@@ -187,6 +188,7 @@ export class Renderer {
     );
     this.burnFlames(entities);
     this.drawNapalm(entities);
+    this.chargeGlows(entities);
     const followed = this.bridge.drawnTransform(followId);
     if (followed !== undefined) {
       this.sliceCamera.follow(followed.position, frameSeconds, this.shaker.update(frameSeconds));
@@ -282,6 +284,28 @@ export class Renderer {
       }
     }
     this.vfx.napalm(droplets, patches);
+  }
+
+  /** A red glow at each laser that is charging, growing with the charge (walker spike). */
+  private chargeGlows(entities: readonly Entity[]): void {
+    for (const entity of entities) {
+      if (!(entity instanceof Vehicle)) {
+        continue;
+      }
+      for (const mount of entity.mounts) {
+        const prime = mount.weapon.describe().find((status) => status.kind === 'prime');
+        if (prime?.kind === 'prime' && prime.phase === 'charging') {
+          const muzzle = entity.muzzlePosition(mount);
+          this.vfx.burst(
+            'laserCharge',
+            muzzle,
+            FLIGHT_HEIGHT.laser,
+            Vec2.ZERO,
+            0.4 + prime.progress,
+          );
+        }
+      }
+    }
   }
 
   /** Gauss slugs as drawn this frame (interpolated), for their trails of light. */
@@ -456,10 +480,11 @@ export class Renderer {
     look: ImpactLook,
     scale = 1,
     stretch: { readonly speed: number; readonly spread: number } = { speed: 1, spread: 1 },
+    beam?: { readonly reach: number; readonly def: NonNullable<WeaponDef['beam']> },
   ): void {
     const view = this.bridge.viewOf(shooter);
     // A flamer fires every tick: no recoil.
-    const flamer = look === 'flame' || look === 'fuel';
+    const flamer = look === 'flame' || look === 'fuel' || look === 'laser';
     if ((view instanceof TankView || view instanceof WalkerView) && !flamer) {
       view.recoil(hardpoint);
     }
@@ -474,6 +499,10 @@ export class Renderer {
         this.vfx.burst(effect, origin, height, forward, scale, stretch.speed, stretch.spread);
       }
       this.vfx.flashFlameLight(origin, height);
+    } else if (look === 'laser') {
+      if (beam !== undefined) {
+        this.vfx.laser(`${shooter}-${hardpoint}`, origin, heading, beam.reach, beam.def);
+      }
     } else if (look === 'fuel') {
       // The flame projector: a short lick of fire at the nozzle; the stream is `drawNapalm`.
       this.vfx.burst('flameJet', origin, height, forward, scale, 0.12, 2);
