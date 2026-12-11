@@ -553,7 +553,7 @@ export const FLAME_PROJECTOR: WeaponDef = {
  * 2; Brendan: a little wider), which hurts everyone, you included (your own
  * mines never go off under you; Brendan). A blast reaching a mine, or burning
  * napalm touching it (Brendan), sets it off a tick later, so they chain.
- * 3 charges, one back every 6 s; at most 4 of yours on the field, laying a
+ * 4 charges (first 3; Brendan), one back every 6 s; at most 4 of yours on the field, laying a
  * 5th fizzles the oldest (Brendan). Starting numbers.
  */
 export const MINE_LAYER: WeaponDef = {
@@ -569,7 +569,7 @@ export const MINE_LAYER: WeaponDef = {
   spread: 0,
   breaksCover: false,
   deploy: { mine: { armSeconds: 1, triggerRadius: 1.2 }, maxOnField: 4 },
-  limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 3, rechargeSeconds: 6 }],
+  limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 4, rechargeSeconds: 6 }],
 };
 
 export const WEAPONS: Readonly<Record<string, WeaponDef>> = {

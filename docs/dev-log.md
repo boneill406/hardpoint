@@ -42,7 +42,7 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ## Entries
 
 ## 2026-12-10 · Walker spike · Mines, first tuning (branch `spike/walker`)
-**Playtest (questionnaire):** the look reads well; chaining mostly works. Changed: blast radius 2 → **2.6 u** ("slightly wider"); **burning napalm touching a mine trips it** (`Simulation.igniteMines`, run in `burnPatches`; it goes off next tick, armed or not). Brendan wants to keep tuning mines before the next feature.
+**Playtest (questionnaire):** the look reads well; chaining mostly works. Changed: blast radius 2 → **2.6 u** ("slightly wider"); **burning napalm touching a mine trips it** (`Simulation.igniteMines`, run in `burnPatches`; it goes off next tick, armed or not). Second round: radius and napalm confirmed; **4 charges** (was 3), still one back every 6 s.
 
 **Tests:** a patch beside one mine sets off that one on tick 1 and not a mine elsewhere. 976 pass.
 
