@@ -21,6 +21,11 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 | 10 | Cannon smoke trail thickness | `SHELL_TRAIL.size` |
 | 11 | Older: handling values, reverse steering (T-53), camera framing never formally signed off | Feel in play |
 
+## Ready to build when Brendan says
+| # | Item | Notes |
+|---|---|---|
+| 13 | **Smoke launcher** (walker spike) | Decided 2026-12-10, not built: pops around your tank, ~5–6 u, 8–10 s; AI stops firing and repositions, sometimes fires blind. Details in `design/weapons.md` (Deployables) |
+
 ## Needs a download
 | # | Item | Notes |
 |---|---|---|
