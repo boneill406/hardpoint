@@ -1,7 +1,7 @@
 import { clamp } from '../core/scalar';
 import { Vec2 } from '../core/Vec2';
 
-/** A box on the floor: centre, heading, and its size along its own x (width) and z (depth). */
+/** A box on the floor: center, heading, and its size along its own x (width) and z (depth). */
 export interface FloorBox {
   readonly center: Vec2;
   readonly heading: number;
@@ -146,7 +146,7 @@ function pathThroughBox(
   return { enter, exit, normal: normal ?? nearestFace(start, axes) };
 }
 
-/** The outward normal of the face nearest a point inside the box (`offset` from its centre). */
+/** The outward normal of the face nearest a point inside the box (`offset` from its center). */
 function nearestFace(offset: Vec2, axes: readonly { axis: Vec2; half: number }[]): Vec2 {
   let best = { gap: Number.POSITIVE_INFINITY, normal: Vec2.ZERO };
   for (const { axis, half } of axes) {

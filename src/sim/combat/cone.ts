@@ -4,7 +4,7 @@ import { Vec2 } from '../core/Vec2';
 import type { HullDef } from '../vehicles/VehicleDef';
 import { closestPointOnHull } from './splash';
 
-/** A flamer's cone (`WeaponDef.cone`): `range` u from the nozzle, `angle` rad wide, centred on `heading`. */
+/** A flamer's cone (`WeaponDef.cone`): `range` u from the nozzle, `angle` rad wide, centered on `heading`. */
 export interface Cone {
   readonly nozzle: Vec2;
   readonly heading: number;
@@ -17,7 +17,7 @@ const RAYS = 5;
 /** Spacing of samples along each ray (u). */
 const STEP = 0.25;
 
-/** Whether `point` lies inside the cone (within range, within half the angle of its centre line). */
+/** Whether `point` lies inside the cone (within range, within half the angle of its center line). */
 export function insideCone(cone: Cone, point: Vec2): boolean {
   const offset = point.sub(cone.nozzle);
   const distance = offset.length();

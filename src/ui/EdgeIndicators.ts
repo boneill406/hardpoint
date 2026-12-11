@@ -10,7 +10,7 @@ export interface EdgeTarget {
 
 /** Inset (px) of the arrows from the screen edge. */
 const MARGIN = 26;
-const COLOURS = { enemy: '#ff6a50', gate: '#f2c94c', gateDim: '#8a6f1c' };
+const COLORS = { enemy: '#ff6a50', gate: '#f2c94c', gateDim: '#8a6f1c' };
 /** Gate arrows blink this many times a second, like the gate panel (M5-2). */
 const GATE_BLINKS_PER_SECOND = 4;
 
@@ -25,7 +25,7 @@ interface Arrow {
  * The arena is bigger than one screen, so this is how you know where trouble
  * is. HTML over the canvas, read-only; the placement is `edgeArrow`.
  *
- * Colours change per frame in script, not by CSS animation: animated, moving
+ * Colors change per frame in script, not by CSS animation: animated, moving
  * HTML over the canvas leaves stale paint in Safari (M3-6, M4-5d).
  */
 export class EdgeIndicators {
@@ -76,7 +76,7 @@ export class EdgeIndicators {
       shown.add(target.key);
       const element = this.arrowFor(target.key, target.kind);
       element.root.style.transform = `translate(${arrow.x}px, ${arrow.y}px) translate(-50%, -50%) rotate(${arrow.angle}rad)`;
-      element.shape.setAttribute('fill', this.colourOf(target.kind));
+      element.shape.setAttribute('fill', this.colorOf(target.kind));
     }
     for (const [key, arrow] of this.arrows) {
       if (!shown.has(key)) {
@@ -91,12 +91,12 @@ export class EdgeIndicators {
     this.arrows.clear();
   }
 
-  private colourOf(kind: EdgeTarget['kind']): string {
+  private colorOf(kind: EdgeTarget['kind']): string {
     if (kind === 'enemy') {
-      return COLOURS.enemy;
+      return COLORS.enemy;
     }
     const lit = Math.floor(this.clock * GATE_BLINKS_PER_SECOND * 2) % 2 === 0;
-    return lit ? COLOURS.gate : COLOURS.gateDim;
+    return lit ? COLORS.gate : COLORS.gateDim;
   }
 
   private arrowFor(key: string, kind: EdgeTarget['kind']): Arrow {

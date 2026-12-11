@@ -46,7 +46,7 @@ export interface VehicleSnapshot extends EntitySnapshot {
  * Build one with `createVehicle` (VehicleFactory.ts), not directly.
  */
 export class Vehicle extends Entity implements VehicleView {
-  /** Aims independently of the hull (stabilised). */
+  /** Aims independently of the hull (stabilized). */
   readonly turret: Turret;
   /** Guns fitted, in hardpoint order; replaced only by `refit`. */
   private mountList: WeaponMount[];
@@ -233,7 +233,7 @@ export class Vehicle extends Entity implements VehicleView {
     };
   }
 
-  /** Where the turret pivots now: on the hull's centreline, `pivotForward` from its centre. */
+  /** Where the turret pivots now: on the hull's centerline, `pivotForward` from its center. */
   turretPivot(): Vec2 {
     const { position, heading } = this.transform;
     return position.add(Vec2.fromHeading(heading).scale(this.def.turret.pivotForward));
@@ -288,7 +288,7 @@ export class Vehicle extends Entity implements VehicleView {
     return mount.weapon.def.launchFrom === 'turret' ? this.turret.heading : this.mountFacing(mount);
   }
 
-  /** Where a hardpoint's frame starts: the turret pivot for turret hardpoints, the hull centre for hull ones. */
+  /** Where a hardpoint's frame starts: the turret pivot for turret hardpoints, the hull center for hull ones. */
   mountOrigin(mount: WeaponMount): Vec2 {
     return mount.hardpoint.on === 'turret' ? this.turretPivot() : this.transform.position;
   }

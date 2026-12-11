@@ -42,7 +42,7 @@ function cross(a: Vec2, b: Vec2, p: Vec2): number {
 }
 
 /**
- * The centre line of a capsule that spans exactly `from`…`to` (rounded ends
+ * The center line of a capsule that spans exactly `from`…`to` (rounded ends
  * included, as barrel colliders do): pulled in by `radius` at each end.
  */
 export function capsuleAxis(from: Vec2, to: Vec2, radius: number): { from: Vec2; to: Vec2 } {

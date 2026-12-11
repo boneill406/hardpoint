@@ -87,7 +87,7 @@ export type DebugParamSpec =
       readonly label: string;
       readonly group: DebugParamGroup;
       readonly kind: 'choice';
-      /** Allowed values; `''` means "not set" (the default behaviour). */
+      /** Allowed values; `''` means "not set" (the default behavior). */
       readonly options: readonly string[];
       readonly default: string;
       readonly help: string;

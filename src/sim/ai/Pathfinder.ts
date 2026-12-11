@@ -5,7 +5,7 @@ import type { Cell, NavGrid } from './NavGrid';
 export type CellCost = (cell: Cell) => number;
 
 const DIAGONAL = Math.SQRT2;
-const NEIGHBOURS: readonly (readonly [number, number])[] = [
+const NEIGHBORS: readonly (readonly [number, number])[] = [
   [1, 0],
   [-1, 0],
   [0, 1],
@@ -42,13 +42,13 @@ export class Pathfinder {
     if (cells === undefined) {
       return undefined;
     }
-    const points = cells.map((cell) => grid.centreOf(cell));
+    const points = cells.map((cell) => grid.centerOf(cell));
     if (goalOpen) {
       points[points.length - 1] = to;
     }
     // From an open start, straighten from the real position; from a blocked one,
-    // first drive to the nearest open cell's centre.
-    const anchor = startOpen ? from : grid.centreOf(start);
+    // first drive to the nearest open cell's center.
+    const anchor = startOpen ? from : grid.centerOf(start);
     const costs = cells.map((cell) => extraCost?.(cell) ?? 0);
     const smoothed = smooth(grid, anchor, points.slice(1), costs, extraCost);
     return startOpen ? smoothed : [anchor, ...smoothed];
@@ -81,7 +81,7 @@ function search(
     closed[current] = 1;
     const col = current % grid.cols;
     const row = Math.floor(current / grid.cols);
-    for (const [dc, dr] of NEIGHBOURS) {
+    for (const [dc, dr] of NEIGHBORS) {
       const next = { col: col + dc, row: row + dr };
       if (!grid.isOpen(next.col, next.row)) {
         continue;

@@ -49,7 +49,7 @@ describe('vehicle firing', () => {
     expect(first?.slot).toBe('primary');
     expect(first?.weapon).toBe('Cannon');
     expect(first?.heading).toBe(0);
-    // Turret pivot 0.05 behind the hull centre, muzzle 1.65 along the turret.
+    // Turret pivot 0.05 behind the hull center, muzzle 1.65 along the turret.
     expect(first?.origin.x).toBeCloseTo(0, 12);
     expect(first?.origin.z).toBeCloseTo(1.6, 12);
   });

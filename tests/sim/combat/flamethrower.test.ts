@@ -104,10 +104,10 @@ function flameDamage(hits: readonly SimEvents['Hit'][], target: number): number 
     .reduce((sum, hit) => sum + hit.damage, 0);
 }
 
-/** A target at `distance` u from the nozzle (1.65 u ahead of the tank's centre), `degrees` off the line of fire. */
+/** A target at `distance` u from the nozzle (1.65 u ahead of the tank's center), `degrees` off the line of fire. */
 function at(distance: number, degrees: number, hullHalfWidth: number): Vec2 {
   const nozzle = new Vec2(0, 1.65);
-  // Centre so that the near side of the hull is `distance` away along the bearing.
+  // Center so that the near side of the hull is `distance` away along the bearing.
   return nozzle.add(Vec2.fromHeading(degToRad(degrees)).scale(distance + hullHalfWidth));
 }
 
@@ -165,7 +165,7 @@ describe('flamethrower (real Rapier)', () => {
   });
 
   it('runs out of fuel after 3 s of fire, and one hold is one burst', async () => {
-    // Held throughout: 180 ticks of fire, then dry until it has refuelled to 30% (1.75 s).
+    // Held throughout: 180 ticks of fire, then dry until it has refueled to 30% (1.75 s).
     const { shots } = await burn({}, 280);
     expect(shots).toHaveLength(180);
     expect(new Set(shots.map((shot) => shot.burst)).size).toBe(1);

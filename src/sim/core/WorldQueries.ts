@@ -60,8 +60,8 @@ export class WorldQueries implements SimQueries {
   private smokeCrosses(from: Vec2, to: Vec2): boolean {
     return this.world.ofType(Hazard).some((hazard) => {
       const smoke = hazard.smoke;
-      const centre = hazard.transform.position;
-      return smoke !== undefined && segmentDistance(from, to, centre, centre) < smoke.radius;
+      const center = hazard.transform.position;
+      return smoke !== undefined && segmentDistance(from, to, center, center) < smoke.radius;
     });
   }
 
@@ -98,7 +98,7 @@ export class WorldQueries implements SimQueries {
       hazard.fire?.alight === true
         ? [
             {
-              centre: hazard.transform.position,
+              center: hazard.transform.position,
               reach: hazard.fire.def.radius + FIRE_AVOIDANCE.margin,
             },
           ]
@@ -110,10 +110,10 @@ export class WorldQueries implements SimQueries {
     }
     const { radius, cost } = VEHICLE_AVOIDANCE;
     return this.pathfinder.findPath(grid, from, to, (cell) => {
-      const centre = grid.centreOf(cell);
-      const nearTank = others.some((position) => position.distanceTo(centre) < radius);
-      const nearFire = fires.some((fire) => fire.centre.distanceTo(centre) < fire.reach);
-      const nearMine = mines.some((mine) => mine.centre.distanceTo(centre) < mine.reach);
+      const center = grid.centerOf(cell);
+      const nearTank = others.some((position) => position.distanceTo(center) < radius);
+      const nearFire = fires.some((fire) => fire.center.distanceTo(center) < fire.reach);
+      const nearMine = mines.some((mine) => mine.center.distanceTo(center) < mine.reach);
       return (
         (nearTank ? cost : 0) +
         (nearFire ? FIRE_AVOIDANCE.cost : 0) +
@@ -128,7 +128,7 @@ export class WorldQueries implements SimQueries {
    */
   private minesSeenBy(
     forVehicle: EntityId | undefined,
-  ): { readonly centre: Vec2; readonly reach: number }[] {
+  ): { readonly center: Vec2; readonly reach: number }[] {
     const viewer = forVehicle === undefined ? undefined : this.world.get(forVehicle);
     if (!(viewer instanceof Vehicle)) {
       return [];
@@ -136,15 +136,15 @@ export class WorldQueries implements SimQueries {
     const from = viewer.transform.position;
     return this.world.ofType(Hazard).flatMap((hazard) => {
       const mine = hazard.mine;
-      const centre = hazard.transform.position;
+      const center = hazard.transform.position;
       if (
         mine === undefined ||
         mine.faction === viewer.faction ||
-        !this.lineOfSight(from, centre, { viewer: viewer.id })
+        !this.lineOfSight(from, center, { viewer: viewer.id })
       ) {
         return [];
       }
-      return [{ centre, reach: mine.def.triggerRadius + MINE_AVOIDANCE.margin }];
+      return [{ center, reach: mine.def.triggerRadius + MINE_AVOIDANCE.margin }];
     });
   }
 }

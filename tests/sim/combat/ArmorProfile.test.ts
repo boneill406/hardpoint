@@ -36,7 +36,7 @@ describe('ArmorProfile, rule "direction"', () => {
     expect(armor.faceOf(from(180), 'direction')).toBe('rear');
   });
 
-  it('faces turn with the hull: a shot travelling +z hits a hull facing −z in the front, one facing +z in the rear', () => {
+  it('faces turn with the hull: a shot traveling +z hits a hull facing −z in the front, one facing +z in the rear', () => {
     const goingPlusZ: ArmorHit = { hullHeading: Math.PI, shotHeading: 0, normal: new Vec2(0, -1) };
     expect(armor.faceOf(goingPlusZ, 'direction')).toBe('front');
     expect(armor.faceOf({ ...goingPlusZ, hullHeading: 0 }, 'direction')).toBe('rear');

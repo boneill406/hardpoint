@@ -69,7 +69,7 @@ export class ShellTrails {
     const [small, large] = def.size;
     system.addSizeGradient(0, small, large);
     system.addSizeGradient(1, small * def.growth, large * def.growth);
-    addFade(system, def.colour.start, def.colour.end, def.fadeFrom);
+    addFade(system, def.color.start, def.color.end, def.fadeFrom);
     system.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     // Place each new puff at the next queued point instead of at the emitter.
     system.startPositionFunction = (_world, position, particle): void => {

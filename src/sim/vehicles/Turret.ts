@@ -14,10 +14,10 @@ export interface TurretSnapshot {
 }
 
 /**
- * A vehicle's turret (architecture.md §3, M3 plan D1). **Stabilised**: its
+ * A vehicle's turret (architecture.md §3, M3 plan D1). **Stabilized**: its
  * heading is in world terms, so turning the hull doesn't swing the gun; only
  * traverse does. Traverse waits a short spin-up, then turns at a fixed rate
- * the short way round, and snaps on once within a small angle. All behaviour
+ * the short way round, and snaps on once within a small angle. All behavior
  * from the prototype, with round numbers.
  */
 export class Turret {

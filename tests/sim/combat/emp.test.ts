@@ -135,7 +135,7 @@ describe('EMP launcher (real Rapier)', () => {
   });
 
   it('never disables its own side, even caught in the burst', async () => {
-    // At the 4 u minimum the burst is 2.5 u ahead of the tank's centre.
+    // At the 4 u minimum the burst is 2.5 u ahead of the tank's center.
     const { simulation, disabled, bursts, run } = await field({ aim: new Vec2(0, 2) });
     run(90);
     expect(bursts).toHaveLength(1);

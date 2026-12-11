@@ -23,14 +23,14 @@ export interface DrawnPatch {
 export class FireGlows {
   private readonly mesh: Mesh;
   private readonly matrices: Float32Array;
-  private readonly colours: Float32Array;
+  private readonly colors: Float32Array;
 
   constructor(scene: Scene, texture: Texture) {
     this.mesh = MeshBuilder.CreateGround('fire-glows', { width: 1, height: 1 }, scene);
     const material = new StandardMaterial('fire-glow-mat', scene);
     material.diffuseColor = Color3.Black();
     material.specularColor = Color3.Black();
-    material.emissiveColor = Color3.FromArray(FIRE_GLOW.colour);
+    material.emissiveColor = Color3.FromArray(FIRE_GLOW.color);
     material.opacityTexture = texture;
     material.disableLighting = true;
     material.alphaMode = Constants.ALPHA_ADD;
@@ -41,10 +41,10 @@ export class FireGlows {
     this.mesh.alwaysSelectAsActiveMesh = true;
     this.mesh.renderingGroupId = RENDER_GROUP.arena;
     this.matrices = new Float32Array(FIRE_GLOW.capacity * 16);
-    this.colours = new Float32Array(FIRE_GLOW.capacity * 4);
+    this.colors = new Float32Array(FIRE_GLOW.capacity * 4);
     this.park(0);
     this.mesh.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
-    this.mesh.thinInstanceSetBuffer('color', this.colours, 4, false);
+    this.mesh.thinInstanceSetBuffer('color', this.colors, 4, false);
   }
 
   update(patches: readonly DrawnPatch[]): void {
@@ -59,7 +59,7 @@ export class FireGlows {
       Matrix.Scaling(size, 1, size)
         .multiply(Matrix.Translation(at.x, at.y, at.z))
         .copyToArray(this.matrices, i * 16);
-      this.colours.set([1, 1, 1, FIRE_GLOW.opacity * Math.sqrt(patch.strength)], i * 4);
+      this.colors.set([1, 1, 1, FIRE_GLOW.opacity * Math.sqrt(patch.strength)], i * 4);
     }
     this.park(count);
     this.mesh.thinInstanceBufferUpdated('matrix');
@@ -79,7 +79,7 @@ export class FireGlows {
     const hidden = Matrix.Translation(0, -100, 0);
     for (let i = from; i < FIRE_GLOW.capacity; i++) {
       hidden.copyToArray(this.matrices, i * 16);
-      this.colours[i * 4 + 3] = 0;
+      this.colors[i * 4 + 3] = 0;
     }
   }
 }

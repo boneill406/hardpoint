@@ -11,9 +11,9 @@ export interface StickAimDef {
 
 /**
  * Smooths right-stick aim (M5-7). The stick gives a direction; instead of
- * jumping the aim to it (twitchy, and the stick's return to centre flicked the
+ * jumping the aim to it (twitchy, and the stick's return to center flicked the
  * aim), the aim direction swings toward it at a capped rate that scales with
- * how far the stick is pushed, and holds while the stick is near centre. Pure
+ * how far the stick is pushed, and holds while the stick is near center. Pure
  * (time passed in), so it's unit-tested.
  */
 export class StickAim {

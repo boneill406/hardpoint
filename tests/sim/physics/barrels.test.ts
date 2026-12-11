@@ -199,7 +199,7 @@ function barrelIntoBox(tank: Vehicle, box: { center: Vec2; width: number; depth:
   for (const mount of tank.mounts) {
     const segment = tank.barrelSegment(mount);
     const { radius } = segment;
-    // The capsule spans from…to with rounded ends: sample its centre line.
+    // The capsule spans from…to with rounded ends: sample its center line.
     const { from, to } = capsuleAxis(segment.from, segment.to, radius);
     for (let i = 0; i <= 40; i++) {
       const p = from.lerp(to, i / 40);
@@ -353,7 +353,7 @@ describe('shots and barrels (real Rapier)', () => {
   });
 
   it('a shot at the hull reports part "body"', async () => {
-    // Aimed at the target's centre: the shot meets the hull's near side before the barrel's line.
+    // Aimed at the target's center: the shot meets the hull's near side before the barrel's line.
     const run = await start([shooter(new Vec2(1.6, 8)), target]);
     run.advance(seconds(1));
     const [impact] = run.impacts;

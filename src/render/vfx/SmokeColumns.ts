@@ -49,7 +49,7 @@ export class SmokeColumns {
     const [small, large] = def.size;
     system.addSizeGradient(0, small, large);
     system.addSizeGradient(1, small * def.growth, large * def.growth);
-    addFade(system, def.colour.start, def.colour.end, def.fadeFrom);
+    addFade(system, def.color.start, def.color.end, def.fadeFrom);
     system.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     system.startPositionFunction = (_world, position): void => {
       const next = this.pending.shift();

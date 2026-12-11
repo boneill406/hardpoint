@@ -83,7 +83,7 @@ async function hunt(
 }
 
 describe('hunting (real Rapier, slice arena)', () => {
-  it('an insurgent from the top gate gets round the centre pillar, engages and hits a still player', async () => {
+  it('an insurgent from the top gate gets round the center pillar, engages and hits a still player', async () => {
     const { hits, states, simulation } = await hunt(['top'], 15);
     expect(states[0]?.slice(0, 2)).toEqual(['advance', 'engage']);
     const onPlayer = hits.filter(

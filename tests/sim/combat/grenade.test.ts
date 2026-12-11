@@ -95,7 +95,7 @@ describe('grenade launcher (real Rapier)', () => {
     expect(explosions).toHaveLength(1);
     const [blast] = explosions;
     expect(blast?.tick).toBe(59); // fired on tick 0; the 1 s fuse runs out on the 60th tick
-    // Landed ~9 u out (the muzzle is ahead of the hull centre), then rolled on a little.
+    // Landed ~9 u out (the muzzle is ahead of the hull center), then rolled on a little.
     expect(blast?.point.z).toBeGreaterThan(9);
     expect(blast?.point.z).toBeLessThan(11.5);
   });

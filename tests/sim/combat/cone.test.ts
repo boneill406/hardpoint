@@ -7,7 +7,7 @@ const CONE: Cone = { nozzle: Vec2.ZERO, heading: 0, range: 6, angle: degToRad(25
 const LONG_HULL = { length: 4, width: 1.4 };
 
 describe('flame cone', () => {
-  it('a point is inside within range and half the angle of the centre line', () => {
+  it('a point is inside within range and half the angle of the center line', () => {
     expect(insideCone(CONE, new Vec2(0, 5.9))).toBe(true);
     expect(insideCone(CONE, new Vec2(0, 6.1))).toBe(false);
     const edge = Vec2.fromHeading(degToRad(12)).scale(4);
@@ -25,7 +25,7 @@ describe('flame cone', () => {
     expect(touch !== undefined && insideCone(CONE, touch)).toBe(true);
   });
 
-  it('a hull straddling the centre line is found at its near face', () => {
+  it('a hull straddling the center line is found at its near face', () => {
     const transform = { position: new Vec2(0, 4), heading: Math.PI / 2 };
     const touch = hullInCone(LONG_HULL, transform, CONE);
     expect(touch?.z).toBeCloseTo(4 - LONG_HULL.width / 2, 6);

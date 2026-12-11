@@ -6,7 +6,7 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 1. ~~**Smoke screen visual bugs:**~~ Fading splotches fixed. Floating thin marks: likely fix (tread decals no longer write depth); Brendan to confirm.
 2. ~~**Smoke launcher recharge:**~~ 1 charge, 15 s.
 3. ~~**Mine layer recharge:**~~ 4 charges, 15 s each.
-4. ~~**American spelling sweep**~~ (approved): rename British spellings in code, comments and docs (`colour` → `color`, "grey", "centre", "behaviour", "armour", …; ~81 files), one commit, behavior unchanged, all checks rerun.
+4. ~~**American spelling sweep**~~ (approved): rename British spellings in code, comments and docs (`color` → `color`, "gray", "center", "behavior", "armor", …; ~81 files), one commit, behavior unchanged, all checks rerun.
 
 ## Needs a quick playtest
 | # | Item | What to report | Blocks |
@@ -18,11 +18,11 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 ## Needs a decision or a look in play
 | # | Item | Options / current state |
 |---|---|---|
-| 4 | MG heat bar colours "don't feel quite right" | Gradient `#c2cc4b` → yellow → orange → red, fixed across the bar |
+| 4 | MG heat bar colors "don't feel quite right" | Gradient `#c2cc4b` → yellow → orange → red, fixed across the bar |
 | 5 | Barrel bob when the turret starts / stops turning | Yes / no (render-only) |
 | 6 | Point-blank shots show for only one frame | Recheck now muzzle flash and recoil exist; fix would be a ~3-frame minimum visible flight |
 | 7 | Enemy health bars in the finished game | Keep or drop (now a debug overlay, on by default) |
-| 8 | MG barrel heat glow is subtle (a glint at the coax tip) | Fine / want more (would need a shimmer or halo, not just colour) |
+| 8 | MG barrel heat glow is subtle (a glint at the coax tip) | Fine / want more (would need a shimmer or halo, not just color) |
 | 9 | Tread marks may be too bold | `TREAD_MARKS.opacity` (0.32) |
 | 10 | Cannon smoke trail thickness | `SHELL_TRAIL.size` |
 | 11 | Older: handling values, reverse steering (T-53), camera framing never formally signed off | Feel in play |

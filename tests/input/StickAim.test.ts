@@ -31,7 +31,7 @@ describe('StickAim', () => {
     expect(b).toBeCloseTo(a * 0.6, 9);
   });
 
-  it('holds while the stick is near centre, so letting go never flicks the aim', () => {
+  it('holds while the stick is near center, so letting go never flicks the aim', () => {
     const aim = new StickAim(DEF);
     aim.update(new Vec2(0, 1), dt);
     // The stick springing back passes through small pushes in odd directions.

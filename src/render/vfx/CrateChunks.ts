@@ -26,7 +26,7 @@ export class CrateChunks {
 
   constructor(scene: Scene) {
     const material = new StandardMaterial('crate-chunk-mat', scene);
-    material.diffuseColor = new Color3(...CRATE_CHUNKS.colour);
+    material.diffuseColor = new Color3(...CRATE_CHUNKS.color);
     material.specularColor = Color3.Black();
     this.chunks = Array.from({ length: CRATE_CHUNKS.pool }, (_, i): Chunk => {
       const mesh = MeshBuilder.CreateBox(`crate-chunk-${i}`, { size: 1 }, scene);
@@ -47,7 +47,7 @@ export class CrateChunks {
     });
   }
 
-  /** A crate of `width` × `depth` × `height` centred at Babylon (`x`, `z`) breaks. */
+  /** A crate of `width` × `depth` × `height` centered at Babylon (`x`, `z`) breaks. */
   burst(x: number, z: number, width: number, depth: number, height: number): void {
     for (let i = 0; i < CRATE_CHUNKS.count; i++) {
       const chunk = this.chunks[this.next];

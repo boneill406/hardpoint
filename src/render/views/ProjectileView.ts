@@ -226,7 +226,7 @@ function floorGlowMaterial(scene: Scene): StandardMaterial {
   return material;
 }
 
-/** Gives a disc a per-vertex alpha: full at its centre, nothing at its rim, so it reads as a soft glow. */
+/** Gives a disc a per-vertex alpha: full at its center, nothing at its rim, so it reads as a soft glow. */
 function fadeToRim(mesh: Mesh): void {
   const positions = mesh.getVerticesData(VertexBuffer.PositionKind) ?? [];
   let rim = 0;
@@ -336,7 +336,7 @@ export class ProjectileView implements EntityView {
     this.clipRod(sinceMuzzle);
     this.updateStreak(sinceMuzzle);
     if (this.look === 'plasma' && this.shadow !== undefined) {
-      // The ball's centre is a radius behind the tip.
+      // The ball's center is a radius behind the tip.
       this.shadow.position = toBabylonPosition(transform.position, 0.03);
     }
     if (this.flame !== undefined) {
@@ -362,8 +362,8 @@ export class ProjectileView implements EntityView {
   }
 
   /** The front of the sim's collision circle: where the shot's tip is drawn. */
-  private tipAt(centre: Vec2, heading: number): Vec2 {
-    return centre.add(Vec2.fromHeading(heading).scale(this.projectile.weapon.projectile.radius));
+  private tipAt(center: Vec2, heading: number): Vec2 {
+    return center.add(Vec2.fromHeading(heading).scale(this.projectile.weapon.projectile.radius));
   }
 
   /** A tracer just out of the barrel shows only the part that has left it, not a rod over the turret. */
@@ -596,7 +596,7 @@ export class ProjectileView implements EntityView {
     this.shadow = glow;
   }
 
-  /** Lays a cylinder (built along y) along the flight axis (+z), centred at `z`. */
+  /** Lays a cylinder (built along y) along the flight axis (+z), centered at `z`. */
   private alongFlight(mesh: Mesh, z: number): void {
     mesh.rotation.x = Math.PI / 2;
     mesh.position.z = z;

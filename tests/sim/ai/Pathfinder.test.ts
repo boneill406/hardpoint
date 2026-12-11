@@ -101,8 +101,8 @@ describe('Pathfinder', () => {
     const from = new Vec2(0, -6);
     const to = new Vec2(0, 6);
     const costly = (cell: { col: number; row: number }): number => {
-      const centre = grid.centreOf(cell);
-      return centre.length() < 2 ? 50 : 0;
+      const center = grid.centerOf(cell);
+      return center.length() < 2 ? 50 : 0;
     };
     const path = pathfinder.findPath(grid, from, to, costly);
     expect(path).toBeDefined();

@@ -69,14 +69,14 @@ describe('SLICE_ARENA', () => {
       const facing = Vec2.fromHeading(gate.heading);
       expect(facing.dot(gate.position.scale(-1)), `${gate.name} faces inward`).toBeGreaterThan(0);
 
-      const apronCentre = gate.position.add(facing.scale(GATE_APRON / 2));
+      const apronCenter = gate.position.add(facing.scale(GATE_APRON / 2));
       for (const box of obstacles) {
-        expect(distanceToBox(apronCentre, box), gate.name).toBeGreaterThan(GATE_APRON / 2);
+        expect(distanceToBox(apronCenter, box), gate.name).toBeGreaterThan(GATE_APRON / 2);
       }
     }
   });
 
-  it('starts the player bottom-centre, facing up-screen, clear of obstacles', () => {
+  it('starts the player bottom-center, facing up-screen, clear of obstacles', () => {
     const { position, heading } = SLICE_ARENA.playerStart;
     expect(position.x).toBe(0);
     expect(position.z).toBeLessThan(-halfDepth / 2);

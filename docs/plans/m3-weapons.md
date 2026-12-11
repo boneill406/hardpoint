@@ -8,7 +8,7 @@ _Approved by Brendan 2026-11-20. Milestone definition: [`milestones.md`](../mile
 ## Decisions (approved)
 | # | Question | Decision |
 |---|---|---|
-| D1 | Turret | **Stabilised** (prototype): holds its world heading while the hull turns; traverses toward the aim point at the def's rate (player 4.0 rad/s, insurgent 1.8). Waits a 0.05 s spin-up before moving; snaps when within 1°; ignores aim points within 1.2 u of the tank. `Turret` composed into `Vehicle`; values in `TurretDef` |
+| D1 | Turret | **Stabilized** (prototype): holds its world heading while the hull turns; traverses toward the aim point at the def's rate (player 4.0 rad/s, insurgent 1.8). Waits a 0.05 s spin-up before moving; snaps when within 1°; ignores aim points within 1.2 u of the tank. `Turret` composed into `Vehicle`; values in `TurretDef` |
 | D2 | Weapons are data | `WeaponDef` in `defs/weapons.ts` (damage, projectile speed and radius, spread cone, `breaksCover`, limiters) in designer units; per-shot values derived. **MG = `ReloadLimiter` (cadence) + `HeatLimiter`**, the architecture's two-limiter case. Cannon = `ReloadLimiter`. Insurgent cannon defined now, fired by the AI in M4. Spread uses the sim `Rng` |
 | D3 | Firing | **Hold to fire**: each weapon fires whenever its limiters allow. Taps shorter than a frame are latched so they still fire once (T-56) |
 | D4 | Projectiles | `Projectile` entity moved by the sim (not a physics body). Each tick a **swept circle cast** from its last position to its new one (`PhysicsWorld.castCircle`, real oriented boxes): no tunneling, no hits in empty space. Ignores its shooter; expires after 2 s. Friendly fire on (GDD §5) |
@@ -56,7 +56,7 @@ _Approved by Brendan 2026-11-20. Milestone definition: [`milestones.md`](../mile
 | 7 | M3-6 HUD | `m3-6-hud` | ✅ |
 
 ## Tests (highlights)
-| Area | Behaviours |
+| Area | Behaviors |
 |---|---|
 | Turret | Traverse rate; spin-up delay; snap within 1°; holds world heading while the hull turns; ignores aim within 1.2 u; short way round |
 | Limiters | `ReloadLimiter` blocks for its time; `HeatLimiter` blocks at full heat and re-arms at 30%; no cooling while firing; **two limiters fire only when both allow**; MG: exactly 30 rounds at 10/s then locked out 2.8 s |

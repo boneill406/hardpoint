@@ -23,7 +23,7 @@ export interface CasingPhysics {
   readonly friction: number;
   /** Bounces before it settles (Brendan: two). */
   readonly maxBounces: number;
-  /** Height of its centre lying on the floor (its radius). */
+  /** Height of its center lying on the floor (its radius). */
   readonly restHeight: number;
 }
 

@@ -37,7 +37,7 @@ import {
  */
 export class TankView implements EntityView {
   private readonly model: TankModel;
-  /** How far (u) each track surface has travelled; drives the tread scroll. */
+  /** How far (u) each track surface has traveled; drives the tread scroll. */
   private leftDistance = 0;
   private rightDistance = 0;
   private pitch: SpringState = { angle: 0, velocity: 0 };
@@ -120,7 +120,7 @@ export class TankView implements EntityView {
     }
   }
 
-  /** Half the distance between the track centrelines (u): where tread marks are laid (M6-4). */
+  /** Half the distance between the track centerlines (u): where tread marks are laid (M6-4). */
   get trackOffset(): number {
     return this.model.halfTrackSpacing;
   }
@@ -153,7 +153,7 @@ export class TankView implements EntityView {
   }
 
   /**
-   * The sim's turret heading is in world terms (stabilised); the model's turret
+   * The sim's turret heading is in world terms (stabilized); the model's turret
    * sits on the hull, so it gets the difference from the drawn hull heading.
    */
   private aimTurret(hullHeading: number, alpha: number): void {

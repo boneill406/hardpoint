@@ -36,12 +36,8 @@ export class LaserBeams {
     private readonly scene: Scene,
     private readonly height: number,
   ) {
-    this.coreMaterial = this.material('laser-core', LASER_BEAM.core.colour, 0.999);
-    this.glowMaterial = this.material(
-      'laser-glow',
-      LASER_BEAM.glow.colour,
-      LASER_BEAM.glow.opacity,
-    );
+    this.coreMaterial = this.material('laser-core', LASER_BEAM.core.color, 0.999);
+    this.glowMaterial = this.material('laser-glow', LASER_BEAM.glow.color, LASER_BEAM.glow.opacity);
   }
 
   /** Gun `key` fired this tick from `from` along `heading`, reaching `length` u; `intensityAt(d)` 0 … 1. */
@@ -124,11 +120,11 @@ export class LaserBeams {
     return mesh;
   }
 
-  private material(name: string, colour: readonly number[], alpha: number): StandardMaterial {
+  private material(name: string, color: readonly number[], alpha: number): StandardMaterial {
     const material = new StandardMaterial(name, this.scene);
     material.diffuseColor = Color3.Black();
     material.specularColor = Color3.Black();
-    material.emissiveColor = new Color3(colour[0] ?? 1, colour[1] ?? 0, colour[2] ?? 0);
+    material.emissiveColor = new Color3(color[0] ?? 1, color[1] ?? 0, color[2] ?? 0);
     material.disableLighting = true;
     material.alpha = alpha;
     material.alphaMode = Constants.ALPHA_ADD;
@@ -139,10 +135,10 @@ export class LaserBeams {
 /** Per-vertex alpha along the tube: `strength(z)` for each vertex at z (0 … 1). */
 function fadeAlong(mesh: Mesh, strength: (z: number) => number): void {
   const positions = mesh.getVerticesData(VertexBuffer.PositionKind) ?? [];
-  const colours: number[] = [];
+  const colors: number[] = [];
   for (let i = 0; i < positions.length; i += 3) {
     const z = Math.min(1, Math.max(0, positions[i + 2] ?? 0));
-    colours.push(1, 1, 1, strength(z));
+    colors.push(1, 1, 1, strength(z));
   }
-  mesh.setVerticesData(VertexBuffer.ColorKind, colours, true);
+  mesh.setVerticesData(VertexBuffer.ColorKind, colors, true);
 }

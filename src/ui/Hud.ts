@@ -23,7 +23,7 @@ const CSS = `
 .hud-fill { height: 100%; width: 0; }
 .hud-marker { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, 0.55); }
 .hud-armor .hud-fill { background: #7fbf5f; }
-/* Critical pulses the fill's colour, not the row's opacity: an opacity animation puts the row on
+/* Critical pulses the fill's color, not the row's opacity: an opacity animation puts the row on
    its own compositing layer, and Safari then leaves stale paint when the fill shrinks (M3-6 fix). */
 .hud-armor.critical .hud-fill { background: #e0533d; animation: hud-critical 0.7s ease-in-out infinite alternate; }
 @keyframes hud-critical { from { background-color: #e0533d; } to { background-color: #7a2a20; } }
@@ -47,7 +47,7 @@ const CSS = `
 .hud-wave { color: #f2e6b8; }
 .hud-countdown { color: #9fd98a; }
 /* Repair flash (M5-6a): a green glow on the bar and the amount gained, both fading out.
-   Box-shadow and colour, not opacity on the row (see the Safari note above). */
+   Box-shadow and color, not opacity on the row (see the Safari note above). */
 .hud-armor.repaired .hud-bar { animation: hud-repair 0.9s ease-out; }
 @keyframes hud-repair { from { box-shadow: 0 0 0 2px #9fef7a, 0 0 10px #9fef7a; } to { box-shadow: none; } }
 .hud-gain { margin-right: 8px; color: #9fef7a; }

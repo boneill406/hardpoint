@@ -10,11 +10,11 @@ const GRID_STEP = 2;
 /** Ground beyond the walls (u per side): far larger than any view, so the camera never shows void. */
 const TERRAIN_SIZE = 300;
 
-/** Gate marker size (u): a coloured panel on the wall's inner face. */
+/** Gate marker size (u): a colored panel on the wall's inner face. */
 const GATE = { width: 4, height: 1.6, depth: 0.1 };
-const GATE_COLOUR = new Color3(0.75, 0.6, 0.2);
+const GATE_COLOR = new Color3(0.75, 0.6, 0.2);
 /** Spawn warning (M5-2): the panel blinks hot orange this many times a second. */
-const WARNING = { colour: new Color3(1, 0.42, 0.1), blinksPerSecond: 4 };
+const WARNING = { color: new Color3(1, 0.42, 0.1), blinksPerSecond: 4 };
 
 interface GatePanel {
   readonly material: StandardMaterial;
@@ -58,7 +58,7 @@ export class ArenaView {
     for (const panel of this.gates.values()) {
       panel.warning = 0;
       panel.material.emissiveColor = Color3.Black();
-      panel.material.diffuseColor = GATE_COLOUR;
+      panel.material.diffuseColor = GATE_COLOR;
     }
   }
 
@@ -71,8 +71,8 @@ export class ArenaView {
       panel.warning = Math.max(0, panel.warning - frameSeconds);
       const lit =
         panel.warning > 0 && Math.floor(panel.warning * WARNING.blinksPerSecond * 2) % 2 === 0;
-      panel.material.emissiveColor = lit ? WARNING.colour : Color3.Black();
-      panel.material.diffuseColor = lit ? WARNING.colour : GATE_COLOUR;
+      panel.material.emissiveColor = lit ? WARNING.color : Color3.Black();
+      panel.material.diffuseColor = lit ? WARNING.color : GATE_COLOR;
     }
   }
 
@@ -117,7 +117,7 @@ export class ArenaView {
   private createGates(scene: Scene, arena: Arena): void {
     for (const gate of arena.def.gates) {
       // One material per gate, so each can blink on its own.
-      const material = flatMaterial(scene, `arena-gate-mat-${gate.name}`, GATE_COLOUR);
+      const material = flatMaterial(scene, `arena-gate-mat-${gate.name}`, GATE_COLOR);
       this.gates.set(gate.name, { material, warning: 0 });
       const marker = MeshBuilder.CreateBox(`arena-gate-${gate.name}`, GATE, scene);
       // Sit the panel against the wall, facing into the arena (its local −z faces the wall).

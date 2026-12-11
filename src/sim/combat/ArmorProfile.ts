@@ -6,7 +6,7 @@ import type { ArmorDef, ArmorFace, FaceRule, HitZone } from './ArmorDef';
 export interface ArmorHit {
   /** The target's hull heading when hit. */
   readonly hullHeading: number;
-  /** Which way the shot was travelling. */
+  /** Which way the shot was traveling. */
   readonly shotHeading: number;
   /** Outward normal of the surface hit (from the sweep). */
   readonly normal: Vec2;

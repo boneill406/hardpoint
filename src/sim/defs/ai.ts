@@ -16,7 +16,7 @@ export const SIGHT = { radius: 0.1 };
 
 /**
  * Other tanks in pathfinding (M4 plan D6): cells within `radius` (u) of
- * another vehicle's centre cost `cost` extra each (a cell step costs 1), so
+ * another vehicle's center cost `cost` extra each (a cell step costs 1), so
  * paths bend around tanks without treating them as walls.
  */
 export const VEHICLE_AVOIDANCE = { radius: 2.5, cost: 4 };

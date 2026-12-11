@@ -162,7 +162,7 @@ describe('SimQueries: first vehicle a shot would hit (real Rapier, M4-6)', () =>
   });
 
   it('a tank just off a thin sight line is still in a spread-wide line of fire', async () => {
-    // Hull 1.6 wide, centre 1.0 u off the line: its edge is 0.2 u away.
+    // Hull 1.6 wide, center 1.0 u off the line: its edge is 0.2 u away.
     const { world, simulation } = await queriesFor({
       tanks: [at(0, 0), at(0, 12), at(1.0, 6)],
     });

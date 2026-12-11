@@ -36,7 +36,7 @@ const CANNON_HELD: VehicleCommand = { ...IDLE_COMMAND, firePrimary: true };
 interface Setup {
   /** The target insurgent's hull heading; it sits at (0, 8). */
   readonly targetHeading: number;
-  /** The shooter (player tank facing +z) sits at (shooterX, 0). Off-centre keeps the shot off a barrel. */
+  /** The shooter (player tank facing +z) sits at (shooterX, 0). Off-center keeps the shot off a barrel. */
   readonly shooterX?: number;
   readonly command?: VehicleCommand;
   readonly armorRule?: FaceRule;
@@ -168,7 +168,7 @@ describe('damage (real Rapier)', () => {
 
   it('the machine gun deals 3 per side hit and wears an insurgent down', async () => {
     const MG: VehicleCommand = { ...IDLE_COMMAND, fireSecondary: true };
-    // Coax sits 0.2 left of the turret centreline; aim the shooter so its rounds land mid-hull.
+    // Coax sits 0.2 left of the turret centerline; aim the shooter so its rounds land mid-hull.
     const { hits, simulation } = await shootAt(
       { targetHeading: Math.PI / 2, shooterX: 0.2, command: MG },
       1,

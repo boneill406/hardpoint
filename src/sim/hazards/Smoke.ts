@@ -6,7 +6,7 @@ export interface SmokeDef {
   readonly seconds: number;
   /** Over its last this many seconds it thins: its radius shrinks to nothing. */
   readonly thinSeconds: number;
-  /** Its centre is this far (u) ahead of the turret pivot, along the turret. */
+  /** Its center is this far (u) ahead of the turret pivot, along the turret. */
   readonly ahead: number;
 }
 
@@ -34,7 +34,7 @@ export class Smoke {
     return thinSeconds <= 0 ? (this.left > 0 ? 1 : 0) : Math.min(1, this.left / thinSeconds);
   }
 
-  /** How far (u) from its centre it blocks sight now. */
+  /** How far (u) from its center it blocks sight now. */
   get radius(): number {
     return this.def.radius * this.strength;
   }

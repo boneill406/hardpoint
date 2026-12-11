@@ -1,4 +1,4 @@
-/** How a mine looks (walker spike): sizes in u, colours as hex. */
+/** How a mine looks (walker spike): sizes in u, colors as hex. */
 export const MINE_LOOK = {
   diameter: 0.55,
   height: 0.1,
@@ -17,7 +17,7 @@ export const MINE_LOOK = {
 
 /**
  * Blinks per second for a mine whose nearest threatening tank is `distance`
- * u away (its centre): slow when nothing is near, rising evenly to fast as the
+ * u away (its center): slow when nothing is near, rising evenly to fast as the
  * tank reaches the trigger radius plus about half a hull. Pure, so it is unit-tested.
  */
 export function mineBlinkRate(distance: number, triggerRadius: number): number {

@@ -147,17 +147,17 @@ export class GateSpawner {
 
   /**
    * Where `count` tanks appear at `gate`, facing in, `inset` inside it: one
-   * tank centred, two side by side `spacing` apart.
+   * tank centered, two side by side `spacing` apart.
    */
   private spots(gate: GateDef, count: number): Transform[] {
     const { inset, spacing } = this.def.slots;
     const inward = Vec2.fromHeading(gate.heading);
     const across = Vec2.fromHeading(gate.heading + Math.PI / 2);
-    const centre = gate.position.add(inward.scale(inset));
+    const center = gate.position.add(inward.scale(inset));
     const offsets =
       count === 1 ? [0] : Array.from({ length: count }, (_, i) => i - (count - 1) / 2);
     return offsets.map((offset) => ({
-      position: centre.add(across.scale(offset * spacing)),
+      position: center.add(across.scale(offset * spacing)),
       heading: gate.heading,
     }));
   }

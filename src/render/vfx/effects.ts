@@ -30,10 +30,10 @@ export interface BurstEffectDef {
   readonly spread: number;
   /** Vertical acceleration, u/s² (negative falls). */
   readonly gravity: number;
-  /** Colour at birth and at death (alpha 0 at death fades it out). */
-  readonly colour: { readonly start: Rgba; readonly end: Rgba };
+  /** Color at birth and at death (alpha 0 at death fades it out). */
+  readonly color: { readonly start: Rgba; readonly end: Rgba };
   /**
-   * Fraction of its life a particle keeps its start colour before fading
+   * Fraction of its life a particle keeps its start color before fading
    * (default 0: fades from birth). Smoke needs it: fading from birth, a puff
    * is invisible by the time it has grown, and reads as a dot.
    */
@@ -44,10 +44,10 @@ export interface BurstEffectDef {
    */
   readonly speedCurve?: readonly (readonly [number, number])[];
   /**
-   * Colour over life as [life 0 … 1, colour] stops; replaces `colour` and
+   * Color over life as [life 0 … 1, color] stops; replaces `color` and
    * `fadeFrom` when given (a flame lights a little way out, then darkens).
    */
-  readonly colours?: readonly (readonly [number, Rgba])[];
+  readonly colors?: readonly (readonly [number, Rgba])[];
   /** `add` glows (sparks, flashes); `alpha` is ordinary see-through (dust, smoke). */
   readonly blend: 'add' | 'alpha';
   /** Sparks stretch along their motion; everything else is a round billboard. */
@@ -100,7 +100,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.7,
     spread: 1,
     gravity: 1.2,
-    colour: { start: [1, 0.6, 0.18, 0.9], end: [0.5, 0.1, 0.02, 0] },
+    color: { start: [1, 0.6, 0.18, 0.9], end: [0.5, 0.1, 0.02, 0] },
     blend: 'add',
     stretched: false,
     fadeFrom: 0.2,
@@ -116,12 +116,12 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.5,
     spread: 1,
     gravity: -9,
-    colour: { start: [1, 0.85, 0.5, 1], end: [1, 0.35, 0.05, 0] },
+    color: { start: [1, 0.85, 0.5, 1], end: [1, 0.35, 0.05, 0] },
     blend: 'add',
     stretched: true,
   },
-  // Grey smoke left hanging where a missile went off, for about a second.
-  // A smoke screen's air burst (walker spike; Brendan): a soft grey pop overhead,
+  // Gray smoke left hanging where a missile went off, for about a second.
+  // A smoke screen's air burst (walker spike; Brendan): a soft gray pop overhead,
   // under a second; the screen's own puffs carry on from it.
   smokeBurst: {
     texture: 'smoke',
@@ -139,7 +139,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     spread: 1,
     // Falls as it spreads: the burst rolls down over the tank.
     gravity: -1.6,
-    colour: { start: [0.62, 0.62, 0.61, 0.72], end: [0.7, 0.7, 0.68, 0] },
+    color: { start: [0.62, 0.62, 0.61, 0.72], end: [0.7, 0.7, 0.68, 0] },
     fadeFrom: 0.35,
     blend: 'alpha',
     stretched: false,
@@ -155,7 +155,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.8,
     spread: 1,
     gravity: 0.4,
-    colour: { start: [0.32, 0.3, 0.28, 0.55], end: [0.5, 0.49, 0.47, 0] },
+    color: { start: [0.32, 0.3, 0.28, 0.55], end: [0.5, 0.49, 0.47, 0] },
     blend: 'alpha',
     stretched: false,
     fadeFrom: 0.4,
@@ -171,7 +171,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.1,
     spread: 0.5,
     gravity: 0,
-    colour: { start: [1, 0.7, 0.3, 0.9], end: [1, 0.3, 0.05, 0] },
+    color: { start: [1, 0.7, 0.3, 0.9], end: [1, 0.3, 0.05, 0] },
     blend: 'add',
     stretched: false,
   },
@@ -186,7 +186,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.8,
     spread: 1,
     gravity: 1.5,
-    colour: { start: [0.85, 0.45, 0.12, 0.85], end: [0.45, 0.08, 0.02, 0] },
+    color: { start: [0.85, 0.45, 0.12, 0.85], end: [0.45, 0.08, 0.02, 0] },
     blend: 'add',
     stretched: false,
     fadeFrom: 0.2,
@@ -202,7 +202,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.5,
     spread: 1,
     gravity: -9,
-    colour: { start: [1, 0.85, 0.5, 1], end: [1, 0.35, 0.05, 0] },
+    color: { start: [1, 0.85, 0.5, 1], end: [1, 0.35, 0.05, 0] },
     blend: 'add',
     stretched: true,
   },
@@ -217,7 +217,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.7,
     spread: 1,
     gravity: -14,
-    colour: { start: [0.12, 0.11, 0.1, 1], end: [0.12, 0.11, 0.1, 0] },
+    color: { start: [0.12, 0.11, 0.1, 1], end: [0.12, 0.11, 0.1, 0] },
     blend: 'alpha',
     stretched: false,
     fadeFrom: 0.7,
@@ -233,7 +233,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.05,
     spread: 0.3,
     gravity: 0,
-    colour: { start: [1, 0.85, 0.5, 1], end: [1, 0.4, 0.1, 0] },
+    color: { start: [1, 0.85, 0.5, 1], end: [1, 0.4, 0.1, 0] },
     blend: 'add',
     stretched: false,
   },
@@ -248,7 +248,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.05,
     spread: 0.25,
     gravity: 0,
-    colour: { start: [1, 0.85, 0.55, 1], end: [1, 0.5, 0.15, 0] },
+    color: { start: [1, 0.85, 0.55, 1], end: [1, 0.5, 0.15, 0] },
     blend: 'add',
     stretched: false,
   },
@@ -263,7 +263,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.25,
     spread: 0.5,
     gravity: 0.4,
-    colour: { start: [0.75, 0.74, 0.7, 0.45], end: [0.6, 0.6, 0.58, 0] },
+    color: { start: [0.75, 0.74, 0.7, 0.45], end: [0.6, 0.6, 0.58, 0] },
     fadeFrom: 0.3,
     blend: 'alpha',
     stretched: false,
@@ -279,11 +279,11 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0,
     spread: 0,
     gravity: 0,
-    colour: { start: [1, 0.92, 0.7, 1], end: [1, 0.55, 0.2, 0] },
+    color: { start: [1, 0.92, 0.7, 1], end: [1, 0.55, 0.2, 0] },
     blend: 'add',
     stretched: false,
   },
-  // Shell on armour: a fan of bright sparks thrown off the plate, falling.
+  // Shell on armor: a fan of bright sparks thrown off the plate, falling.
   sparks: {
     texture: 'spark',
     count: 22,
@@ -294,11 +294,11 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.35,
     spread: 0.9,
     gravity: -9,
-    colour: { start: [1, 0.9, 0.6, 1], end: [1, 0.45, 0.1, 0] },
+    color: { start: [1, 0.9, 0.6, 1], end: [1, 0.45, 0.1, 0] },
     blend: 'add',
     stretched: true,
   },
-  // MG round on armour: a few small sparks.
+  // MG round on armor: a few small sparks.
   sparksSmall: {
     texture: 'spark',
     count: 6,
@@ -309,7 +309,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.3,
     spread: 0.9,
     gravity: -9,
-    colour: { start: [1, 0.85, 0.55, 1], end: [1, 0.4, 0.1, 0] },
+    color: { start: [1, 0.85, 0.55, 1], end: [1, 0.4, 0.1, 0] },
     blend: 'add',
     stretched: true,
   },
@@ -325,7 +325,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0,
     spread: 1,
     gravity: 0,
-    colour: { start: [1, 0.25, 0.12, 0.9], end: [1, 0.1, 0.05, 0] },
+    color: { start: [1, 0.25, 0.12, 0.9], end: [1, 0.1, 0.05, 0] },
     blend: 'add',
     stretched: false,
   },
@@ -341,7 +341,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.4,
     spread: 0.9,
     gravity: -6,
-    colour: { start: [1, 0.55, 0.35, 1], end: [1, 0.15, 0.05, 0] },
+    color: { start: [1, 0.55, 0.35, 1], end: [1, 0.15, 0.05, 0] },
     blend: 'add',
     stretched: true,
   },
@@ -356,7 +356,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.05,
     spread: 0.2,
     gravity: 0,
-    colour: { start: [0.85, 0.97, 1, 1], end: [0.25, 0.55, 1, 0] },
+    color: { start: [0.85, 0.97, 1, 1], end: [0.25, 0.55, 1, 0] },
     blend: 'add',
     stretched: false,
   },
@@ -371,11 +371,11 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0,
     spread: 0,
     gravity: 0,
-    colour: { start: [0.85, 0.97, 1, 1], end: [0.3, 0.6, 1, 0] },
+    color: { start: [0.85, 0.97, 1, 1], end: [0.3, 0.6, 1, 0] },
     blend: 'add',
     stretched: false,
   },
-  // A slug on armour: fast blue-white sparks, cooling to deep blue.
+  // A slug on armor: fast blue-white sparks, cooling to deep blue.
   sparksSlug: {
     texture: 'spark',
     count: 14,
@@ -386,7 +386,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.3,
     spread: 0.9,
     gravity: -9,
-    colour: { start: [0.8, 0.95, 1, 1], end: [0.2, 0.45, 1, 0] },
+    color: { start: [0.8, 0.95, 1, 1], end: [0.2, 0.45, 1, 0] },
     blend: 'add',
     stretched: true,
   },
@@ -401,7 +401,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.05,
     spread: 0.35,
     gravity: 0,
-    colour: { start: [0.75, 1, 0.75, 1], end: [0.15, 0.9, 0.3, 0] },
+    color: { start: [0.75, 1, 0.75, 1], end: [0.15, 0.9, 0.3, 0] },
     blend: 'add',
     stretched: false,
   },
@@ -416,7 +416,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0,
     spread: 0,
     gravity: 0,
-    colour: { start: [0.85, 1, 0.85, 1], end: [0.2, 1, 0.35, 0] },
+    color: { start: [0.85, 1, 0.85, 1], end: [0.2, 1, 0.35, 0] },
     blend: 'add',
     stretched: false,
   },
@@ -431,7 +431,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.5,
     spread: 1.2,
     gravity: -8,
-    colour: { start: [0.7, 1, 0.7, 1], end: [0.1, 0.8, 0.25, 0] },
+    color: { start: [0.7, 1, 0.7, 1], end: [0.1, 0.8, 0.25, 0] },
     blend: 'add',
     stretched: true,
   },
@@ -451,8 +451,8 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.02,
     spread: 0.03,
     gravity: 0,
-    colour: { start: [1, 0.9, 0.6, 1], end: [1, 0.45, 0.1, 0] },
-    colours: [
+    color: { start: [1, 0.9, 0.6, 1], end: [1, 0.45, 0.1, 0] },
+    colors: [
       [0, [1, 0.95, 0.75, 0.85]],
       [0.5, [1, 0.72, 0.3, 1]],
       [1, [1, 0.45, 0.1, 0]],
@@ -474,9 +474,9 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.02,
     spread: 0.15,
     gravity: 4,
-    colour: { start: [1, 0.8, 0.4, 1], end: [0.5, 0.1, 0.03, 0] },
+    color: { start: [1, 0.8, 0.4, 1], end: [0.5, 0.1, 0.03, 0] },
     // Unlit for the first stretch (fuel in flight), then bright, then dark red as it burns out.
-    colours: [
+    colors: [
       [0, [1, 0.85, 0.5, 0]],
       [0.12, [1, 0.8, 0.4, 1]],
       [0.55, [1, 0.45, 0.1, 0.9]],
@@ -500,9 +500,9 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.05,
     spread: 0.15,
     gravity: 2.5,
-    colour: { start: [0.1, 0.08, 0.07, 0.55], end: [0.25, 0.24, 0.22, 0] },
+    color: { start: [0.1, 0.08, 0.07, 0.55], end: [0.25, 0.24, 0.22, 0] },
     // Hidden inside the fire at first, then rolling off the top of it.
-    colours: [
+    colors: [
       [0, [0.1, 0.08, 0.07, 0]],
       [0.35, [0.1, 0.08, 0.07, 0]],
       [0.55, [0.12, 0.1, 0.09, 0.55]],
@@ -526,7 +526,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.1,
     spread: 0.2,
     gravity: -4,
-    colour: { start: [1, 0.75, 0.3, 1], end: [0.9, 0.3, 0.05, 0] },
+    color: { start: [1, 0.75, 0.3, 1], end: [0.9, 0.3, 0.05, 0] },
     speedCurve: [
       [0, 1],
       [1, 0.3],
@@ -545,11 +545,11 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 1,
     spread: 1,
     gravity: 2.5,
-    colour: { start: [1, 0.7, 0.25, 1], end: [0.8, 0.2, 0.05, 0] },
+    color: { start: [1, 0.7, 0.25, 1], end: [0.8, 0.2, 0.05, 0] },
     blend: 'add',
     stretched: false,
   },
-  // Shell on stone (walls, pillars): a grey puff that swells and settles.
+  // Shell on stone (walls, pillars): a gray puff that swells and settles.
   dust: {
     texture: 'smoke',
     count: 9,
@@ -560,7 +560,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.5,
     spread: 1,
     gravity: 0.3,
-    colour: { start: [0.58, 0.56, 0.5, 0.55], end: [0.5, 0.48, 0.44, 0] },
+    color: { start: [0.58, 0.56, 0.5, 0.55], end: [0.5, 0.48, 0.44, 0] },
     fadeFrom: 0.3,
     blend: 'alpha',
     stretched: false,
@@ -576,7 +576,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.5,
     spread: 1,
     gravity: 0.2,
-    colour: { start: [0.58, 0.56, 0.5, 0.5], end: [0.5, 0.48, 0.44, 0] },
+    color: { start: [0.58, 0.56, 0.5, 0.5], end: [0.5, 0.48, 0.44, 0] },
     fadeFrom: 0.3,
     blend: 'alpha',
     stretched: false,
@@ -592,7 +592,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.45,
     spread: 1,
     gravity: -14,
-    colour: { start: [0.25, 0.24, 0.22, 1], end: [0.25, 0.24, 0.22, 0] },
+    color: { start: [0.25, 0.24, 0.22, 1], end: [0.25, 0.24, 0.22, 0] },
     blend: 'alpha',
     stretched: false,
   },
@@ -607,7 +607,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.5,
     spread: 1,
     gravity: 0.2,
-    colour: { start: [0.55, 0.42, 0.26, 0.55], end: [0.5, 0.4, 0.28, 0] },
+    color: { start: [0.55, 0.42, 0.26, 0.55], end: [0.5, 0.4, 0.28, 0] },
     fadeFrom: 0.3,
     blend: 'alpha',
     stretched: false,
@@ -623,7 +623,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     lift: 0.5,
     spread: 1,
     gravity: -12,
-    colour: { start: [0.62, 0.46, 0.26, 1], end: [0.62, 0.46, 0.26, 0] },
+    color: { start: [0.62, 0.46, 0.26, 1], end: [0.62, 0.46, 0.26, 0] },
     blend: 'alpha',
     stretched: false,
   },
@@ -712,14 +712,14 @@ export interface TrailDef {
   readonly drift: readonly [number, number];
   /** Upward pull, u/s² (smoke rises). */
   readonly rise: number;
-  readonly colour: { readonly start: Rgba; readonly end: Rgba };
-  /** Fraction of its life a puff stays at full colour before fading (see `BurstEffectDef.fadeFrom`). */
+  readonly color: { readonly start: Rgba; readonly end: Rgba };
+  /** Fraction of its life a puff stays at full color before fading (see `BurstEffectDef.fadeFrom`). */
   readonly fadeFrom: number;
 }
 
 /**
  * A missile's trail (walker spike, Brendan): a rocket motor's exhaust, so
- * thick, grey and billowing, lasting well behind the salvo; nothing like the
+ * thick, gray and billowing, lasting well behind the salvo; nothing like the
  * cannon's near-white wisp. It lightens a little as it thins, as real smoke does.
  */
 export const MISSILE_TRAIL: TrailDef = {
@@ -731,8 +731,8 @@ export const MISSILE_TRAIL: TrailDef = {
   rise: 0.4,
   // 0.16 read too dark, 0.34 read "not right": it matched the floor (0.32), so it looked
   // like murky see-through patches. 0.58 then a touch darker (Brendan): stands off the
-  // floor and stays clearly greyer, thicker and more solid than the cannon's near-white wisp.
-  colour: { start: [0.5, 0.49, 0.47, 0.65], end: [0.58, 0.57, 0.55, 0] },
+  // floor and stays clearly grayer, thicker and more solid than the cannon's near-white wisp.
+  color: { start: [0.5, 0.49, 0.47, 0.65], end: [0.58, 0.57, 0.55, 0] },
   fadeFrom: 0.4,
 };
 
@@ -749,7 +749,7 @@ export const SHELL_TRAIL: TrailDef = {
   growth: 1.8,
   drift: [0.02, 0.12],
   rise: 0.1,
-  colour: { start: [0.97, 0.97, 0.95, 0.25], end: [0.9, 0.9, 0.88, 0] },
+  color: { start: [0.97, 0.97, 0.95, 0.25], end: [0.9, 0.9, 0.88, 0] },
   fadeFrom: 0.2,
 };
 
@@ -799,31 +799,31 @@ export const HULL_KICK: Readonly<Record<WeaponDef['barrel']['look'], number>> = 
 
 /** The cannon's muzzle-flash light: warm, brief, lighting the ground and nearby tanks. */
 export const MUZZLE_LIGHT = {
-  colour: [1, 0.7, 0.35],
+  color: [1, 0.7, 0.35],
   intensity: 2.2,
   range: 7,
   duration: 0.08,
 } as const;
 
 /** A gauss shot's muzzle light (walker spike): the same flash, magnetic blue. */
-export const SLUG_LIGHT = { colour: [0.45, 0.75, 1], intensity: 2 } as const;
+export const SLUG_LIGHT = { color: [0.45, 0.75, 1], intensity: 2 } as const;
 
 /** A plasma bolt leaving the caster: a green flash of light (walker spike). */
-export const PLASMA_LIGHT = { colour: [0.35, 1, 0.45], intensity: 2.2 } as const;
+export const PLASMA_LIGHT = { color: [0.35, 1, 0.45], intensity: 2.2 } as const;
 
 /** A laser's red light where it touches, kept alive while it fires (walker spike). */
-export const LASER_LIGHT = { colour: [1, 0.25, 0.15], intensity: 1.4 } as const;
+export const LASER_LIGHT = { color: [1, 0.25, 0.15], intensity: 1.4 } as const;
 
 /**
  * Laser beam look (walker spike, `LaserBeams`; Brendan: red, full power from
  * the moment it fires): a thin hot core in a wider additive red glow. Widths
- * in u; colours are emissive. Both fade along the beam with its strength
+ * in u; colors are emissive. Both fade along the beam with its strength
  * (`beamIntensity`). `holdSeconds`: how long after its last tick a beam stays
  * drawn (a little over one tick, so it doesn't flicker between ticks).
  */
 export const LASER_BEAM = {
-  core: { width: 0.045, colour: [1, 0.85, 0.75] },
-  glow: { width: 0.16, colour: [1, 0.2, 0.08], opacity: 0.8 },
+  core: { width: 0.045, color: [1, 0.85, 0.75] },
+  glow: { width: 0.16, color: [1, 0.2, 0.08], opacity: 0.8 },
   /** Rings along the beam's length, so the fade has stops to follow. */
   segments: 16,
   holdSeconds: 0.035,
@@ -845,7 +845,7 @@ export interface LightTrailDef {
   /** Seconds at full brightness and width before fading. */
   readonly hold: number;
   readonly fade: number;
-  readonly colour: {
+  readonly color: {
     readonly start: readonly [number, number, number];
     readonly end: readonly [number, number, number];
   };
@@ -864,7 +864,7 @@ export const SLUG_TRAIL: LightTrailDef = {
   endWidth: 0.5,
   hold: 0,
   fade: 0.35,
-  colour: { start: [0.55, 0.85, 1], end: [0.15, 0.4, 1] },
+  color: { start: [0.55, 0.85, 1], end: [0.15, 0.4, 1] },
   /** Brightness at birth (additive: 1 is full): a faint wake, so the slug itself stands out. */
   opacity: 0.45,
   /** Trail pieces alive at once (a 60 u shot is ~240 pieces; they live 0.35 s). */
@@ -883,7 +883,7 @@ export const RAIL_BEAM: LightTrailDef = {
   endWidth: 0.4,
   hold: 0.06,
   fade: 0.4,
-  colour: { start: [0.85, 0.97, 1], end: [0.2, 0.45, 1] },
+  color: { start: [0.85, 0.97, 1], end: [0.2, 0.45, 1] },
   opacity: 1,
   capacity: 16,
   // Unused: a beam is laid whole, all one age.
@@ -935,8 +935,8 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     lift: 1,
     spread: 1,
     gravity: 0.5,
-    colour: { start: [1, 0.85, 0.45, 1], end: [0.8, 0.2, 0.05, 0] },
-    colours: [
+    color: { start: [1, 0.85, 0.45, 1], end: [0.8, 0.2, 0.05, 0] },
+    colors: [
       [0, [1, 0.9, 0.55, 0.95]],
       [0.4, [1, 0.6, 0.2, 0.85]],
       [1, [0.7, 0.15, 0.03, 0]],
@@ -956,8 +956,8 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     lift: 1,
     spread: 0.5,
     gravity: 2.2,
-    colour: { start: [1, 0.7, 0.25, 1], end: [0.8, 0.2, 0.05, 0] },
-    colours: [
+    color: { start: [1, 0.7, 0.25, 1], end: [0.8, 0.2, 0.05, 0] },
+    colors: [
       [0, [1, 0.75, 0.3, 0.9]],
       [0.5, [1, 0.45, 0.1, 0.7]],
       [1, [0.5, 0.1, 0.02, 0]],
@@ -977,7 +977,7 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     lift: 1,
     spread: 0.4,
     gravity: 1,
-    colour: { start: [0.12, 0.1, 0.09, 0.45], end: [0.2, 0.18, 0.17, 0] },
+    color: { start: [0.12, 0.1, 0.09, 0.45], end: [0.2, 0.18, 0.17, 0] },
     fadeFrom: 0.3,
     blend: 'alpha',
     stretched: false,
@@ -997,9 +997,9 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     spread: 1,
     gravity: 0.05,
     // Brendan: lighter than the first 0.46 gray; thicker (0.5, then 0.68 alpha, still see-through).
-    colour: { start: [0.6, 0.6, 0.59, 0.8], end: [0.7, 0.7, 0.68, 0] },
+    color: { start: [0.6, 0.6, 0.59, 0.8], end: [0.7, 0.7, 0.68, 0] },
     // A quick fade-in, so a new puff never pops in on its own.
-    colours: [
+    colors: [
       [0, [0.6, 0.6, 0.59, 0]],
       [0.08, [0.6, 0.6, 0.59, 0.8]],
       [0.4, [0.62, 0.62, 0.61, 0.8]],
@@ -1015,7 +1015,7 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
 /** The orange glow on the floor under each napalm patch (`FireGlows`). */
 export const FIRE_GLOW = {
   capacity: 160,
-  colour: [1, 0.45, 0.12] as const,
+  color: [1, 0.45, 0.12] as const,
   opacity: 0.8,
   /** × the patch's diameter: the glow spills a little past the fire. */
   sizeScale: 1.5,
@@ -1063,7 +1063,7 @@ export const HIT_FLASH = { duration: 0.12, strength: 0.85 } as const;
 export const MISSILE_BLAST_LIGHT = { intensity: 4, duration: 0.2 } as const;
 
 /** The bursts a destroyed tank sets off at once (M6-3, plan D12). */
-// No impact `flash` here: on top of the fireball it blew the centre out to white; the light gives the pop.
+// No impact `flash` here: on top of the fireball it blew the center out to white; the light gives the pop.
 export const EXPLOSION_BURSTS: readonly EffectName[] = ['fireball', 'blastSparks', 'debris'];
 
 /** The explosion's light: much brighter and longer than a muzzle flash. */
@@ -1084,7 +1084,7 @@ export interface SmokeColumnDef {
   readonly rise: readonly [number, number];
   /** Sideways jitter of each puff's start (u). */
   readonly jitter: number;
-  readonly colour: { readonly start: Rgba; readonly end: Rgba };
+  readonly color: { readonly start: Rgba; readonly end: Rgba };
   readonly fadeFrom: number;
 }
 
@@ -1096,7 +1096,7 @@ export const SMOKE_COLUMN: SmokeColumnDef = {
   growth: 2.6,
   rise: [1.2, 2.2],
   jitter: 0.5,
-  colour: { start: [0.18, 0.17, 0.16, 0.62], end: [0.35, 0.34, 0.32, 0] },
+  color: { start: [0.18, 0.17, 0.16, 0.62], end: [0.35, 0.34, 0.32, 0] },
   fadeFrom: 0.25,
 };
 
@@ -1120,7 +1120,7 @@ export interface CasingKindDef {
   readonly bounces: number;
   /** Seconds after the shot before it's thrown out (the cannon's comes out during the reload). */
   readonly delay: number;
-  readonly colour: readonly [number, number, number];
+  readonly color: readonly [number, number, number];
 }
 
 export const CASINGS = {
@@ -1135,7 +1135,7 @@ export const CASINGS = {
     pool: 80,
     bounces: 2,
     delay: 0,
-    colour: [0.85, 0.66, 0.28],
+    color: [0.85, 0.66, 0.28],
   } satisfies CasingKindDef,
   cannon: {
     length: 0.42,
@@ -1147,7 +1147,7 @@ export const CASINGS = {
     pool: 12,
     bounces: 3,
     delay: 0.3,
-    colour: [0.78, 0.6, 0.26],
+    color: [0.78, 0.6, 0.26],
   } satisfies CasingKindDef,
   /** Shared flight; each kind sets its own bounce count. */
   physics: { gravity: 12, restitution: 0.45, friction: 0.6 },
@@ -1169,7 +1169,7 @@ export const CRATE_CHUNKS = {
   out: [1.5, 4],
   up: [2.5, 5],
   spin: 10,
-  colour: [0.55, 0.4, 0.22],
+  color: [0.55, 0.4, 0.22],
   pool: 36,
   physics: { gravity: 12, restitution: 0.35, friction: 0.5, maxBounces: 1 },
   lie: 2.5,

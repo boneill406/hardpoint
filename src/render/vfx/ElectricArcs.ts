@@ -32,7 +32,7 @@ export const ELECTRIC = {
   arcPoints: 9,
   /** New shapes every this many seconds. */
   flicker: 0.05,
-  colour: [0.6, 0.9, 1],
+  color: [0.6, 0.9, 1],
   /** Most bodies drawn electrified at once, and most arcs on one. */
   maxBodies: 16,
   maxArcs: 4,
@@ -67,7 +67,7 @@ export class ElectricArcs {
 
   constructor(scene: Scene) {
     this.material = new StandardMaterial('electric-arc-mat', scene);
-    this.material.emissiveColor = new Color3(...ELECTRIC.colour);
+    this.material.emissiveColor = new Color3(...ELECTRIC.color);
     this.material.disableLighting = true;
     this.material.backFaceCulling = false;
     this.material.alphaMode = Constants.ALPHA_ADD;

@@ -15,7 +15,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | `SliceCamera` angle/distance are first guesses | T-19 | M2-5: tune with a real tank on screen, then record values in the GDD | M0-3 |
 | Bundle ~9.7 MB (2.7 MB gzip) | T-17, T-23 | Only if load time matters: Babylon per-module imports, non-compat Rapier | M0-3, M0-4 |
 | Placeholder `index.ts` files in empty `src/` folders | T-12 | Delete each when its folder gets a real module | M0-2 |
-| MG heat bar colours don't feel quite right yet (gradient now `#c2cc4b` → yellow → orange → red, fixed across the bar) | — | Brendan revisits; at the latest in the M6 polish pass | M3-6 |
+| MG heat bar colors don't feel quite right yet (gradient now `#c2cc4b` → yellow → orange → red, fixed across the bar) | — | Brendan revisits; at the latest in the M6 polish pass | M3-6 |
 | Idea, undecided: barrel bob (elevation only, render-only) when the turret starts and stops traversing; maybe a tiny yaw settle | — | Brendan decides, at the latest in M6 | M3-1 |
 | Point-blank shots are on screen for at most one frame (flight shorter than a tick); reassess once M6 adds muzzle flash and recoil, and if still odd add a render-only minimum visible flight (~3 frames, impact flash delayed to match) | — | M6 | M3-7 |
 | Playtest: drive with keyboard and Xbox pad; pick a `?pad=` scheme; judge reverse steering (T-53) and handling values | T-53 | Brendan's feedback; values go to `defs/vehicles.ts` and GDD §3 | M2-2 |
@@ -43,6 +43,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-11 · Walker spike · American spelling sweep (branch `spike/walker`)
+
+- Brendan: American spelling everywhere. Renamed across code, tests and docs (101 files): `colour` → `color` (fields such as `EffectDef.color`, `colorOf`, `COLORS`), `centre` → `center` (`NavGrid.centerOf`), `grey` → `gray`, `behaviour`, `armour`, `neighbour`, `licence`, `-ised` → `-ized`, `modelled`/`travelled`/`labelled` → single l, `centred` → `centered`. No behavior change: all checks pass unchanged. ADRs got spelling-only edits; their decisions are untouched.
+
 ## 2026-12-11 · Walker spike · Deployable recharges; smoke fade splotches; tread decals (branch `spike/walker`)
 
 - **Recharges** (Brendan): smoke launcher 1 charge, back after 15 s (was 2 × 10 s), like the EMP; mine layer 4 charges, 15 s each (was 6 s). Tests updated.
@@ -52,35 +56,35 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ## 2026-12-10 · Walker spike · Smoke screen, sixth pass (branch `spike/walker`)
 
 - Brendan: canister, burst, speed and color good; outline good enough; enemies still faintly visible in it, and it should hold longer. Puffs 0.68 → 0.8 alpha, 120 → 150/s; the screen lasts 11 s (was 9), so 7.5 s at full thickness before it thins over 3.5 s.
-- Brendan wants American spelling everywhere (noted; existing British spellings like `colour` remain in the code until a sweep).
+- Brendan wants American spelling everywhere (noted; existing British spellings like `color` remain in the code until a sweep).
 
 ## 2026-12-10 · Walker spike · Smoke screen, fifth pass (branch `spike/walker`)
 
 - Brendan: looks like smoke, fades nicely; but forms too slowly and thinly, a little dark; wanted a canister rising with the smoke coming from it; the outline snapped on and off for the whole tank.
-- `SmokeCanisters`: a pooled tumbling cylinder thrown from the turret top to 3 u over 0.35 s; at the top the air burst (`smokeBurst`, now 50 puffs, faster, lighter). Screen emission waits for it, then spreads over 0.35 s (was 0.8) at 120/s (was 70); puffs lighter grey (0.6) at 0.68 alpha (was 0.46 at 0.5), a little bigger.
+- `SmokeCanisters`: a pooled tumbling cylinder thrown from the turret top to 3 u over 0.35 s; at the top the air burst (`smokeBurst`, now 50 puffs, faster, lighter). Screen emission waits for it, then spreads over 0.35 s (was 0.8) at 120/s (was 70); puffs lighter gray (0.6) at 0.68 alpha (was 0.46 at 0.5), a little bigger.
 - Outline: `GameSession.outlinedInSmoke` now gives 0 … 1 (full 2.5 u inside a screen's edge plus 1 u margin; the sim radius shrinks as it thins), and the outline's alpha follows it. A per-pixel edge like cover's isn't possible: smoke writes no depth.
 - Brendan offered to shelve the smoke screen if it proves too hard; this pass is the attempt before deciding.
 
 ## 2026-12-10 · Walker spike · Smoke screen, fourth pass (branch `spike/walker`)
 
 - Brendan: the third pass was "wayyy worse", wonky, and didn't look like the smoke used elsewhere (shell trails). Back to particles in that style: the thin-instanced sheets, the `billow` texture and the wisps are gone.
-- `smokeScreen` scatter: the `smoke` texture, mid grey at 0.5 alpha, full from birth, held to 35% of life, then fading (as other smoke); 1.3–1.8 u growing ×2.1, 2.2–3 s; `SmokeScreens` emits 70/s × strength^1.5 at random spots over a disc that spreads from the middle over 0.8 s. Air burst: `smokeBurst`, 24 puffs thrown out 3 u up that slow and fall.
+- `smokeScreen` scatter: the `smoke` texture, mid gray at 0.5 alpha, full from birth, held to 35% of life, then fading (as other smoke); 1.3–1.8 u growing ×2.1, 2.2–3 s; `SmokeScreens` emits 70/s × strength^1.5 at random spots over a disc that spreads from the middle over 0.8 s. Air burst: `smokeBurst`, 24 puffs thrown out 3 u up that slow and fall.
 - Lesson: match an existing look the player already accepts before inventing one; I should have started there.
 
 ## 2026-12-10 · Walker spike · Smoke screen, third pass (branch `spike/walker`)
 
-- Brendan: covers well, specks gone, outline good; but too white, doesn't billow, vanishes abruptly, canisters look weird. Picked an air burst overhead and mid grey.
-- **Look:** a shaded `billow` texture (128 px lumps lit from above, greyscale so no colour specks, vignetted); mid-grey lit material with a little emissive; lower layer darker. Wisps (`smokeWisps` scatter) curl off the rim and top once it has settled.
-- **Air burst:** `smokeBurst` (a soft grey pop 3.2 u up); puffs fall and spread from there over 1.4 s, inner first. Canisters removed.
+- Brendan: covers well, specks gone, outline good; but too white, doesn't billow, vanishes abruptly, canisters look weird. Picked an air burst overhead and mid gray.
+- **Look:** a shaded `billow` texture (128 px lumps lit from above, grayscale so no color specks, vignetted); mid-gray lit material with a little emissive; lower layer darker. Wisps (`smokeWisps` scatter) curl off the rim and top once it has settled.
+- **Air burst:** `smokeBurst` (a soft gray pop 3.2 u up); puffs fall and spread from there over 1.4 s, inner first. Canisters removed.
 - **Fade:** thinning 2.5 → 3.5 s; puff alpha ∝ strength^2.2 (about six stacked puffs hid a linear fade until the end); while thinning puffs swell +35%, rise 0.8 u, spread +15%.
 
 ## 2026-12-10 · Walker spike · Smoke screen, second pass (branch `spike/walker`)
 
 - Brendan: the cloud wasn't cohesive (circles fading in and out) and didn't cover; red, green and blue specks in smoke and shell trails; outline your tank in smoke; rethink how it leaves the tank (picked a ring burst).
 - **Cloud:** `SmokeScreens` replaces the `smokeScreen` scatter and `smokePop` (both deleted): per screen, 8 canisters fly out to a ring and burst; ~30 big puffs (two layers) roll inward and swell, then live as long as the screen, drifting, slowly turning, thinning outside-in with the sim. Thin-instanced quads facing the camera, no depth write, so they blend into one mass.
-- **Specks:** particle textures are now forced to pure white after drawing (`whiten`), keeping only alpha: the canvas gradients' per-channel dithering, un-premultiplied at low alpha, made the colours. Affects every particle effect (they were meant to be white).
+- **Specks:** particle textures are now forced to pure white after drawing (`whiten`), keeping only alpha: the canvas gradients' per-channel dithering, un-premultiplied at low alpha, made the colors. Affects every particle effect (they were meant to be white).
 - **Outline:** `TankSilhouette.setVisible(visible, inSmoke)` adds a copy over the smoke for the player's tank within 1 u of a screen (`GameSession.outlinedInSmoke`).
-- **Sim:** the screen is centred on the tank (`ahead: 0`).
+- **Sim:** the screen is centered on the tank (`ahead: 0`).
 
 ## 2026-12-10 · Walker spike · Smoke launcher; EMP bolts replace the ring (branch `spike/walker`)
 
@@ -228,11 +232,11 @@ Tests: `HeatLimiter` slow while firing (and not when released, overheated, or wi
 - **Render (minimal):** a spurt of fire along the cone every tick it fires (`flameStream`, reaching 6 u; a little `flameSmoke`), a dim warm nozzle light, no recoil or casings, and flames licking off burning tanks (`burning`, from the sim state).
 **Changed after Brendan's first play:**
 - Cone 35° → **25°** (looked unrealistically broad).
-- Flames visibly passed over tanks without damaging them: a tank counted only if its *nearest* hull point was in the cone. Now `combat/cone.hullInCone` samples points along five rays across the cone and takes the hull's closest point to each; any inside the cone counts, and the line-of-sight cast goes to that point (`lineReaches`, which `blastReaches` now wraps) rather than the centre.
+- Flames visibly passed over tanks without damaging them: a tank counted only if its *nearest* hull point was in the cone. Now `combat/cone.hullInCone` samples points along five rays across the cone and takes the hull's closest point to each; any inside the cone counts, and the line-of-sight cast goes to that point (`lineReaches`, which `blastReaches` now wraps) rather than the center.
 - No "Fuel" label: it is a heat bar, and reads as one.
 - **Pulsing (Brendan):** the rolling fire came out in waves. Each burst effect's 6 pooled systems were sized for two bursts each; fired every tick, a system got a new burst every 0.1 s while its 0.4 s particles still filled it, and a full system drops new particles. Systems are now sized for a burst every tick over the longest life (`vfx/particleBudget.systemCapacity`).
-- **Flames through cover (Brendan):** the damage stopped at cover but the particles always flew the full 6 u. The sim now reports on each flamer `ShotFired` how far the flame gets along its line of fire before a wall, pillar or crate stops it (`reach`; tanks don't stop it), and the render scales that tick's particle speeds (`Vfx.burst` `speedScale`), so the fire piles up against the cover. Only the centre line is checked, so the edge of the cone can still lick round a pillar's corner.
-- **New look, after a real flamethrower:** a coherent rod of burning fuel out of the nozzle (`flameJet`); swelling rolling fire that lights a little way out, slows, bunches up and rises toward the 6 u range (`flameBody`); black smoke boiling off its end (`flameSmoke`); a few burning droplets (`flameEmbers`). Particle defs gained `speedCurve` (drag over life, Babylon velocity gradients) and `colours` (multi-stop colour over life).
+- **Flames through cover (Brendan):** the damage stopped at cover but the particles always flew the full 6 u. The sim now reports on each flamer `ShotFired` how far the flame gets along its line of fire before a wall, pillar or crate stops it (`reach`; tanks don't stop it), and the render scales that tick's particle speeds (`Vfx.burst` `speedScale`), so the fire piles up against the cover. Only the center line is checked, so the edge of the cone can still lick round a pillar's corner.
+- **New look, after a real flamethrower:** a coherent rod of burning fuel out of the nozzle (`flameJet`); swelling rolling fire that lights a little way out, slows, bunches up and rises toward the 6 u range (`flameBody`); black smoke boiling off its end (`flameSmoke`); a few burning droplets (`flameEmbers`). Particle defs gained `speedCurve` (drag over life, Babylon velocity gradients) and `colors` (multi-stop color over life).
 Tests: `Burning` (afterburn total and credit, no afterburn in the flame, refresh not stack), the cone check (including a hull whose near corner is outside but far end inside), in Rapier: 30/s × side, out of range / outside the cone, pillar and crate block, a tank doesn't shield the one behind, afterburn total and credit, an afterburn kill, fuel runs out after 3 s, bursts; `DamageTally`, run stats, the fuel gauge.
 **Trade-offs:** T-138.
 
@@ -251,11 +255,11 @@ Tests: `ReleaseLimiter` (fires at full charge, early release, fresh pull, rechar
 **Built (Brendan: light magnetic blue, "a new kind of trail… kind of like in Halo"; muzzle flash and sparks included):** a new projectile look, `'slug'`, for the gauss gun. Render-only apart from the look name.
 - **Slug** (`ProjectileView`): a white-hot core rod inside a wider see-through blue one, both self-lit so bloom catches them; clipped at the muzzle like the tracer.
 - **Trail of light** (`render/vfx/SlugTrails`, 0.24 u wide after Brendan found 0.09 too thin to see; fade linear, not squared): each frame a straight bar is laid from where the slug was drawn last frame to where it is now (from the muzzle on the first), so there are no gaps at 160 u/s or any frame rate. Bars stay where they were laid: full cyan for 0.05 s, then over 0.4 s they dim, narrow to a quarter and cool to deep blue (`slugTrailLook`, pure, tested; numbers in `SLUG_TRAIL`). One box mesh drawn as up to 256 thin instances, additive (one draw call).
-- **Firing:** a white-blue muzzle flash (`muzzleSlug`), the muzzle light in blue (`MuzzleLights.flash` takes a colour; changing a light's colour needs no shader rebuild), a light camera crack for the player (`SHAKE_TRAUMA.playerSlug` 0.25), no casing.
+- **Firing:** a white-blue muzzle flash (`muzzleSlug`), the muzzle light in blue (`MuzzleLights.flash` takes a color; changing a light's color needs no shader rebuild), a light camera crack for the player (`SHAKE_TRAUMA.playerSlug` 0.25), no casing.
 - **Impacts:** a white-blue pop (`flashSlug`) and blue sparks (`sparksSlug`) on tanks and stone; a pop and a little dust passing through a crate.
-Tests: the trail's hold, fade, narrowing and colour.
+Tests: the trail's hold, fade, narrowing and color.
 **Issues (Brendan's playtests):**
-- First version invisible: with lighting off, Babylon multiplies a material's diffuse by zero, so the trail drew black (nothing, under additive blending). The colour now comes through emissive.
+- First version invisible: with lighting off, Babylon multiplies a material's diffuse by zero, so the trail drew black (nothing, under additive blending). The color now comes through emissive.
 - The trail stopped short of the impact (it followed the drawn slug, which lags the sim); it now finishes at the slug's real end point when it disappears.
 - Then: far too thick, bright stripes at intervals, and it read as a laser. The stripes were the box pieces' end and side faces adding up; pieces are now a flat ribbon. The whole path appeared at once at full brightness (160 u/s), so it read as a beam: the slug now has a bright 2.5 u comet streak that moves with it, the trail is a faint wake (0.06 u, 45%, fades in 0.35 s), and the slug is about half as thick.
 - Then (Brendan): the wake faded in sections, each frame's piece (~2.7 u) dimming and narrowing as a block. Each frame's stretch is now laid as ~0.25 u pieces aged by when the slug passed each one (`pieceLength`), so it fades smoothly along its length.
@@ -310,19 +314,19 @@ Tests: `SpinLimiter` (fires at once, ramps to 20/s, spin-down, spread and traver
 **Built (Brendan):**
 - **Autocannon** in the picker (`AUTOCANNON`): 12 damage + splash 4 within 0.6 u, 85 u/s, 2° spread, full auto from a magazine of 6 at 6 rounds/s, 2 s reload only once empty; visual scale 0.6. New `MagazineLimiter` (`kind: 'magazine'`, `MagazineStatus`); the HUD shows it as the pod's fixed pips, all refilling together while reloading. Splash blasts are now drawn (and shake) in proportion to their radius (`blastScale`, missile = 1), so the autocannon's is a small pop, not a missile blast. Crates stop it (it chips them once crates have health).
 - **Dummy respawn:** `?dummies=on` now runs `sim/debug/DummyRange`, a debug `GameMode`: a destroyed dummy comes back at its spot 2 s later (`DUMMY_RESPAWN_SECONDS`), once no vehicle's bounding circle overlaps it. Inside the tick like any spawn (rule 3).
-- **Missile smoke:** 0.34 grey matched the floor (0.32), so it read as murky see-through patches; now light grey (0.58 → 0.66).
+- **Missile smoke:** 0.34 gray matched the floor (0.32), so it read as murky see-through patches; now light gray (0.58 → 0.66).
 Tests: `MagazineLimiter` (burst timing, no top-up, HUD status), `DummyRange` (start, 2 s respawn, waits for a clear spot), def timing check for magazines.
-**Follow-up (Brendan):** missile smoke a touch darker (0.58 → 0.5). Autocannon pips refill one at a time, left to right, across the reload, staying the muted colour with a "Reloading" label until the whole magazine is back (`ChargeGauge.reloading`; the magazine is usable only then); tested.
+**Follow-up (Brendan):** missile smoke a touch darker (0.58 → 0.5). Autocannon pips refill one at a time, left to right, across the reload, staying the muted color with a "Reloading" label until the whole magazine is back (`ChargeGauge.reloading`; the magazine is usable only then); tested.
 **Trade-offs:** none new.
 **Issues:** none.
 
 ## 2026-12-09 · Walker spike · Knockback slows like friction; trail tuning (branch `spike/walker`)
-**Built (Brendan):** knockback's push now slows at a fixed rate (`knockback.deceleration`, 15 u/s² on the heavy cannon) instead of fading over a fixed time, so a heavier target starts slower *and* stops sooner: the slide falls with the square of its mass (insurgent ~0.68 u, player tank ~0.3 u, walker ~0.17 u). Cannon trail puffs 0.12 u apart (were 0.3; read as a dotted line) and a little bigger (0.24–0.32); missile smoke lightened (0.16 → 0.34 grey; read too dark). Tests: slide ∝ speed², fixed-rate slowdown.
+**Built (Brendan):** knockback's push now slows at a fixed rate (`knockback.deceleration`, 15 u/s² on the heavy cannon) instead of fading over a fixed time, so a heavier target starts slower *and* stops sooner: the slide falls with the square of its mass (insurgent ~0.68 u, player tank ~0.3 u, walker ~0.17 u). Cannon trail puffs 0.12 u apart (were 0.3; read as a dotted line) and a little bigger (0.24–0.32); missile smoke lightened (0.16 → 0.34 gray; read too dark). Tests: slide ∝ speed², fixed-rate slowdown.
 **Trade-offs:** T-132 updated.
 **Issues:** none.
 
 ## 2026-12-09 · Walker spike · Cannon and missile trails made distinct (branch `spike/walker`)
-**Built (Brendan: the cannon's trail looked too missile-like):** `SHELL_TRAIL` is now a faint near-white wisp (0.18–0.25 puffs, 0.25 opacity, gone in ~0.5 s; still scaled per gun). `MISSILE_TRAIL` is rocket exhaust: thick, dark (0.16 grey, below the floor's 0.32 so it reads against it), 0.7 opacity, puffs that grow 3× and rise, lasting 1.2–1.8 s.
+**Built (Brendan: the cannon's trail looked too missile-like):** `SHELL_TRAIL` is now a faint near-white wisp (0.18–0.25 puffs, 0.25 opacity, gone in ~0.5 s; still scaled per gun). `MISSILE_TRAIL` is rocket exhaust: thick, dark (0.16 gray, below the floor's 0.32 so it reads against it), 0.7 opacity, puffs that grow 3× and rise, lasting 1.2–1.8 s.
 **Trade-offs:** none new.
 **Issues:** none. To watch: a six-missile salvo's smoke may hide tanks briefly; shorten its lifetime first if so.
 
@@ -359,10 +363,10 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 ## 2026-12-09 · Walker spike, step 4 · Missile pod: tap or charged salvo, splash (branch `spike/walker`)
 **Built:** decisions W7–W11 in [`plans/spike-walker.md`](plans/spike-walker.md). `ChargeLimiter` + `FireLimiter.firesUnheld?()` (tap fires on release, a 2 s charge fires 6 by itself; 0.75 s / 4 s cooldowns); rocket acceleration on `Projectile`; `WeaponDef.splash`, `splash.ts` (nearest hull point, falloff), `Simulation.explode` / `blastReaches`, `DamageResolver.resolveSplash`; `Explosion` event, `Hit.projectile` / `Hit.splash`; `RunStats` one hit per shot. Render: missile projectile look, trails, backblast, `Vfx.blast`, nearby-blast shake, no casings, pod charge glow and HMG heat glow on `WalkerView`; HUD charge gauge. Tests: `ChargeLimiter` timing, rocket speed, splash math, splash in Rapier (falloff by hull distance, cover blocks, tanks don't shield, direct hit not doubled, never the shooter), run stats, HUD gauge.
 **Trade-offs:** T-129, T-130.
-**Issues:** first splash test showed the directly hit tank shielding its neighbour (the line to the neighbour's centre crossed it); decided tanks don't block splash, only cover (T-130).
+**Issues:** first splash test showed the directly hit tank shielding its neighbor (the line to the neighbor's center crossed it); decided tanks don't block splash, only cover (T-130).
 
 ## 2026-12-09 · Walker spike, step 1 · Twin-stick walking (branch `spike/walker`, not merged)
-**Built:** plan in [`plans/spike-walker.md`](plans/spike-walker.md). `VehicleCommand.move`; `LeggedLocomotion` (velocity eases toward the stick in any direction, hips turn toward the walking direction at a capped rate); `HullDef.shape: 'circle'` → Rapier ball collider; `WALKER` def (round hull, torso = turret, right-arm `HEAVY_MG`, left-arm placeholder `MISSILE_POD`). Input: `intentToCommand(..., twinStick)` turns WASD into a screen direction (W = +z, D = +x, diagonals normalised) and passes the stick's `direct` drive through; `WALKER_PAD_SCHEME` (left stick walk, right stick aim, RT / LT fire). `?chassis=walker` in the dev panel picks the player for waves and sandbox. Placeholder `WalkerView`: boxes, static legs, torso turns with the aim, arm recoil, hit flash, silhouette. Tests: `LeggedLocomotion`, walker def (whole ticks, speed cap, loadout, strafes in Rapier before the hips turn), twin-stick mapping, new weapon defs.
+**Built:** plan in [`plans/spike-walker.md`](plans/spike-walker.md). `VehicleCommand.move`; `LeggedLocomotion` (velocity eases toward the stick in any direction, hips turn toward the walking direction at a capped rate); `HullDef.shape: 'circle'` → Rapier ball collider; `WALKER` def (round hull, torso = turret, right-arm `HEAVY_MG`, left-arm placeholder `MISSILE_POD`). Input: `intentToCommand(..., twinStick)` turns WASD into a screen direction (W = +z, D = +x, diagonals normalized) and passes the stick's `direct` drive through; `WALKER_PAD_SCHEME` (left stick walk, right stick aim, RT / LT fire). `?chassis=walker` in the dev panel picks the player for waves and sandbox. Placeholder `WalkerView`: boxes, static legs, torso turns with the aim, arm recoil, hit flash, silhouette. Tests: `LeggedLocomotion`, walker def (whole ticks, speed cap, loadout, strafes in Rapier before the hips turn), twin-stick mapping, new weapon defs.
 **Trade-offs:** T-127, T-128.
 **Issues:** `tests/sim/defs/vehicles.test.ts` read tracked-only fields off the new `LocomotionDef` union; it now narrows to `tracked` first.
 
@@ -372,7 +376,7 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 ## 2026-11-30 · M7 performance · Merged tank meshes; instanced casings
 - **Brendan's reading (wave 5, everything on, MG firing):** 38 fps, cpu 16.7 ms = **sim 0.4** + **rest 16.3**, 452 draws. The simulation is negligible; the CPU goes to effects, overlays and draw submission.
 - **Tank meshes merged:** `PrimitiveTankModel.mergeByMaterial` merges each moving node's (root, hull, turret, each gun) direct child meshes that share a material (`Mesh.MergeMeshes`, then `bakeTransformIntoVertices` with the node's inverse world matrix and re-parent), before shadows and silhouettes see them. **27 → 14 meshes per tank** (my earlier "~40" was an overestimate), so roughly half the tank draws in the main, shadow and silhouette passes. Materials are unchanged, so hit flash, heat glow and tread scroll still work; checked pixel-identical against the unmerged model (turned turret, pitched hull, hot coax).
-- **Casings instanced:** each casing was its own mesh (a long MG burst left ~50 out, each a draw call). Now one mesh per kind with thin instances (matrix + colour alpha per casing, parked below the floor when unused, never culled): one draw call per kind. Flight, bounces and the no-snap settle unchanged (checked in a test page).
+- **Casings instanced:** each casing was its own mesh (a long MG burst left ~50 out, each a draw call). Now one mesh per kind with thin instances (matrix + color alpha per casing, parked below the floor when unused, never culled): one draw call per kind. Flight, bounces and the no-snap settle unchanged (checked in a test page).
 - Brendan to re-measure. Remaining candidates if needed: pillars and crates (one mesh and material each, drawn again for shadows), and the ~90 pooled particle systems.
 
 ## 2026-11-30 · M7 performance · CPU-bound: sim vs render split; pointer picking off; arena frozen
@@ -392,12 +396,12 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 
 ## 2026-11-29 · M6-7c · Flat silhouettes, FPS counter, casings out of the silhouette pass
 - **Silhouette style:** Brendan prefers `flat`: now the default (`outline` stays selectable in the dev panel).
-- **Casings had silhouettes (Brendan):** a casing flying over a tank was in front of it, so the silhouette pass treated it as cover and drew a tank-coloured patch in its shape. Casings and crate chunks now draw in the effects group, after silhouettes and tanks.
+- **Casings had silhouettes (Brendan):** a casing flying over a tank was in front of it, so the silhouette pass treated it as cover and drew a tank-colored patch in its shape. Casings and crate chunks now draw in the effects group, after silhouettes and tanks.
 - **FPS counter** top-left (`ui/FpsCounter`, `FrameStats` pure and tested): average fps and the slowest frame of each half second; red below 50. The "armor rule" label is gone from the health overlay (the dev panel shows the rule).
 - **Performance (Brendan: some cost with everything on):** not changed yet; measured next with the counter and the dev panel's toggles. Likely suspects: rendering at the Retina pixel ratio (4× the pixels) with 4× MSAA in the bloom pipeline, the 2048² PCF shadow map, and silhouettes doubling tank draw calls (each tank is ~40 small meshes).
 
 ## 2026-11-29 · M6-7b · Silhouettes through cover
-- **`TankSilhouette`:** a copy of every tank mesh (shared geometry, same parents, so it moves, turns and recoils with the tank), one shared material per style and faction: emissive colour (player blue, enemies red), lighting off, `depthFunction = GREATER`, no depth write. Styles: `outline` (fresnel: opaque bright rim, clear middle; default) and `flat` (55 % see-through colour). `?silhouette=outline|flat|off`, in the dev panel's Feel group, so Brendan can pick in play.
+- **`TankSilhouette`:** a copy of every tank mesh (shared geometry, same parents, so it moves, turns and recoils with the tank), one shared material per style and faction: emissive color (player blue, enemies red), lighting off, `depthFunction = GREATER`, no depth write. Styles: `outline` (fresnel: opaque bright rim, clear middle; default) and `flat` (55 % see-through color). `?silhouette=outline|flat|off`, in the dev panel's Feel group, so Brendan can pick in play.
 - **Draw order (`RENDER_GROUP`):** a reversed depth test alone would also fire where a tank's own turret covers its hull. So: arena in group 0, silhouettes in 1 (testing only the arena's depth), tank models in 2 (drawn normally over their silhouettes), particles and projectiles in 3 (so smoke and fire still draw in front of tanks); groups 1–3 keep the depth buffer.
 - **Who shows (GDD §7):** `GameSession.silhouetted()` each frame: the player always; an enemy only while the player's tank has line of sight to it (the AI's `lineOfSight`), so cover still hides enemies; `Renderer.setSilhouettes` turns each tank's copy on or off.
 - Checked in a test page: a tank half behind a pillar shows through it in both styles; a tank in the open shows nothing on itself. Cost: doubles tank draw calls; part of the M7 performance check.
@@ -422,7 +426,7 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 
 ## 2026-11-29 · M5-7 · Gentler right-stick aim; crosshair
 - **Report (Brendan, Xbox pad):** aiming with the right stick is hard; asked for lower sensitivity and a crosshair.
-- **Why it was hard:** the stick's direction *was* the aim, and the turret chased it at 4 rad/s, so every wobble retargeted it, and the stick springing back to centre passed through odd directions above the deadzone and flicked the aim on release.
+- **Why it was hard:** the stick's direction *was* the aim, and the turret chased it at 4 rad/s, so every wobble retargeted it, and the stick springing back to center passed through odd directions above the deadzone and flicked the aim on release.
 - **`StickAim`** (`src/input`, pure, tested): the aim follows the stick only when pushed past half way; it swings toward the stick's direction at up to 3 rad/s × push (a partial push is slower, for fine control), and holds otherwise. Used by `GamepadDevice`; device activity still comes from the raw stick, so a held aim doesn't keep the pad "active". `STICK_AIM` in bindings.ts.
 - **`Crosshair`** (`src/ui`): while playing, a reticle on the ground at the aim point (mouse or stick) and a small dot where the barrel points at the same distance, from the interpolated tank and turret (`Renderer.drawnTransformOf`). The system cursor is hidden over the game while playing.
 - **Tests:** `StickAim` (first push aims, capped swing, slower partial push, holds through the release flick, short way round).
@@ -430,7 +434,7 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 ## 2026-11-25 · M6-4 · Crate chunks, tread marks, MG heat glow; cannon case at 0.3 s
 - **Cannon case delay** 0.4 → 0.3 s (Brendan).
 - **Crate chunks:** the session remembers each crate's position and size from `EntitySpawned` (props don't move); on its `EntityDestroyed`, `Renderer.breakCrate` fires wood dust and splinters and `CrateChunks` throws 6 boxes (0.25–0.45 u) out and up from the crate's volume: tumbling, one bounce (`stepCasing`), lie 2.5 s, fade 1.2 s. Pool of 36. `CRATE_HEIGHT` now exported by `PropView`.
-- **Tread marks:** `TreadMarks` lays a 0.32 × 0.5 u dark print under each track (`trackPoints`, tested) whenever that track has moved 0.45 u, so pivoting in place prints too. One ground mesh drawn as 1200 thin instances (matrix + colour buffers, per-print alpha from `markOpacity`: 0.32 held 3 s, faded over 4 s), reused oldest-first. **Bug found while checking:** the mesh was culled because its bounding box came from the parked (y −100) prints; `alwaysSelectAsActiveMesh`.
+- **Tread marks:** `TreadMarks` lays a 0.32 × 0.5 u dark print under each track (`trackPoints`, tested) whenever that track has moved 0.45 u, so pivoting in place prints too. One ground mesh drawn as 1200 thin instances (matrix + color buffers, per-print alpha from `markOpacity`: 0.32 held 3 s, faded over 4 s), reused oldest-first. **Bug found while checking:** the mesh was culled because its bounding box came from the parked (y −100) prints; `alwaysSelectAsActiveMesh`.
 - **MG heat glow:** each gun's barrel tube now has its own material (same steel), so one can glow alone; `TankModel.setGunHeat(hardpoint, heat)` adds `heatGlow(heat)` (none below 25 %, red to bright orange at full) on top of the hit flash; `TankView` reads each weapon's heat limiter every frame. From the game camera the coax is thin and partly hidden, so the glow reads as an orange glint at the tip; first strength was too faint, raised.
 - Checked in a test page: chunks burst and settle, tread arcs clean (bold; opacity is one number), heat glint visible. Not yet seen in a fight.
 - **Tests:** `trackPoints` (sides by heading), `markOpacity`, `heatGlow`.
@@ -502,8 +506,8 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 - All M5 tasks done (M5-1 to M5-6b, plus 5-4b input fixes). Brendan played a win, a loss and pausing with keyboard and mouse. The gamepad run-through is deferred to an open follow-up, required before slice sign-off.
 
 ## 2026-11-24 · M5-6b · Off-screen arrows
-- **`edgeArrow(target, width, height, margin)`** (`src/ui`, pure): none while the target is inside the view less a margin; otherwise the point where the centre→target line meets the inset border, and its angle.
-- **`EdgeIndicators`** (per `GameSession`): enemy chevrons (orange-red, 26 px) for every enemy outside the view; gate chevrons (yellow, 32 px, blinking at the panel's 4 Hz) for gates in their 1 s `GateWarning` outside it. Enemies are measured at their drawn (interpolated) position, 0.8 u up. Colours set per frame in script, not by CSS animation (Safari stale paint, M3-6 / M4-5d). Checked in a static page; first size read small, enlarged.
+- **`edgeArrow(target, width, height, margin)`** (`src/ui`, pure): none while the target is inside the view less a margin; otherwise the point where the center→target line meets the inset border, and its angle.
+- **`EdgeIndicators`** (per `GameSession`): enemy chevrons (orange-red, 26 px) for every enemy outside the view; gate chevrons (yellow, 32 px, blinking at the panel's 4 Hz) for gates in their 1 s `GateWarning` outside it. Enemies are measured at their drawn (interpolated) position, 0.8 u up. Colors set per frame in script, not by CSS animation (Safari stale paint, M3-6 / M4-5d). Checked in a static page; first size read small, enlarged.
 - **Tests:** `edgeArrow` (on screen → none; right, top, corner; margin band).
 
 ## 2026-11-24 · M5-5 · Run stats and summary
@@ -532,8 +536,8 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 
 ## 2026-11-24 · M5-6a · Run HUD: wave line, banners, repair flash
 - **`waveHudState(status)`** (`src/ui/waveHud.ts`, pure): "Wave n / 5"; enemies left while a wave is on; "Next wave in n" in the breather (whole seconds, never 0); the banner for the phase: "WAVE n / 5" (banner), "WAVE CLEARED", "VICTORY", "DESTROYED".
-- **`Hud`:** a top line with the wave and enemies or countdown (hidden in `?mode=sandbox`); `flashRepair(amount)` on `BreatherStarted`: green glow on the armor bar and "+20" beside the number, fading out (box-shadow and colour animations, not row opacity, per the M3-6 Safari fix).
-- **`Banner`** (`src/ui/Banner.ts`): big centre text that pops in when it changes; shown purely from the mode's phase, so it can't drift from the sim.
+- **`Hud`:** a top line with the wave and enemies or countdown (hidden in `?mode=sandbox`); `flashRepair(amount)` on `BreatherStarted`: green glow on the armor bar and "+20" beside the number, fading out (box-shadow and color animations, not row opacity, per the M3-6 Safari fix).
+- **`Banner`** (`src/ui/Banner.ts`): big center text that pops in when it changes; shown purely from the mode's phase, so it can't drift from the sim.
 - Console wave logs removed (the run end is still logged until the summary screen, M5-5).
 - Checked in a static page (Chrome): wave line, countdown, banner, repair flash. First layout put the "+20" mid-row; grouped it with the armor number.
 - **Tests:** `waveHudState` (fighting line, wave banner, cleared, countdown rounding, victory/defeat).
@@ -558,7 +562,7 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 - **`WaveSurvivalMode`:** phases banner (2 s) → fighting → cleared (1.5 s) → breather (5 s) → next wave; victory as soon as the last wave clears; defeat the tick the player's tank is gone, in any phase. Spawn groups emerge `at` seconds after the banner, `one-gate` side by side in the gate's two slots (2.4 u apart, 2.5 u in) or `spread` one per gate; gates shuffled with the sim `Rng`, unused-this-wave first (T-120). Enemies count as destroyed once gone from the world (T-119). `status` (phase, wave, enemies left incl. unspawned, seconds left) for the HUD. Events `WaveStarted`, `WaveCleared`, `RunEnded`; `secondsToTicks` in `core/time`.
 - **Data:** `modes/WaveDef.ts` types; `defs/waves.ts` `SLICE_WAVES` (the plan's five waves, repair 20 % after waves 1–4). The 1 s gate warning is in the timing data but used from M5-2.
 - **App:** the page now runs the waves by default; `?mode=sandbox` brings back the M4 debug scene (`?enemies=`, `?dummies=`), `?wave=N` starts at wave N. Wave events go to the console until the HUD shows them (M5-6a). Restart is still a page reload until M5-4.
-- **Tests:** mode against real Rapier on the slice arena (unkillable player, enemies removed by the test): banner timing to the tick, lone tank centred 2.5 u inside a gate facing in, clear only when all spawned are gone and unspawned count as left, cleared + breather = 6.5 s to the next wave, one-gate pair 2.4 u apart, spread uses all three gates, a later group takes an unused gate (5 seeds), gates vary by seed and repeat with it, defeat in any phase with no spawns after, last wave wins at once, a whole run spawns 1/2/3/4/5 then victory, same seed same run, start wave validated. Wave defs: 1→5 tanks, whole ticks, placeable groups, repair 0–1.
+- **Tests:** mode against real Rapier on the slice arena (unkillable player, enemies removed by the test): banner timing to the tick, lone tank centered 2.5 u inside a gate facing in, clear only when all spawned are gone and unspawned count as left, cleared + breather = 6.5 s to the next wave, one-gate pair 2.4 u apart, spread uses all three gates, a later group takes an unused gate (5 seeds), gates vary by seed and repeat with it, defeat in any phase with no spawns after, last wave wins at once, a whole run spawns 1/2/3/4/5 then victory, same seed same run, start wave validated. Wave defs: 1→5 tanks, whole ticks, placeable groups, repair 0–1.
 
 ## 2026-11-23 · M5 plan approved
 - Saved [`plans/m5-waves.md`](plans/m5-waves.md). Brendan's changes to the draft: wave difficulty has several levers, not count only (timed spawn groups, together or staggered, one gate or spread; gates picked by the seed each run so the order can't be learned; repair set per wave); gate warning **1 s**, not the GDD's 2 s; crates resetting stays out (post-slice). GDD §2 updated. Off-screen arrows are M5-6b.
@@ -604,7 +608,7 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 - **`AiController`** (`vehicles/controllers`): GDD §5 states. *Advance*: pick a firing spot, follow a path to it (replan every 0.5 s, staggered by id; re-pick if the spot loses sight or the target moves off the rings), gun along the path. *Engage*: stop, turn the hull until the target is within 15° of the nose, track with the turret, hold the trigger when within 2° and in sight. *Reposition*: after 1.5 s without sight, the target behind (> 135°) within 8 u, out of range (> 16 u), or the follower gave up; picks a new spot ≥ 3 u away. *Idle*: no living hostile. `debug` snapshot for the views.
 - **`chooseFiringSpot`** (`ai/FiringSpots`): 72 candidates (rings 8/10/12 u × 24), open and with sight; cost = distance + 6 near an ally (< 4 u) − 4 beside cover when repositioning; best 6 get a real path check. `EngageDef` in `AiDef`; `aimLead` 0.
 - **Debug scene** moved to `app/debugScene.ts`: player + `?enemies=0..3` hunters (top, left, right gates, 2.5 u inside), `?dummies=on`. Circler removed (T-49, T-98 closed). **Debug views:** `?ai=on` (path line, spot ring, state label), `?nav=on` (blocked cells, thin instances, rebuilt when the grid changes).
-- **First real run:** from the top gate the insurgent went round the centre pillar to a spot 12 u from the player, engaged at ~8 s and landed 7.8-damage front hits (some stopped on the player's barrel: no damage). With three enemies and a normal player, the player died inside 20 s (the test now uses a tough player to check positions).
+- **First real run:** from the top gate the insurgent went round the center pillar to a spot 12 u from the player, engaged at ~8 s and landed 7.8-damage front hits (some stopped on the player's barrel: no damage). With three enemies and a normal player, the player died inside 20 s (the test now uses a tough player to check positions).
 - **Tests:** state transitions with a fake world (`tests/sim/ai/fakeWorld.ts`: real nav-grid rules, hand-moved vehicles, scripted sight): spot on the rings, nearest spot, arrive+sight → engage, arrive without sight → reposition, idle, hull turning and the 15° band, fire only aligned and in sight, no lead, lost sight 1.5 s → reposition ≥ 3 u, target behind, out of range. Spot choice: sight/open filter, ally spacing, cover trade-off, min move, none. Real Rapier: top-gate hunt hits a still player; three gates all engage at separate spots; same seed → identical hunt.
 - Trade-offs: T-110 (ties by order), T-111 (straight-line scoring), T-112 (cover = any blocked cell), T-113 (fire only when engaging).
 
@@ -612,10 +616,10 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 - **`PathFollower`** (`sim/ai`): pure-pursuit steering toward a point 2 u along the path; turn ∝ heading error (full at 25°); pivot in place beyond 60°; throttle eases with error and over the last 2 u (min 0.25); stops within 0.5 u. Reports the steering point (`toward`) so the controller can aim the turret along the path.
 - **Stuck recovery (D7):** a 1 s window with < 0.3 u moved and < 15° turned → reverse 0.6 s with a turn (alternating side), then `replan`; after 3 back-offs toward the same goal, `gave-up`. Pivoting counts as progress.
 - **`AiDef`** (`sim/ai`) with `INSURGENT_AI.driving` in `defs/ai.ts` (D17); engagement fields come in M4-4b.
-- **Issue 1, barrel snag:** the first real run stalled next to the centre pillar. The turret is stabilised, so while the hull turned to go round, the barrel kept pointing straight at the pillar and its tip (1.6 u from the pivot) caught the face. Fix: the follower reports its steering point and the controller aims there (T-108).
-- **Issue 2, paths too close to cover:** a 20-trip sweep had one trip give up beside a crate. The grid only kept cell *centres* 1.0 u from cover, but straightened paths run anywhere inside open cells, so they could pass ~0.65 u from cover; the tank is 0.8 u half-wide. Fix: a cell is open only if every point in it is ≥ 1.0 u away (centre test + half the cell diagonal). NavGrid tests updated to the new rule, plus a property test over every open cell's corners.
+- **Issue 1, barrel snag:** the first real run stalled next to the center pillar. The turret is stabilized, so while the hull turned to go round, the barrel kept pointing straight at the pillar and its tip (1.6 u from the pivot) caught the face. Fix: the follower reports its steering point and the controller aims there (T-108).
+- **Issue 2, paths too close to cover:** a 20-trip sweep had one trip give up beside a crate. The grid only kept cell *centers* 1.0 u from cover, but straightened paths run anywhere inside open cells, so they could pass ~0.65 u from cover; the tank is 0.8 u half-wide. Fix: a cell is open only if every point in it is ≥ 1.0 u away (center test + half the cell diagonal). NavGrid tests updated to the new rule, plus a property test over every open cell's corners.
 - **After the fixes:** 60/60 sweep trips (3 seeds) arrive; 2 needed back-offs (random starts against cover). A 20-trip version is now a regression test (~1.5 s).
-- **Tests:** steering (straight, pivot both ways, proportional turn, slow/arrive, minimum throttle, look-ahead round a corner, idle), stuck (window → back-off → replan, pivot isn't stuck, alternating back-off, gave-up after 3, new goal resets), real Rapier (round the centre pillar, pivot then drive, ramming a pillar on a bad path → back-off → replan → arrive, 20-trip sweep).
+- **Tests:** steering (straight, pivot both ways, proportional turn, slow/arrive, minimum throttle, look-ahead round a corner, idle), stuck (window → back-off → replan, pivot isn't stuck, alternating back-off, gave-up after 3, new goal resets), real Rapier (round the center pillar, pivot then drive, ramming a pillar on a bad path → back-off → replan → arrive, 20-trip sweep).
 - Trade-offs: T-103 revised (whole-cell rule), T-108 (turret along path), T-109 (stuck rule).
 
 ## 2026-11-23 · M4-3 · Line of sight; read-only world view for controllers
@@ -628,8 +632,8 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 ## 2026-11-23 · M4-1, M4-2 · Navigation grid and pathfinder
 - **M4 plan approved** (D1: controllers get a read-only `SimQueries` view, option A; D11 windup limiter; D14 debug scene; aim lead becomes `AiDef.aimLead`, 0 in the slice).
 - **M4-1:** the insurgent def already matches GDD §5 on every value; no code.
-- **`NavGrid`** (`sim/ai`): 0.5 u cells over the floor; a cell is blocked if its centre is within 1.0 u of a wall, pillar or standing crate (`NAV_GRID` in `defs/ai.ts`). Immutable; helpers for cell lookup, nearest open cell, and "is this straight line all open".
-- **`Pathfinder`:** A*, 8 neighbours, octile heuristic, no corner cutting; deterministic tie-break (insertion order). The cell path is straightened by string-pulling. A blocked start or goal snaps to the nearest open cell. Optional extra cell cost (for other tanks, D6).
+- **`NavGrid`** (`sim/ai`): 0.5 u cells over the floor; a cell is blocked if its center is within 1.0 u of a wall, pillar or standing crate (`NAV_GRID` in `defs/ai.ts`). Immutable; helpers for cell lookup, nearest open cell, and "is this straight line all open".
+- **`Pathfinder`:** A*, 8 neighbors, octile heuristic, no corner cutting; deterministic tie-break (insertion order). The cell path is straightened by string-pulling. A blocked start or goal snaps to the nearest open cell. Optional extra cell cost (for other tanks, D6).
 - **`Simulation`** builds the grid with the arena and rebuilds it at the end of any tick that broke a crate (`navGrid` getter).
 - **Issue found by a test:** straightening ignored the extra cost, so a path routed around a costly area got pulled straight back through it. Shortcuts may now only cross cells no costlier than the stretch they replace.
 - **Measured:** corner-to-corner path 0.9 ms; full grid build ~10 ms.
@@ -638,8 +642,8 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 
 ## 2026-11-21 · M3 close · Armor pick, HUD heat bar
 - **Armor pick:** Brendan chose `struck`; `TANK_ARMOR.faceRule` is now `struck`, and `?armor=direction` switches back (T-102). GDD §5, plan D5, architecture updated; tests that relied on the old default now name their rule.
-- **MG bar:** labelled "Machine gun heat". Its gradient (green → yellow → orange → red) now spans the full bar and the heat reveals it from the left (`clip-path`), instead of the whole gradient squeezing into the filled part.
-- **MG bar colour:** starts at the yellow-green the old gradient had at the 30% re-arm line (#c2cc4b), not bright green (Brendan).
+- **MG bar:** labeled "Machine gun heat". Its gradient (green → yellow → orange → red) now spans the full bar and the heat reveals it from the left (`clip-path`), instead of the whole gradient squeezing into the filled part.
+- **MG bar color:** starts at the yellow-green the old gradient had at the 30% re-arm line (#c2cc4b), not bright green (Brendan).
 - **Overlay on by default:** health bars and floating damage numbers now show without a URL flag; `?hp=off` hides them (T-101 closed). Still a debug-styled overlay; whether enemy health bars belong in the finished game is a GDD §7 question for M6.
 - **M3 done:** done-when checked in play by Brendan (front vs rear damage visible, MG overheats and re-arms).
 
@@ -682,12 +686,12 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 - `ProjectileImpact.part` (`body` | `barrel`): shots stop at barrels; M3-4 will skip damage for barrel hits.
 - Tests: hull-geometry tests (collision, tank contacts) now use a tank with no weapons fitted, and the muzzle-clearance tests use non-solid barrels (helpers `bareHull`, `nonCollidingBarrels`), so each tests one thing. 8 new barrel tests (322 total), real Rapier: nosing in stops at the barrel tip with the hull 0.4 u off the wall; the turret stalls with the barrel at the wall and the tank not shoved; it turns freely once aimed away; driving along a wall doesn't snag; top speed unchanged (massless); a barrel bumps another tank and reports a collision; shots meeting a barrel report `barrel`, shots at the hull `body`.
 **Trade-offs:** T-92, T-93, T-94; T-75 reversed.
-**Acceptance:** planted bug (no stall test): both stall tests failed; restored. Throwaway build driving into a wall at an angle: the barrel stops at the wall with no clipping, but the hull slowly slewed. Measured: ~2°/s while pushing, versus ~34° of spin from an off-centre hull ram (existing physics); kept, recorded as T-94 for Brendan to judge.
+**Acceptance:** planted bug (no stall test): both stall tests failed; restored. Throwaway build driving into a wall at an angle: the barrel stops at the wall with no clipping, but the hull slowly slewed. Measured: ~2°/s while pushing, versus ~34° of spin from an off-center hull ram (existing physics); kept, recorded as T-94 for Brendan to judge.
 **Issues:** my first barrel tests had geometry slips (a reach helper added the radius twice; a shot target's barrel ended 0.15 u short of the line of fire; a shooter fired before its turret had turned; a rammed target moves). All were the tests, fixed.
 
 ## 2026-11-20 · M3-8a · Hardpoints and barrels as data
 **Why:** Brendan wants barrels to collide and the mount mechanics to be extensible for future barrel styles and weapons fitted to hardpoints.
-**Built:** `HardpointDef` (id, `on` turret | hull, `at` forward/right, size small | large, trigger, cosmetic height) and `VehicleDef.hardpoints` + `loadout` replace the M3-2 mount list. `WeaponDef` gains `size`, `barrel` (`BarrelDef`: length, radius = collision/clearance radius, look `tube-brake` | `thin-tube`, `collides`) and `muzzles` (offsets; twin guns alternate). `WeaponMount` = weapon on a hardpoint: derived `muzzleOffset`, `advanceMuzzle`, clearance, snapshot. `Vehicle`: `mountOrigin` / `mountFacing` (turret pivot and aim, or hull centre and heading). `ShotFired` gains `hardpoint`. `createVehicle` validates loadouts (unique ids, known hardpoints, matching sizes). Render: `PrimitiveTankModel` builds a gun per fitted hardpoint, parented to turret or hull, drawn by the barrel's look. Player: `main` (large, primary) + `coax` (small, secondary); insurgent: `main`. Muzzles land exactly where the hand-set ones were.
+**Built:** `HardpointDef` (id, `on` turret | hull, `at` forward/right, size small | large, trigger, cosmetic height) and `VehicleDef.hardpoints` + `loadout` replace the M3-2 mount list. `WeaponDef` gains `size`, `barrel` (`BarrelDef`: length, radius = collision/clearance radius, look `tube-brake` | `thin-tube`, `collides`) and `muzzles` (offsets; twin guns alternate). `WeaponMount` = weapon on a hardpoint: derived `muzzleOffset`, `advanceMuzzle`, clearance, snapshot. `Vehicle`: `mountOrigin` / `mountFacing` (turret pivot and aim, or hull center and heading). `ShotFired` gains `hardpoint`. `createVehicle` validates loadouts (unique ids, known hardpoints, matching sizes). Render: `PrimitiveTankModel` builds a gun per fitted hardpoint, parented to turret or hull, drawn by the barrel's look. Player: `main` (large, primary) + `coax` (small, secondary); insurgent: `main`. Muzzles land exactly where the hand-set ones were.
 **Tests:** 7 new (314 total): longer barrel moves the muzzle, empty hardpoint fires nothing, twin muzzles alternate, a hull hardpoint fires along the hull whatever the turret aims at, wrong size / unknown hardpoint / duplicate ids rejected.
 **Trade-offs:** T-91.
 **Acceptance:** close-up screenshot (throwaway camera, reverted): both barrels drawn as before.
@@ -724,7 +728,7 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 **Changed:** shell olive drab (#4b5320) with a dark steel band and steel nose. Streak now covers the distance the shot moved on screen since the last frame instead of velocity × frame time: the velocity is zero while a hit shot is parked, yet the view still carries it the last 1–2 u to the surface, which is why the streak vanished near obstacles. Tracer streaks half length, capped 1 u; tracer rod 0.4 u. Cannon projectile 70 → 90 u/s (GDD §4).
 **Tests:** two projectile tests now derive from the def's speed instead of hard-coding 70 u/s. 301 total.
 **Open question:** by the numbers MG rounds are 10 u apart (100 u/s, 10 rounds/s) and a streak is ~1.7 u at 60 fps, so ~7 u gaps; if the stream still looks continuous, a screenshot would show whether the frame rate or frame timing is off.
-**Acceptance:** throwaway slowed-shell build (reverted) shows the darker shell, nose leading. Streak behaviour needs Brendan's eyes.
+**Acceptance:** throwaway slowed-shell build (reverted) shows the darker shell, nose leading. Streak behavior needs Brendan's eyes.
 
 ## 2026-11-20 · M3-3 follow-up · Shots reach the surface; shell model; motion streak
 **Why (Brendan's playtest):** shots at a crate stopped short of it (closer near its corners); the cannon shell looked like several tracers; shells were plain boxes.
@@ -756,12 +760,12 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 **Acceptance:** planted bug (fire when *any* limiter allows): 4 tests failed; restored. No visible change in the game yet (projectiles are M3-3).
 **Issues:**
 - My first MG test assumed the lockout started at tick 180; the 30th round fires on tick 174 (rounds every 6 ticks from 0), so the next shot is correctly at 342. Rewrote it to pin exact ticks.
-- The turret-relative muzzle test exposed that the turret aimed from the hull centre, not its pivot; fixed in the sim (T-82).
+- The turret-relative muzzle test exposed that the turret aimed from the hull center, not its pivot; fixed in the sim (T-82).
 - New follow-up: barrel bob idea, undecided (Brendan).
 
 ## 2026-11-20 · M3-1 · Turret
-**Built:** `TurretDef` (traverse rate, spin-up, snap angle, minimum aim distance) in `VehicleDef`; player 4.0 rad/s, 0.05 s, 1°, 1.2 u; insurgent 1.8 rad/s. `Turret` (sim): stabilised world heading, previous heading for interpolation, spin-up then constant-rate traverse the short way round, snap within the snap angle, aim points closer than the minimum ignored; snapshot. `Vehicle.turret`, `aimTurret` as tick phase 5 (after physics). `VehicleCommand.aimPoint` optional (T-80): `intentToCommand` no longer remembers a last aim point. `TankView` turns the model's turret by the interpolated world heading minus the drawn hull heading; views now get `FrameTiming { seconds, alpha }` (alpha 1 with `?interp=off`).
-**Tests:** 12 new (258 total): `Turret` (8: hold, spin-up of exactly 3 ticks, traverse time, snap, short way round, minimum distance, re-spin-up per new aim, previous heading), turret on a vehicle (stabilised while the hull pivots; turns to the command's aim), def guard that every timing is a whole number of 60 Hz ticks (2, plan D13). `intentToCommand`: no aim → no aim point.
+**Built:** `TurretDef` (traverse rate, spin-up, snap angle, minimum aim distance) in `VehicleDef`; player 4.0 rad/s, 0.05 s, 1°, 1.2 u; insurgent 1.8 rad/s. `Turret` (sim): stabilized world heading, previous heading for interpolation, spin-up then constant-rate traverse the short way round, snap within the snap angle, aim points closer than the minimum ignored; snapshot. `Vehicle.turret`, `aimTurret` as tick phase 5 (after physics). `VehicleCommand.aimPoint` optional (T-80): `intentToCommand` no longer remembers a last aim point. `TankView` turns the model's turret by the interpolated world heading minus the drawn hull heading; views now get `FrameTiming { seconds, alpha }` (alpha 1 with `?interp=off`).
+**Tests:** 12 new (258 total): `Turret` (8: hold, spin-up of exactly 3 ticks, traverse time, snap, short way round, minimum distance, re-spin-up per new aim, previous heading), turret on a vehicle (stabilized while the hull pivots; turns to the command's aim), def guard that every timing is a whole number of 60 Hz ticks (2, plan D13). `intentToCommand`: no aim → no aim point.
 **Trade-offs:** T-80.
 **Acceptance:** throwaway builds with a parked insurgent aiming at a fixed point (reverted): hull north aiming east shows the barrel pointing right; hull east aiming north shows it pointing up-screen. Mouse and right-stick aiming need Brendan.
 **Issues:** headless Chrome under virtual time fires too few animation frames for the turret to finish traversing in a moving scene; static variants with the catch-up cap lifted gave a clean check instead.
@@ -776,13 +780,13 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 
 ## 2026-11-20 · M2-5 follow-up · Camera framing fixed; slice camera chosen
 **Why:** Brendan picked `?cam=slice` (narrowly over `proto`) and noticed the bottom-left and bottom-right corners never came into view and the top wall sat slightly outside it.
-**Cause:** a tilted camera sees a trapezoid (at 16:10: ±17 u wide at the bottom edge, ±28 u at the top). The clamp used the widest part, which is wider than the arena (±24 u), so it centred the camera horizontally and it never moved sideways; and it clamped where the screen edge met the *floor*, while 2 u tall walls show their top edge further up the screen.
+**Cause:** a tilted camera sees a trapezoid (at 16:10: ±17 u wide at the bottom edge, ±28 u at the top). The clamp used the widest part, which is wider than the arena (±24 u), so it centered the camera horizontally and it never moved sideways; and it clamped where the screen edge met the *floor*, while 2 u tall walls show their top edge further up the screen.
 **Changed:** `SliceCamera` clamps sideways by the bottom edge's half-width and up/down where the screen edges cross wall-top height (`Renderer.screenToPlane`); `ArenaView` adds a 300 u terrain plane beyond the walls so the wider top of the view shows ground, not void. GDD §7 records the slice values (T-19 reversed); T-78 revised.
 **Acceptance:** temporary builds starting the player at the bottom-right corner and at the top (reverted): the corner and the whole top wall, including its top edge and corners, are on screen; terrain shows past the right wall.
 **Resolved:** camera preset pick follow-up.
 
 ## 2026-11-20 · M2-5 · Camera follow and framing
-**Built:** `SliceCamera` rewritten: `CameraPreset` (elevation, distance, FOV) with two presets, `slice` (the M0-3 guess) and `proto` (the prototype's `game.js` camera: offset (0, 23, 3.2) → ≈82°, 23.2 u; 38° FOV), chosen with `?cam=`. The focus eases toward the followed tank's drawn position at the prototype's rate (`1 − e^(−3.2·dt)`, frame-rate independent; first frame snaps) and is clamped so the visible ground patch stays inside the arena and walls (measured by casting the four screen corners to the floor; re-measured on resize; centred if the view is larger than the arena on an axis). `Renderer` builds bounds from the `Arena`. `debugParams` gains `cam` (validated, tested).
+**Built:** `SliceCamera` rewritten: `CameraPreset` (elevation, distance, FOV) with two presets, `slice` (the M0-3 guess) and `proto` (the prototype's `game.js` camera: offset (0, 23, 3.2) → ≈82°, 23.2 u; 38° FOV), chosen with `?cam=`. The focus eases toward the followed tank's drawn position at the prototype's rate (`1 − e^(−3.2·dt)`, frame-rate independent; first frame snaps) and is clamped so the visible ground patch stays inside the arena and walls (measured by casting the four screen corners to the floor; re-measured on resize; centered if the view is larger than the arena on an axis). `Renderer` builds bounds from the `Arena`. `debugParams` gains `cam` (validated, tested).
 **Also:** M3-7 added to milestones (muzzle clearance ray + barrel retraction, from T-75).
 **Trade-offs:** T-78, T-79; T-64 reversed; T-19 updated (resolved by the preset pick).
 **Acceptance:** headless screenshots from the player start with both presets: bottom wall at the screen's bottom edge, no void, tank low on screen. `slice` shows most of the arena; `proto` shows tanks about twice the size and roughly a quarter of the arena. Easing needs a real screen.
@@ -825,7 +829,7 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 - `PhysicsBridge` (sim): one body per vehicle and prop, diffing ids each tick; pushes vehicle velocities, pulls resolved state. `Simulation` adds walls as static boxes once and runs sync → push → step → pull. `Vehicle.integrate` replaced by `syncFromPhysics` (T-51 reversed).
 - `debugParams` reports unknown names, invalid values, and `?` inside a value ("separate parameters with &, not ?"); `main.ts` logs them with `console.warn`.
 - Tests (218 total, +23): `collision.test.ts` with real Rapier measures, **every tick, how deep the oriented hull overlaps any wall or prop** (separating-axis test): straight into a wall stops at the face; at 45° the corner reaches the wall (no invisible bubble); angled approach slides; flush against a wall it can still pivot; can't pass through a crate or pillar; 20 s of wild driving in `SLICE_ARENA` never leaves it or enters anything. Rapier adapter conventions (position/heading round-trip, +z velocity, clockwise angular velocity, removal, stale handle throws), `PhysicsBridge` (with `FakePhysicsWorld`, now a no-collision integrator, T-69), `syncFromPhysics`, a def guard (top speed per tick < prediction distance), `debugParams` (`tests/app/`, T-70).
-**Resolved:** follow-up "`PhysicsWorld` only has step/dispose; physics behaviour untested" (T-16, T-24 reversed).
+**Resolved:** follow-up "`PhysicsWorld` only has step/dispose; physics behavior untested" (T-16, T-24 reversed).
 **Trade-offs:** T-66, T-67, T-68, T-69, T-70; T-16, T-24, T-51 reversed.
 **Acceptance:** worst overlap across all scenarios 0.005 u (tolerance 0.02 u). Built game loads in headless Chrome; `?pad=triggers?grid=on` now logs the `&` hint. Driving into things needs Brendan's eyes.
 **Issues:**
@@ -834,20 +838,20 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 - A `Write` was rejected because Prettier had reformatted the file since it was read, so tests ran against the old file; re-read and rewrote.
 
 ## 2026-11-19 · M2 · Plan update: M2-3 split, readability features
-**Changed:** M2-3 split into **M2-3a** static collision and **M2-3b** tank vs. tank (plan, milestones.md), so the riskiest task lands in two reviewable, playable steps. A `debugParams` warning for unrecognised values joins M2-3a (Brendan typed `?pad=triggers?grid=on`, which silently fell back to `tank` and never set `grid`; the second parameter needs `&`).
+**Changed:** M2-3 split into **M2-3a** static collision and **M2-3b** tank vs. tank (plan, milestones.md), so the riskiest task lands in two reviewable, playable steps. A `debugParams` warning for unrecognized values joins M2-3a (Brendan typed `?pad=triggers?grid=on`, which silently fell back to `tank` and never set `grid`; the second parameter needs `&`).
 **Added to GDD §7 and M6 (new M6-7):** occlusion silhouettes, the player's tank always and enemies only while the player has line of sight (cover still hides enemies, so flanking keeps its value); shadows from the sun light behind `?shadows=off`. Deliberately later than M2-6.
 
 ## 2026-11-19 · M2-4 · Arena definition
 **Built:**
-- `arena/ArenaDef.ts` (`ArenaDef`, `BoxDef`, `GateDef`) and `defs/arenas.ts`: `SLICE_ARENA`, 46 × 46, 1 u walls, player start (0, −19) facing up-screen, gates left/right/top, 7 pillars (centre 3 × 3, two 2 × 2, two long side and two long top segments), 14 crates (1.5 u), mirror-symmetric.
+- `arena/ArenaDef.ts` (`ArenaDef`, `BoxDef`, `GateDef`) and `defs/arenas.ts`: `SLICE_ARENA`, 46 × 46, 1 u walls, player start (0, −19) facing up-screen, gates left/right/top, 7 pillars (center 3 × 3, two 2 × 2, two long side and two long top segments), 14 crates (1.5 u), mirror-symmetric.
 - `arena/Arena.ts` (four wall boxes from the size, corners overlapped; `contains`; `spawnProps` adds pillars then crates in def order) and `arena/Prop.ts` (entity: kind, size, destructible). `Simulation({ arena })` spawns props before `populate`.
 - Render: `ArenaView` (floor, walls, gate panels, grid behind `?grid=on`), `PropView` (box sized to the footprint; pillars 2.5 u tall, crates 1.1 u). `RenderBridge` records drawn transforms; `Renderer.render(entities, alpha, followId)` hard-follows the player. `ARENA_SIZE` and the old grid removed (T-20 reversed).
-- `main.ts`: player at `SLICE_ARENA.playerStart`; circling insurgent moved to open ground right of centre (radius ≈ 2.9 u). Deleted the `src/sim/arena/index.ts` placeholder (T-12).
+- `main.ts`: player at `SLICE_ARENA.playerStart`; circling insurgent moved to open ground right of center (radius ≈ 2.9 u). Deleted the `src/sim/arena/index.ts` placeholder (T-12).
 - Post-slice backlog (milestones.md): custom tank builds via part defs + `resolveBuild`, engine power instead of `accelTime`; multiple chassis and insurgent variants by id (from Brendan's question about scaling defs).
 - GDD §3/§5 and plan D3 updated with Brendan's tuned player handling (commit `e09165d`: 0.4 s accel, 0.25 s stop, 0.15 s shift, 2.0 rad/s).
 - 12 new tests (195 total): layout invariants for `SLICE_ARENA` (GDD counts, obstacles inside with a tank-width lane to the walls and between each other, gates on walls facing in with a clear apron, player start clear, left/right mirror symmetry), `Arena` walls/contains/spawning, `Simulation` with and without an arena.
 **Trade-offs:** T-62, T-63, T-64, T-65; T-20 reversed; T-49 updated.
-**Acceptance:** headless screenshots of the built game: the arena from the player's start with walls, grey pillars, brown crates and the circling insurgent, with and without `?grid=on`. Planted a crate on the player start: the clearance test failed; reverted.
+**Acceptance:** headless screenshots of the built game: the arena from the player's start with walls, gray pillars, brown crates and the circling insurgent, with and without `?grid=on`. Planted a crate on the player start: the clearance test failed; reverted.
 **Issues:** none.
 
 ## 2026-11-19 · M2-1 follow-up · Gear-change pause, heavier handling
@@ -879,7 +883,7 @@ Tests: `Knockback` (fade, stacking, own motion, wall), knockback in Rapier (slid
 - `controllers/Controller.ts` (interface: `decide({ tick, commands, vehicle })`), `debug/ScriptedController`.
 - `Vehicle` (def, faction, controller, locomotion; velocities; `applyCommand` / `drive` / `integrate`; `snapshot()` adds velocities), `VehicleFactory.createVehicle`, `Faction`, `IDLE_COMMAND`, `core/scalar.ts` (`clamp`, `approach`).
 - `Simulation.tick` phases: save transforms → controllers decide → locomotion → integrate → physics → removals.
-- Render: placeholder `VehicleView` sized to the hull footprint, coloured by faction. `main.ts` debug scene: player tank on a 5 s routine (forward with a gentle turn, coast, reverse, stop), insurgent circling.
+- Render: placeholder `VehicleView` sized to the hull footprint, colored by faction. `main.ts` debug scene: player tank on a 5 s routine (forward with a gentle turn, coast, reverse, stop), insurgent circling.
 - Deleted `DebugMover`, `DebugMoverView` and their test (T-41 reversed), plus three placeholders (`defs/`, `locomotion/`, `controllers/` `index.ts`, T-12).
 - 31 new tests, 2 `DebugMover` tests removed (145 total): `TrackedLocomotion` (12), `Vehicle` + `createVehicle` (6), def invariants (8, incl. "grip holds a full-speed turn"), `scalar` (4), `Simulation` controller phase; `Simulation` and determinism tests ported to vehicles (determinism now flips tanks between forward and reverse).
 **Trade-offs:** T-50, T-51, T-52, T-53, T-54; T-41 reversed; T-49 updated.

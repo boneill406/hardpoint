@@ -629,7 +629,7 @@ export const SMOKE_LAUNCHER: WeaponDef = {
   damage: 0,
   // Unused (a smoke screen is no projectile) except `look`, for the render layer.
   projectile: { speed: 1, radius: 0.3, lifetime: 1 / 60, look: 'smoke' },
-  // Centred on the tank (Brendan: an air burst over it); thins over its last 3.5 s (Brendan: it vanished abruptly); 11 s (was 9; Brendan: hold longer).
+  // Centered on the tank (Brendan: an air burst over it); thins over its last 3.5 s (Brendan: it vanished abruptly); 11 s (was 9; Brendan: hold longer).
   smoke: { radius: 5.5, seconds: 11, thinSeconds: 3.5, ahead: 0 },
   spread: 0,
   breaksCover: false,

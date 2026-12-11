@@ -12,7 +12,7 @@ const WIDTH = 24;
 /** Gap (px) between the muzzle and the sign's bottom edge. */
 const LIFT = 6;
 
-const COLOURS = {
+const COLORS = {
   edge: '#141414',
   /** Unfilled part: dark amber, so the black "!" still reads on it. */
   dim: '#8a5c00',
@@ -123,11 +123,11 @@ function buildSign(): { root: HTMLDivElement; reveal: SVGRectElement; glow: SVGP
       <defs><clipPath id="${clipId}"><rect x="0" y="36" width="40" height="0"/></clipPath></defs>
       <path d="${TRIANGLE}" fill="#000" opacity="0.45" transform="translate(0 1.5)"/>
       <path class="glow" d="${TRIANGLE}" fill="none" stroke="#ff5a1a" stroke-width="6" stroke-linejoin="round" opacity="0.35"/>
-      <path d="${TRIANGLE}" fill="${COLOURS.dim}"/>
-      <path d="${TRIANGLE}" fill="${COLOURS.bright}" clip-path="url(#${clipId})"/>
-      <path d="${TRIANGLE}" fill="none" stroke="${COLOURS.edge}" stroke-width="3.5" stroke-linejoin="round"/>
-      <rect x="18" y="12" width="4" height="12" rx="1.5" fill="${COLOURS.edge}"/>
-      <circle cx="20" cy="28.5" r="2.2" fill="${COLOURS.edge}"/>
+      <path d="${TRIANGLE}" fill="${COLORS.dim}"/>
+      <path d="${TRIANGLE}" fill="${COLORS.bright}" clip-path="url(#${clipId})"/>
+      <path d="${TRIANGLE}" fill="none" stroke="${COLORS.edge}" stroke-width="3.5" stroke-linejoin="round"/>
+      <rect x="18" y="12" width="4" height="12" rx="1.5" fill="${COLORS.edge}"/>
+      <circle cx="20" cy="28.5" r="2.2" fill="${COLORS.edge}"/>
     </svg>`;
   const reveal = root.querySelector(`#${clipId} rect`);
   const glow = root.querySelector('.glow');

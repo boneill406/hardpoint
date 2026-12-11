@@ -38,9 +38,9 @@ stateDiagram-v2
 | # | Question | Proposal |
 |---|---|---|
 | D1 | What the AI can see | **Interface change, approved (option A of three: B = hand the AI the `Simulation`, C = a central AI system):** `ControllerContext` gains `world: SimQueries`, a read-only view the `Simulation` implements: vehicles (position, heading, faction, health), `lineOfSight(from, to, ignore)`, `findPath(from, to)`. Controllers still can't change anything; they only read and return a command. The alternative (the AI reaching into `Simulation` directly) breaks rule 3's spirit and makes the AI hard to test. The view returns **read-only vehicle types**, closing today's gap where `context.vehicle` is the live object |
-| D2 | Navigation grid | `NavGrid`: 0.5 u cells over the arena (92 × 92). A cell is open only if **every point in it** is at least **1.0 u** (tank half-width 0.8 + margin) from walls, pillars and crates, so a path anywhere on open cells keeps the hull clear (M4-4a: testing only cell centres let straightened paths run ~0.65 u from cover). Built from the sim's own shapes (rule 5), **rebuilt when a crate is destroyed**. Other tanks aren't in the grid (they move); see D6 |
+| D2 | Navigation grid | `NavGrid`: 0.5 u cells over the arena (92 × 92). A cell is open only if **every point in it** is at least **1.0 u** (tank half-width 0.8 + margin) from walls, pillars and crates, so a path anywhere on open cells keeps the hull clear (M4-4a: testing only cell centers let straightened paths run ~0.65 u from cover). Built from the sim's own shapes (rule 5), **rebuilt when a crate is destroyed**. Other tanks aren't in the grid (they move); see D6 |
 | D3 | Pathfinding | `Pathfinder`: A*, 8-connected, octile distance, no cutting blocked corners. The raw cell path is **smoothed** (drop waypoints while the straight line stays in open cells), so tanks drive straight lines, not staircase zig-zags. Replans every 0.5 s (GDD), staggered by vehicle id so several enemies don't all plan on the same tick |
-| D4 | Driving a path | `PathFollower` (pure function → throttle, turn): steer toward a look-ahead point ~2 u along the path; turn in place if more than 60° off, slow down for the last 2 u. Forward only, except when unsticking (D7). Also reports the point it steers for, so the controller can aim the turret along the path while it has nothing to shoot (a stabilised turret left pointing sideways snags its barrel on cover the hull clears). Uses the insurgent's normal locomotion, so it drives with the same inertia and gear change as you |
+| D4 | Driving a path | `PathFollower` (pure function → throttle, turn): steer toward a look-ahead point ~2 u along the path; turn in place if more than 60° off, slow down for the last 2 u. Forward only, except when unsticking (D7). Also reports the point it steers for, so the controller can aim the turret along the path while it has nothing to shoot (a stabilized turret left pointing sideways snags its barrel on cover the hull clears). Uses the insurgent's normal locomotion, so it drives with the same inertia and gear change as you |
 | D5 | Line of sight | `lineOfSight(from, to)`: a thin swept cast (r 0.1) from the AI's turret pivot to the target; clear if the first thing hit is the target. Crates block sight until destroyed. The same query later feeds the silhouette rule (GDD §7) |
 | D6 | Other tanks | Cells under and around other vehicles get a **high cost** (not blocked) when planning, so enemies route around each other but can still squeeze past. Physics resolves bumps |
 | D7 | Never stuck | Progress check: if the AI is trying to move but has moved < 0.3 u in 1 s, it **reverses with a turn for 0.6 s**, then replans. After 3 failed attempts at the same spot it picks a new firing spot. This is the direct fix for the prototype's stuck-behind-cover problem (lessons-learned) |
@@ -82,7 +82,7 @@ stateDiagram-v2
 | 7 | M4-6 Ally-in-line hold fire | `m4-6-friendly-fire` | ✅ |
 
 ## Tests (highlights)
-| Area | Behaviours |
+| Area | Behaviors |
 |---|---|
 | NavGrid | Cells within clearance of a pillar are blocked; a destroyed crate's cells reopen; arena edges blocked |
 | Pathfinder | Finds a path around a crate; no path into a sealed area (returns none, doesn't hang); never cuts a blocked corner; smoothing keeps every segment in open cells; same input → same path |
@@ -91,7 +91,7 @@ stateDiagram-v2
 | Stuck | A tank pinned against a wall by a scripted pusher reverses out and replans; never stuck > N s in a scenario run |
 | States | Advance → Engage on reaching a spot with sight; Engage → Reposition after 1.5 s without sight; player behind → Reposition; Engage turns its front toward the player |
 | Firing | Fires only when aligned with sight; windup emits `ShotTelegraphed` 30 ticks before `ShotFired`; release cancels; holds fire with an ally in line |
-| Integration | Against real Rapier: an enemy from the top gate reaches a firing spot around the centre pillar and hits a still player; same seed → same game |
+| Integration | Against real Rapier: an enemy from the top gate reaches a firing spot around the center pillar and hits a still player; same seed → same game |
 
 ## Trade-offs to record
 `SimQueries` on the controller context · grid (not navmesh) with a circle clearance for an oblong hull · no aim lead in the slice (tunable) · other tanks as path cost, not obstacles · windup as a limiter · debug scene replaces dummies.

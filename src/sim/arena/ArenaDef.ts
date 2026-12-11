@@ -5,7 +5,7 @@ import type { Vec2 } from '../core/Vec2';
  * An arena layout as plain data (GDD §6, M2 plan D5). The slice has one, in
  * `src/sim/defs/arenas.ts`; Blender-authored arenas would produce the same shape.
  *
- * Coordinates are ground-plane units with the origin at the arena's centre;
+ * Coordinates are ground-plane units with the origin at the arena's center;
  * +z is up-screen (architecture.md §9).
  */
 export interface ArenaDef {

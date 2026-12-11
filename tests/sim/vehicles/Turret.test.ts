@@ -105,7 +105,7 @@ describe('Turret', () => {
 });
 
 describe('Turret on a vehicle', () => {
-  it('is stabilised: pivoting the hull does not swing the turret off its aim', () => {
+  it('is stabilized: pivoting the hull does not swing the turret off its aim', () => {
     const aim = new Vec2(0, 20);
     const simulation = new Simulation({
       seed: 1,

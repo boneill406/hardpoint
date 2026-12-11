@@ -366,7 +366,7 @@ export class Simulation {
           continue;
         }
         const theirs = other.barrelSegment(mount);
-        // Barrel capsules span from…to with rounded ends, so measure between centre lines.
+        // Barrel capsules span from…to with rounded ends, so measure between center lines.
         const ours = capsuleAxis(barrel.from, barrel.to, barrel.radius);
         const their = capsuleAxis(theirs.from, theirs.to, theirs.radius);
         const gap = segmentDistance(ours.from, ours.to, their.from, their.to);
@@ -491,19 +491,19 @@ export class Simulation {
         return undefined;
       }
       const struck = this.bodies.entityOf(hit.body);
-      const centre = start.lerp(to, hit.fraction);
+      const center = start.lerp(to, hit.fraction);
       const passes =
         struck !== undefined &&
         (struck.id === projectile.owner ||
           projectile.hasPassed(struck.id) ||
           (projectile.canPierce && this.pierceable(struck)));
       if (!passes) {
-        return { ...hit, fraction: fractionAlong(from, to, centre) };
+        return { ...hit, fraction: fractionAlong(from, to, center) };
       }
       if (struck.id !== projectile.owner && !projectile.hasPassed(struck.id)) {
         this.pierceThrough(projectile, struck, hit);
       }
-      start = centre;
+      start = center;
       ignore = hit.body;
     }
     return undefined;
@@ -590,11 +590,11 @@ export class Simulation {
       if (hit === undefined) {
         return cone.range;
       }
-      const centre = from.lerp(end, hit.fraction);
+      const center = from.lerp(end, hit.fraction);
       if (!(this.bodies.entityOf(hit.body) instanceof Vehicle)) {
-        return shot.origin.distanceTo(centre);
+        return shot.origin.distanceTo(center);
       }
-      from = centre;
+      from = center;
       ignore = hit.body;
     }
     return cone.range;
@@ -764,9 +764,9 @@ export class Simulation {
     vehicle: Vehicle,
     patch: { readonly hazard: Hazard; readonly fire: FirePatch },
   ): boolean {
-    const centre = patch.hazard.transform.position;
-    const nearest = closestPointOnHull(vehicle.def.hull, vehicle.transform, centre);
-    return nearest.distanceTo(centre) <= patch.fire.def.radius;
+    const center = patch.hazard.transform.position;
+    const nearest = closestPointOnHull(vehicle.def.hull, vehicle.transform, center);
+    return nearest.distanceTo(center) <= patch.fire.def.radius;
   }
 
   /** Afterburn: every burning tank the flames have moved off takes its tick of fire. */
@@ -1213,15 +1213,15 @@ export class Simulation {
 
   /**
    * A smoke launcher fired (walker spike; Brendan: it pops round your own
-   * tank): a smoke screen centred `ahead` u along the turret, so it covers the
+   * tank): a smoke screen centered `ahead` u along the turret, so it covers the
    * tank and the side it faces.
    */
   private popSmoke(vehicle: Vehicle, def: SmokeDef): void {
-    const centre = vehicle
+    const center = vehicle
       .turretPivot()
       .add(Vec2.fromHeading(vehicle.turret.heading).scale(def.ahead));
-    this.world.add(new Hazard(centre, vehicle.id, new Smoke(def)));
-    this.events.emit('SmokePopped', { point: centre, radius: def.radius, owner: vehicle.id });
+    this.world.add(new Hazard(center, vehicle.id, new Smoke(def)));
+    this.events.emit('SmokePopped', { point: center, radius: def.radius, owner: vehicle.id });
   }
 
   /** Smoke screens age and thin; one that has cleared is removed. */
@@ -1287,13 +1287,13 @@ export class Simulation {
   }
 
   private enemyOnMine(hazard: Hazard, mine: Mine): boolean {
-    const centre = hazard.transform.position;
+    const center = hazard.transform.position;
     return this.world.ofType(Vehicle).some((vehicle) => {
       if (vehicle.faction === mine.faction || vehicle.health.depleted) {
         return false;
       }
-      const nearest = closestPointOnHull(vehicle.def.hull, vehicle.transform, centre);
-      return nearest.distanceTo(centre) <= mine.def.triggerRadius;
+      const nearest = closestPointOnHull(vehicle.def.hull, vehicle.transform, center);
+      return nearest.distanceTo(center) <= mine.def.triggerRadius;
     });
   }
 
@@ -1311,7 +1311,7 @@ export class Simulation {
 
   /**
    * Whether a blast reaches `target`: nothing but other vehicles stands on the
-   * line from the blast to its centre. Cover (walls, pillars, crates) blocks
+   * line from the blast to its center. Cover (walls, pillars, crates) blocks
    * splash; tanks don't shield each other, so the line passes through them.
    */
   private blastReaches(blast: Vec2, target: Vehicle): boolean {
@@ -1320,7 +1320,7 @@ export class Simulation {
 
   /**
    * Whether a thin line from `from` reaches `target` at `aim` (a point of its
-   * hull, or its centre): nothing but other vehicles in the way. The line runs
+   * hull, or its center): nothing but other vehicles in the way. The line runs
    * a little past `aim` into the hull, so it meets the target itself.
    */
   private lineReaches(start: Vec2, target: Vehicle, aim: Vec2): boolean {

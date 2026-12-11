@@ -91,7 +91,7 @@ function screens(simulation: Simulation): Hazard[] {
 const FORWARD = { aimPoint: new Vec2(0, 15) };
 
 describe('Smoke launcher', () => {
-  it('pops a screen centred on the tank (canisters thrown all round)', async () => {
+  it('pops a screen centered on the tank (canisters thrown all round)', async () => {
     const s = await field((tick) => ({ ...FORWARD, fireUtility: tick === 0 }));
     s.run(1);
     const [screen] = screens(s.simulation);
@@ -126,7 +126,7 @@ describe('Smoke launcher', () => {
   it('thins over its last seconds, opening sight lines near its edge first', async () => {
     const s = await field((tick) => ({ ...FORWARD, fireUtility: tick === 0 }));
     const queries = s.simulation.queries;
-    // A line 4.5 u to the side of the screen's centre.
+    // A line 4.5 u to the side of the screen's center.
     const edge = (): boolean => queries.lineOfSight(new Vec2(-4.5, 20), new Vec2(-4.5, -10));
     s.run(1);
     expect(edge()).toBe(false);

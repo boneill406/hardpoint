@@ -80,7 +80,7 @@ export class RapierPhysicsWorld implements PhysicsWorld {
     await loadRapier();
     // Top-down game: "down" is into the screen, not along the plane, so no gravity.
     const world = new RAPIER.World({ x: 0, y: 0 });
-    // lengthUnit is 1 (1 sim unit = 1 Rapier "metre"), so the normalized value is in units.
+    // lengthUnit is 1 (1 sim unit = 1 Rapier "meter"), so the normalized value is in units.
     world.integrationParameters.normalizedPredictionDistance = CONTACT_PREDICTION_DISTANCE;
     return new RapierPhysicsWorld(world);
   }
@@ -163,12 +163,12 @@ export class RapierPhysicsWorld implements PhysicsWorld {
     if (body === null) {
       throw new Error(`Barrel collider ${handle} has no body`);
     }
-    // Express the segment's centre and direction in the body's local frame
+    // Express the segment's center and direction in the body's local frame
     // (local +y = the body's forward, local +x = its right).
     const bodyPosition = body.translation();
     const bodyHeading = fromRapierAngle(body.rotation());
-    const centre = segment.from.lerp(segment.to, 0.5);
-    const offset = centre.sub(new Vec2(bodyPosition.x, bodyPosition.y));
+    const center = segment.from.lerp(segment.to, 0.5);
+    const offset = center.sub(new Vec2(bodyPosition.x, bodyPosition.y));
     const forward = Vec2.fromHeading(bodyHeading);
     const right = Vec2.fromHeading(bodyHeading + Math.PI / 2);
     collider.setTranslationWrtParent({ x: offset.dot(right), y: offset.dot(forward) });
@@ -178,9 +178,9 @@ export class RapierPhysicsWorld implements PhysicsWorld {
 
   overlaps(segment: Segment, ignore?: BodyHandle, skip?: ReadonlySet<ColliderHandle>): boolean {
     const { halfHeight, radius } = capsuleSize(segment);
-    const centre = segment.from.lerp(segment.to, 0.5);
+    const center = segment.from.lerp(segment.to, 0.5);
     const hit = this.world.intersectionWithShape(
-      { x: centre.x, y: centre.z },
+      { x: center.x, y: center.z },
       toRapierAngle(segment.to.sub(segment.from).heading()),
       new RAPIER.Capsule(halfHeight, radius),
       undefined,

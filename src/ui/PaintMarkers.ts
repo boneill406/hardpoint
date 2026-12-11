@@ -3,7 +3,7 @@ import type { VehicleProjector } from './AiStateLabels';
 
 /** Marker size on screen (px): fixed, so it reads at any distance. */
 const SIZE = 46;
-const COLOUR = '#ff4d3a';
+const COLOR = '#ff4d3a';
 
 /**
  * Swarm launcher paint (walker spike): red corner brackets over each tank the
@@ -70,9 +70,9 @@ export class PaintMarkers {
         [horizontal]: '0',
         width: '12px',
         height: '12px',
-        [`border-${vertical}`]: `2px solid ${COLOUR}`,
-        [`border-${horizontal}`]: `2px solid ${COLOUR}`,
-        filter: `drop-shadow(0 0 3px ${COLOUR})`,
+        [`border-${vertical}`]: `2px solid ${COLOR}`,
+        [`border-${horizontal}`]: `2px solid ${COLOR}`,
+        filter: `drop-shadow(0 0 3px ${COLOR})`,
       });
       marker.append(corner);
     }

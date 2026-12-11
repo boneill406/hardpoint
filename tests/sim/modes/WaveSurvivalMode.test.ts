@@ -122,7 +122,7 @@ describe('WaveSurvivalMode: a wave', () => {
     run.simulation.dispose();
   });
 
-  it('a lone tank appears 2.5 u inside a gate, centred, facing into the arena', async () => {
+  it('a lone tank appears 2.5 u inside a gate, centered, facing into the arena', async () => {
     const run = await startRun();
     run.step(BANNER);
     const [spawn] = run.spawns;
@@ -271,7 +271,7 @@ describe('WaveSurvivalMode: the end of a run', () => {
   });
 });
 
-/** Where a lone tank comes out of `name`: 2.5 u inside, centred. */
+/** Where a lone tank comes out of `name`: 2.5 u inside, centered. */
 function gateSpot(name: string): Vec2 {
   const gate = SLICE_ARENA.gates.find((g) => g.name === name);
   if (gate === undefined) throw new Error(`no gate ${name}`);

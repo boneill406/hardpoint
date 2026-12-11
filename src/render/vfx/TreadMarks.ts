@@ -18,7 +18,7 @@ export interface TrackedTank {
   readonly id: EntityId;
   readonly position: Vec2;
   readonly heading: number;
-  /** Half the distance between its track centrelines (u). */
+  /** Half the distance between its track centerlines (u). */
   readonly trackOffset: number;
 }
 
@@ -34,13 +34,13 @@ const HEIGHT = 0.008;
  * Tread marks (M6-4, plan D14): faint dark prints laid every `spacing` u under
  * each track (each track on its own, so a tank pivoting in place prints too),
  * held a few seconds, then faded. One mesh drawn as up to `capacity` GPU thin
- * instances, each with its own matrix and colour (alpha fades it), reused
+ * instances, each with its own matrix and color (alpha fades it), reused
  * oldest-first: no meshes are created while playing. Render-only.
  */
 export class TreadMarks {
   private readonly mesh: Mesh;
   private readonly matrices: Float32Array;
-  private readonly colours: Float32Array;
+  private readonly colors: Float32Array;
   private readonly ages: Float32Array;
   private next = 0;
   private readonly last = new Map<EntityId, LastPrints>();
@@ -51,7 +51,7 @@ export class TreadMarks {
     const material = new StandardMaterial('tread-mark-mat', scene);
     material.diffuseColor = new Color3(0.08, 0.075, 0.07);
     material.specularColor = Color3.Black();
-    // Below 1 so Babylon blends; the per-print colour alpha does the real fading.
+    // Below 1 so Babylon blends; the per-print color alpha does the real fading.
     material.alpha = 0.999;
     // A decal: it must not count as being in front of anything (a tank's lowest
     // edge sits below the prints, so they could show its cover outline as slivers).
@@ -63,7 +63,7 @@ export class TreadMarks {
     // mesh's own bounding box means nothing: never cull it.
     this.mesh.alwaysSelectAsActiveMesh = true;
     this.matrices = new Float32Array(capacity * 16);
-    this.colours = new Float32Array(capacity * 4);
+    this.colors = new Float32Array(capacity * 4);
     this.ages = new Float32Array(capacity).fill(Number.POSITIVE_INFINITY);
     // Park every print out of sight until it is used.
     const hidden = Matrix.Translation(0, -100, 0);
@@ -71,7 +71,7 @@ export class TreadMarks {
       hidden.copyToArray(this.matrices, i * 16);
     }
     this.mesh.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
-    this.mesh.thinInstanceSetBuffer('color', this.colours, 4, false);
+    this.mesh.thinInstanceSetBuffer('color', this.colors, 4, false);
   }
 
   /** Once per frame with the tanks as drawn: lay prints where a track has moved far enough, fade the rest. */
@@ -108,7 +108,7 @@ export class TreadMarks {
 
   clear(): void {
     this.ages.fill(Number.POSITIVE_INFINITY);
-    this.colours.fill(0);
+    this.colors.fill(0);
     this.last.clear();
     this.mesh.thinInstanceBufferUpdated('color');
   }
@@ -132,7 +132,7 @@ export class TreadMarks {
       const age = (this.ages[i] ?? Number.POSITIVE_INFINITY) + frameSeconds;
       this.ages[i] = age;
       const alpha = Number.isFinite(age) ? markOpacity(age, opacity, hold, fade) : 0;
-      this.colours.set([1, 1, 1, alpha], i * 4);
+      this.colors.set([1, 1, 1, alpha], i * 4);
     }
   }
 }

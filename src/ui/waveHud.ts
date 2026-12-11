@@ -1,6 +1,6 @@
 import type { WaveStatus } from '../sim/modes/WaveSurvivalMode';
 
-/** The big centre text, and how it should look. */
+/** The big center text, and how it should look. */
 export interface BannerState {
   readonly text: string;
   readonly tone: 'info' | 'good' | 'bad';

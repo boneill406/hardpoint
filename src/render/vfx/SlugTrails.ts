@@ -53,7 +53,7 @@ interface Piece {
 export class SlugTrails {
   private readonly mesh: Mesh;
   private readonly matrices: Float32Array;
-  private readonly colours: Float32Array;
+  private readonly colors: Float32Array;
   private readonly pieces: (Piece | undefined)[];
   private next = 0;
   private readonly followed = new Map<EntityId, Followed>();
@@ -69,7 +69,7 @@ export class SlugTrails {
     // bright seams (boxes stacked their end and side faces into stripes).
     this.mesh = MeshBuilder.CreateGround(name, { width: 1, height: 1 }, scene);
     const material = new StandardMaterial(`${name}-mat`, scene);
-    // Unlit: the instance colour is the colour. It has to come through emissive: with no
+    // Unlit: the instance color is the color. It has to come through emissive: with no
     // lights, Babylon multiplies diffuse by zero (the first version drew black, so nothing showed).
     // Additive, so it glows over anything.
     material.disableLighting = true;
@@ -85,11 +85,11 @@ export class SlugTrails {
     // Pieces are spread across the arena: the mesh's own bounds mean nothing.
     this.mesh.alwaysSelectAsActiveMesh = true;
     this.matrices = new Float32Array(capacity * 16);
-    this.colours = new Float32Array(capacity * 4);
+    this.colors = new Float32Array(capacity * 4);
     this.pieces = Array.from({ length: capacity }, () => undefined);
     this.hideAll();
     this.mesh.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
-    this.mesh.thinInstanceSetBuffer('color', this.colours, 4, false);
+    this.mesh.thinInstanceSetBuffer('color', this.colors, 4, false);
   }
 
   /** Once per frame with the slugs as drawn: lay this frame's pieces, then age and redraw every piece. */
@@ -161,7 +161,7 @@ export class SlugTrails {
     this.next = (this.next + 1) % this.def.capacity;
   }
 
-  /** Ages each piece and rewrites its matrix (it narrows) and colour (it dims and cools). */
+  /** Ages each piece and rewrites its matrix (it narrows) and color (it dims and cools). */
   private redraw(frameSeconds: number): void {
     const hidden = Matrix.Translation(0, -100, 0);
     for (let i = 0; i < this.pieces.length; i++) {
@@ -174,19 +174,19 @@ export class SlugTrails {
       if (look.opacity <= 0) {
         this.pieces[i] = undefined;
         hidden.copyToArray(this.matrices, i * 16);
-        this.colours.set([0, 0, 0, 0], i * 4);
+        this.colors.set([0, 0, 0, 0], i * 4);
         continue;
       }
       this.pieceMatrix(piece, look.width).copyToArray(this.matrices, i * 16);
-      const [r, g, b] = look.colour;
-      // Additive (colour × alpha added): dim by the colour only, so the fade is linear, not squared.
-      this.colours.set([r * look.opacity, g * look.opacity, b * look.opacity, 1], i * 4);
+      const [r, g, b] = look.color;
+      // Additive (color × alpha added): dim by the color only, so the fade is linear, not squared.
+      this.colors.set([r * look.opacity, g * look.opacity, b * look.opacity, 1], i * 4);
     }
     this.mesh.thinInstanceBufferUpdated('matrix');
     this.mesh.thinInstanceBufferUpdated('color');
   }
 
-  /** A flat ribbon from `from` to `to`, `width` × the trail's width across, centred between them. */
+  /** A flat ribbon from `from` to `to`, `width` × the trail's width across, centered between them. */
   private pieceMatrix(piece: Piece, width: number): Matrix {
     const along = piece.to.sub(piece.from);
     const middle = piece.from.lerp(piece.to, 0.5);
@@ -201,6 +201,6 @@ export class SlugTrails {
     for (let i = 0; i < this.def.capacity; i++) {
       hidden.copyToArray(this.matrices, i * 16);
     }
-    this.colours.fill(0);
+    this.colors.fill(0);
   }
 }

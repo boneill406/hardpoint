@@ -15,7 +15,7 @@ export interface EdgeArrow {
  * For something drawn at `target` (possibly off-screen), where its arrow goes
  * on a `width` × `height` view (M5-6b, GDD §7): undefined while it's on screen
  * (inside the `margin` border); otherwise the point where the line from the
- * screen centre to it crosses the border inset by `margin`, pointing at it.
+ * screen center to it crosses the border inset by `margin`, pointing at it.
  */
 export function edgeArrow(
   target: ScreenXY,
@@ -37,7 +37,7 @@ export function edgeArrow(
   const dy = target.y - cy;
   const halfW = Math.max(0, cx - margin);
   const halfH = Math.max(0, cy - margin);
-  // Scale the centre→target vector so it just reaches the inset border.
+  // Scale the center→target vector so it just reaches the inset border.
   const scale = Math.min(
     dx === 0 ? Number.POSITIVE_INFINITY : halfW / Math.abs(dx),
     dy === 0 ? Number.POSITIVE_INFINITY : halfH / Math.abs(dy),

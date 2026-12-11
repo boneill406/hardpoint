@@ -83,8 +83,8 @@ async function drive(
 }
 
 describe('driving a path (real Rapier, insurgent locomotion)', () => {
-  it('crosses the slice arena around the centre pillar and stops at the goal, never stuck', async () => {
-    // From below the centre pillar (0, 2; 3 × 3) to above it: the straight line is blocked.
+  it('crosses the slice arena around the center pillar and stops at the goal, never stuck', async () => {
+    // From below the center pillar (0, 2; 3 × 3) to above it: the straight line is blocked.
     const goal = new Vec2(0, 9);
     const controller = new GoTo(goal);
     const start = { position: new Vec2(0, -2.5), heading: 0 };

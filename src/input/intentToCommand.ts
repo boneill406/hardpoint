@@ -16,7 +16,7 @@ const DIRECT_FULL_TURN_ANGLE = degToRad(30);
  * stick aim and `direct` driving are relative to where the tank is and faces.
  *
  * With no aim (stick released, cursor off the ground) the command has no aim
- * point, and the stabilised turret holds its heading.
+ * point, and the stabilized turret holds its heading.
  *
  * `twinStick` (walker spike): the drive becomes `move`, a world direction,
  * instead of throttle and turn.

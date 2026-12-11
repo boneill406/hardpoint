@@ -20,7 +20,7 @@ export interface FollowStep {
   /**
    * While driving: the look-ahead point it is steering for. Aiming the turret
    * here keeps the barrel pointing along the path; a barrel left pointing
-   * sideways (the turret is stabilised) snags on cover the hull clears.
+   * sideways (the turret is stabilized) snags on cover the hull clears.
    */
   readonly toward?: Vec2;
 }

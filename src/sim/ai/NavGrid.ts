@@ -27,7 +27,7 @@ export interface FloorBounds {
  * Built from the simulation's own shapes (CLAUDE.md rule 5): walls, pillars
  * and the crates still standing. A cell is open only if every point in it is
  * at least `clearance` from all of them, so the pathfinder can treat a tank as a
- * point anywhere on open cells (a path between cell centres included). Immutable: when a crate
+ * point anywhere on open cells (a path between cell centers included). Immutable: when a crate
  * breaks, the simulation builds a new one.
  */
 export class NavGrid {
@@ -44,13 +44,13 @@ export class NavGrid {
     this.cols = Math.ceil((bounds.maxX - bounds.minX) / cellSize);
     this.rows = Math.ceil((bounds.maxZ - bounds.minZ) / cellSize);
     this.blocked = new Uint8Array(this.cols * this.rows);
-    // Test from the centre with the clearance grown by half the cell's diagonal, so the
-    // whole cell (not just its centre) is clear: paths can run anywhere inside open cells.
+    // Test from the center with the clearance grown by half the cell's diagonal, so the
+    // whole cell (not just its center) is clear: paths can run anywhere inside open cells.
     const reach = options.clearance + (cellSize * Math.SQRT2) / 2;
     for (let row = 0; row < this.rows; row++) {
       for (let col = 0; col < this.cols; col++) {
-        const centre = this.centreOf({ col, row });
-        if (obstacles.some((box) => distanceToBox(centre, box) < reach)) {
+        const center = this.centerOf({ col, row });
+        if (obstacles.some((box) => distanceToBox(center, box) < reach)) {
           this.blocked[this.index(col, row)] = 1;
         }
       }
@@ -81,7 +81,7 @@ export class NavGrid {
     return cell !== undefined && this.isOpen(cell.col, cell.row);
   }
 
-  centreOf(cell: Cell): Vec2 {
+  centerOf(cell: Cell): Vec2 {
     const { cellSize } = this.options;
     return new Vec2(
       this.bounds.minX + (cell.col + 0.5) * cellSize,
@@ -113,7 +113,7 @@ export class NavGrid {
 
   /**
    * The open cell nearest to `point` (searching outward ring by ring, nearest
-   * centre within the first ring that has one), or undefined if none is open.
+   * center within the first ring that has one), or undefined if none is open.
    * Lets a tank spawned against a wall, or a goal inside cover, still get a path.
    */
   nearestOpen(point: Vec2): Cell | undefined {
@@ -128,7 +128,7 @@ export class NavGrid {
           if (!onRing || !this.isOpen(col, row)) {
             continue;
           }
-          const distance = this.centreOf({ col, row }).distanceTo(point);
+          const distance = this.centerOf({ col, row }).distanceTo(point);
           if (distance < bestDistance) {
             best = { col, row };
             bestDistance = distance;

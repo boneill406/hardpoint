@@ -51,7 +51,7 @@ Escalation uses **count, timing (staggered or together), clustering (one gate or
 | Mass | 30 | Relative units. Engine force = mass × speed / accel time, so heavier or quicker tanks shove harder |
 | Track grip | 40 u/s² sideways | Must exceed speed × turn rate (16.1) to hold a full-speed turn |
 | Hull footprint | 2.4 × 1.6 u (length × width) | Approximate prototype size; adjust as needed |
-| Turret traverse | 4.0 rad/s, 0.05 s spin-up delay; snaps within 1°; stabilised (holds its heading while the hull turns) | Prototype 4.1 rad/s / 0.07 s, rounded to whole ticks (M3 plan D13) |
+| Turret traverse | 4.0 rad/s, 0.05 s spin-up delay; snaps within 1°; stabilized (holds its heading while the hull turns) | Prototype 4.1 rad/s / 0.07 s, rounded to whole ticks (M3 plan D13) |
 | Collision | Oriented box matching the hull footprint; tanks can shove each other | Fixes the prototype's tread clipping. Any vehicle's top speed is capped at 12 u/s (`MAX_VEHICLE_SPEED`), which collision is sized for |
 
 ### Controls
@@ -126,7 +126,7 @@ Kills to expect with the cannon: front = 2 hits (32.5 each), side = 2 hits (50 e
 - **Off-screen indicators:** edge-of-screen arrows for enemies outside the view (the arena is larger than one screen).
 - **Spawn warnings:** gate glow plus an edge arrow if the gate is off-screen.
 - **Damage feedback:** hit flash on any damaged vehicle; the player's armor bar pulses when critical (≤30%).
-- **Occlusion silhouettes** (built in M6-7b; Brendan picked the `flat` see-through colour over the `outline` rim): when a pillar, crate or wall hides a tank from the camera, its silhouette (flat colour or outline) shows through. The **player's tank always**; **enemy tanks only while the player's tank has line of sight to them**, so cover still hides enemies from the player (no wallhack) and flanking keeps its value. Line of sight comes from the sim (the M3/M4 ray casts); the render layer only reads it.
+- **Occlusion silhouettes** (built in M6-7b; Brendan picked the `flat` see-through color over the `outline` rim): when a pillar, crate or wall hides a tank from the camera, its silhouette (flat color or outline) shows through. The **player's tank always**; **enemy tanks only while the player's tank has line of sight to them**, so cover still hides enemies from the player (no wallhack) and flanking keeps its value. Line of sight comes from the sim (the M3/M4 ray casts); the render layer only reads it.
 - **Shadows:** one directional light (the sun); tanks and props cast, the floor receives. Grounds objects and makes heights readable (crate vs. pillar). Behind `?shadows=off` for the M7-3 performance check.
 
 ## 8. Feel ("juice") in scope

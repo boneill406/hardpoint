@@ -52,7 +52,7 @@ export interface HardpointDef {
   readonly id: string;
   /** Turret hardpoints turn with the aim; hull hardpoints face along the hull. */
   readonly on: 'turret' | 'hull';
-  /** Where the barrel starts (u), relative to the turret pivot or the hull centre. */
+  /** Where the barrel starts (u), relative to the turret pivot or the hull center. */
   readonly at: {
     /** Along the turret's (or hull's) facing. */
     readonly forward: number;
@@ -61,13 +61,13 @@ export interface HardpointDef {
   };
   readonly size: HardpointSize;
   readonly trigger: WeaponSlot;
-  /** Barrel height above the frame's origin (turret pivot or hull centre), u. Cosmetic: the sim is planar. */
+  /** Barrel height above the frame's origin (turret pivot or hull center), u. Cosmetic: the sim is planar. */
   readonly height: number;
 }
 
 /** How the turret follows the aim point (GDD §3, M3 plan D1). */
 export interface TurretDef {
-  /** rad/s, in world terms: the turret is stabilised, so hull turning doesn't add to it. */
+  /** rad/s, in world terms: the turret is stabilized, so hull turning doesn't add to it. */
   readonly traverseRate: number;
   /** Seconds the turret waits before it starts to traverse toward a new aim (whole ticks). */
   readonly spinUpTime: number;
@@ -75,7 +75,7 @@ export interface TurretDef {
   readonly snapAngle: number;
   /** Aim points closer than this to the tank (u) are ignored, so it doesn't spin under the cursor. */
   readonly minAimDistance: number;
-  /** Where the turret pivots, along the hull from its centre (u, negative = behind). */
+  /** Where the turret pivots, along the hull from its center (u, negative = behind). */
   readonly pivotForward: number;
 }
 

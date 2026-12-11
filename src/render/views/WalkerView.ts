@@ -24,7 +24,7 @@ const BODY = {
   gunHeight: 0.85,
 } as const;
 
-/** Colour a gun glows: the HMG with heat, the missile pod while charging and firing a salvo. */
+/** Color a gun glows: the HMG with heat, the missile pod while charging and firing a salvo. */
 const GUN_GLOW = [1, 0.45, 0.1] as const;
 
 /**
@@ -47,7 +47,7 @@ function gunGlow(mount: WeaponMount, previous: number): number {
   return 0;
 }
 
-const COLOURS: Readonly<Record<Faction, Color3>> = {
+const COLORS: Readonly<Record<Faction, Color3>> = {
   player: new Color3(0.36, 0.42, 0.33),
   insurgent: new Color3(0.5, 0.32, 0.24),
 };
@@ -87,7 +87,7 @@ export class WalkerView implements EntityView {
   ) {
     this.root = new TransformNode(name, scene);
     this.material = new StandardMaterial(`${name}-mat`, scene);
-    this.material.diffuseColor = COLOURS[vehicle.faction];
+    this.material.diffuseColor = COLORS[vehicle.faction];
     this.material.specularColor = new Color3(0.15, 0.15, 0.15);
 
     this.buildLegs(scene, name);

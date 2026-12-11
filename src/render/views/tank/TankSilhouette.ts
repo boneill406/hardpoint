@@ -6,7 +6,7 @@ import { RENDER_GROUP } from '../../renderGroups';
 /** How a hidden tank shows through cover (M6-7b, Brendan picks in play via the dev panel). */
 export type SilhouetteStyle = 'flat' | 'outline' | 'off';
 
-const COLOURS: Readonly<Record<Faction, Color3>> = {
+const COLORS: Readonly<Record<Faction, Color3>> = {
   player: new Color3(0.45, 0.8, 1),
   insurgent: new Color3(1, 0.36, 0.26),
 };
@@ -19,7 +19,7 @@ const materials = new WeakMap<Scene, Map<string, StandardMaterial>>();
  * its meshes, drawn after the arena but before the tanks (`RENDER_GROUP`) with
  * a reversed depth test, so it only appears where the arena (a pillar, crate,
  * wall) is in front of the tank, never where the tank's own parts overlap.
- * `flat` is a see-through solid colour; `outline` a glowing rim (fresnel), so
+ * `flat` is a see-through solid color; `outline` a glowing rim (fresnel), so
  * the shape reads without a blob. The copies share the originals' geometry
  * and parents, so they move, turn and recoil with the tank. Who gets one is
  * decided each frame (`setVisible`): the player always, enemies only in the
@@ -115,7 +115,7 @@ const SMOKE_OUTLINE_ALPHA = 0.45;
 const SMOKE_OUTLINE_ALPHA_INDEX = 1000;
 
 /**
- * The see-through colour, tested against the tank's own depth (it drew
+ * The see-through color, tested against the tank's own depth (it drew
  * before the effects), nudged forward so it never loses to itself.
  */
 function smokeOutlineMaterial(scene: Scene, faction: Faction): StandardMaterial {
@@ -133,7 +133,7 @@ function smokeOutlineMaterial(scene: Scene, faction: Faction): StandardMaterial 
   material.disableLighting = true;
   material.diffuseColor = Color3.Black();
   material.specularColor = Color3.Black();
-  material.emissiveColor = COLOURS[faction];
+  material.emissiveColor = COLORS[faction];
   material.alpha = SMOKE_OUTLINE_ALPHA;
   material.disableDepthWrite = true;
   material.zOffset = -2;
@@ -156,12 +156,12 @@ function silhouetteMaterial(
   if (existing !== undefined) {
     return existing;
   }
-  const colour = COLOURS[faction];
+  const color = COLORS[faction];
   const material = new StandardMaterial(`silhouette-${key}`, scene);
   material.disableLighting = true;
   material.diffuseColor = Color3.Black();
   material.specularColor = Color3.Black();
-  material.emissiveColor = colour;
+  material.emissiveColor = color;
   // Only where something nearer already drew: the hidden part of the tank.
   material.depthFunction = Constants.GREATER;
   material.disableDepthWrite = true;
@@ -177,8 +177,8 @@ function silhouetteMaterial(
     rim.power = 2;
     material.opacityFresnelParameters = rim;
     material.emissiveFresnelParameters = rim.clone();
-    material.emissiveFresnelParameters.leftColor = colour;
-    material.emissiveFresnelParameters.rightColor = colour.scale(0.4);
+    material.emissiveFresnelParameters.leftColor = color;
+    material.emissiveFresnelParameters.rightColor = color.scale(0.4);
   }
   cache.set(key, material);
   return material;

@@ -165,7 +165,7 @@ export interface WeaponDef {
   };
   /**
    * A smoke launcher (walker spike; Brendan): each shot pops a smoke screen (a
-   * `Hazard`) round the tank, centred `ahead` u along the turret, instead of
+   * `Hazard`) round the tank, centered `ahead` u along the turret, instead of
    * launching a projectile. It blocks sight, not shots.
    */
   readonly smoke?: SmokeDef;

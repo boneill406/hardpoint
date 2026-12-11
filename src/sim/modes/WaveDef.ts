@@ -39,7 +39,7 @@ export interface WaveTimingDef {
 export interface SpawnSlotsDef {
   /** How far inside the gate, so a tank (barrel included) clears the wall. */
   readonly inset: number;
-  /** Centre-to-centre distance between a gate's two side-by-side slots. */
+  /** Center-to-center distance between a gate's two side-by-side slots. */
   readonly spacing: number;
   /** A gate is blocked while anything (a tank, the player included) is within this of a spot it needs. */
   readonly clearance: number;

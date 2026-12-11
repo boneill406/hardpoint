@@ -122,7 +122,7 @@ describe('missile splash (real Rapier)', () => {
   });
 
   it('a tank between the blast and another tank does not shield it', async () => {
-    // The near tank's hull lies across the line from the blast to the far tank's centre.
+    // The near tank's hull lies across the line from the blast to the far tank's center.
     const { hits } = await launch([new Vec2(1.6, 5), new Vec2(3.3, 5)]);
     expect(hits.map((hit) => hit.target).sort()).toEqual([2, 3]);
   });

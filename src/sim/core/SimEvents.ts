@@ -111,7 +111,7 @@ export interface SimEvents {
     readonly attacker: EntityId;
     readonly struck: readonly EntityId[];
   };
-  /** A smoke launcher popped a screen (walker spike), centred at `point`. */
+  /** A smoke launcher popped a screen (walker spike), centered at `point`. */
   SmokePopped: { readonly point: Vec2; readonly radius: number; readonly owner: EntityId };
   /** An EMP knocked out a tank's weapons and turret for `seconds` (walker spike). */
   VehicleDisabled: { readonly vehicle: EntityId; readonly seconds: number };

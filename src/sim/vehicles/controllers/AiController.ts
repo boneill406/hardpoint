@@ -10,7 +10,7 @@ import { IDLE_COMMAND, type VehicleCommand } from '../VehicleCommand';
 import type { VehicleView } from '../VehicleView';
 import type { Controller, ControllerContext } from './Controller';
 
-/** GDD §5 behaviour states, plus `idle` when there is nobody to fight. */
+/** GDD §5 behavior states, plus `idle` when there is nobody to fight. */
 export type AiState = 'advance' | 'engage' | 'reposition' | 'idle';
 
 /** What the `?ai=on` view draws. Read-only; nothing in the sim reads it. */

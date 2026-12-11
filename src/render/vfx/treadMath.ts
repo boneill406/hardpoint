@@ -7,7 +7,7 @@ export interface GroundPoint {
 }
 
 /**
- * The centres of a tank's two tracks, `offset` u either side of its centre,
+ * The centers of a tank's two tracks, `offset` u either side of its center,
  * for a tank at `position` facing `heading` (sim convention: 0 = +z, +π/2 = +x,
  * so the right track is toward +x when facing +z).
  */

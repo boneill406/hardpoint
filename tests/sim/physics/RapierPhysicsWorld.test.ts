@@ -4,7 +4,7 @@ import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld'
 
 const DT = 1 / 60;
 
-// Loading, stepping and the sim ↔ Rapier conventions. Collision behaviour is
+// Loading, stepping and the sim ↔ Rapier conventions. Collision behavior is
 // tested through the Simulation in collision.test.ts.
 describe('RapierPhysicsWorld', () => {
   it('loads the WASM module and creates a world', async () => {
@@ -121,7 +121,7 @@ describe('RapierPhysicsWorld', () => {
       world.addStaticBox({ center: new Vec2(0, 5), width: 2, depth: 2, heading: 0 });
       world.step(DT);
       const hit = world.castCircle(Vec2.ZERO, new Vec2(0, 10), 0.1);
-      // The circle's front touches z = 4 when its centre is at 3.9: 39% of the way.
+      // The circle's front touches z = 4 when its center is at 3.9: 39% of the way.
       expect(hit?.fraction).toBeCloseTo(0.39, 3);
       world.dispose();
     });

@@ -11,7 +11,7 @@ describe('edgeArrow', () => {
     expect(edgeArrow({ x: 31, y: 569 }, W, H, M)).toBeUndefined();
   });
 
-  it('straight right of centre: on the right border, pointing right', () => {
+  it('straight right of center: on the right border, pointing right', () => {
     const arrow = edgeArrow({ x: 1400, y: 300 }, W, H, M);
     expect(arrow?.x).toBeCloseTo(970, 9);
     expect(arrow?.y).toBeCloseTo(300, 9);
@@ -25,7 +25,7 @@ describe('edgeArrow', () => {
     expect(arrow?.angle).toBeCloseTo(-Math.PI / 2, 9);
   });
 
-  it('off a corner: stays on the border, along the line from the centre', () => {
+  it('off a corner: stays on the border, along the line from the center', () => {
     const arrow = edgeArrow({ x: 2000, y: 1500 }, W, H, M);
     if (arrow === undefined) throw new Error('expected an arrow');
     const onRight = Math.abs(arrow.x - 970) < 1e-9;

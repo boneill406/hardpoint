@@ -16,7 +16,7 @@ import {
 /** Turret pivot, matching the primitive model (M2-6). */
 const TURRET_PIVOT_FORWARD = -0.05;
 
-/** The main gun's hardpoint: the mantlet front, centred. With the cannon's 1.05 barrel, the muzzle is 1.65 ahead. */
+/** The main gun's hardpoint: the mantlet front, centered. With the cannon's 1.05 barrel, the muzzle is 1.65 ahead. */
 const MAIN_GUN: HardpointDef = {
   id: 'main',
   on: 'turret',

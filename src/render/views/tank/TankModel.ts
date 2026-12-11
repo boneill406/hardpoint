@@ -2,7 +2,7 @@ import type { TransformNode } from '@babylonjs/core';
 
 /** The visible top run of one track: a repeating pattern that scrolls as the track turns. */
 export interface TreadSurface {
-  /** Distance (u) the track surface has travelled; positive = forward over the hull. */
+  /** Distance (u) the track surface has traveled; positive = forward over the hull. */
   scrollTo(distance: number): void;
   /** 0 = crisp pattern, 1 = fully blurred (moving too fast to read without strobing). */
   setBlur(amount: number): void;
@@ -14,7 +14,7 @@ export interface TreadSurface {
  * same interface by finding named nodes, without `TankView` changing.
  *
  * Node frames: +z is the tank's forward, y up, origin on the ground at the
- * hull centre (architecture.md §9).
+ * hull center (architecture.md §9).
  */
 export interface TankModel {
   /** Placed at the tank's position and heading. */
@@ -32,7 +32,7 @@ export interface TankModel {
   readonly guns: Readonly<Record<string, TransformNode>>;
   readonly leftTread: TreadSurface;
   readonly rightTread: TreadSurface;
-  /** Half the distance between the track centrelines (u), for tread speeds. */
+  /** Half the distance between the track centerlines (u), for tread speeds. */
   readonly halfTrackSpacing: number;
   /** Length (u) of one repeat of the tread pattern. */
   readonly treadPeriod: number;

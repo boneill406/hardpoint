@@ -37,7 +37,7 @@ describe('navigation grid in the slice arena', () => {
     expect(grid).toBeDefined();
     if (grid === undefined) return;
     expect(grid.isOpenAt(SLICE_ARENA.playerStart.position)).toBe(true);
-    expect(grid.isOpenAt(new Vec2(0, 2))).toBe(false); // centre pillar
+    expect(grid.isOpenAt(new Vec2(0, 2))).toBe(false); // center pillar
     expect(grid.isOpenAt(new Vec2(0, -5))).toBe(false); // a crate
     expect(grid.isOpenAt(new Vec2(22.8, 0))).toBe(false); // against the right wall
     simulation.dispose();

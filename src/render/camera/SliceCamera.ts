@@ -131,7 +131,7 @@ export class SliceCamera {
 
   /**
    * Keeps the focus where the screen edges stop at the arena edges. If the view
-   * is larger than the arena on an axis, centres it on that axis instead.
+   * is larger than the arena on an axis, centers it on that axis instead.
    */
   private clampToBounds(point: Vec2): Vec2 {
     const { halfWidth, near, far } = this.extents;

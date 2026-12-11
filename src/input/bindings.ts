@@ -90,7 +90,7 @@ export const WALKER_PAD_SCHEME: PadScheme = {
   fireUtility: PAD.buttons.x,
 };
 
-/** Stick input inside this radius counts as zero (worn sticks rest slightly off-centre). */
+/** Stick input inside this radius counts as zero (worn sticks rest slightly off-center). */
 export const STICK_DEADZONE = 0.15;
 /** A trigger counts as pressed (for firing) beyond this value. */
 export const TRIGGER_THRESHOLD = 0.5;
@@ -120,7 +120,7 @@ export const MENU_STICK_THRESHOLD = 0.5;
 /**
  * Right-stick aim (M5-7, Brendan: "aiming is hard with the right joystick").
  * The aim only follows the stick once it is pushed past `followFrom` (so the
- * stick springing back to centre doesn't flick it), and then swings toward the
+ * stick springing back to center doesn't flick it), and then swings toward the
  * stick's direction at up to `turnRate` rad/s × how far it's pushed (lower
  * sensitivity; small pushes are fine control). Below `followFrom` the aim holds.
  */

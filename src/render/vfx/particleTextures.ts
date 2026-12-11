@@ -7,7 +7,7 @@ const SIZE = 64;
 /**
  * Particle textures drawn in code at startup (M6-1a): a soft dot, a smoke
  * puff and a spark glow. Kenney's CC0 pack (plan D3) blocks automated
- * downloads, and these simple shapes need no files or licences; a downloaded
+ * downloads, and these simple shapes need no files or licenses; a downloaded
  * pack can replace this module later without touching the effects.
  */
 export function createParticleTextures(scene: Scene): Record<ParticleTexture, Texture> {
@@ -35,7 +35,7 @@ function draw(scene: Scene, name: string, paint: Painter): Texture {
  * Every pixel pure white, keeping only its alpha. Browsers dither canvas
  * gradients a little differently in each channel; where a puff is nearly
  * transparent, un-premultiplying blows that noise up into red, green and blue
- * specks (Brendan saw them in smoke). Colour comes from the effect, not here.
+ * specks (Brendan saw them in smoke). Color comes from the effect, not here.
  */
 function whiten(context: CanvasRenderingContext2D): void {
   const image = context.getImageData(0, 0, SIZE, SIZE);
@@ -68,7 +68,7 @@ function drawSmoke(context: CanvasRenderingContext2D): void {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  // A soft, nearly full base so the puff fills its quad (a faint centre reads as a dot)...
+  // A soft, nearly full base so the puff fills its quad (a faint center reads as a dot)...
   const base = radial(context, SIZE / 2, SIZE / 2, SIZE / 2);
   base.addColorStop(0, 'rgba(255,255,255,0.75)');
   base.addColorStop(0.6, 'rgba(255,255,255,0.4)');

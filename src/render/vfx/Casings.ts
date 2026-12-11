@@ -40,10 +40,10 @@ interface Pool {
   readonly def: CasingKindDef;
   readonly physics: CasingPhysics;
   readonly casings: Casing[];
-  /** One mesh for the whole pool: each casing is a GPU thin instance (matrix + colour). */
+  /** One mesh for the whole pool: each casing is a GPU thin instance (matrix + color). */
   readonly mesh: Mesh;
   readonly matrices: Float32Array;
-  readonly colours: Float32Array;
+  readonly colors: Float32Array;
   next: number;
 }
 
@@ -174,13 +174,13 @@ export class Casings {
     this.position.set(state.x, state.y, state.z);
     Matrix.ComposeToRef(casing.scale, casing.rotation, this.position, this.matrix);
     this.matrix.copyToArray(pool.matrices, index * 16);
-    pool.colours.set([1, 1, 1, opacity], index * 4);
+    pool.colors.set([1, 1, 1, opacity], index * 4);
   }
 
   private park(pool: Pool, casing: Casing, index: number): void {
     casing.active = false;
     PARKED.copyToArray(pool.matrices, index * 16);
-    pool.colours.set([1, 1, 1, 0], index * 4);
+    pool.colors.set([1, 1, 1, 0], index * 4);
   }
 
   /** Lying on its side along the floor, pointing the way its long axis points now. */
@@ -192,10 +192,10 @@ export class Casings {
 
   private createPool(scene: Scene, kind: CasingKind, def: CasingKindDef): Pool {
     const material = new StandardMaterial(`casing-${kind}-mat`, scene);
-    material.diffuseColor = new Color3(...def.colour);
+    material.diffuseColor = new Color3(...def.color);
     material.specularColor = new Color3(0.6, 0.5, 0.3);
     material.specularPower = 24;
-    // Below 1 so Babylon blends; each casing's colour alpha does the fading.
+    // Below 1 so Babylon blends; each casing's color alpha does the fading.
     material.alpha = 0.999;
     const mesh = MeshBuilder.CreateCylinder(
       `casings-${kind}`,
@@ -210,7 +210,7 @@ export class Casings {
     // Effects group: drawn after tanks, so a casing flying over a tank never counts as cover for its silhouette.
     mesh.renderingGroupId = RENDER_GROUP.effects;
     const matrices = new Float32Array(def.pool * 16);
-    const colours = new Float32Array(def.pool * 4);
+    const colors = new Float32Array(def.pool * 4);
     const casings = Array.from({ length: def.pool }, (): Casing => ({
       active: false,
       state: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, bounces: 0, resting: true },
@@ -222,10 +222,10 @@ export class Casings {
       scale: Vector3.One(),
     }));
     const physics = { ...CASINGS.physics, maxBounces: def.bounces, restHeight: def.diameter / 2 };
-    const pool: Pool = { def, physics, casings, mesh, matrices, colours, next: 0 };
+    const pool: Pool = { def, physics, casings, mesh, matrices, colors, next: 0 };
     casings.forEach((casing, i) => this.park(pool, casing, i));
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
-    mesh.thinInstanceSetBuffer('color', colours, 4, false);
+    mesh.thinInstanceSetBuffer('color', colors, 4, false);
     return pool;
   }
 

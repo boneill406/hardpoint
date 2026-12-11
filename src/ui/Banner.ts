@@ -13,7 +13,7 @@ const CSS = `
 `;
 
 /**
- * The big centre text of a run (M5-6a, GDD §2): "WAVE n / 5", "WAVE CLEARED",
+ * The big center text of a run (M5-6a, GDD §2): "WAVE n / 5", "WAVE CLEARED",
  * "VICTORY", "DESTROYED". Shown while the mode's phase calls for it; each new
  * text pops in. HTML over the canvas, read-only.
  */

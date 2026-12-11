@@ -85,7 +85,7 @@ export function stepPitchSpring(
 }
 
 /**
- * The colour a hot barrel glows (M6-4, from the prototype): nothing below a
+ * The color a hot barrel glows (M6-4, from the prototype): nothing below a
  * quarter heat, then red rising to bright orange at full heat (strong: the
  * coax barrel is thin from the game camera). RGB 0..1,
  * added to the barrel's emissive.

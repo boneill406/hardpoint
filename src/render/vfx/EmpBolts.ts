@@ -25,8 +25,8 @@ export const EMP_BOLT = {
   blink: 0.15,
   coreWidth: 0.04,
   glowWidth: 0.2,
-  coreColour: [0.92, 0.97, 1],
-  glowColour: [0.3, 0.6, 1],
+  coreColor: [0.92, 0.97, 1],
+  glowColor: [0.3, 0.6, 1],
   glowAlpha: 0.65,
   /** A side branch off each bolt: points, and its length × the bolt's. */
   forkPoints: 6,
@@ -74,11 +74,11 @@ export class EmpBolts {
 
   constructor(scene: Scene) {
     for (let i = 0; i < EMP_BOLT.pool; i++) {
-      const coreMaterial = additive(scene, `emp-bolt-core-${i}`, EMP_BOLT.coreColour, 1);
+      const coreMaterial = additive(scene, `emp-bolt-core-${i}`, EMP_BOLT.coreColor, 1);
       const glowMaterial = additive(
         scene,
         `emp-bolt-glow-${i}`,
-        EMP_BOLT.glowColour,
+        EMP_BOLT.glowColor,
         EMP_BOLT.glowAlpha,
       );
       this.slots.push({
@@ -205,11 +205,11 @@ function reshape(bolt: Bolt): void {
 function additive(
   scene: Scene,
   name: string,
-  colour: readonly [number, number, number],
+  color: readonly [number, number, number],
   alpha: number,
 ): StandardMaterial {
   const material = new StandardMaterial(name, scene);
-  material.emissiveColor = new Color3(...colour);
+  material.emissiveColor = new Color3(...color);
   material.disableLighting = true;
   material.backFaceCulling = false;
   material.alphaMode = Constants.ALPHA_ADD;

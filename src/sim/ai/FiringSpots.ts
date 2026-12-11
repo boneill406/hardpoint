@@ -61,12 +61,12 @@ export function chooseFiringSpot(
 }
 
 /** Points on each ring around the target, starting due +z and going clockwise. */
-function candidates(centre: Vec2, def: EngageDef): Vec2[] {
+function candidates(center: Vec2, def: EngageDef): Vec2[] {
   const points: Vec2[] = [];
   for (const radius of def.rings) {
     for (let i = 0; i < def.samplesPerRing; i++) {
       const heading = (2 * Math.PI * i) / def.samplesPerRing;
-      points.push(centre.add(Vec2.fromHeading(heading).scale(radius)));
+      points.push(center.add(Vec2.fromHeading(heading).scale(radius)));
     }
   }
   return points;

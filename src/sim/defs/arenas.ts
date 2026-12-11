@@ -3,7 +3,7 @@ import { Vec2 } from '../core/Vec2';
 import type { PropKind } from '../arena/Prop';
 
 // Arena layouts (GDD §6). The slice arena: 46 × 46, mirror-symmetric left/right,
-// player start bottom-centre, gates left, right and top. Starting layout for
+// player start bottom-center, gates left, right and top. Starting layout for
 // playtesting; tests in tests/sim/defs/arenas.test.ts guard its invariants.
 
 /** Cover-sized crate (u). Smaller than a tank, so it hides a hull but not a turret. */
@@ -39,7 +39,7 @@ export const SLICE_ARENA: ArenaDef = {
     { name: 'top', position: new Vec2(0, 23), heading: -Math.PI },
   ],
   pillars: [
-    box(0, 2, 3, 3), // centre: splits the arena into left and right lanes
+    box(0, 2, 3, 3), // center: splits the arena into left and right lanes
     box(-9, -6, 2, 2),
     box(9, -6, 2, 2),
     box(-14, 8, 1.5, 5), // long side walls: cover from the side gates

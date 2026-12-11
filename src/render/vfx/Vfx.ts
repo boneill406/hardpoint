@@ -160,7 +160,7 @@ export class Vfx {
       this.laserHeight,
       LASER_LIGHT.intensity * strength,
       undefined,
-      LASER_LIGHT.colour,
+      LASER_LIGHT.color,
     );
   }
 
@@ -235,7 +235,7 @@ export class Vfx {
       height,
       rail ? RAIL_LIGHT.intensity : SLUG_LIGHT.intensity,
       MUZZLE_LIGHT.duration,
-      SLUG_LIGHT.colour,
+      SLUG_LIGHT.color,
     );
   }
 
@@ -246,7 +246,7 @@ export class Vfx {
       height,
       PLASMA_LIGHT.intensity,
       MUZZLE_LIGHT.duration,
-      PLASMA_LIGHT.colour,
+      PLASMA_LIGHT.color,
     );
   }
 
@@ -316,7 +316,7 @@ export class Vfx {
       height,
       PLASMA_LIGHT.intensity * 1.5,
       MISSILE_BLAST_LIGHT.duration,
-      PLASMA_LIGHT.colour,
+      PLASMA_LIGHT.color,
     );
   }
 
@@ -328,7 +328,7 @@ export class Vfx {
     this.empBolts.add(point, radius, struck, locate);
     this.burst('flashSlug', point, EMP_BOLT.height, Vec2.ZERO, 2.2);
     this.burst('sparksSlug', point, EMP_BOLT.height, Vec2.ZERO, 1.4);
-    this.lights.flash(point, 1, SLUG_LIGHT.intensity * 2.5, 0.15, SLUG_LIGHT.colour);
+    this.lights.flash(point, 1, SLUG_LIGHT.intensity * 2.5, 0.15, SLUG_LIGHT.color);
     for (const id of struck) {
       const at = locate(id);
       if (at !== undefined) {
@@ -475,11 +475,11 @@ export class Vfx {
     const [small, large] = def.size;
     system.addSizeGradient(0, small, large);
     system.addSizeGradient(1, small * def.growth, large * def.growth);
-    if (def.colours === undefined) {
-      addFade(system, def.colour.start, def.colour.end, def.fadeFrom ?? 0);
+    if (def.colors === undefined) {
+      addFade(system, def.color.start, def.color.end, def.fadeFrom ?? 0);
     } else {
-      for (const [at, colour] of def.colours) {
-        system.addColorGradient(at, new Color4(...colour));
+      for (const [at, color] of def.colors) {
+        system.addColorGradient(at, new Color4(...color));
       }
     }
     for (const [at, factor] of def.speedCurve ?? []) {

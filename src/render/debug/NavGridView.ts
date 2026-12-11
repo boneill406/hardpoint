@@ -43,7 +43,7 @@ export class NavGridView {
         if (grid.isOpen(col, row)) {
           continue;
         }
-        const at = toBabylonPosition(grid.centreOf({ col, row }), HEIGHT);
+        const at = toBabylonPosition(grid.centerOf({ col, row }), HEIGHT);
         const matrix = Matrix.Scaling(size, 1, size).multiply(Matrix.Translation(at.x, at.y, at.z));
         matrices.push(...matrix.asArray());
       }

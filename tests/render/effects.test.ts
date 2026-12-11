@@ -27,7 +27,7 @@ describe.each(Object.entries(EFFECTS))('%s effect def', (_name, def) => {
   });
 
   it('fades out: fully transparent at the end of its life', () => {
-    expect(def.colour.end[3]).toBe(0);
+    expect(def.color.end[3]).toBe(0);
   });
 
   it('lives under a second and a half, so effects never linger over the action (plan D19)', () => {

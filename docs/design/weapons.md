@@ -8,14 +8,14 @@ Serves pillar 3 (**few weapons, each distinct**) and pillar 4 (**your machine, y
 
 **Decided:** weapons come in **families** and **variants**.
 
-- A **family** is a behaviour: how the weapon fires, travels and deals damage. A new family usually needs new sim code (a limiter, a projectile option, a status effect).
+- A **family** is a behavior: how the weapon fires, travels and deals damage. A new family usually needs new sim code (a limiter, a projectile option, a status effect).
 - A **variant** is a family's numbers: a new def in `src/sim/defs/weapons.ts`, no new code (CLAUDE.md rule 8).
 
 **Variant rule (proposed):** a variant has to change *how you play*, not just the numbers. Light MG vs heavy MG passes (heat, stopping power, how long you can hold the trigger). A missile pod that is 10% faster fails. The vision rules out "large weapon catalogs", so families come first and variants arrive slowly.
 
 **Each family has its own relationship to cover and position.** This is what keeps them distinct:
 
-| Family | Behaviour | Cover and position | Gated by |
+| Family | Behavior | Cover and position | Gated by |
 |---|---|---|---|
 | Cannons | Single shells, direct fire | Breaks crates; rewards side and rear shots | Reload (magazine for the autocannon) |
 | Machine guns | Bullet stream | Stopped by cover; finishes damaged targets | Heat (spin-up for the chain gun) |
@@ -58,7 +58,7 @@ Answered for the first version (§10 Energy): weapons lock at zero until 30%; si
 
 Card kinds:
 - **Tier up:** Mk I → II → III. Data changes to the def (damage, reload, heat, spread).
-- **Mod:** changes behaviour; 1–2 per weapon. This is where variety comes from. Examples:
+- **Mod:** changes behavior; 1–2 per weapon. This is where variety comes from. Examples:
   - Cannon: explosive shell (splash) or armor-piercing (pierces a crate).
   - MG: incendiary rounds (burning) or a longer barrel (tighter spread, slower heat).
   - Missiles: tighter volley or proximity fuses.
@@ -68,12 +68,12 @@ Card kinds:
 ## 6. Architecture
 
 - **Builds stay data.** The backlog's pure `resolveBuild(build, parts) → VehicleDef` applies tiers, mods and swaps to defs, so `Vehicle`, the factory and the sim don't change. Tiers and mods are **serializable modifiers** (for save data and co-op), not code.
-- **New behaviour is contained.** The missile pod already showed the pattern: `ChargeLimiter`, `projectile.launchSpeed` / `ignition` / `acceleration`, `WeaponDef.splash`. Each new family should be one more piece like these:
+- **New behavior is contained.** The missile pod already showed the pattern: `ChargeLimiter`, `projectile.launchSpeed` / `ignition` / `acceleration`, `WeaponDef.splash`. Each new family should be one more piece like these:
 
 | Mechanic | Where it lives | Families |
 |---|---|---|
 | Spin-up | New `FireLimiter` | Chain gun |
-| Magazine and burst | New `FireLimiter` (or a generalised `ChargeLimiter`) | Autocannon, gauss |
+| Magazine and burst | New `FireLimiter` (or a generalized `ChargeLimiter`) | Autocannon, gauss |
 | Homing and lock-on | Projectile steering, plus a lock step on the weapon | Lock-on missiles |
 | Lobbed arc | Projectile option: no collision in flight, lands at the aim point; render draws the arc | Mortar, grenades |
 | Pierce | Projectile option: carries on through N hits | Railgun, gauss, AP mod |
@@ -83,19 +83,19 @@ Card kinds:
 | Reactor | Chassis resource shared by energy weapons | Energy |
 | Deployables | A placed entity (a `Prop`-like mine) | Mines |
 
-- **The sim is flat.** "Over cover" has to be modelled. A lobbed shell ignores collisions in flight and lands at its target point; the height only exists in the render layer. That keeps it deterministic, and the landing marker keeps it readable (pillar 2).
+- **The sim is flat.** "Over cover" has to be modeled. A lobbed shell ignores collisions in flight and lands at its target point; the height only exists in the render layer. That keeps it deterministic, and the landing marker keeps it readable (pillar 2).
 
 ## 7. HUD
 
 - **Indicators at the crosshair:** reload ring (primary), heat arc (MG), charge or lock ring (missiles). Your eyes stay on the aim instead of the bottom-left corner.
-- **Hit markers coloured by armor face** (front dull, side normal, rear bright). This teaches pillar 1 without text.
+- **Hit markers colored by armor face** (front dull, side normal, rear bright). This teaches pillar 1 without text.
 - **Damage direction on your own hull:** a small top-down hull icon that flashes the face you were hit on, plus an arrow toward the shooter.
 - **Weapon panel per slot:** icon, button glyph (keyboard or pad), and state (pips, heat, reload, charge). Mods show as small chips.
 - **Breather cards:** the 1-of-3 pick (§5).
 
 ## 8. Build order (proposed)
 
-1. Breather upgrade cards with tiers and swaps, using only existing behaviour (cannon, light cannon, autocannon, light and heavy MG, rocket pod), to prove the loop.
+1. Breather upgrade cards with tiers and swaps, using only existing behavior (cannon, light cannon, autocannon, light and heavy MG, rocket pod), to prove the loop.
 2. Launchers (mortar): the biggest new tactical effect on cover.
 3. Penetrators (railgun, gauss).
 4. Lock-on missiles.
@@ -103,7 +103,7 @@ Card kinds:
 6. Energy weapons and the reactor.
 7. Deployables and the utility slot.
 
-Crosshair indicators and face-coloured hit markers can come earlier: they help the slice too.
+Crosshair indicators and face-colored hit markers can come earlier: they help the slice too.
 
 ## 9. Open questions
 
@@ -334,7 +334,7 @@ To build:
 - **Render:** flame streams, flames on burning tanks, the projector's fuel stream, ground flames, smoke and floor glow done (first pass).
 
 Mods that fit (upgrade cards):
-- **Pressurised tank:** +30% range.
+- **Pressurized tank:** +30% range.
 - **Wide nozzle:** wider cone, shorter range.
 - **Sticky fuel:** burning lasts twice as long.
 - **Fuel recycler:** faster fuel recovery.
@@ -361,7 +361,7 @@ Shared: no ammo or heat of their own; every energy weapon draws on the chassis *
 | Damage | Ramps 10/s → 40/s over 1.5 s on one target; resets on a new target or a break | 30 per bolt, **always ×1.0** (decided), whatever face it hits |
 | Draw | 30/s while firing (~4 s from full) | 20 per bolt (5 from full) |
 | Crates | Burn slowly (with crate health) | Heavy damage, small splash |
-| Look | Thin bright beam that thickens and shifts colour as it ramps | Glowing bolts that light the floor as they pass |
+| Look | Thin bright beam that thickens and shifts color as it ramps | Glowing bolts that light the floor as they pass |
 
 To build:
 - **`Reactor` on `Vehicle`:** one shared pool, ticked once per vehicle tick.
@@ -404,7 +404,7 @@ To build:
 
 **EMP launcher as built (spike/walker, 2026-12-10; Brendan's idea and picks from two questionnaires):** a utility deployable (the picker's utility slot: mine layer *or* EMP). Press E / pad X to **lob an EMP grenade from the turret** along its aim, 4–16 u (`WeaponDef.launchFrom: 'turret'`, though it sits on the rear utility hardpoint; Brendan: first thrown from the rear deck; T-149). Where it lands (or what it hits first), every tank of another side with any hull within **5 u** is **disabled for 4 s** (first 2.5; Brendan: too weak): **can't fire** (every trigger counts as released, so windups, telegraphs and charges cancel), **its turret freezes**, and it **drives at half speed** (`emp.speedFactor`; Brendan). **Cover doesn't shield it.** **Mines within 5 u are knocked out** for the same 4 s (lamp dark, can't go off, blasts don't trip them), then re-arm. No damage; your side is never disabled. **1 charge, back after 15 s.** Look: a **polished steel ball with two glowing blue bands**, 0.28 u across (`visualScale` 1.4; Brendan: the first, a ball in a translucent glow, looked flat; then too small to make out, then at 1.8 too big); a sharp blue-white flash and **jagged lightning from the burst to every tank and mine it knocks out**, following them, with a fork each, a white core in a blue glow, gone in 0.4 s (`EmpBolts`; Brendan: the crackling ring read as one cartoony arc; with nothing caught it lashes at the floor 4 times), sparks where each bolt lands; disabled tanks have **3 small jagged arcs jumping across the hull** (`ElectricArcs`, `jaggedLine`; Brendan: a whole-tank blue tint looked wrong, the treads weren't tinted; an aura round the tank was too much, and so were wider arcs), and crackle with sparks and small arc flashes. **Knocked-out mines keep their lamp dark** and get 2 tiny arcs and the odd spark over them (Brendan: a flickering blue lamp was distracting). `WeaponDef.emp`, `Disabled` on `Vehicle`, `EmpBurst` / `VehicleDisabled` events.
 
-**Smoke launcher as built (spike/walker, 2026-12-10; Brendan's picks):** a utility deployable (picker utility slot). Press E / pad X to **pop a smoke screen round your own tank**, centred on it, from an **air burst overhead** (Brendan's pick; replaces "lobbed ~6 u ahead" in the table; first built 1.5 u ahead along the turret, then as a ring of canisters, which looked odd), **5.5 u radius, 11 s** (first 9; Brendan: hold longer), thinning (shrinking) over the last 3.5 s (first 2.5; Brendan: it vanished abruptly) (Brendan: bigger and longer than the table's 4 u / 6 s). **1 charge, back after 15 s** (first 2 charges, 10 s each; Brendan: like the EMP). **Blocks sight only:** `lineOfSight` is blind through it (in, out or across; T-152); shots pass, and so do the ally check and the pad crosshair, which follow shots. So enemies **lose you**: they hold fire and, after the usual 1.5 s, **reposition** to a spot that can see you; **half the time**, when smoke alone hides you, they first **fire blind** for 1.5 s at where they last saw you, the aim wandering ±1.5 u (`AiDef.engage.blindFire`; Brendan: "sometimes"; T-151). It doesn't path round clouds. Enemies in smoke get no silhouette and no aim assist. Look: **the same particle smoke as shell trails and wreck columns** (Brendan, after two custom looks that read badly: big fading puffs, then shaded camera-facing sheets): a **canister thrown up off the turret** (tumbling, 0.35 s; Brendan) that bursts 3 u over the tank, its smoke falling and spreading, then light-gray puffs emitted continuously all through the cloud (150/s at 0.8 alpha; Brendan: enemies still showed through at 120/s and 0.68; from an area that spreads from the middle over 0.35 s; Brendan: the first particle pass formed too slowly and thinly and was a little dark), full from birth, held, then fading, so it billows on its own; once the sim has thinned it to 60%, emission stops and the puffs already out fade together; each puff fades in over its first 8% (Brendan: tapering the rate left sparse puffs popping in and fading, like cut-out splotches) (`SmokeScreens` places them; `smokeScreen`, `smokeBurst` effects). **Your tank's outline shows over your smoke**, fading in over the last 2.5 u into a screen and out as it thins (Brendan: it snapped on and off for the whole tank; smoke writes no depth, so it can't follow the cloud's edge per pixel as cover's does), enemies' never. `Smoke` on `Hazard`, `WeaponDef.smoke`, `SmokePopped`.
+**Smoke launcher as built (spike/walker, 2026-12-10; Brendan's picks):** a utility deployable (picker utility slot). Press E / pad X to **pop a smoke screen round your own tank**, centered on it, from an **air burst overhead** (Brendan's pick; replaces "lobbed ~6 u ahead" in the table; first built 1.5 u ahead along the turret, then as a ring of canisters, which looked odd), **5.5 u radius, 11 s** (first 9; Brendan: hold longer), thinning (shrinking) over the last 3.5 s (first 2.5; Brendan: it vanished abruptly) (Brendan: bigger and longer than the table's 4 u / 6 s). **1 charge, back after 15 s** (first 2 charges, 10 s each; Brendan: like the EMP). **Blocks sight only:** `lineOfSight` is blind through it (in, out or across; T-152); shots pass, and so do the ally check and the pad crosshair, which follow shots. So enemies **lose you**: they hold fire and, after the usual 1.5 s, **reposition** to a spot that can see you; **half the time**, when smoke alone hides you, they first **fire blind** for 1.5 s at where they last saw you, the aim wandering ±1.5 u (`AiDef.engage.blindFire`; Brendan: "sometimes"; T-151). It doesn't path round clouds. Enemies in smoke get no silhouette and no aim assist. Look: **the same particle smoke as shell trails and wreck columns** (Brendan, after two custom looks that read badly: big fading puffs, then shaded camera-facing sheets): a **canister thrown up off the turret** (tumbling, 0.35 s; Brendan) that bursts 3 u over the tank, its smoke falling and spreading, then light-gray puffs emitted continuously all through the cloud (150/s at 0.8 alpha; Brendan: enemies still showed through at 120/s and 0.68; from an area that spreads from the middle over 0.35 s; Brendan: the first particle pass formed too slowly and thinly and was a little dark), full from birth, held, then fading, so it billows on its own; once the sim has thinned it to 60%, emission stops and the puffs already out fade together; each puff fades in over its first 8% (Brendan: tapering the rate left sparse puffs popping in and fading, like cut-out splotches) (`SmokeScreens` places them; `smokeScreen`, `smokeBurst` effects). **Your tank's outline shows over your smoke**, fading in over the last 2.5 u into a screen and out as it thins (Brendan: it snapped on and off for the whole tank; smoke writes no depth, so it can't follow the cloud's edge per pixel as cover's does), enemies' never. `Smoke` on `Hazard`, `WeaponDef.smoke`, `SmokePopped`.
 
 **Ideas (Brendan, 2026-12-10):**
 - ~~**EMP / electronics disabling**~~ Built, see below.

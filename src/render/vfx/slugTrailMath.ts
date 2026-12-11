@@ -6,7 +6,7 @@ export interface SlugTrailLook {
   readonly opacity: number;
   /** × the trail's width. */
   readonly width: number;
-  readonly colour: readonly [number, number, number];
+  readonly color: readonly [number, number, number];
 }
 
 /**
@@ -16,11 +16,11 @@ export interface SlugTrailLook {
  */
 export function slugTrailLook(age: number, def: LightTrailDef = SLUG_TRAIL): SlugTrailLook {
   const t = Math.min(1, Math.max(0, (age - def.hold) / def.fade));
-  const { start, end } = def.colour;
+  const { start, end } = def.color;
   return {
     opacity: def.opacity * (1 - t),
     width: 1 + (def.endWidth - 1) * t,
-    colour: [
+    color: [
       start[0] + (end[0] - start[0]) * t,
       start[1] + (end[1] - start[1]) * t,
       start[2] + (end[2] - start[2]) * t,
