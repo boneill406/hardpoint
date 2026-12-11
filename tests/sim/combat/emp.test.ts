@@ -16,8 +16,8 @@ import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 // Walker spike, deployables: the EMP launcher (Brendan's design).
 
 const TOUGH: VehicleDef = { ...INSURGENT_TANK, health: 1000 };
-/** Ticks an EMP disables for (2.5 s). */
-const DISABLED_TICKS = 150;
+/** Ticks an EMP disables for (4 s). */
+const DISABLED_TICKS = 240;
 
 interface Enemy {
   readonly at: Vec2;
@@ -143,12 +143,12 @@ describe('EMP launcher (real Rapier)', () => {
     simulation.dispose();
   });
 
-  it("a disabled tank can't fire for 2.5 s, then fires again", async () => {
+  it("a disabled tank can't fire for 4 s, then fires again", async () => {
     const { simulation, shots, bursts, run } = await field({
       aim: new Vec2(0, 10),
       enemies: [{ at: new Vec2(0, 12), firing: true, aim: () => Vec2.ZERO }],
     });
-    run(500);
+    run(600);
     const burst = bursts[0]?.tick ?? 0;
     const enemy = shots.filter((shot) => shot.shooter === 2).map((shot) => shot.tick);
     expect(enemy.some((tick) => tick > burst && tick <= burst + DISABLED_TICKS)).toBe(false);
@@ -164,7 +164,7 @@ describe('EMP launcher (real Rapier)', () => {
         { at: new Vec2(0, 12), aim: (tick) => (tick < 60 ? undefined : new Vec2(-20, 12)) },
       ],
     });
-    run(300);
+    run(400);
     const burst = bursts[0]?.tick ?? 0;
     expect(burst).toBeLessThan(60);
     const headings = turrets.get(2) ?? [];
@@ -175,14 +175,14 @@ describe('EMP launcher (real Rapier)', () => {
     simulation.dispose();
   });
 
-  it('mines in the burst are knocked out for 2.5 s, then work again', async () => {
+  it('mines in the burst are knocked out for 4 s, then work again', async () => {
     // The enemy sits beside the mine: it would go off when it arms at 1 s.
     const { simulation, bursts, detonations, run } = await field({
       aim: new Vec2(0, 8),
       enemies: [{ at: new Vec2(0, 9.8), heading: Math.PI / 2 }],
       mines: [new Vec2(0, 8)],
     });
-    run(260);
+    run(340);
     const burst = bursts[0]?.tick ?? 0;
     expect(burst).toBeLessThan(60);
     expect(detonations).toHaveLength(1);

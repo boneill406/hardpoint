@@ -109,6 +109,7 @@ export class TankView implements EntityView {
     this.animatePitch(frame.seconds);
     this.animateRecoil(frame.seconds);
     this.animateFlash(frame.seconds);
+    this.animateTint();
     this.showHeat();
   }
 
@@ -123,6 +124,12 @@ export class TankView implements EntityView {
   /** Half the distance between the track centrelines (u): where tread marks are laid (M6-4). */
   get trackOffset(): number {
     return this.model.halfTrackSpacing;
+  }
+
+  /** Knocked out by an EMP: an electric-blue glow that flickers (cosmetic randomness). */
+  private animateTint(): void {
+    const disabled = this.vehicle.disabled.active;
+    this.model.setTint(disabled ? 0.55 + Math.random() * 0.45 : 0);
   }
 
   private animateFlash(frameSeconds: number): void {

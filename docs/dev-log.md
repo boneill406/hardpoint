@@ -21,6 +21,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | Playtest: drive with keyboard and Xbox pad; pick a `?pad=` scheme; judge reverse steering (T-53) and handling values | T-53 | Brendan's feedback; values go to `defs/vehicles.ts` and GDD §3 | M2-2 |
 | Gamepad run-through of the full loop (2026-11-29: Brendan played with the Xbox pad; right-stick aim was too twitchy, fixed in M5-7; a full win and loss still to confirm): start from the title with A, pause / resume with Start, menus with D-pad / stick, A and B, one win and one loss (GDD §11: both input methods play the full run) | — | Brendan plays it; required before slice sign-off (M7) | M5 |
 | No `CHANGELOG.md` | T-28 | First shareable build (slice sign-off, M7) | M0 |
+| Autocannon: shell casings eject at a different rate from its fire rate (Brendan, 2026-12-10) | — | The weapon cosmetics pass (with charge-up looks and sound) | Walker spike |
 
 ## Known environment issues
 Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't rediscovered.
@@ -40,6 +41,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+## 2026-12-10 · Walker spike · EMP, first tuning (branch `spike/walker`)
+**Playtest (questionnaires):** too weak, disabled tanks unclear, throw from the turret; then the ring should look like electricity.
+- **Stronger:** disabled 2.5 → **4 s**, and **half speed** meanwhile (`emp.speedFactor` 0.5 → `Disabled.speedFactor`; `Vehicle.slowedCommand` scales throttle, turn and walking before the locomotion; the `Locomotion` interface is unchanged).
+- **From the turret:** `WeaponDef.launchFrom: 'turret'` (`Vehicle.launchPoint` / `launchFacing`) replaces the hull-lob rule (T-149 rewritten).
+- **Readable:** `TankModel.setTint` (electric-blue emissive, flickering in `TankView.animateTint`); crackle 9 → 22 bursts/s, bigger, with small arc flashes.
+- **Crackly ring:** `EmpRings` now draws a jagged ribbon (`jaggedRing`, pure, tested) re-shaped every 35 ms, with ~40 sparks/s off it.
+- Follow-up logged: autocannon casing rate vs fire rate (Brendan), for the cosmetics pass.
+
+**Tests:** EMP timings at 4 s; a tank disabled at 0.5 drives at half the speed; `jaggedRing`. 990 pass. **Not yet run in the browser.**
 
 ## 2026-12-10 · Walker spike · EMP launcher (branch `spike/walker`)
 **Built:** Brendan's EMP idea, his picks from two questionnaires: weapons + turret, a lobbed grenade, through cover, knocks out mines; 5 u burst, mines out for the 2.5 s, 4–16 u, 1 charge / 15 s.

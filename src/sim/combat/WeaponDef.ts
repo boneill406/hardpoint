@@ -140,7 +140,15 @@ export interface WeaponDef {
   readonly emp?: {
     readonly radius: number;
     readonly seconds: number;
+    /** × the disabled tank's throttle and turn meanwhile (Brendan: it slows them too). */
+    readonly speedFactor: number;
   };
+  /**
+   * `turret`: the shot leaves from the turret pivot along the turret's heading,
+   * whatever hardpoint carries the weapon (the EMP launcher on the rear
+   * utility hardpoint; Brendan: throw it from the turret).
+   */
+  readonly launchFrom?: 'turret';
   /**
    * Deployed, not fired (walker spike, weapons design §10 Deployables: the
    * mine layer): each shot lays a mine (a `Hazard`) at the muzzle point

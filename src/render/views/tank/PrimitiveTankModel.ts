@@ -68,6 +68,9 @@ const PALETTES: Readonly<Record<Faction, Palette>> = {
  * hull with a sloped glacis, side tracks with rounded ends and scrolling tread
  * pads, a stretched hexagonal turret with hatch, mantlet, barrel and coaxial MG.
  */
+/** The emissive an EMP adds at full tint: electric blue (walker spike). */
+const EMP_TINT: readonly number[] = [0.08, 0.3, 0.75];
+
 export class PrimitiveTankModel implements TankModel {
   readonly root: TransformNode;
   readonly hull: TransformNode;
@@ -82,6 +85,8 @@ export class PrimitiveTankModel implements TankModel {
   private readonly gunMaterials = new Map<string, StandardMaterial>();
   private readonly gunHeat = new Map<string, number>();
   private flash = 0;
+  /** EMP glow, 0 … 1 (`EMP_TINT` at full). */
+  private tint = 0;
   private readonly treadMaterials: StandardMaterial[] = [];
   private readonly textures: DynamicTexture[] = [];
 
@@ -171,6 +176,15 @@ export class PrimitiveTankModel implements TankModel {
     this.applyEmissive();
   }
 
+  setTint(amount: number): void {
+    const tint = Math.max(0, Math.min(1, amount));
+    if (tint === this.tint) {
+      return;
+    }
+    this.tint = tint;
+    this.applyEmissive();
+  }
+
   setGunHeat(hardpoint: string, heat: number): void {
     if ((this.gunHeat.get(hardpoint) ?? 0) === heat) {
       return;
@@ -179,18 +193,24 @@ export class PrimitiveTankModel implements TankModel {
     this.applyEmissive();
   }
 
-  /** Every material's glow: the hit flash, plus heat on a hot barrel. */
+  /** Every material's glow: the hit flash and the EMP tint, plus heat on a hot barrel. */
   private applyEmissive(): void {
     const glow = this.flash;
+    const [tr, tg, tb] = EMP_TINT.map((channel) => channel * this.tint);
+    const base: [number, number, number] = [
+      glow + (tr ?? 0),
+      glow * 0.92 + (tg ?? 0),
+      glow * 0.8 + (tb ?? 0),
+    ];
     for (const material of [...this.materials.values(), ...this.treadMaterials]) {
-      material.emissiveColor.set(glow, glow * 0.92, glow * 0.8);
+      material.emissiveColor.set(...base);
     }
     for (const [hardpoint, material] of this.gunMaterials) {
       const [r, g, b] = heatGlow(this.gunHeat.get(hardpoint) ?? 0);
       material.emissiveColor.set(
-        Math.min(1, glow + r),
-        Math.min(1, glow * 0.92 + g),
-        Math.min(1, glow * 0.8 + b),
+        Math.min(1, base[0] + r),
+        Math.min(1, base[1] + g),
+        Math.min(1, base[2] + b),
       );
     }
   }

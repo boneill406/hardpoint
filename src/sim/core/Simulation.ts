@@ -1181,7 +1181,7 @@ export class Simulation {
       }
       const nearest = closestPointOnHull(target.def.hull, target.transform, point);
       if (nearest.distanceTo(point) <= emp.radius) {
-        target.disabled.apply(emp.seconds);
+        target.disabled.apply(emp.seconds, emp.speedFactor);
         this.events.emit('VehicleDisabled', { vehicle: target.id, seconds: emp.seconds });
       }
     }

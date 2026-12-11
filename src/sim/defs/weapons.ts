@@ -574,11 +574,11 @@ export const MINE_LAYER: WeaponDef = {
 
 /**
  * Deployables, EMP (walker spike; Brendan's picks): press utility to lob an
- * EMP grenade to the aim point, 4–16 u (thrown from the rear deck, so it
- * needs no barrel pointing). Where it lands (or what it hits first), every
- * enemy tank with any of its hull within 5 u is disabled for 2.5 s: it can't
- * fire (windups and charges cancel) and its turret freezes; it can still
- * drive. Cover doesn't shield it. Mines within 5 u are knocked out as long.
+ * EMP grenade from the turret toward the aim point, 4–16 u. Where it lands
+ * (or what it hits first), every enemy tank with any of its hull within 5 u
+ * is disabled for 4 s (was 2.5; Brendan: too weak): it can't fire (windups
+ * and charges cancel), its turret freezes, and it drives at half speed.
+ * Cover doesn't shield it. Mines within 5 u are knocked out as long.
  * No damage. 1 charge, back after 15 s. Starting numbers.
  */
 export const EMP_LAUNCHER: WeaponDef = {
@@ -603,7 +603,8 @@ export const EMP_LAUNCHER: WeaponDef = {
       apexAtMax: 3.5,
     },
   },
-  emp: { radius: 5, seconds: 2.5 },
+  emp: { radius: 5, seconds: 4, speedFactor: 0.5 },
+  launchFrom: 'turret',
   spread: 0,
   breaksCover: false,
   limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 1, rechargeSeconds: 15 }],

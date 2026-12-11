@@ -152,7 +152,7 @@ export class Vehicle extends Entity implements VehicleView {
   /** Tick phase 3: let locomotion update velocity toward the command. */
   drive(dt: number): void {
     const velocities = this.locomotion.step(
-      this.activeCommand,
+      this.slowedCommand(),
       {
         heading: this.transform.heading,
         linearVelocity: this.knockback.ownMotion(this.linear),
@@ -162,6 +162,21 @@ export class Vehicle extends Entity implements VehicleView {
     );
     this.linear = velocities.linear.add(this.knockback.step(dt));
     this.angular = velocities.angular;
+  }
+
+  /** The command as it reaches the tracks: an EMP scales throttle, turn and walking down. */
+  private slowedCommand(): VehicleCommand {
+    const factor = this.disabled.speedFactor;
+    if (factor === 1) {
+      return this.activeCommand;
+    }
+    const { throttle, turn, move } = this.activeCommand;
+    return {
+      ...this.activeCommand,
+      throttle: throttle * factor,
+      turn: turn * factor,
+      ...(move === undefined ? {} : { move: move.scale(factor) }),
+    };
   }
 
   /**
@@ -248,13 +263,29 @@ export class Vehicle extends Entity implements VehicleView {
       if ((held || unheld) && mount.weapon.tryFire()) {
         shots.push({
           mount,
-          origin: this.clearMuzzlePosition(mount),
+          origin: this.launchPoint(mount),
           heading: this.shotHeading(mount, rng),
         });
         mount.advanceMuzzle();
       }
     }
     return shots;
+  }
+
+  /**
+   * Where a shot from `mount` starts: the clear muzzle point, or for a weapon
+   * thrown from the turret (`launchFrom: 'turret'`, the EMP launcher; Brendan)
+   * the turret pivot, whatever hardpoint carries it.
+   */
+  launchPoint(mount: WeaponMount): Vec2 {
+    return mount.weapon.def.launchFrom === 'turret'
+      ? this.turretPivot()
+      : this.clearMuzzlePosition(mount);
+  }
+
+  /** Which way a shot from `mount` leaves: its facing, or the turret's for one thrown from the turret. */
+  launchFacing(mount: WeaponMount): number {
+    return mount.weapon.def.launchFrom === 'turret' ? this.turret.heading : this.mountFacing(mount);
   }
 
   /** Where a hardpoint's frame starts: the turret pivot for turret hardpoints, the hull centre for hull ones. */
@@ -290,25 +321,7 @@ export class Vehicle extends Entity implements VehicleView {
     const spread = mount.weapon.spread();
     // No draw for accurate weapons, so adding the cannon doesn't shift everyone else's spread.
     const offset = spread > 0 ? rng.range(-spread / 2, spread / 2) : 0;
-    return wrapAngle(this.lobFacing(mount) + offset);
-  }
-
-  /**
-   * Which way a shot from `mount` leaves: its facing, except a lobbed weapon
-   * on a hull hardpoint (the EMP launcher on the rear deck), which throws
-   * toward the aim point, since a lob needs no barrel pointing (walker spike).
-   */
-  private lobFacing(mount: WeaponMount): number {
-    const aim = this.activeCommand.aimPoint;
-    if (
-      mount.hardpoint.on !== 'hull' ||
-      mount.weapon.def.projectile.arc === undefined ||
-      aim === undefined
-    ) {
-      return this.mountFacing(mount);
-    }
-    const toward = aim.sub(this.muzzlePosition(mount));
-    return toward.length() < 1e-6 ? this.mountFacing(mount) : toward.heading();
+    return wrapAngle(this.launchFacing(mount) + offset);
   }
 
   override snapshot(): VehicleSnapshot {

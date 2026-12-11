@@ -108,7 +108,7 @@ export interface DebugState {
  * the frame loop and calls `render()` once per animation frame, after the ticks.
  */
 /** Spark bursts a second on a tank an EMP has knocked out (cosmetic). */
-const CRACKLE_RATE = 9;
+const CRACKLE_RATE = 22;
 
 export class Renderer {
   private readonly engine: Engine;

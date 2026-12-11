@@ -316,9 +316,27 @@ export class Vfx {
     this.lights.flash(point, 1, SLUG_LIGHT.intensity * 2, 0.2, SLUG_LIGHT.colour);
   }
 
-  /** A tank an EMP knocked out crackles: a few small blue sparks somewhere on it. */
+  /** A tank an EMP knocked out crackles: blue sparks somewhere on it, now and then a small arc flash. */
   crackle(point: Vec2, height: number): void {
-    this.burst('sparksSlug', point, height, Vec2.ZERO, 0.35);
+    this.burst('sparksSlug', point, height, Vec2.ZERO, 0.6);
+    if (Math.random() < 0.35) {
+      this.burst('flashSlug', point, height, Vec2.ZERO, 0.5);
+    }
+  }
+
+  /** Sparks spitting off each growing EMP ring (cosmetic randomness), about 40 a second. */
+  private sparkEmpRings(frameSeconds: number): void {
+    for (const { mesh, size } of this.empRings.active()) {
+      const count = Math.floor(40 * frameSeconds + Math.random());
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const point = new Vec2(
+          mesh.position.x + Math.sin(angle) * size,
+          mesh.position.z + Math.cos(angle) * size,
+        );
+        this.burst('sparksSlug', point, EMP_RING.height, Vec2.fromHeading(angle), 0.45);
+      }
+    }
   }
 
   /** Once per frame: shell trails along this frame's movement, and fading muzzle lights. */
@@ -339,6 +357,7 @@ export class Vfx {
     this.columns.update(frameSeconds);
     this.scorches.update(frameSeconds);
     this.empRings.update(frameSeconds);
+    this.sparkEmpRings(frameSeconds);
     this.casings.update(frameSeconds);
     this.lasers.update(frameSeconds);
   }
