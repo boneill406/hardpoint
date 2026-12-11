@@ -26,7 +26,16 @@ export interface WeaponDef {
     readonly lifetime: number;
     /** How the render layer draws it: a heavy shell, a bright tracer streak, a missile, or a grenade. */
     readonly look:
-      'shell' | 'tracer' | 'missile' | 'grenade' | 'slug' | 'rail' | 'flame' | 'fuel' | 'laser';
+      | 'shell'
+      | 'tracer'
+      | 'missile'
+      | 'grenade'
+      | 'slug'
+      | 'rail'
+      | 'flame'
+      | 'fuel'
+      | 'laser'
+      | 'plasma';
     /**
      * Hitscan (the railgun): the shot crosses its whole range (`speed` ×
      * `lifetime`, with `lifetime` one tick) in the tick it fires, so it is
@@ -158,6 +167,12 @@ export interface WeaponDef {
   readonly spread: number;
   /** Destroys crates in one hit (the cannon); otherwise crates just stop the shot. */
   readonly breaksCover: boolean;
+  /**
+   * Deals ×1.0 whatever it hits, front, side, rear or barrel (the plasma
+   * caster, weapons design §10 Energy): it answers armor. The `Hit` still
+   * reports the face struck.
+   */
+  readonly ignoresFaces?: boolean;
   /** Every limiter must allow a shot (architecture.md §4). At least one. */
   readonly limiters: readonly LimiterDef[];
   /**
@@ -247,11 +262,16 @@ export interface PrimeLimiterDef {
   readonly seconds: number;
 }
 
-/** Draws on the vehicle's shared reactor (energy weapons, `ReactorLimiter`). */
+/**
+ * Draws on the vehicle's shared reactor (energy weapons, `ReactorLimiter`):
+ * per second while it fires (the laser), per shot (the plasma caster), or both.
+ */
 export interface ReactorLimiterDef {
   readonly kind: 'reactor';
   /** Energy per second while it fires. */
-  readonly drawPerSecond: number;
+  readonly drawPerSecond?: number;
+  /** Energy per shot. */
+  readonly drawPerShot?: number;
 }
 
 /**

@@ -50,7 +50,8 @@ export class DamageResolver {
             this.faceRule,
           );
     const base = hit.weapon.damage * (hit.scale ?? 1);
-    const damage = target.health.damage(base * target.armor.multiplier(face));
+    const multiplier = hit.weapon.ignoresFaces === true ? 1 : target.armor.multiplier(face);
+    const damage = target.health.damage(base * multiplier);
     return {
       face,
       damage,

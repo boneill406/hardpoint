@@ -510,6 +510,9 @@ export class Renderer {
     } else if (look === 'slug' || look === 'rail') {
       this.vfx.burst('muzzleSlug', origin, height, forward, scale);
       this.vfx.flashSlugLight(origin, height, look === 'rail');
+    } else if (look === 'plasma') {
+      this.vfx.burst('muzzlePlasma', origin, height, forward, scale);
+      this.vfx.flashPlasmaLight(origin, height);
     } else if (look === 'grenade') {
       // A soft thump: a puff of smoke out of the tube, no flash.
       this.vfx.burst('muzzleSmoke', origin, height, forward, 0.6 * scale);

@@ -1,5 +1,6 @@
 import {
   Color3,
+  Constants,
   MeshBuilder,
   StandardMaterial,
   TransformNode,
@@ -39,6 +40,8 @@ export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = {
   fuel: 0.85,
   // The laser's emitter, on the main gun's hardpoint: drawn by `LaserBeams`, never as a projectile.
   laser: 0.87,
+  // The plasma caster's emitter, on the main gun's hardpoint.
+  plasma: 0.87,
 };
 
 /** Shell proportions after the prototype's (body, pointed nose, driving band), in u. */
@@ -58,6 +61,13 @@ const MISSILE = { diameter: 0.09, body: 0.32, nose: 0.1, flame: 0.14 };
  * will come down, then rolling on the floor.
  */
 const GRENADE = { diameter: 0.2, shadow: 0.32 };
+/**
+ * A plasma bolt (walker spike, Brendan: green): a white-green core in a
+ * larger see-through green ball, both self-lit so they bloom, and a soft
+ * green glow on the floor below that travels with it (no real light: lights
+ * are few and adding them recompiles shaders).
+ */
+const PLASMA = { core: 0.18, glow: 0.42, floorGlow: 0.9 };
 
 /**
  * Motion streak: a fixed-length trail behind each shot, fading from `opacity`
@@ -88,6 +98,8 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   flame: { length: 0, opacity: 0 },
   fuel: { length: 0, opacity: 0 },
   laser: { length: 0, opacity: 0 },
+  // Slow: a short tail, so the ball reads as moving.
+  plasma: { length: 0.9, opacity: 0.6 },
 };
 
 const STREAK_WIDTH: Readonly<Record<Look, number>> = {
@@ -100,6 +112,7 @@ const STREAK_WIDTH: Readonly<Record<Look, number>> = {
   flame: 0.01,
   fuel: 0.01,
   laser: 0.01,
+  plasma: PLASMA.core,
 };
 
 interface Materials {
@@ -113,6 +126,9 @@ interface Materials {
   readonly grenade: StandardMaterial;
   readonly shadow: StandardMaterial;
   readonly flame: StandardMaterial;
+  readonly plasmaCore: StandardMaterial;
+  readonly plasmaGlow: StandardMaterial;
+  readonly plasmaFloor: StandardMaterial;
   readonly streak: Readonly<Record<Look, StandardMaterial>>;
 }
 
@@ -149,6 +165,9 @@ function materialsFor(scene: Scene): Materials {
     grenade: solid('grenade-mat', '#3d4a2a'),
     shadow: shadowMaterial(scene),
     flame: glowing('missile-flame-mat', '#ffb347', 1),
+    plasmaCore: glowing('plasma-core-mat', '#e6ffe6', 1),
+    plasmaGlow: glowing('plasma-glow-mat', '#3dff6a', 0.45),
+    plasmaFloor: floorGlowMaterial(scene),
     streak: {
       shell: glowing('shell-streak-mat', '#c9c9b8', STREAK.shell.opacity),
       tracer: glowing('tracer-streak-mat', '#ffb04a', STREAK.tracer.opacity),
@@ -159,10 +178,39 @@ function materialsFor(scene: Scene): Materials {
       flame: glowing('flame-streak-mat', '#000000', 0),
       fuel: glowing('fuel-streak-mat', '#000000', 0),
       laser: glowing('laser-streak-mat', '#000000', 0),
+      plasma: glowing('plasma-streak-mat', '#5cff7f', STREAK.plasma.opacity),
     },
   };
   sharedMaterials.set(scene, materials);
   return materials;
+}
+
+/** The floor glow under a plasma bolt: additive green, so it brightens the floor. */
+function floorGlowMaterial(scene: Scene): StandardMaterial {
+  const material = new StandardMaterial('plasma-floor-mat', scene);
+  material.emissiveColor = new Color3(0.12, 0.55, 0.2);
+  material.diffuseColor = Color3.Black();
+  material.specularColor = Color3.Black();
+  material.disableLighting = true;
+  material.alphaMode = Constants.ALPHA_ADD;
+  material.alpha = 0.8;
+  return material;
+}
+
+/** Gives a disc a per-vertex alpha: full at its centre, nothing at its rim, so it reads as a soft glow. */
+function fadeToRim(mesh: Mesh): void {
+  const positions = mesh.getVerticesData(VertexBuffer.PositionKind) ?? [];
+  let rim = 0;
+  for (let i = 0; i < positions.length; i += 3) {
+    rim = Math.max(rim, Math.hypot(positions[i] ?? 0, positions[i + 1] ?? 0));
+  }
+  const colors: number[] = [];
+  for (let i = 0; i < positions.length; i += 3) {
+    const out = rim > 0 ? Math.hypot(positions[i] ?? 0, positions[i + 1] ?? 0) / rim : 0;
+    colors.push(1, 1, 1, 1 - out);
+  }
+  mesh.setVerticesData(VertexBuffer.ColorKind, colors);
+  mesh.hasVertexAlpha = true;
 }
 
 /** A soft dark disc for a grenade's shadow: unlit, see-through. */
@@ -209,7 +257,7 @@ export class ProjectileView implements EntityView {
   private rodLength = TRACER.length;
   /** A missile's motor flame, shown once the motor lights. */
   private flame: Mesh | undefined;
-  /** A grenade's shadow on the floor while it's in the air. */
+  /** A grenade's shadow on the floor while it's in the air, or a plasma bolt's glow on the floor. */
   private shadow: Mesh | undefined;
 
   constructor(
@@ -229,6 +277,8 @@ export class ProjectileView implements EntityView {
       this.buildMissile(scene, name, visualScaleOf(projectile.weapon));
     } else if (look === 'slug') {
       this.buildSlug(scene, name, visualScaleOf(projectile.weapon));
+    } else if (look === 'plasma') {
+      this.buildPlasma(scene, name, visualScaleOf(projectile.weapon));
     } else if (look === 'rail' || look === 'fuel') {
       // Hitscan: nothing to draw in flight; `BeamFired` draws the beam. Fuel: `Vfx.scatter`.
     } else {
@@ -256,6 +306,10 @@ export class ProjectileView implements EntityView {
     const sinceMuzzle = tip.distanceTo(this.tipAt(this.projectile.origin, transform.heading));
     this.clipRod(sinceMuzzle);
     this.updateStreak(sinceMuzzle);
+    if (this.look === 'plasma' && this.shadow !== undefined) {
+      // The ball's centre is a radius behind the tip.
+      this.shadow.position = toBabylonPosition(transform.position, 0.03);
+    }
     if (this.flame !== undefined) {
       const lit = this.projectile.motorLit;
       this.flame.isVisible = lit;
@@ -459,6 +513,37 @@ export class ProjectileView implements EntityView {
       rod.position.z = -SLUG.length / 2;
       this.rods.push(rod);
     }
+  }
+
+  /** A glowing ball (core inside a see-through glow) and its glow on the floor. */
+  private buildPlasma(scene: Scene, name: string, scale: number): void {
+    const radius = this.projectile.weapon.projectile.radius;
+    const parts: [string, number, StandardMaterial][] = [
+      ['core', PLASMA.core, this.materials.plasmaCore],
+      ['glow', PLASMA.glow, this.materials.plasmaGlow],
+    ];
+    for (const [part, diameter, material] of parts) {
+      const ball = MeshBuilder.CreateSphere(
+        `${name}-${part}`,
+        { diameter: diameter * scale, segments: 10 },
+        scene,
+      );
+      ball.material = material;
+      ball.isPickable = false;
+      ball.parent = this.root;
+      // The root is the tip: the ball sits on the sim's circle.
+      ball.position.z = -radius;
+    }
+    const glow = MeshBuilder.CreateDisc(
+      `${name}-floor-glow`,
+      { radius: (PLASMA.floorGlow / 2) * scale, tessellation: 20 },
+      scene,
+    );
+    glow.rotation.x = Math.PI / 2;
+    fadeToRim(glow);
+    glow.material = this.materials.plasmaFloor;
+    glow.isPickable = false;
+    this.shadow = glow;
   }
 
   /** Lays a cylinder (built along y) along the flight axis (+z), centred at `z`. */

@@ -371,6 +371,8 @@ To build:
 - **`ignoresFaces`** on the weapon def; `DamageResolver` uses ×1.0.
 - **Render:** beam mesh (shared with the railgun), glowing plasma bolts with a light.
 
+**Plasma caster as built (spike/walker, 2026-12-10):** green bolts (Brendan) at 25 u/s, one every 0.4 s while held (`reload`), 30 each at **×1.0 whatever face they hit**, barrel included (`WeaponDef.ignoresFaces`; the `Hit` still reports the face). **20 reactor per bolt** (`ReactorLimiter.drawPerShot`): 5 from full, then the reactor locks until 30%, shared with the laser. **Breaks crates** in one hit until crates have health (Brendan; T-145). **No splash** (kept for the overcharged upgrade; Brendan). Look: a white-green core in a see-through green ball with a short tail, a soft green glow on the floor under it (T-144), a green muzzle flash and light, a green-white pop and falling green spatter on impact. In the picker.
+
 Mods that fit (upgrade cards):
 - **Capacitor bank:** +40 reactor.
 - **Focusing lens:** the laser ramps twice as fast.

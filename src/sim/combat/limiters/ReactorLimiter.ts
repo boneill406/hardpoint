@@ -5,7 +5,8 @@ import type { FireLimiter, LimiterStatus } from './FireLimiter';
 /**
  * An energy weapon's gate (walker spike, weapons design §3): it fires while
  * its vehicle's shared `Reactor` isn't locked, and each tick it fires it
- * draws `drawPerSecond` × the tick. The pool, not this limiter, holds the
+ * draws `drawPerSecond` × the tick plus `drawPerShot`. A shot may take the
+ * pool below its cost: it then empties and locks. The pool, not this limiter, holds the
  * state, so two energy weapons on one vehicle compete for it.
  */
 export class ReactorLimiter implements FireLimiter {
@@ -25,7 +26,8 @@ export class ReactorLimiter implements FireLimiter {
   }
 
   onFired(): void {
-    this.reactor.draw(this.def.drawPerSecond * this.tick);
+    const { drawPerSecond = 0, drawPerShot = 0 } = this.def;
+    this.reactor.draw(drawPerSecond * this.tick + drawPerShot);
   }
 
   describe(): LimiterStatus {

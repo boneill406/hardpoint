@@ -238,6 +238,30 @@ export const LASER: WeaponDef = {
 };
 
 /**
+ * Energy family, plasma caster (weapons design §10): slow green bolts you
+ * can dodge, 30 each at ×1.0 whatever face they hit, so it answers armor.
+ * One every 0.4 s while held; 20 from the shared reactor per bolt (5 from
+ * full, then the reactor locks until 30%, like the laser). Breaks crates
+ * until crates have health (Brendan); no splash (kept for the overcharged
+ * upgrade; Brendan). Starting numbers.
+ */
+export const PLASMA_CASTER: WeaponDef = {
+  name: 'Plasma caster',
+  size: 'large',
+  barrel: { length: 0.7, radius: 0.09, look: 'thin-tube', collides: true },
+  muzzles: [{ right: 0 }],
+  damage: 30,
+  projectile: { speed: 25, radius: 0.22, lifetime: 1.6, look: 'plasma' },
+  spread: degToRad(1),
+  breaksCover: true,
+  ignoresFaces: true,
+  limiters: [
+    { kind: 'reload', seconds: 0.4 },
+    { kind: 'reactor', drawPerShot: 20 },
+  ],
+};
+
+/**
  * Cannon family base (weapons design §10): forgiving, a miss costs little.
  * The tank's main gun. Drawn a little smaller than the heavy cannon. Starting numbers.
  */
@@ -536,5 +560,6 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'heavy-rocket': HEAVY_ROCKET,
   'swarm-launcher': SWARM_LAUNCHER,
   laser: LASER,
+  plasma: PLASMA_CASTER,
   'insurgent-cannon': INSURGENT_CANNON,
 };

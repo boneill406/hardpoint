@@ -41,6 +41,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Plasma caster (branch `spike/walker`)
+**Built:** the second energy weapon (weapons design §10), Brendan's picks from a short questionnaire: green, breaks crates, no splash.
+- **Sim:** `WeaponDef.ignoresFaces`, read by `DamageResolver.resolve` (×1.0 on any face or barrel; the face is still reported). `ReactorLimiterDef.drawPerSecond` is now optional, beside a new `drawPerShot`; `ReactorLimiter.onFired` draws both. `PLASMA_CASTER`: 30 per bolt, 25 u/s, radius 0.22, 1.6 s life, 1° spread, `reload` 0.4 s + `reactor` 20 per shot, `breaksCover` (T-145). No `FireLimiter` change.
+- **Render:** projectile look `plasma` (`ProjectileView.buildPlasma`: core and glow spheres, a short green streak, an additive disc on the floor with alpha fading to the rim, T-144); effects `muzzlePlasma`, `flashPlasma`, `sparksPlasma`; `PLASMA_LIGHT` muzzle flash; no casing.
+- **HUD:** the same per-weapon reactor bar as the laser; the shared bar stays parked for the indicators pass (T-143).
+
+**Tests:** real Rapier: a front hit and a rear hit both deal exactly 30 (and report front / rear); a bolt breaks a crate in its path and goes no further. `ReactorLimiter`: 5 bolts 0.4 s apart empty a full reactor and lock it; a laser and a plasma caster drain one reactor. The def check accepts either draw. 949 pass.
+
 ## 2026-12-10 · Walker spike · Swarm shares the rack; laser charge 0.5 s (branch `spike/walker`)
 **Built (Brendan's playtest notes):**
 - **Swarm release rule.** A tap with nothing painted fires one unguided salvo of 6. With targets painted, the release fires every loaded rocket, and `Painter.nextTarget` hands out targets in turn, rocket by rocket (18 / 9+9 / 6+6+6), so every target is under fire from the first burst. Same cadence: bursts of 6 a tick apart, 0.2 s between bursts. `Weapon.planVolley(wholeRack)` → `VolleyLimiter.planWholeRack` replaces the per-target group count; the `Painter` no longer needs the group size. The HUD lights all loaded pips while something is painted.

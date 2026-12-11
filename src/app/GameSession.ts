@@ -308,9 +308,10 @@ export class GameSession {
       look === 'rail' ||
       look === 'flame' ||
       look === 'fuel' ||
-      look === 'laser'
+      look === 'laser' ||
+      look === 'plasma'
     ) {
-      return; // rockets, grenades, gauss and rail shots and flames leave no casing
+      return; // rockets, grenades, gauss and rail shots, flames and energy weapons leave no casing
     }
     const kind: CasingKind = look === 'shell' ? 'cannon' : 'mg';
     const delayTicks = Math.round(CASINGS[kind].delay * TICK_RATE);

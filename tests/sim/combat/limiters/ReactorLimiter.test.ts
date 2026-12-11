@@ -3,7 +3,7 @@ import { Weapon } from '../../../../src/sim/combat/Weapon';
 import type { WeaponDef } from '../../../../src/sim/combat/WeaponDef';
 import { TICK_SECONDS } from '../../../../src/sim/core/time';
 import { DEFAULT_REACTOR } from '../../../../src/sim/defs/reactor';
-import { LASER } from '../../../../src/sim/defs/weapons';
+import { LASER, PLASMA_CASTER } from '../../../../src/sim/defs/weapons';
 import { Reactor } from '../../../../src/sim/vehicles/Reactor';
 
 /** The laser without its charge-up, so it fires on the first tick. */
@@ -40,6 +40,31 @@ describe('ReactorLimiter', () => {
       locked: true,
       rearmAt: 0.3,
     });
+  });
+
+  it('a plasma caster takes 20 a bolt: 5 bolts empty a full reactor, then it locks', () => {
+    const reactor = new Reactor(DEFAULT_REACTOR);
+    const caster = new Weapon(PLASMA_CASTER, reactor);
+    const fired: number[] = [];
+    // 2 s held: bolts 0.4 s apart until the reactor is dry.
+    for (let tick = 0; tick < 120; tick++) {
+      reactor.update(TICK_SECONDS);
+      caster.update(TICK_SECONDS, true);
+      if (caster.tryFire()) fired.push(tick);
+    }
+    expect(fired).toEqual([0, 24, 48, 72, 96]);
+    expect(reactor.locked).toBe(true);
+  });
+
+  it('a laser and a plasma caster drain the same reactor', () => {
+    const reactor = new Reactor(DEFAULT_REACTOR);
+    const laser = new Weapon(DRAW_ONLY, reactor);
+    const caster = new Weapon(PLASMA_CASTER, reactor);
+    for (const weapon of [laser, caster]) {
+      weapon.update(TICK_SECONDS, true);
+      expect(weapon.tryFire()).toBe(true);
+    }
+    expect(reactor.energy).toBeCloseTo(100 - 25 * TICK_SECONDS - 20, 9);
   });
 
   it('an energy weapon needs a reactor', () => {

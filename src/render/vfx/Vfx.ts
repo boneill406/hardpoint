@@ -12,6 +12,7 @@ import {
   MISSILE_BLAST_LIGHT,
   MUZZLE_LIGHT,
   SLUG_LIGHT,
+  PLASMA_LIGHT,
   FLAME_LIGHT,
   SLUG_TRAIL,
   RAIL_BEAM,
@@ -220,6 +221,17 @@ export class Vfx {
       rail ? RAIL_LIGHT.intensity : SLUG_LIGHT.intensity,
       MUZZLE_LIGHT.duration,
       SLUG_LIGHT.colour,
+    );
+  }
+
+  /** A plasma bolt left the caster: a green flash. */
+  flashPlasmaLight(point: Vec2, height: number): void {
+    this.lights.flash(
+      point,
+      height,
+      PLASMA_LIGHT.intensity,
+      MUZZLE_LIGHT.duration,
+      PLASMA_LIGHT.colour,
     );
   }
 

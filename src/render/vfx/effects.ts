@@ -76,6 +76,9 @@ export type EffectName =
   | 'muzzleSlug'
   | 'flashSlug'
   | 'sparksSlug'
+  | 'muzzlePlasma'
+  | 'flashPlasma'
+  | 'sparksPlasma'
   | 'flameJet'
   | 'flameBody'
   | 'flameSmoke'
@@ -362,6 +365,51 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     blend: 'add',
     stretched: true,
   },
+  // Plasma caster muzzle (walker spike, Brendan: green): a soft green puff of light.
+  muzzlePlasma: {
+    texture: 'soft',
+    count: 5,
+    lifetime: [0.06, 0.1],
+    size: [0.4, 0.6],
+    growth: 1.8,
+    speed: [2, 5],
+    lift: 0.05,
+    spread: 0.35,
+    gravity: 0,
+    colour: { start: [0.75, 1, 0.75, 1], end: [0.15, 0.9, 0.3, 0] },
+    blend: 'add',
+    stretched: false,
+  },
+  // A plasma bolt bursting on anything: a green-white pop, bigger than a slug's.
+  flashPlasma: {
+    texture: 'soft',
+    count: 2,
+    lifetime: [0.1, 0.14],
+    size: [1.1, 1.3],
+    growth: 1.6,
+    speed: [0, 0.5],
+    lift: 0,
+    spread: 0,
+    gravity: 0,
+    colour: { start: [0.85, 1, 0.85, 1], end: [0.2, 1, 0.35, 0] },
+    blend: 'add',
+    stretched: false,
+  },
+  // Plasma spatter: slow green droplets of light thrown off the impact, falling.
+  sparksPlasma: {
+    texture: 'spark',
+    count: 12,
+    lifetime: [0.18, 0.35],
+    size: [0.1, 0.16],
+    growth: 0.5,
+    speed: [3, 7],
+    lift: 0.5,
+    spread: 1.2,
+    gravity: -8,
+    colour: { start: [0.7, 1, 0.7, 1], end: [0.1, 0.8, 0.25, 0] },
+    blend: 'add',
+    stretched: true,
+  },
   // The flamethrower (walker spike), after a real one (Brendan): a coherent rod
   // of burning fuel out of the nozzle (`flameJet`), lighting a little way out
   // and swelling into rolling fire that slows, bunches up and rises toward the
@@ -576,6 +624,7 @@ const IMPACTS: Readonly<
     flame: [],
     fuel: [],
     laser: [],
+    plasma: ['flashPlasma', 'sparksPlasma'],
   },
   stone: {
     shell: ['flash', 'dust', 'chips'],
@@ -587,6 +636,7 @@ const IMPACTS: Readonly<
     flame: [],
     fuel: [],
     laser: [],
+    plasma: ['flashPlasma', 'sparksPlasma', 'dustSmall'],
   },
   wood: {
     shell: ['flash', 'woodDust', 'splinters'],
@@ -600,6 +650,8 @@ const IMPACTS: Readonly<
     flame: [],
     fuel: [],
     laser: [],
+    // Breaks the crate: the crate's own break effects do the rest.
+    plasma: ['flashPlasma', 'sparksPlasma'],
   },
 };
 
@@ -715,6 +767,9 @@ export const MUZZLE_LIGHT = {
 
 /** A gauss shot's muzzle light (walker spike): the same flash, magnetic blue. */
 export const SLUG_LIGHT = { colour: [0.45, 0.75, 1], intensity: 2 } as const;
+
+/** A plasma bolt leaving the caster: a green flash of light (walker spike). */
+export const PLASMA_LIGHT = { colour: [0.35, 1, 0.45], intensity: 2.2 } as const;
 
 /** A laser's red light where it touches, kept alive while it fires (walker spike). */
 export const LASER_LIGHT = { colour: [1, 0.25, 0.15], intensity: 1.4 } as const;

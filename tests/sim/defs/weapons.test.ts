@@ -60,7 +60,10 @@ describe.each(Object.values(WEAPONS))('$name def', (def: WeaponDef) => {
       } else if (limiter.kind === 'prime') {
         expect(wholeTicks(limiter.seconds), `${def.name} prime`).toBe(true);
       } else if (limiter.kind === 'reactor') {
-        expect(limiter.drawPerSecond).toBeGreaterThan(0);
+        const { drawPerSecond = 0, drawPerShot = 0 } = limiter;
+        expect(drawPerSecond + drawPerShot, `${def.name} draw`).toBeGreaterThan(0);
+        expect(drawPerSecond).toBeGreaterThanOrEqual(0);
+        expect(drawPerShot).toBeGreaterThanOrEqual(0);
       } else if (limiter.kind === 'volley') {
         expect(wholeTicks(limiter.interval), `${def.name} interval`).toBe(true);
         expect(wholeTicks(limiter.reloadSeconds), `${def.name} reload`).toBe(true);
