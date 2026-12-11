@@ -241,8 +241,8 @@ export const LASER: WeaponDef = {
  * Energy family, plasma caster (weapons design §10): green teardrop bolts at
  * 40 u/s (was 25; Brendan: a little faster, still slower than any gun's
  * round so they can be dodged), 30 each at ×1.0 whatever face they hit, so it
- * answers armor, plus a 1.5 u splash of up to 12 (Brendan: make it different
- * enough). One every 0.4 s while held; 20 from the shared reactor per bolt,
+ * answers armor, plus a 2 u splash of up to 18 (Brendan: make it different
+ * enough; then 1.5 u / 12 was too weak). One every 0.4 s while held; 20 from the shared reactor per bolt,
  * and only with all 20 there (5 from full, then the reactor locks until 30%,
  * like the laser). Breaks crates until crates have health (Brendan).
  * Starting numbers.
@@ -254,7 +254,7 @@ export const PLASMA_CASTER: WeaponDef = {
   muzzles: [{ right: 0 }],
   damage: 30,
   projectile: { speed: 40, radius: 0.22, lifetime: 1.2, look: 'plasma' },
-  splash: { radius: 1.5, damage: 12 },
+  splash: { radius: 2, damage: 18 },
   spread: degToRad(1),
   breaksCover: true,
   ignoresFaces: true,

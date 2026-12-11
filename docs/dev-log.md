@@ -48,7 +48,9 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 - **Splash:** 1.5 u, up to 12 (the direct target excluded, as for every splash). `Renderer.blast` takes the weapon's look; `GameSession.lookOfWeapon` finds it from `Explosion.attacker` + `weapon`; plasma's blast is `Vfx.plasmaBlast` (green pop, spatter, light; no smoke) instead of the missile's.
 - **Full cost to fire:** `ReactorLimiter.canFire` requires `drawPerShot` in the pool (T-146). Brendan saw a bolt fire at 4%. Each bolt is 20% of the 100-energy reactor, and all energy weapons on a vehicle share it.
 
-**Tests:** a bystander 2 u away takes splash (less than 12); the direct hit is not splash; at 15 energy the plasma can't fire and the reactor doesn't lock. 951 pass.
+**Playtest (questionnaire):** speed, teardrop and the full-cost rule feel right; the splash felt too weak at 1.5 u / 12, now **2 u / 18**.
+
+**Tests:** a bystander 2 u away takes splash (less than the maximum); the direct hit is not splash; at 15 energy the plasma can't fire and the reactor doesn't lock. 951 pass.
 
 ## 2026-12-10 · Walker spike · Plasma caster (branch `spike/walker`)
 **Built:** the second energy weapon (weapons design §10), Brendan's picks from a short questionnaire: green, breaks crates, no splash.
