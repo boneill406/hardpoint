@@ -145,12 +145,12 @@ describe('Smoke launcher', () => {
     expect(s.hits.length).toBeGreaterThan(0);
   });
 
-  it('holds 2 charges, then the third waits 10 s for one to come back', async () => {
-    const presses = new Set([0, 10, 20, 600, 630]);
+  it('holds 1 charge, back 15 s after it was used', async () => {
+    const presses = new Set([0, 10, 600, 901, 910]);
     const s = await field((tick) => ({ ...FORWARD, fireUtility: presses.has(tick) }));
-    s.run(25);
+    s.run(700);
+    expect(s.pops).toHaveLength(1);
+    s.run(220);
     expect(s.pops).toHaveLength(2);
-    s.run(600);
-    expect(s.pops).toHaveLength(3);
   });
 });

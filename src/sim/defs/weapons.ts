@@ -569,7 +569,8 @@ export const MINE_LAYER: WeaponDef = {
   spread: 0,
   breaksCover: false,
   deploy: { mine: { armSeconds: 1, triggerRadius: 1.2 }, maxOnField: 4 },
-  limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 4, rechargeSeconds: 6 }],
+  // Brendan: 15 s each (was 6).
+  limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 4, rechargeSeconds: 15 }],
 };
 
 /**
@@ -618,7 +619,7 @@ export const EMP_LAUNCHER: WeaponDef = {
  * in radius, for 11 s (thinning over the last 3.5 s).
  * It blocks sight only: nobody sees or aims through it, shots pass. Enemies
  * that lose you in it reposition, and half the time fire blind at where they
- * last saw you first. 2 charges, one back every 10 s. Starting numbers.
+ * last saw you first. 1 charge, back after 15 s. Starting numbers.
  */
 export const SMOKE_LAUNCHER: WeaponDef = {
   name: 'Smoke launcher',
@@ -632,7 +633,8 @@ export const SMOKE_LAUNCHER: WeaponDef = {
   smoke: { radius: 5.5, seconds: 11, thinSeconds: 3.5, ahead: 0 },
   spread: 0,
   breaksCover: false,
-  limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 2, rechargeSeconds: 10 }],
+  // Brendan: like the EMP (was 2 charges, one back every 10 s).
+  limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 1, rechargeSeconds: 15 }],
 };
 
 export const WEAPONS: Readonly<Record<string, WeaponDef>> = {

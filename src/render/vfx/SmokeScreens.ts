@@ -19,8 +19,12 @@ export const SMOKE_SCREEN = {
   reach: 0.8,
   /** Heights puffs start at (u). */
   heights: [0.3, 1.3],
-  /** Emission falls as strength^this while the sim thins it, so it tails off and the last puffs fade out. */
-  taper: 1.5,
+  /**
+   * Emission stops once the sim has thinned it below this, and the puffs
+   * already out fade together. (Tapering the rate instead left sparse new
+   * puffs popping in and fading: see-through splotches, Brendan.)
+   */
+  stopBelow: 0.6,
 } as const;
 
 /** A smoke screen this frame (walker spike). */
@@ -60,9 +64,8 @@ export class SmokeScreens {
       if (age <= 0) {
         continue;
       }
-      const wanted =
-        SMOKE_SCREEN.rate * smoke.strength ** SMOKE_SCREEN.taper * frameSeconds +
-        (this.carry.get(smoke.id) ?? 0);
+      const rate = smoke.strength >= SMOKE_SCREEN.stopBelow ? SMOKE_SCREEN.rate : 0;
+      const wanted = rate * frameSeconds + (this.carry.get(smoke.id) ?? 0);
       const count = Math.floor(wanted);
       this.carry.set(smoke.id, wanted - count);
       const grown = Math.min(1, age / SMOKE_SCREEN.spreadSeconds);

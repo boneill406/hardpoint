@@ -136,11 +136,11 @@ describe('mines (real Rapier)', () => {
     simulation.dispose();
   });
 
-  it('four charges, then nothing until one comes back 6 s after the first was used', async () => {
+  it('four charges, then nothing until one comes back 15 s after the first was used', async () => {
     const { simulation, shots, run } = await field({
-      utility: taps(0, 10, 20, 30, 40, 50, 361, 370),
+      utility: taps(0, 10, 20, 30, 40, 50, 361, 891, 900),
     });
-    run(380);
+    run(910);
     expect(shots.map((shot) => shot.weapon)).toEqual(Array(5).fill('Mine layer'));
     simulation.dispose();
   });

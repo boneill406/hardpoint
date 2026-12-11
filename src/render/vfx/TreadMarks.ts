@@ -53,6 +53,9 @@ export class TreadMarks {
     material.specularColor = Color3.Black();
     // Below 1 so Babylon blends; the per-print colour alpha does the real fading.
     material.alpha = 0.999;
+    // A decal: it must not count as being in front of anything (a tank's lowest
+    // edge sits below the prints, so they could show its cover outline as slivers).
+    material.disableDepthWrite = true;
     this.mesh.material = material;
     this.mesh.isPickable = false;
     this.mesh.hasVertexAlpha = true;
