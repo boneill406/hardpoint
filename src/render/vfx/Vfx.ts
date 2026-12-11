@@ -107,7 +107,7 @@ export class Vfx {
     this.columns = new SmokeColumns(scene, this.textures.smoke, SMOKE_COLUMN);
     this.scorches = new Scorches(scene, this.textures.soft);
     this.empBolts = new EmpBolts(scene);
-    this.screens = new SmokeScreens(scene, this.textures.smoke);
+    this.screens = new SmokeScreens(scene, this.textures.billow);
     this.electric = new ElectricArcs(scene);
     this.casings = new Casings(scene);
     this.chunks = new CrateChunks(scene);
@@ -339,14 +339,20 @@ export class Vfx {
     this.empBolts.update(frameSeconds, locate);
   }
 
-  /** A smoke launcher fired (walker spike): a puff of launch smoke as its canisters go. */
+  /**
+   * A smoke launcher fired (walker spike; Brendan: an air burst): a soft pop
+   * overhead and a thump of launch smoke off the turret; the cloud itself is
+   * `smokeScreens`.
+   */
   smokePop(point: Vec2): void {
-    this.burst('muzzleSmoke', point, SMOKE_SCREEN.launchHeight, Vec2.ZERO, 1.2);
+    this.burst('smokeBurst', point, SMOKE_SCREEN.burstHeight, Vec2.ZERO);
+    this.burst('muzzleSmoke', point, 1, Vec2.ZERO, 0.8);
   }
 
-  /** Once per frame: every smoke screen's cloud (`SmokeScreens`). */
+  /** Once per frame: every smoke screen's cloud (`SmokeScreens`) and the wisps off it. */
   smokeScreens(screens: readonly DrawnSmoke[], frameSeconds: number): void {
     this.screens.update(screens, frameSeconds);
+    this.scatters.get('smokeWisps')?.emit(this.screens.wispSpots(screens, frameSeconds));
   }
 
   /** A tank an EMP knocked out crackles: blue sparks somewhere on it, now and then a small arc flash. */

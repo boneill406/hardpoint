@@ -8,48 +8,52 @@ import {
 } from '@babylonjs/core';
 import type { Mesh, Scene, Texture } from '@babylonjs/core';
 import type { EntityId } from '../../sim/core/Entity';
-import type { Vec2 } from '../../sim/core/Vec2';
+import { Vec2 } from '../../sim/core/Vec2';
 import { RENDER_GROUP } from '../renderGroups';
+import type { ScatterSpot } from './Scatter';
 
 /**
  * How a smoke screen looks (walker spike; Brendan: one billowing cloud that
- * covers, coming out of the tank as a ring burst). Sizes in u, times in s.
+ * covers, mid grey, popped in an air burst over the tank, fading away rather
+ * than vanishing). Sizes in u, times in s.
  */
 export const SMOKE_SCREEN = {
-  /** Canisters thrown out all round, and how long they fly. */
-  canisters: 8,
-  flight: 0.3,
-  /** × the radius: where the canisters burst, a ring round the tank. */
-  ring: 0.75,
-  /** Where canisters leave (u up) and how high they arc. */
-  launchHeight: 1,
-  arc: 0.7,
-  canisterSize: 0.28,
+  /** The air burst: how high over the tank it pops. */
+  burstHeight: 3.2,
   /** Puffs per u² of the screen's disc (~30 for 5.5 u). */
   density: 0.32,
   /** × the radius: puffs settle within this. */
   fill: 0.85,
   /** Each puff's size once grown (u), at a 5.5 u screen; scaled with the radius. */
   size: [3.4, 4.4],
-  /** Size when it bursts out of its canister, × its full size. */
+  /** Size as it leaves the burst, × its full size. */
   burstSize: 0.3,
-  /** Seconds to roll in from the ring to its place, and to grow. */
-  settle: 1.3,
+  /** Seconds to roll down and out to its place; outer puffs leave up to `stagger` s later. */
+  settle: 1.4,
+  stagger: 0.3,
   /** Extra growth over the screen's life, × its size. */
-  swell: 0.15,
-  /** The two layers' heights (u). */
-  heights: [0.45, 1.15],
-  rise: 0.05,
-  /** Wobble (u) and how fast (rad/s), and slow spin (rad/s). */
-  wobble: 0.18,
+  swell: 0.12,
+  /** The two layers' heights (u): darker below, lighter above. */
+  heights: [0.45, 1.2],
+  shades: [
+    [0.72, 0.84],
+    [0.88, 1],
+  ],
+  /** Wobble (u) and how fast (rad/s); a small fixed tilt and a very slow turn (the texture is lit from above). */
+  wobble: 0.2,
   wobbleRate: 0.6,
-  spin: 0.18,
-  opacity: 0.92,
-  fadeIn: 0.2,
-  /** Brightness range of puffs (× the colour), so it has depth. */
-  shade: [0.78, 1],
-  colour: [0.74, 0.76, 0.78],
-  canisterShade: 0.3,
+  tilt: 0.25,
+  spin: 0.05,
+  opacity: 0.9,
+  fadeIn: 0.25,
+  /** As it thins: alpha falls as strength^this (stacked puffs hide a slow fade), and it swells, rises and spreads. */
+  fadePower: 2.2,
+  dissipate: { swell: 0.35, rise: 0.8, spread: 0.15 },
+  /** Mid grey, lit (`diffuse`) plus a little of its own (`emissive`) so the shadowed side isn't black. */
+  diffuse: [0.5, 0.51, 0.53],
+  emissive: [0.17, 0.17, 0.18],
+  /** Wisps curling off its edge and top (a particle scatter), per second at full strength. */
+  wispsPerSecond: 14,
   maxScreens: 6,
 } as const;
 
@@ -65,30 +69,30 @@ export interface DrawnSmoke {
 
 interface Puff {
   readonly target: { readonly x: number; readonly z: number };
-  readonly canister: number;
   readonly height: number;
   readonly size: number;
   readonly roll: number;
   readonly spin: number;
   readonly phase: number;
   readonly shade: number;
+  /** 0 centre … 1 edge. */
+  readonly out: number;
 }
 
 interface Screen {
   age: number;
-  readonly canisters: readonly { readonly x: number; readonly z: number }[];
   readonly puffs: readonly Puff[];
 }
 
 /**
- * Smoke screens (walker spike): each is a fixed set of big soft puffs that
- * live as long as it does, so it reads as one billowing cloud rather than
- * particles popping in and out. Canisters fly out from the tank in a ring,
- * burst, and their smoke rolls inward and swells until the cloud closes over
- * the tank; it then drifts, turns slowly and thins with the sim (outer puffs
- * first). One thin-instanced quad mesh, each puff facing the camera; drawn
- * with the effects, without writing depth, so puffs blend into each other.
- * Cosmetic randomness (T-150).
+ * Smoke screens (walker spike): each is a fixed set of big shaded puffs that
+ * live as long as it does, so it reads as one cloud rather than particles
+ * popping in and out. It pops overhead, and the puffs roll down and out over
+ * the tank, swelling, inner ones first; then they drift and churn slowly,
+ * with wisps curling off the edge (`wispSpots`), and as the sim thins the
+ * screen they swell, rise, spread and fade, outer ones first. One
+ * thin-instanced quad mesh, each puff facing the camera, drawn with the
+ * effects without writing depth so the puffs blend. Cosmetic randomness (T-150).
  */
 export class SmokeScreens {
   private readonly mesh: Mesh;
@@ -97,26 +101,23 @@ export class SmokeScreens {
   private readonly capacity: number;
   private readonly screens = new Map<EntityId, Screen>();
   private readonly facing = new Matrix();
-  private readonly scratch = {
-    scale: new Vector3(),
-    rotation: new Quaternion(),
-    at: new Vector3(),
-  };
   private readonly roll = new Matrix();
   private readonly out = new Matrix();
+  private readonly rotation = new Quaternion();
+  private readonly scale = new Vector3();
+  private readonly at = new Vector3();
 
   constructor(
     private readonly scene: Scene,
     texture: Texture,
   ) {
-    const perScreen = SMOKE_SCREEN.canisters + maxPuffs();
-    this.capacity = SMOKE_SCREEN.maxScreens * perScreen;
+    this.capacity = SMOKE_SCREEN.maxScreens * maxPuffs();
     this.mesh = MeshBuilder.CreatePlane('smoke-screens', { size: 1 }, scene);
     const material = new StandardMaterial('smoke-screen-mat', scene);
     material.diffuseTexture = texture;
     material.useAlphaFromDiffuseTexture = true;
-    material.diffuseColor = new Color3(...SMOKE_SCREEN.colour);
-    material.emissiveColor = new Color3(...SMOKE_SCREEN.colour).scale(0.55);
+    material.diffuseColor = new Color3(...SMOKE_SCREEN.diffuse);
+    material.emissiveColor = new Color3(...SMOKE_SCREEN.emissive);
     material.specularColor = Color3.Black();
     material.backFaceCulling = false;
     // Puffs blend into each other: no hard quad edges from depth.
@@ -134,6 +135,11 @@ export class SmokeScreens {
     this.mesh.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
     this.mesh.thinInstanceSetBuffer('color', this.colours, 4, false);
     this.mesh.thinInstanceCount = 0;
+  }
+
+  /** Whether `id` is new this frame (its air burst should pop). */
+  isNew(id: EntityId): boolean {
+    return !this.screens.has(id);
   }
 
   update(drawn: readonly DrawnSmoke[], frameSeconds: number): void {
@@ -159,6 +165,30 @@ export class SmokeScreens {
     this.mesh.thinInstanceBufferUpdated('color');
   }
 
+  /** Where wisps curl off each settled screen this frame: its rim and top, fewer as it thins. */
+  wispSpots(drawn: readonly DrawnSmoke[], frameSeconds: number): ScatterSpot[] {
+    const spots: ScatterSpot[] = [];
+    for (const smoke of drawn) {
+      const age = this.screens.get(smoke.id)?.age ?? 0;
+      if (age < SMOKE_SCREEN.settle) {
+        continue;
+      }
+      const wanted = SMOKE_SCREEN.wispsPerSecond * smoke.strength * frameSeconds;
+      const count = Math.floor(wanted + Math.random());
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const reach = smoke.radius * (0.55 + Math.random() * 0.35);
+        spots.push({
+          position: smoke.position.add(Vec2.fromHeading(angle).scale(reach)),
+          height: 1 + Math.random() * 1,
+          radius: 0.4,
+          chance: 1,
+        });
+      }
+    }
+    return spots;
+  }
+
   clear(): void {
     this.screens.clear();
     this.mesh.thinInstanceCount = 0;
@@ -170,45 +200,34 @@ export class SmokeScreens {
   }
 
   private drawScreen(smoke: DrawnSmoke, screen: Screen, start: number): number {
-    const { flight, launchHeight, arc, canisterSize, canisterShade } = SMOKE_SCREEN;
+    const { settle, stagger, burstSize, burstHeight, fadeIn, dissipate } = SMOKE_SCREEN;
     const centre = smoke.position;
-    let i = start;
     const t = screen.age;
-    if (t < flight) {
-      const s = t / flight;
-      for (const burst of screen.canisters) {
-        const x = centre.x + burst.x * s;
-        const z = centre.z + burst.z * s;
-        const y = launchHeight * (1 - s) + 0.3 * s + arc * Math.sin(Math.PI * s);
-        this.place(i++, x, y, z, canisterSize, 0, canisterShade, 1);
-      }
-    }
-    const thick = t - flight;
-    if (thick <= 0) {
-      return i;
-    }
-    const settle = easeOut(Math.min(1, thick / SMOKE_SCREEN.settle));
-    const fadeIn = Math.min(1, thick / SMOKE_SCREEN.fadeIn);
-    const reach = smoke.radius;
+    const fade = Math.min(1, t / fadeIn);
+    const gone = 1 - smoke.strength;
+    let i = start;
     for (const puff of screen.puffs) {
-      const burst = screen.canisters[puff.canister] ?? { x: 0, z: 0 };
+      // Inner puffs leave the burst first; each falls and spreads with its own easing.
+      const s = clamp01((t - puff.out * stagger) / settle);
+      const outward = easeOut(s);
+      const down = easeInOut(s);
+      const spread = 1 + dissipate.spread * gone;
       const wobble = SMOKE_SCREEN.wobble * Math.sin(t * SMOKE_SCREEN.wobbleRate + puff.phase);
-      const lx = burst.x + (puff.target.x - burst.x) * settle + wobble;
-      const lz = burst.z + (puff.target.z - burst.z) * settle + wobble * 0.7;
-      const grow = SMOKE_SCREEN.burstSize + (1 - SMOKE_SCREEN.burstSize) * settle;
-      const size = puff.size * grow * (1 + SMOKE_SCREEN.swell * Math.min(1, t / 9));
-      // Thins with the sim, from the outside in.
-      const out = Math.hypot(puff.target.x, puff.target.z) / reach;
-      const thin = clamp01(smoke.strength * 1.3 - out * 0.35);
-      const alpha = SMOKE_SCREEN.opacity * fadeIn * thin;
-      const y = puff.height + SMOKE_SCREEN.rise * t;
+      const x = centre.x + (puff.target.x * outward * spread + wobble);
+      const z = centre.z + (puff.target.z * outward * spread + wobble * 0.7);
+      const y = burstHeight + (puff.height - burstHeight) * down + dissipate.rise * gone;
+      const grow = burstSize + (1 - burstSize) * outward;
+      const swell = 1 + SMOKE_SCREEN.swell * Math.min(1, t / 9) + dissipate.swell * gone;
+      // Thins with the sim, from the outside in; the power makes stacked puffs fade visibly.
+      const thin = clamp01(smoke.strength * 1.3 - puff.out * 0.35) ** SMOKE_SCREEN.fadePower;
+      const alpha = SMOKE_SCREEN.opacity * fade * thin;
       const roll = puff.roll + puff.spin * t;
-      this.place(i++, centre.x + lx, y, centre.z + lz, size, roll, puff.shade, alpha);
+      this.place(i++, x, y, z, puff.size * grow * swell, roll, puff.shade, alpha);
     }
     return i;
   }
 
-  /** The camera's turn, so each quad faces it (puffs are round: only their roll differs). */
+  /** The camera's turn, so each quad faces it. */
   private cameraFacing(): void {
     const camera = this.scene.activeCamera;
     if (camera === null) {
@@ -233,10 +252,10 @@ export class SmokeScreens {
     }
     Matrix.RotationZToRef(roll, this.roll);
     this.roll.multiplyToRef(this.facing, this.out);
-    this.out.decompose(undefined, this.scratch.rotation);
-    this.scratch.scale.set(size, size, size);
-    this.scratch.at.set(x, y, z);
-    Matrix.ComposeToRef(this.scratch.scale, this.scratch.rotation, this.scratch.at, this.out);
+    this.out.decompose(undefined, this.rotation);
+    this.scale.set(size, size, size);
+    this.at.set(x, y, z);
+    Matrix.ComposeToRef(this.scale, this.rotation, this.at, this.out);
     this.out.copyToArray(this.matrices, index * 16);
     this.colours.set([shade, shade, shade, alpha], index * 4);
   }
@@ -246,55 +265,39 @@ function maxPuffs(): number {
   return Math.ceil(Math.PI * 7 * 7 * SMOKE_SCREEN.density);
 }
 
-/** Canisters evenly round (a little off even), puffs spread over the disc (sunflower), each from its nearest canister. */
+/** Puffs spread over the disc (a sunflower spiral), two layers, the lower darker. */
 function newScreen(radius: number): Screen {
-  const { canisters: count, ring, density, fill, size, heights, shade, spin } = SMOKE_SCREEN;
+  const { density, fill, size, heights, shades, tilt, spin } = SMOKE_SCREEN;
   const turn = Math.random() * Math.PI * 2;
-  const angles = Array.from(
-    { length: count },
-    (_, k) => turn + (k / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.3,
-  );
-  const canisters = angles.map((angle) => ({
-    x: Math.sin(angle) * radius * ring,
-    z: Math.cos(angle) * radius * ring,
-  }));
   const total = Math.min(maxPuffs(), Math.round(Math.PI * radius * radius * density));
   const golden = Math.PI * (3 - Math.sqrt(5));
   const scale = radius / 5.5;
   const puffs: Puff[] = [];
   for (let i = 0; i < total; i++) {
-    const r = radius * fill * Math.sqrt((i + 0.5) / total);
+    const out = fill * Math.sqrt((i + 0.5) / total);
     const angle = turn + i * golden + (Math.random() - 0.5) * 0.4;
-    const target = { x: Math.sin(angle) * r, z: Math.cos(angle) * r };
+    const layer = i % 2;
+    const [dark, light] = shades[layer] ?? [0.8, 1];
     puffs.push({
-      target,
-      canister: nearestCanister(angles, angle),
-      height: (heights[i % 2] ?? 0.5) + Math.random() * 0.15,
+      target: { x: Math.sin(angle) * radius * out, z: Math.cos(angle) * radius * out },
+      height: (heights[layer] ?? 0.5) + Math.random() * 0.15,
       size: (size[0] + Math.random() * (size[1] - size[0])) * scale,
-      roll: Math.random() * Math.PI * 2,
+      roll: (Math.random() - 0.5) * 2 * tilt,
       spin: (Math.random() - 0.5) * 2 * spin,
       phase: Math.random() * Math.PI * 2,
-      shade: shade[0] + Math.random() * (shade[1] - shade[0]),
+      shade: dark + Math.random() * (light - dark),
+      out: out / fill,
     });
   }
-  return { age: 0, canisters, puffs };
-}
-
-function nearestCanister(angles: readonly number[], angle: number): number {
-  let best = 0;
-  let bestGap = Number.POSITIVE_INFINITY;
-  angles.forEach((candidate, k) => {
-    const gap = Math.abs(Math.atan2(Math.sin(angle - candidate), Math.cos(angle - candidate)));
-    if (gap < bestGap) {
-      best = k;
-      bestGap = gap;
-    }
-  });
-  return best;
+  return { age: 0, puffs };
 }
 
 function easeOut(s: number): number {
   return 1 - (1 - s) ** 3;
+}
+
+function easeInOut(s: number): number {
+  return s < 0.5 ? 2 * s * s : 1 - (-2 * s + 2) ** 2 / 2;
 }
 
 function clamp01(value: number): number {

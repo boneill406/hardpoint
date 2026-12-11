@@ -9,7 +9,7 @@ import type { WeaponDef } from '../../sim/combat/WeaponDef';
 export type Rgba = readonly [number, number, number, number];
 
 /** Which generated texture a particle uses (`particleTextures.ts`). */
-export type ParticleTexture = 'soft' | 'smoke' | 'spark';
+export type ParticleTexture = 'soft' | 'smoke' | 'spark' | 'billow';
 
 /** A one-shot spray of particles from a point (an impact, a flash). */
 export interface BurstEffectDef {
@@ -72,6 +72,7 @@ export type EffectName =
   | 'missileBlast'
   | 'missileSparks'
   | 'missileSmoke'
+  | 'smokeBurst'
   | 'missileExhaust'
   | 'muzzleSlug'
   | 'flashSlug'
@@ -120,6 +121,28 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     stretched: true,
   },
   // Grey smoke left hanging where a missile went off, for about a second.
+  // A smoke screen's air burst (walker spike; Brendan): a soft grey pop overhead,
+  // under a second; the screen's own puffs carry on from it.
+  smokeBurst: {
+    texture: 'billow',
+    count: 10,
+    lifetime: [0.5, 0.9],
+    size: [1.2, 1.8],
+    growth: 2,
+    speed: [2, 4],
+    speedCurve: [
+      [0, 1],
+      [0.4, 0.2],
+      [1, 0.05],
+    ],
+    lift: 0,
+    spread: 1,
+    gravity: -0.5,
+    colour: { start: [0.62, 0.63, 0.65, 0.8], end: [0.6, 0.61, 0.63, 0] },
+    fadeFrom: 0.3,
+    blend: 'alpha',
+    stretched: false,
+  },
   missileSmoke: {
     texture: 'smoke',
     count: 7,
@@ -890,7 +913,7 @@ export interface ScatterEffectDef extends BurstEffectDef {
   readonly capacity: number;
 }
 
-export type ScatterName = 'fuelStream' | 'groundFire' | 'groundSmoke';
+export type ScatterName = 'fuelStream' | 'groundFire' | 'groundSmoke' | 'smokeWisps';
 
 /**
  * The flame projector (walker spike). `fuelStream`: short-lived glowing blobs
@@ -957,6 +980,29 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     blend: 'alpha',
     stretched: false,
     capacity: 1600,
+  },
+  // Wisps off a smoke screen's rim and top (walker spike; `SmokeScreens.wispSpots`):
+  // its edge keeps changing, so it billows. Unlit, so pre-shaded to sit with the cloud.
+  smokeWisps: {
+    texture: 'billow',
+    count: 1,
+    lifetime: [1.8, 2.6],
+    size: [1, 1.5],
+    growth: 2,
+    speed: [0.2, 0.5],
+    lift: 0.6,
+    spread: 1,
+    gravity: 0.2,
+    colour: { start: [0.5, 0.51, 0.53, 0.45], end: [0.55, 0.56, 0.58, 0] },
+    colours: [
+      [0, [0.48, 0.49, 0.51, 0]],
+      [0.2, [0.5, 0.51, 0.53, 0.42]],
+      [1, [0.56, 0.57, 0.59, 0]],
+    ],
+    blend: 'alpha',
+    stretched: false,
+    // Six screens × 14 a second × 2.6 s.
+    capacity: 260,
   },
 };
 

@@ -15,6 +15,7 @@ export function createParticleTextures(scene: Scene): Record<ParticleTexture, Te
     soft: draw(scene, 'vfx-soft', drawSoft),
     smoke: draw(scene, 'vfx-smoke', drawSmoke),
     spark: draw(scene, 'vfx-spark', drawSpark),
+    billow: drawBillow(scene),
   };
 }
 
@@ -44,6 +45,65 @@ function whiten(context: CanvasRenderingContext2D): void {
     data[i] = 255;
     data[i + 1] = 255;
     data[i + 2] = 255;
+  }
+  context.putImageData(image, 0, 0);
+}
+
+/** Smoke screen puffs are big on screen: a finer texture. */
+const BILLOW_SIZE = 128;
+
+/**
+ * A shaded puff for smoke screens (walker spike; Brendan: flat white didn't
+ * read as smoke): a cluster of round lumps, each lit from above (light on top,
+ * darker underneath), so the cloud has volume; then made grey (equal channels,
+ * no colour specks) and faded out toward the quad's edge.
+ */
+function drawBillow(scene: Scene): Texture {
+  const size = BILLOW_SIZE;
+  const texture = new DynamicTexture('vfx-billow', { width: size, height: size }, scene, true);
+  texture.hasAlpha = true;
+  const context = texture.getContext() as CanvasRenderingContext2D;
+  context.clearRect(0, 0, size, size);
+  let seed = 11;
+  const random = (): number => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let i = 0; i < 9; i++) {
+    const angle = random() * Math.PI * 2;
+    const distance = random() * size * 0.17;
+    const x = size / 2 + Math.cos(angle) * distance;
+    const y = size / 2 + Math.sin(angle) * distance + size * 0.03;
+    const r = size * (0.17 + random() * 0.1);
+    // Lit from above: the bright spot sits up and a little left of the lump's middle.
+    const gradient = context.createRadialGradient(x - r * 0.25, y - r * 0.4, 0, x, y, r);
+    gradient.addColorStop(0, 'rgba(255,255,255,0.95)');
+    gradient.addColorStop(0.55, 'rgba(205,205,205,0.9)');
+    gradient.addColorStop(0.85, 'rgba(150,150,150,0.55)');
+    gradient.addColorStop(1, 'rgba(130,130,130,0)');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size, size);
+  }
+  greyAndVignette(context, size);
+  texture.update();
+  return texture;
+}
+
+/** Equal channels (their mean) and alpha falling to 0 by the quad's edge, so no square shows. */
+function greyAndVignette(context: CanvasRenderingContext2D, size: number): void {
+  const image = context.getImageData(0, 0, size, size);
+  const { data } = image;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      const grey = Math.round(((data[i] ?? 0) + (data[i + 1] ?? 0) + (data[i + 2] ?? 0)) / 3);
+      data[i] = grey;
+      data[i + 1] = grey;
+      data[i + 2] = grey;
+      const out = Math.hypot(x - size / 2, y - size / 2) / (size / 2);
+      const edge = Math.min(1, Math.max(0, (1 - out) / 0.3));
+      data[i + 3] = Math.round((data[i + 3] ?? 0) * edge);
+    }
   }
   context.putImageData(image, 0, 0);
 }

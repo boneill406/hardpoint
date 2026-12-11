@@ -43,6 +43,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Smoke screen, third pass (branch `spike/walker`)
+
+- Brendan: covers well, specks gone, outline good; but too white, doesn't billow, vanishes abruptly, canisters look weird. Picked an air burst overhead and mid grey.
+- **Look:** a shaded `billow` texture (128 px lumps lit from above, greyscale so no colour specks, vignetted); mid-grey lit material with a little emissive; lower layer darker. Wisps (`smokeWisps` scatter) curl off the rim and top once it has settled.
+- **Air burst:** `smokeBurst` (a soft grey pop 3.2 u up); puffs fall and spread from there over 1.4 s, inner first. Canisters removed.
+- **Fade:** thinning 2.5 → 3.5 s; puff alpha ∝ strength^2.2 (about six stacked puffs hid a linear fade until the end); while thinning puffs swell +35%, rise 0.8 u, spread +15%.
+
 ## 2026-12-10 · Walker spike · Smoke screen, second pass (branch `spike/walker`)
 
 - Brendan: the cloud wasn't cohesive (circles fading in and out) and didn't cover; red, green and blue specks in smoke and shell trails; outline your tank in smoke; rethink how it leaves the tank (picked a ring burst).
