@@ -6,10 +6,6 @@ export const MINE_LOOK = {
   body: '#2b2f2a',
   lampOff: '#2a0606',
   lampOn: '#ff2a1a',
-  /** Knocked out by an EMP: the lamp flickers this blue instead (Brendan). */
-  lampShorted: '#4fb8ff',
-  /** Chance a frame the shorted lamp is lit. */
-  shortedFlicker: 0.3,
   /** Part of each blink the lamp is lit. */
   duty: 0.35,
   /** Blinks per second with no threat near, and at the trigger radius. */

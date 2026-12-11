@@ -605,6 +605,8 @@ export const EMP_LAUNCHER: WeaponDef = {
   },
   emp: { radius: 5, seconds: 4, speedFactor: 0.5 },
   launchFrom: 'turret',
+  // Brendan: too small to make out the steel and its bands.
+  visualScale: 1.8,
   spread: 0,
   breaksCover: false,
   limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 1, rechargeSeconds: 15 }],

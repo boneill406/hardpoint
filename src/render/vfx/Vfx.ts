@@ -34,7 +34,7 @@ import { MuzzleLights } from './MuzzleLights';
 import { TreadMarks, type TrackedTank } from './TreadMarks';
 import { Scorches } from './Scorches';
 import { EmpRings, EMP_RING } from './EmpRings';
-import { ElectricArcs, type ElectrifiedTank } from './ElectricArcs';
+import { ElectricArcs, type ElectrifiedBody } from './ElectricArcs';
 import { SmokeColumns } from './SmokeColumns';
 import { ShellTrails, type TrailedShell } from './ShellTrails';
 import { SlugTrails, type TrailedSlug } from './SlugTrails';
@@ -327,9 +327,9 @@ export class Vfx {
     }
   }
 
-  /** Once per frame: arcs and auras on every tank an EMP has knocked out. */
-  electrify(tanks: readonly ElectrifiedTank[], frameSeconds: number): void {
-    this.electric.update(tanks, frameSeconds);
+  /** Once per frame: arcs on every tank and mine an EMP has knocked out. */
+  electrify(bodies: readonly ElectrifiedBody[], frameSeconds: number): void {
+    this.electric.update(bodies, frameSeconds);
   }
 
   /** Sparks spitting off each growing EMP ring (cosmetic randomness), about 40 a second. */

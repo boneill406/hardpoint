@@ -41,7 +41,8 @@ import type { TrailedShell } from './vfx/ShellTrails';
 import type { ScatterSpot } from './vfx/Scatter';
 import type { DrawnPatch } from './vfx/FireGlows';
 import { Hazard } from '../sim/hazards/Hazard';
-import type { ElectrifiedTank } from './vfx/ElectricArcs';
+import { MINE_LOOK } from './views/mineBlink';
+import { ELECTRIC, type ElectrifiedBody } from './vfx/ElectricArcs';
 import type { TrailedSlug } from './vfx/SlugTrails';
 import type { TrackedTank } from './vfx/TreadMarks';
 import { CRATE_HEIGHT } from './views/PropView';
@@ -111,7 +112,7 @@ export interface DebugState {
 /** Spark bursts a second on a tank an EMP has knocked out (cosmetic). */
 const CRACKLE_RATE = 14;
 /** Spark bursts a second on a mine an EMP has knocked out. */
-const MINE_CRACKLE_RATE = 4;
+const MINE_CRACKLE_RATE = 2;
 
 export class Renderer {
   private readonly engine: Engine;
@@ -275,10 +276,19 @@ export class Renderer {
    * Cosmetic randomness, so `Math.random` (render layer, not the sim).
    */
   private drawDisabled(entities: readonly Entity[], frameSeconds: number): void {
-    const electrified: ElectrifiedTank[] = [];
+    const electrified: ElectrifiedBody[] = [];
     for (const entity of entities) {
       if (entity instanceof Hazard && entity.mine?.isDisabled === true) {
-        // A knocked-out mine: the same electricity, small (Brendan).
+        // A knocked-out mine: the same electricity, small; its lamp stays dark (Brendan).
+        const size = MINE_LOOK.diameter;
+        const look = ELECTRIC.mine;
+        electrified.push({
+          id: entity.id,
+          transform: entity.transform,
+          length: size,
+          width: size,
+          look,
+        });
         if (Math.random() < MINE_CRACKLE_RATE * frameSeconds) {
           this.vfx.crackle(entity.transform.position, 0.12, 0.35);
         }
@@ -288,7 +298,14 @@ export class Renderer {
         continue;
       }
       const drawn = this.bridge.drawnTransform(entity.id) ?? entity.transform;
-      electrified.push({ id: entity.id, transform: drawn, ...entity.def.hull });
+      const hull = entity.def.hull;
+      electrified.push({
+        id: entity.id,
+        transform: drawn,
+        length: hull.length,
+        width: hull.width,
+        look: ELECTRIC.tank,
+      });
       if (Math.random() > CRACKLE_RATE * frameSeconds) {
         continue;
       }

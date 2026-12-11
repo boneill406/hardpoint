@@ -11,164 +11,148 @@ import type { EntityId } from '../../sim/core/Entity';
 import type { Transform } from '../../sim/core/Transform';
 import { RENDER_GROUP } from '../renderGroups';
 import { jaggedLine, type Point3 } from './jaggedLine';
-import { jaggedRing } from './jaggedRing';
 
-/** How the electricity on an EMP'd tank looks (walker spike; Brendan: arcs over it and an aura, not a tint). */
+/** How the arcs on one kind of body look (walker spike). Sizes in u. */
+export interface ArcLook {
+  /** Arcs jumping across it at once. */
+  readonly arcs: number;
+  /** Height band the arcs' ends sit in. */
+  readonly low: number;
+  readonly high: number;
+  /** How far an arc's kinks stray. */
+  readonly jitter: number;
+  /** Ribbon width. */
+  readonly width: number;
+}
+
+/** A few bright arcs over a hull (Brendan: a little more visible than the first 0.035 u). */
+const TANK_ARCS: ArcLook = { arcs: 4, low: 0.35, high: 0.9, jitter: 0.1, width: 0.055 };
+/** Small arcs over a knocked-out mine (Brendan: its lamp stays dark). */
+const MINE_ARCS: ArcLook = { arcs: 2, low: 0.1, high: 0.18, jitter: 0.04, width: 0.03 };
+
+/** Electricity on EMP'd things (Brendan: arcs over the tank, not a tint; no aura). */
 export const ELECTRIC = {
-  /** Arcs jumping across each tank at once. */
-  arcsPerTank: 3,
+  tank: TANK_ARCS,
+  mine: MINE_ARCS,
   /** Points along an arc. */
   arcPoints: 9,
-  /** How far an arc's kinks stray (u). */
-  arcJitter: 0.09,
-  /** Band width of an arc (u). */
-  arcWidth: 0.035,
-  /** Points round the aura. */
-  auraPoints: 40,
-  /** Aura height above the floor (u) and band width. */
-  auraHeight: 0.45,
-  auraWidth: 0.05,
-  /** × the hull's half-diagonal: how far out the aura runs. */
-  auraReach: 1.05,
   /** New shapes every this many seconds. */
   flicker: 0.05,
-  colour: [0.55, 0.85, 1],
-  auraAlpha: 0.55,
-  /** Most tanks drawn electrified at once. */
-  maxTanks: 8,
+  colour: [0.6, 0.9, 1],
+  /** Most bodies drawn electrified at once, and most arcs on one. */
+  maxBodies: 16,
+  maxArcs: 4,
 } as const;
 
-/** A disabled tank this frame, as drawn. */
-export interface ElectrifiedTank {
+/** Something an EMP has knocked out this frame, as drawn (a tank or a mine). */
+export interface ElectrifiedBody {
   readonly id: EntityId;
   readonly transform: Transform;
-  /** Hull length and width (u). */
+  /** Footprint (u): along its heading and across. */
   readonly length: number;
   readonly width: number;
+  readonly look: ArcLook;
 }
 
 interface Shapes {
   /** Local space: x right, z forward, y up; re-rolled every `flicker`. */
   arcs: Point3[][];
-  aura: Point3[];
   sinceFlicker: number;
 }
 
 /**
- * Electricity on tanks an EMP knocked out (walker spike): a few short jagged
- * arcs jumping between points over the hull, and a flickering jagged ring
- * round it, all additive so they bloom. Pooled ribbons; the shapes are
- * re-rolled every `flicker` s and follow the drawn tank every frame.
- * Cosmetic randomness (`Math.random`, T-150).
+ * Electricity on tanks and mines an EMP knocked out (walker spike): a few
+ * short jagged arcs jumping between points over the body, additive so they
+ * bloom. Pooled ribbons; the shapes are re-rolled every `flicker` s and follow
+ * the drawn body every frame. Cosmetic randomness (`Math.random`, T-150).
  */
 export class ElectricArcs {
   private readonly arcs: Mesh[] = [];
-  private readonly auras: Mesh[] = [];
+  private readonly material: StandardMaterial;
   private readonly shapes = new Map<EntityId, Shapes>();
 
   constructor(scene: Scene) {
-    const material = new StandardMaterial('electric-arc-mat', scene);
-    material.emissiveColor = new Color3(...ELECTRIC.colour);
-    material.disableLighting = true;
-    material.backFaceCulling = false;
-    material.alphaMode = Constants.ALPHA_ADD;
-    const auraMaterial = material.clone('electric-aura-mat');
-    auraMaterial.alpha = ELECTRIC.auraAlpha;
-    for (let i = 0; i < ELECTRIC.maxTanks; i++) {
-      for (let j = 0; j < ELECTRIC.arcsPerTank; j++) {
-        this.arcs.push(band(scene, `electric-arc-${i}-${j}`, ELECTRIC.arcPoints, false, material));
-      }
-      this.auras.push(band(scene, `electric-aura-${i}`, ELECTRIC.auraPoints, true, auraMaterial));
+    this.material = new StandardMaterial('electric-arc-mat', scene);
+    this.material.emissiveColor = new Color3(...ELECTRIC.colour);
+    this.material.disableLighting = true;
+    this.material.backFaceCulling = false;
+    this.material.alphaMode = Constants.ALPHA_ADD;
+    for (let i = 0; i < ELECTRIC.maxBodies * ELECTRIC.maxArcs; i++) {
+      this.arcs.push(band(scene, `electric-arc-${i}`, ELECTRIC.arcPoints, this.material));
     }
   }
 
-  update(tanks: readonly ElectrifiedTank[], frameSeconds: number): void {
-    const shown = tanks.slice(0, ELECTRIC.maxTanks);
+  update(bodies: readonly ElectrifiedBody[], frameSeconds: number): void {
+    const shown = bodies.slice(0, ELECTRIC.maxBodies);
     for (const id of this.shapes.keys()) {
-      if (!shown.some((tank) => tank.id === id)) {
+      if (!shown.some((body) => body.id === id)) {
         this.shapes.delete(id);
       }
     }
-    shown.forEach((tank, i) => {
-      const shapes = this.shapesFor(tank, frameSeconds);
-      shapes.arcs.forEach((arc, j) => {
-        const mesh = this.arcs[i * ELECTRIC.arcsPerTank + j];
+    for (const mesh of this.arcs) {
+      mesh.isVisible = false;
+    }
+    shown.forEach((body, i) => {
+      const shapes = this.shapesFor(body, frameSeconds);
+      shapes.arcs.slice(0, ELECTRIC.maxArcs).forEach((arc, j) => {
+        const mesh = this.arcs[i * ELECTRIC.maxArcs + j];
         if (mesh !== undefined) {
-          place(mesh, arc, tank.transform, ELECTRIC.arcWidth, false);
+          place(mesh, arc, body.transform, body.look.width);
+          mesh.isVisible = true;
         }
       });
-      const aura = this.auras[i];
-      if (aura !== undefined) {
-        place(aura, shapes.aura, tank.transform, ELECTRIC.auraWidth, true);
-      }
-    });
-    this.arcs.forEach((mesh, k) => {
-      mesh.isVisible = Math.floor(k / ELECTRIC.arcsPerTank) < shown.length;
-    });
-    this.auras.forEach((mesh, k) => {
-      mesh.isVisible = k < shown.length;
     });
   }
 
-  private shapesFor(tank: ElectrifiedTank, frameSeconds: number): Shapes {
-    let shapes = this.shapes.get(tank.id);
+  private shapesFor(body: ElectrifiedBody, frameSeconds: number): Shapes {
+    let shapes = this.shapes.get(body.id);
     if (shapes === undefined) {
-      shapes = { arcs: [], aura: [], sinceFlicker: ELECTRIC.flicker };
-      this.shapes.set(tank.id, shapes);
+      shapes = { arcs: [], sinceFlicker: ELECTRIC.flicker };
+      this.shapes.set(body.id, shapes);
     }
     shapes.sinceFlicker += frameSeconds;
     if (shapes.sinceFlicker >= ELECTRIC.flicker) {
       shapes.sinceFlicker = 0;
-      shapes.arcs = Array.from({ length: ELECTRIC.arcsPerTank }, () => randomArc(tank));
-      const reach = (Math.hypot(tank.length, tank.width) / 2) * ELECTRIC.auraReach;
-      shapes.aura = jaggedRing(ELECTRIC.auraPoints, reach, reach * 0.08, Math.random).map(
-        ({ x, z, height }) => ({ x, z, y: ELECTRIC.auraHeight + height }),
-      );
+      shapes.arcs = Array.from({ length: body.look.arcs }, () => randomArc(body));
     }
     return shapes;
   }
 
   clear(): void {
     this.shapes.clear();
-    for (const mesh of [...this.arcs, ...this.auras]) {
+    for (const mesh of this.arcs) {
       mesh.isVisible = false;
     }
   }
 
   dispose(): void {
-    for (const mesh of [...this.arcs, ...this.auras]) {
-      mesh.material?.dispose();
+    for (const mesh of this.arcs) {
       mesh.dispose();
     }
+    this.material.dispose();
   }
 }
 
-/** An arc between two random points over the hull (local space). */
-function randomArc(tank: ElectrifiedTank): Point3[] {
+/** An arc between two random points over the body (local space). */
+function randomArc(body: ElectrifiedBody): Point3[] {
+  const { low, high, jitter } = body.look;
   const spot = (): Point3 => ({
-    x: (Math.random() - 0.5) * tank.width * 0.9,
-    y: 0.35 + Math.random() * 0.55,
-    z: (Math.random() - 0.5) * tank.length * 0.9,
+    x: (Math.random() - 0.5) * body.width * 0.9,
+    y: low + Math.random() * (high - low),
+    z: (Math.random() - 0.5) * body.length * 0.9,
   });
-  return jaggedLine(spot(), spot(), ELECTRIC.arcPoints, ELECTRIC.arcJitter, Math.random);
+  return jaggedLine(spot(), spot(), ELECTRIC.arcPoints, jitter, Math.random);
 }
 
-/** A pooled ribbon of `points` vertex pairs (closed: a loop), hidden until placed. */
-function band(
-  scene: Scene,
-  name: string,
-  points: number,
-  closed: boolean,
-  material: StandardMaterial,
-): Mesh {
+/** A pooled ribbon of `points` vertex pairs, hidden until placed. */
+function band(scene: Scene, name: string, points: number, material: StandardMaterial): Mesh {
   const mesh = new Mesh(name, scene);
   const data = new VertexData();
   data.positions = new Array<number>(points * 2 * 3).fill(0);
   const indices: number[] = [];
-  const segments = closed ? points : points - 1;
-  for (let i = 0; i < segments; i++) {
+  for (let i = 0; i < points - 1; i++) {
     const a = i * 2;
-    const b = ((i + 1) % points) * 2;
+    const b = (i + 1) * 2;
     indices.push(a, a + 1, b + 1, a, b + 1, b);
   }
   data.indices = indices;
@@ -182,18 +166,11 @@ function band(
 }
 
 /**
- * Lays a ribbon along `points` (local to the tank) in world space: each point
- * becomes a pair of vertices `width` apart, across the line (in the ground
- * plane) for an arc, or straight up and down for the ring, so it faces the
- * high camera either way.
+ * Lays a ribbon along `points` (local to the body) in world space: each point
+ * becomes a pair of vertices `width` apart, across the line in the ground
+ * plane, so it faces the high camera.
  */
-function place(
-  mesh: Mesh,
-  points: readonly Point3[],
-  at: Transform,
-  width: number,
-  ring: boolean,
-): void {
+function place(mesh: Mesh, points: readonly Point3[], at: Transform, width: number): void {
   const { position, heading } = at;
   const sin = Math.sin(heading);
   const cos = Math.cos(heading);
@@ -206,27 +183,11 @@ function place(
   const half = width / 2;
   const positions: number[] = [];
   world.forEach((point, i) => {
-    if (ring) {
-      // Out from the tank's centre, so the band lies flat and reads from above.
-      const dx = point.x - position.x;
-      const dz = point.z - position.z;
-      const length = Math.hypot(dx, dz) || 1;
-      positions.push(
-        point.x - (dx / length) * half,
-        point.y,
-        point.z - (dz / length) * half,
-        point.x + (dx / length) * half,
-        point.y,
-        point.z + (dz / length) * half,
-      );
-      return;
-    }
     const next = world[Math.min(world.length - 1, i + 1)] ?? point;
     const previous = world[Math.max(0, i - 1)] ?? point;
     const dx = next.x - previous.x;
     const dz = next.z - previous.z;
     const length = Math.hypot(dx, dz) || 1;
-    // Across the line in the ground plane.
     const ax = (-dz / length) * half;
     const az = (dx / length) * half;
     positions.push(point.x - ax, point.y, point.z - az, point.x + ax, point.y, point.z + az);

@@ -43,6 +43,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · EMP look, second pass (branch `spike/walker`)
+
+- Brendan: the aura was too much, so it's gone; arcs a little more visible (4 per tank, 0.035 → 0.055 u wide). The grenade was too small to make out: `visualScale` 1.8 (0.36 u). Mines: the blue lamp flicker was distracting, so the lamp stays dark again, and a knocked-out mine gets 2 tiny arcs (`ElectricArcs` now takes any body with an `ArcLook`: tank or mine) and sparks at half the rate (2/s).
+
 ## 2026-12-10 · Walker spike · EMP look: arcs and aura, steel grenade, shorted mines (branch `spike/walker`)
 
 - **Disabled tanks:** the whole-tank blue tint is gone (Brendan: the treads weren't tinted and it looked off). `ElectricArcs` (pooled additive ribbons, render group effects) draws, on each disabled tank, 3 jagged arcs between random spots over the hull and a jagged aura ring round it at 1.05× the hull, re-rolled every 0.05 s and following the drawn transform. `jaggedLine` (pure, tested) makes the arcs. Spark crackle kept, 22 → 14 bursts/s now the arcs carry it.

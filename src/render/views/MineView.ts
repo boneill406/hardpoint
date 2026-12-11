@@ -61,14 +61,6 @@ export class MineView implements EntityView {
   update(transform: Transform, frame: FrameTiming): void {
     this.root.position = toBabylonPosition(transform.position);
     const mine = this.hazard.mine;
-    if (mine?.isDisabled === true) {
-      // Render-only randomness (T-150): a shorted-out flicker.
-      const lit = Math.random() < MINE_LOOK.shortedFlicker;
-      this.lampMaterial.emissiveColor = Color3.FromHexString(
-        lit ? MINE_LOOK.lampShorted : MINE_LOOK.lampOff,
-      );
-      return;
-    }
     if (mine === undefined || !mine.armed) {
       this.lampMaterial.emissiveColor = Color3.FromHexString(MINE_LOOK.lampOff);
       return;
