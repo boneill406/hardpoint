@@ -996,13 +996,13 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     lift: 0.5,
     spread: 1,
     gravity: 0.05,
-    // Brendan: a bit lighter, and too see-through (was 0.46 grey at 0.5).
-    colour: { start: [0.6, 0.6, 0.59, 0.68], end: [0.7, 0.7, 0.68, 0] },
+    // Brendan: lighter than the first 0.46 gray; thicker (0.5, then 0.68 alpha, still see-through).
+    colour: { start: [0.6, 0.6, 0.59, 0.8], end: [0.7, 0.7, 0.68, 0] },
     fadeFrom: 0.4,
     blend: 'alpha',
     stretched: false,
-    // Six screens × 120 a second × 3 s.
-    capacity: 2200,
+    // Six screens × 150 a second × 3 s.
+    capacity: 2800,
   },
 };
 

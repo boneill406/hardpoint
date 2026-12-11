@@ -43,6 +43,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Smoke screen, sixth pass (branch `spike/walker`)
+
+- Brendan: canister, burst, speed and color good; outline good enough; enemies still faintly visible in it, and it should hold longer. Puffs 0.68 → 0.8 alpha, 120 → 150/s; the screen lasts 11 s (was 9), so 7.5 s at full thickness before it thins over 3.5 s.
+- Brendan wants American spelling everywhere (noted; existing British spellings like `colour` remain in the code until a sweep).
+
 ## 2026-12-10 · Walker spike · Smoke screen, fifth pass (branch `spike/walker`)
 
 - Brendan: looks like smoke, fades nicely; but forms too slowly and thinly, a little dark; wanted a canister rising with the smoke coming from it; the outline snapped on and off for the whole tank.

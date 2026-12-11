@@ -11,8 +11,8 @@ import { SMOKE_CANISTER } from './SmokeCanisters';
 export const SMOKE_SCREEN = {
   /** Nothing until the canister bursts overhead (`SMOKE_CANISTER.seconds`). */
   delay: SMOKE_CANISTER.seconds,
-  /** Puffs a second at full strength (Brendan: too thin; was 70). */
-  rate: 120,
+  /** Puffs a second at full strength (Brendan: too thin at 70, then still see-through at 120). */
+  rate: 150,
   /** Seconds for the emitting area to spread from the middle to the full radius (Brendan: too slow; was 0.8). */
   spreadSeconds: 0.35,
   /** × the radius: puffs start within this (their size carries them to the edge). */
