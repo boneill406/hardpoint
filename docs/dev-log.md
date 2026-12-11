@@ -43,6 +43,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Smoke screen, fifth pass (branch `spike/walker`)
+
+- Brendan: looks like smoke, fades nicely; but forms too slowly and thinly, a little dark; wanted a canister rising with the smoke coming from it; the outline snapped on and off for the whole tank.
+- `SmokeCanisters`: a pooled tumbling cylinder thrown from the turret top to 3 u over 0.35 s; at the top the air burst (`smokeBurst`, now 50 puffs, faster, lighter). Screen emission waits for it, then spreads over 0.35 s (was 0.8) at 120/s (was 70); puffs lighter grey (0.6) at 0.68 alpha (was 0.46 at 0.5), a little bigger.
+- Outline: `GameSession.outlinedInSmoke` now gives 0 … 1 (full 2.5 u inside a screen's edge plus 1 u margin; the sim radius shrinks as it thins), and the outline's alpha follows it. A per-pixel edge like cover's isn't possible: smoke writes no depth.
+- Brendan offered to shelve the smoke screen if it proves too hard; this pass is the attempt before deciding.
+
 ## 2026-12-10 · Walker spike · Smoke screen, fourth pass (branch `spike/walker`)
 
 - Brendan: the third pass was "wayyy worse", wonky, and didn't look like the smoke used elsewhere (shell trails). Back to particles in that style: the thin-instanced sheets, the `billow` texture and the wisps are gone.

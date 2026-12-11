@@ -125,11 +125,11 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
   // under a second; the screen's own puffs carry on from it.
   smokeBurst: {
     texture: 'smoke',
-    count: 24,
+    count: 50,
     lifetime: [1, 1.5],
-    size: [1.1, 1.6],
+    size: [1.3, 1.9],
     growth: 2.2,
-    speed: [3, 6],
+    speed: [4, 8],
     speedCurve: [
       [0, 1],
       [0.35, 0.2],
@@ -139,7 +139,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     spread: 1,
     // Falls as it spreads: the burst rolls down over the tank.
     gravity: -1.6,
-    colour: { start: [0.5, 0.5, 0.49, 0.6], end: [0.58, 0.58, 0.56, 0] },
+    colour: { start: [0.62, 0.62, 0.61, 0.72], end: [0.7, 0.7, 0.68, 0] },
     fadeFrom: 0.35,
     blend: 'alpha',
     stretched: false,
@@ -990,18 +990,19 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     texture: 'smoke',
     count: 1,
     lifetime: [2.2, 3],
-    size: [1.3, 1.8],
+    size: [1.5, 2],
     growth: 2.1,
     speed: [0.15, 0.45],
     lift: 0.5,
     spread: 1,
     gravity: 0.05,
-    colour: { start: [0.46, 0.46, 0.45, 0.5], end: [0.58, 0.58, 0.56, 0] },
-    fadeFrom: 0.35,
+    // Brendan: a bit lighter, and too see-through (was 0.46 grey at 0.5).
+    colour: { start: [0.6, 0.6, 0.59, 0.68], end: [0.7, 0.7, 0.68, 0] },
+    fadeFrom: 0.4,
     blend: 'alpha',
     stretched: false,
-    // Six screens × 70 a second × 3 s.
-    capacity: 1300,
+    // Six screens × 120 a second × 3 s.
+    capacity: 2200,
   },
 };
 

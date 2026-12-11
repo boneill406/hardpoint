@@ -1,6 +1,7 @@
 import type { EntityId } from '../../sim/core/Entity';
 import type { Vec2 } from '../../sim/core/Vec2';
 import type { ScatterSpot } from './Scatter';
+import { SMOKE_CANISTER } from './SmokeCanisters';
 
 /**
  * How a smoke screen is emitted (walker spike). The puffs are the
@@ -8,12 +9,12 @@ import type { ScatterSpot } from './Scatter';
  * wreck columns (Brendan: match the smoke used elsewhere). Sizes in u, times in s.
  */
 export const SMOKE_SCREEN = {
-  /** The air burst's height over the tank (Brendan's pick). */
-  burstHeight: 3,
-  /** Puffs a second at full strength. */
-  rate: 70,
-  /** Seconds for the emitting area to spread from the middle to the full radius. */
-  spreadSeconds: 0.8,
+  /** Nothing until the canister bursts overhead (`SMOKE_CANISTER.seconds`). */
+  delay: SMOKE_CANISTER.seconds,
+  /** Puffs a second at full strength (Brendan: too thin; was 70). */
+  rate: 120,
+  /** Seconds for the emitting area to spread from the middle to the full radius (Brendan: too slow; was 0.8). */
+  spreadSeconds: 0.35,
   /** × the radius: puffs start within this (their size carries them to the edge). */
   reach: 0.8,
   /** Heights puffs start at (u). */
@@ -53,8 +54,12 @@ export class SmokeScreens {
     }
     const spots: ScatterSpot[] = [];
     for (const smoke of drawn) {
-      const age = (this.ages.get(smoke.id) ?? 0) + frameSeconds;
-      this.ages.set(smoke.id, age);
+      const total = (this.ages.get(smoke.id) ?? 0) + frameSeconds;
+      this.ages.set(smoke.id, total);
+      const age = total - SMOKE_SCREEN.delay;
+      if (age <= 0) {
+        continue;
+      }
       const wanted =
         SMOKE_SCREEN.rate * smoke.strength ** SMOKE_SCREEN.taper * frameSeconds +
         (this.carry.get(smoke.id) ?? 0);

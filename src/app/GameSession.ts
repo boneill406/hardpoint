@@ -45,8 +45,11 @@ import { DummyRange } from '../sim/debug/DummyRange';
 const MUZZLE_SIGN_HEIGHT = 1.0;
 /** Height (u) measured for edge arrows: about a hull's middle. */
 const EDGE_HEIGHT = 0.8;
-/** Outline your tank once it is within this (u) of a smoke screen's edge: the drawn puffs reach a little past it. */
-const SMOKE_OUTLINE_MARGIN = 1;
+/**
+ * Your outline in smoke: it starts `margin` u outside a screen's edge (the
+ * drawn puffs reach a little past it) and is full `ramp` u further in.
+ */
+const SMOKE_OUTLINE = { margin: 1, ramp: 2.5 };
 
 /** Which gun fired: enough to find its mount. */
 interface ShotRef {
@@ -164,20 +167,24 @@ export class GameSession {
   }
 
   /**
-   * The player's tank if it is under a smoke screen (walker spike; Brendan:
-   * show your outline there, as behind cover). Enemies never: smoke hides them.
+   * How much the player's tank is hidden in smoke, 0 … 1 (walker spike;
+   * Brendan: show your outline there, as behind cover, without it snapping on
+   * and off). It rises over the last `SMOKE_OUTLINE.ramp` u into a screen and
+   * thins with it, so the outline fades in and out. Enemies never get one.
    */
-  outlinedInSmoke(): Set<EntityId> {
+  outlinedInSmoke(): Map<EntityId, number> {
     const tank = this.playerTank;
     const at = tank.transform.position;
-    const covered = this.simulation.world.ofType(Hazard).some((hazard) => {
+    let amount = 0;
+    for (const hazard of this.simulation.world.ofType(Hazard)) {
       const smoke = hazard.smoke;
-      return (
-        smoke !== undefined &&
-        hazard.transform.position.distanceTo(at) < smoke.radius + SMOKE_OUTLINE_MARGIN
-      );
-    });
-    return covered ? new Set([tank.id]) : new Set();
+      if (smoke === undefined) {
+        continue;
+      }
+      const inside = smoke.radius + SMOKE_OUTLINE.margin - hazard.transform.position.distanceTo(at);
+      amount = Math.max(amount, Math.min(1, Math.max(0, inside / SMOKE_OUTLINE.ramp)));
+    }
+    return new Map<EntityId, number>(amount > 0 ? [[tank.id, amount]] : []);
   }
 
   /** The wave run's status for the HUD; undefined in the sandbox. */

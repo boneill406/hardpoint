@@ -113,7 +113,7 @@ export class WalkerView implements EntityView {
     }
   }
 
-  setSilhouetteVisible(visible: boolean, inSmoke = false): void {
+  setSilhouetteVisible(visible: boolean, inSmoke = 0): void {
     this.silhouette?.setVisible(visible, inSmoke);
   }
 

@@ -540,18 +540,18 @@ export class Renderer {
   /**
    * Which tanks show through cover this frame (M6-7b, GDD §7): `visible` holds
    * the player and the enemies the player can see; every other tank's
-   * silhouette is hidden, so cover still hides enemies. `inSmoke`: tanks to
-   * outline over smoke too (the player's, under a smoke screen).
+   * silhouette is hidden, so cover still hides enemies. `inSmoke`: how much
+   * to outline each tank over smoke, 0 … 1 (the player's, under a smoke screen).
    */
   setSilhouettes(
     visible: ReadonlySet<EntityId>,
     entities: readonly Entity[],
-    inSmoke: ReadonlySet<EntityId> = new Set(),
+    inSmoke: ReadonlyMap<EntityId, number> = new Map(),
   ): void {
     for (const entity of entities) {
       const view = this.bridge.viewOf(entity.id);
       if (view instanceof TankView || view instanceof WalkerView) {
-        view.setSilhouetteVisible(visible.has(entity.id), inSmoke.has(entity.id));
+        view.setSilhouetteVisible(visible.has(entity.id), inSmoke.get(entity.id) ?? 0);
       }
     }
   }

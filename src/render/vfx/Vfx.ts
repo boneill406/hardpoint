@@ -47,7 +47,8 @@ import { beamIntensity } from '../../sim/combat/beam';
 import type { WeaponDef } from '../../sim/combat/WeaponDef';
 import { POOL_SIZE, systemCapacity } from './particleBudget';
 import type { EntityId } from '../../sim/core/Entity';
-import { SmokeScreens, SMOKE_SCREEN, type DrawnSmoke } from './SmokeScreens';
+import { SmokeScreens, type DrawnSmoke } from './SmokeScreens';
+import { SmokeCanisters, SMOKE_CANISTER } from './SmokeCanisters';
 
 /** Particle systems kept per effect: up to this many bursts of one effect can overlap. */
 /** Particle lifetimes and speeds in the defs are per second; Babylon steps `updateSpeed` per 60 Hz frame. */
@@ -76,6 +77,7 @@ export class Vfx {
   private readonly scorches: Scorches;
   private readonly empBolts: EmpBolts;
   private readonly screens: SmokeScreens;
+  private readonly canisters: SmokeCanisters;
   private readonly electric: ElectricArcs;
   private readonly casings: Casings;
   private readonly chunks: CrateChunks;
@@ -108,6 +110,9 @@ export class Vfx {
     this.scorches = new Scorches(scene, this.textures.soft);
     this.empBolts = new EmpBolts(scene);
     this.screens = new SmokeScreens();
+    this.canisters = new SmokeCanisters(scene, (point) => {
+      this.burst('smokeBurst', point, SMOKE_CANISTER.to, Vec2.ZERO);
+    });
     this.electric = new ElectricArcs(scene);
     this.casings = new Casings(scene);
     this.chunks = new CrateChunks(scene);
@@ -345,12 +350,13 @@ export class Vfx {
    * `smokeScreens`.
    */
   smokePop(point: Vec2): void {
-    this.burst('smokeBurst', point, SMOKE_SCREEN.burstHeight, Vec2.ZERO);
-    this.burst('muzzleSmoke', point, 1, Vec2.ZERO, 0.8);
+    this.canisters.launch(point);
+    this.burst('muzzleSmoke', point, SMOKE_CANISTER.from, Vec2.ZERO, 0.6);
   }
 
   /** Once per frame: puffs all through every smoke screen (`SmokeScreens`). */
   smokeScreens(screens: readonly DrawnSmoke[], frameSeconds: number): void {
+    this.canisters.update(frameSeconds);
     this.scatters.get('smokeScreen')?.emit(this.screens.spots(screens, frameSeconds));
   }
 
@@ -399,6 +405,7 @@ export class Vfx {
     this.scorches.clear();
     this.empBolts.clear();
     this.screens.clear();
+    this.canisters.clear();
     this.electric.clear();
     this.casings.clear();
     this.chunks.clear();
@@ -424,6 +431,7 @@ export class Vfx {
     this.columns.dispose();
     this.scorches.dispose();
     this.empBolts.dispose();
+    this.canisters.dispose();
     this.electric.dispose();
     this.casings.dispose();
     this.chunks.dispose();

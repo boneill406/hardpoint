@@ -52,18 +52,23 @@ export class TankSilhouette {
   }
 
   /**
-   * `inSmoke`: also show it over smoke (walker spike; Brendan: your tank's
-   * outline under your own smoke screen, like behind cover).
+   * `inSmoke` (0 … 1): also show it over smoke, that strongly (walker spike;
+   * Brendan: your tank's outline under your own smoke screen, like behind
+   * cover, fading rather than snapping on). Smoke writes no depth, so this
+   * can't follow the cloud's edge pixel by pixel as cover's does.
    */
-  setVisible(visible: boolean, inSmoke = false): void {
+  setVisible(visible: boolean, inSmoke = 0): void {
     for (const copy of this.copies) {
       if (copy.isEnabled() !== visible) {
         copy.setEnabled(visible);
       }
     }
-    const smoky = visible && inSmoke;
+    const smoky = visible && inSmoke > 0;
     if (smoky && this.smokeCopies === undefined) {
       this.smokeCopies = this.copyAll(smokeOutlineMaterial(this.scene, this.faction));
+    }
+    if (smoky) {
+      smokeOutlineMaterial(this.scene, this.faction).alpha = SMOKE_OUTLINE_ALPHA * inSmoke;
     }
     for (const copy of this.smokeCopies ?? []) {
       if (copy.isEnabled() !== smoky) {
@@ -103,6 +108,9 @@ export class TankSilhouette {
   }
 }
 
+/** The outline's strength fully in smoke. */
+const SMOKE_OUTLINE_ALPHA = 0.45;
+
 /** Drawn after the smoke screens (alphaIndex 0) in the effects group. */
 const SMOKE_OUTLINE_ALPHA_INDEX = 1000;
 
@@ -126,7 +134,7 @@ function smokeOutlineMaterial(scene: Scene, faction: Faction): StandardMaterial 
   material.diffuseColor = Color3.Black();
   material.specularColor = Color3.Black();
   material.emissiveColor = COLOURS[faction];
-  material.alpha = 0.45;
+  material.alpha = SMOKE_OUTLINE_ALPHA;
   material.disableDepthWrite = true;
   material.zOffset = -2;
   cache.set(key, material);
