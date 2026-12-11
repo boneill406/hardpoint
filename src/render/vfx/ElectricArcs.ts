@@ -25,8 +25,8 @@ export interface ArcLook {
   readonly width: number;
 }
 
-/** A few bright arcs over a hull (Brendan: a little more visible than the first 0.035 u). */
-const TANK_ARCS: ArcLook = { arcs: 4, low: 0.35, high: 0.9, jitter: 0.1, width: 0.055 };
+/** A few small arcs over a hull (Brendan: wider ones were too much). */
+const TANK_ARCS: ArcLook = { arcs: 3, low: 0.35, high: 0.9, jitter: 0.09, width: 0.035 };
 /** Small arcs over a knocked-out mine (Brendan: its lamp stays dark). */
 const MINE_ARCS: ArcLook = { arcs: 2, low: 0.1, high: 0.18, jitter: 0.04, width: 0.03 };
 

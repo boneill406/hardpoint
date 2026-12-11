@@ -43,6 +43,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · EMP look, third pass (branch `spike/walker`)
+
+- Brendan: back to the first, smaller arcs (3 per tank, 0.035 u), still no aura; the grenade at 1.8× was too big, now 1.4× (0.28 u). Mines read well, unchanged.
+
 ## 2026-12-10 · Walker spike · EMP look, second pass (branch `spike/walker`)
 
 - Brendan: the aura was too much, so it's gone; arcs a little more visible (4 per tank, 0.035 → 0.055 u wide). The grenade was too small to make out: `visualScale` 1.8 (0.36 u). Mines: the blue lamp flicker was distracting, so the lamp stays dark again, and a knocked-out mine gets 2 tiny arcs (`ElectricArcs` now takes any body with an `ArcLook`: tank or mine) and sparks at half the rate (2/s).
