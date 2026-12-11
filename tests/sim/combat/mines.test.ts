@@ -5,7 +5,8 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
-import { MINE_LAYER } from '../../../src/sim/defs/weapons';
+import { FLAME_PROJECTOR, MINE_LAYER } from '../../../src/sim/defs/weapons';
+import { FirePatch } from '../../../src/sim/hazards/FirePatch';
 import { Hazard } from '../../../src/sim/hazards/Hazard';
 import { Mine, type MineDef, type SplashDef } from '../../../src/sim/hazards/Mine';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
@@ -36,6 +37,8 @@ interface Setup {
   readonly enemies?: readonly { readonly at: Vec2; readonly heading?: number }[];
   /** The player's mines, laid at the start. */
   readonly mines?: readonly Vec2[];
+  /** Burning napalm patches, lit at the start (by the player). */
+  readonly fires?: readonly Vec2[];
 }
 
 interface Run {
@@ -84,6 +87,12 @@ async function field(setup: Setup): Promise<Run> {
             controller: new ScriptedController(() => IDLE_COMMAND),
           }),
         );
+      }
+      const patch = FLAME_PROJECTOR.napalm?.patch;
+      for (const at of setup.fires ?? []) {
+        if (patch !== undefined) {
+          sim.world.add(new Hazard(at, 1, new FirePatch(patch, FLAME_PROJECTOR.burn)));
+        }
       }
       for (const at of setup.mines ?? []) {
         const mine = new Mine(MINE, 'player', { splash: SPLASH, weapon: MINE_LAYER.name });
@@ -211,6 +220,18 @@ describe('mines (real Rapier)', () => {
     expect(detonations).toHaveLength(2);
     const [first, second] = detonations;
     expect((second?.tick ?? 0) - (first?.tick ?? 0)).toBe(1);
+    simulation.dispose();
+  });
+
+  it('burning napalm touching a mine sets it off, armed or not, a tick later', async () => {
+    const { simulation, detonations, run } = await field({
+      mines: [new Vec2(6, 0), new Vec2(-6, 0)],
+      fires: [new Vec2(6.5, 0)],
+    });
+    run(5);
+    expect(detonations).toHaveLength(1);
+    expect(detonations[0]?.tick).toBe(1);
+    expect(minesOf(simulation)).toHaveLength(1);
     simulation.dispose();
   });
 

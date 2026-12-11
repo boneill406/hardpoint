@@ -683,8 +683,8 @@ export class Simulation {
   /**
    * Fire patches (walker spike): a tank whose hull touches any takes one
    * patch's damage this tick (several never stack), credited to whoever laid
-   * it (its own crew too), and is set burning. Then each patch burns down,
-   * and goes once it is out.
+   * it (its own crew too), and is set burning. Mines under a patch are
+   * tripped. Then each patch burns down, and goes once it is out.
    */
   private burnPatches(): void {
     const patches = this.firePatches();
@@ -721,9 +721,30 @@ export class Simulation {
         target.burning.ignite(under.fire.burn, under.hazard.owner);
       }
     }
+    this.igniteMines(patches);
     for (const { hazard, fire } of patches) {
       if (fire.step(TICK_SECONDS)) {
         this.world.remove(hazard.id);
+      }
+    }
+  }
+
+  /** Burning napalm touching a mine trips it (Brendan): it goes off next tick, like one a blast reached. */
+  private igniteMines(
+    patches: readonly { readonly hazard: Hazard; readonly fire: FirePatch }[],
+  ): void {
+    for (const hazard of this.world.ofType(Hazard)) {
+      const mine = hazard.mine;
+      if (mine === undefined || this.world.isRemoving(hazard.id)) {
+        continue;
+      }
+      const at = hazard.transform.position;
+      if (
+        patches.some(
+          ({ hazard: patch, fire }) => patch.transform.position.distanceTo(at) <= fire.def.radius,
+        )
+      ) {
+        mine.trip();
       }
     }
   }

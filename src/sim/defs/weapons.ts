@@ -549,9 +549,10 @@ export const FLAME_PROJECTOR: WeaponDef = {
 /**
  * Deployables base, mines (weapons design §10; walker spike): press utility
  * (E / pad X) to drop one behind the hull. It arms after 1 s; then any enemy
- * tank whose hull comes within 1.2 u sets it off: 40 splash over 2 u, which
- * hurts everyone, you included (your own mines never go off under you;
- * Brendan). A blast reaching a mine sets it off a tick later, so they chain.
+ * tank whose hull comes within 1.2 u sets it off: 40 splash over 2.6 u (was
+ * 2; Brendan: a little wider), which hurts everyone, you included (your own
+ * mines never go off under you; Brendan). A blast reaching a mine, or burning
+ * napalm touching it (Brendan), sets it off a tick later, so they chain.
  * 3 charges, one back every 6 s; at most 4 of yours on the field, laying a
  * 5th fizzles the oldest (Brendan). Starting numbers.
  */
@@ -564,7 +565,7 @@ export const MINE_LAYER: WeaponDef = {
   damage: 0,
   // Unused (a mine is no projectile) except `look`, for the render layer.
   projectile: { speed: 1, radius: 0.3, lifetime: 1 / 60, look: 'mine' },
-  splash: { radius: 2, damage: 40 },
+  splash: { radius: 2.6, damage: 40 },
   spread: 0,
   breaksCover: false,
   deploy: { mine: { armSeconds: 1, triggerRadius: 1.2 }, maxOnField: 4 },
