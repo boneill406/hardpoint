@@ -168,8 +168,8 @@ export const HEAVY_ROCKET: WeaponDef = {
  * to 3. Nothing painted: a tap fires one salvo of 6, unguided. Targets
  * painted: the whole rack of 18, shared between them rocket by rocket as it
  * fires (18 on one, 9 each on two, 6 each on three; Brendan). Bursts of 6 a
- * tick apart, 0.2 s between bursts, fanned 20°; once a rocket's motor lights
- * it homes at up to 4 rad/s. 5 each + 2 splash (0.5 u) (Brendan: a little
+ * tick apart, 0.2 s between bursts, fanned 14° (was 20°; Brendan: a tapped
+ * salvo spread too wide); once a rocket's motor lights it homes at up to 4 rad/s. 5 each + 2 splash (0.5 u) (Brendan: a little
  * more than the first 4 + 1.5). Each round reloads on its own in 6 s, like
  * the pod's; a release fires what is loaded. Starting numbers.
  */
@@ -190,7 +190,7 @@ export const SWARM_LAUNCHER: WeaponDef = {
     homing: { turnRate: 4 },
   },
   splash: { radius: 0.5, damage: 2 },
-  spread: degToRad(20),
+  spread: degToRad(14),
   breaksCover: false,
   paint: { range: 30, angle: degToRad(12), paintSeconds: 0.25, maxTargets: 3 },
   limiters: [

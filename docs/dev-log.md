@@ -45,6 +45,7 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 **Built (Brendan's playtest notes):**
 - **Swarm release rule.** A tap with nothing painted fires one unguided salvo of 6. With targets painted, the release fires every loaded rocket, and `Painter.nextTarget` hands out targets in turn, rocket by rocket (18 / 9+9 / 6+6+6), so every target is under fire from the first burst. Same cadence: bursts of 6 a tick apart, 0.2 s between bursts. `Weapon.planVolley(wholeRack)` → `VolleyLimiter.planWholeRack` replaces the per-target group count; the `Painter` no longer needs the group size. The HUD lights all loaded pips while something is painted.
 - **Swarm damage** 4 → 5 per rocket, splash 1.5 → 2.
+- **Swarm spread** 20° → 14° (a tapped, unguided salvo scattered too wide; painted rockets home anyway).
 - **Laser charge** 0.35 → 0.5 s. Brendan expects it to sit better once the charge has a look and a sound.
 
 **Tests:** volley plan (salvo vs whole rack, the plan lasts one release), painter round-robin, swarm in real Rapier (unpainted 6; one target 18; two alternate 9 each; three painted get 6 each), laser timings at 30 charge ticks. 931 pass.
