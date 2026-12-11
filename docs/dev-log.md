@@ -21,6 +21,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | Playtest: drive with keyboard and Xbox pad; pick a `?pad=` scheme; judge reverse steering (T-53) and handling values | T-53 | Brendan's feedback; values go to `defs/vehicles.ts` and GDD §3 | M2-2 |
 | Gamepad run-through of the full loop (2026-11-29: Brendan played with the Xbox pad; right-stick aim was too twitchy, fixed in M5-7; a full win and loss still to confirm): start from the title with A, pause / resume with Start, menus with D-pad / stick, A and B, one win and one loss (GDD §11: both input methods play the full run) | — | Brendan plays it; required before slice sign-off (M7) | M5 |
 | No `CHANGELOG.md` | T-28 | First shareable build (slice sign-off, M7) | M0 |
+| EMP thrown from the turret: "not quite right" (Brendan, 2026-12-10), to adjust later | T-149 | A pass on deployables' launch feel | Walker spike |
 | Autocannon: shell casings eject at a different rate from its fire rate (Brendan, 2026-12-10) | — | The weapon cosmetics pass (with charge-up looks and sound) | Walker spike |
 
 ## Known environment issues
@@ -41,6 +42,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+## 2026-12-10 · Walker spike · EMP look: arcs and aura, steel grenade, shorted mines (branch `spike/walker`)
+
+- **Disabled tanks:** the whole-tank blue tint is gone (Brendan: the treads weren't tinted and it looked off). `ElectricArcs` (pooled additive ribbons, render group effects) draws, on each disabled tank, 3 jagged arcs between random spots over the hull and a jagged aura ring round it at 1.05× the hull, re-rolled every 0.05 s and following the drawn transform. `jaggedLine` (pure, tested) makes the arcs. Spark crackle kept, 22 → 14 bursts/s now the arcs carry it.
+- **EMP grenade:** a polished steel ball (high specular) with two crossed glowing blue bands, replacing the ball in a translucent glow (Brendan: flat, see-through).
+- **Knocked-out mines:** the lamp flickers blue at random (30% of frames lit) and the mine spits small sparks ~4 times a second, so it doesn't read as "not armed yet" (Brendan asked; I recommended this over a dark lamp).
+- Follow-up logged: the turret throw is "not quite right" (Brendan), for later. Randomness is render-only (T-150, widened).
 
 ## 2026-12-10 · Walker spike · EMP, first tuning (branch `spike/walker`)
 **Playtest (questionnaires):** too weak, disabled tanks unclear, throw from the turret; then the ring should look like electricity.

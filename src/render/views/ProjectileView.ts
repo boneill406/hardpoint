@@ -134,6 +134,8 @@ interface Materials {
   readonly slugGlow: StandardMaterial;
   readonly missile: StandardMaterial;
   readonly grenade: StandardMaterial;
+  readonly empShell: StandardMaterial;
+  readonly empBand: StandardMaterial;
   readonly shadow: StandardMaterial;
   readonly flame: StandardMaterial;
   readonly plasmaCore: StandardMaterial;
@@ -156,6 +158,14 @@ function materialsFor(scene: Scene): Materials {
     material.specularColor = new Color3(0.3, 0.3, 0.3);
     return material;
   };
+  // Bright, tight highlights so it reads as polished steel (Brendan: the EMP looked flat).
+  const metal = (name: string, hex: string): StandardMaterial => {
+    const material = new StandardMaterial(name, scene);
+    material.diffuseColor = Color3.FromHexString(hex);
+    material.specularColor = new Color3(1, 1, 1);
+    material.specularPower = 48;
+    return material;
+  };
   const glowing = (name: string, hex: string, alpha: number): StandardMaterial => {
     const material = new StandardMaterial(name, scene);
     material.emissiveColor = Color3.FromHexString(hex);
@@ -173,6 +183,8 @@ function materialsFor(scene: Scene): Materials {
     slugGlow: glowing('slug-glow-mat', '#4fb8ff', 0.55),
     missile: solid('missile-mat', '#3a3f3c'),
     grenade: solid('grenade-mat', '#3d4a2a'),
+    empShell: metal('emp-shell-mat', '#7d858c'),
+    empBand: glowing('emp-band-mat', '#5cc8ff', 1),
     shadow: shadowMaterial(scene),
     flame: glowing('missile-flame-mat', '#ffb347', 1),
     plasmaCore: glowing('plasma-core-mat', '#e6ffe6', 1),
@@ -395,24 +407,28 @@ export class ProjectileView implements EntityView {
     }
   }
 
-  /** `glowing`: an EMP grenade, with a blue glow round the ball. */
-  private buildGrenade(scene: Scene, name: string, scale: number, glowing = false): void {
-    if (glowing) {
-      const glow = MeshBuilder.CreateSphere(
-        `${name}-glow`,
-        { diameter: GRENADE.diameter * 1.9 * scale, segments: 8 },
-        scene,
-      );
-      glow.material = this.materials.slugGlow;
-      glow.isPickable = false;
-      glow.parent = this.root;
+  /** `emp`: a steel ball with two glowing blue bands, a solid thing rather than a glow. */
+  private buildGrenade(scene: Scene, name: string, scale: number, emp = false): void {
+    const diameter = GRENADE.diameter * scale;
+    if (emp) {
+      for (const [index, tilt] of [0, Math.PI / 2].entries()) {
+        const band = MeshBuilder.CreateTorus(
+          `${name}-band-${index}`,
+          { diameter: diameter * 1.02, thickness: diameter * 0.12, tessellation: 20 },
+          scene,
+        );
+        band.rotation.z = tilt;
+        band.material = this.materials.empBand;
+        band.isPickable = false;
+        band.parent = this.root;
+      }
     }
     const ball = MeshBuilder.CreateSphere(
       `${name}-ball`,
-      { diameter: GRENADE.diameter * scale, segments: 8 },
+      { diameter, segments: emp ? 16 : 8 },
       scene,
     );
-    ball.material = this.materials.grenade;
+    ball.material = emp ? this.materials.empShell : this.materials.grenade;
     ball.isPickable = false;
     ball.parent = this.root;
     const shadow = MeshBuilder.CreateDisc(
