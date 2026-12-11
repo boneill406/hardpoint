@@ -39,10 +39,7 @@ export class WeaponMount {
   ) {
     this.weapon = new Weapon(weaponDef, reactor);
 
-    const rack = weaponDef.limiters.find((limiter) => limiter.kind === 'volley');
-    const groupSize = rack?.kind === 'volley' ? rack.groupSize : 1;
-    this.painter =
-      weaponDef.paint === undefined ? undefined : new Painter(weaponDef.paint, groupSize);
+    this.painter = weaponDef.paint === undefined ? undefined : new Painter(weaponDef.paint);
   }
 
   /**

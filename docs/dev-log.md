@@ -41,6 +41,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Swarm shares the rack; laser charge 0.5 s (branch `spike/walker`)
+**Built (Brendan's playtest notes):**
+- **Swarm release rule.** A tap with nothing painted fires one unguided salvo of 6. With targets painted, the release fires every loaded rocket, and `Painter.nextTarget` hands out targets in turn, rocket by rocket (18 / 9+9 / 6+6+6), so every target is under fire from the first burst. Same cadence: bursts of 6 a tick apart, 0.2 s between bursts. `Weapon.planVolley(wholeRack)` → `VolleyLimiter.planWholeRack` replaces the per-target group count; the `Painter` no longer needs the group size. The HUD lights all loaded pips while something is painted.
+- **Swarm damage** 4 → 5 per rocket, splash 1.5 → 2.
+- **Laser charge** 0.35 → 0.5 s. Brendan expects it to sit better once the charge has a look and a sound.
+
+**Tests:** volley plan (salvo vs whole rack, the plan lasts one release), painter round-robin, swarm in real Rapier (unpainted 6; one target 18; two alternate 9 each; three painted get 6 each), laser timings at 30 charge ticks. 931 pass.
+
 ## 2026-12-10 · Walker spike · Laser and reactor; swarm groups (branch `spike/walker`)
 **Swarm groups (Brendan):** the rack fires in **groups of 6** (a tick apart). Release fires one group per painted target, 0.2 s between groups, each group homing on its own target; nothing painted, one unguided group. At most **3** painted. The simulation tells the rack how many groups as the trigger is let go (`Weapon.planVolley` → `VolleyLimiter.planGroups`; the plan lasts one release); `Painter.nextTarget` gives each group its target. HUD: the pips the release will fire light while held. Per-round reload unchanged.
 

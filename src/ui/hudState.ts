@@ -129,11 +129,11 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
       // The swarm's rack as the pod's pips (Brendan): fixed places, each
       // refilling on its own; while held, the ones the release will fire light up.
       const { rounds, loaded } = status;
-      // The rounds the release will fire: a group per painted target, or one.
+      // The rounds the release will fire: all of them with targets painted, else one salvo.
       const rack = weapon.def.limiters.find((limiter) => limiter.kind === 'volley');
-      const groupSize = rack?.kind === 'volley' ? rack.groupSize : loaded;
-      const groups = Math.max(1, mount.painter?.targets.length ?? 0);
-      const firing = Math.min(loaded, groups * groupSize);
+      const salvo = rack?.kind === 'volley' ? rack.groupSize : loaded;
+      const painted = (mount.painter?.targets.length ?? 0) > 0;
+      const firing = painted ? loaded : Math.min(loaded, salvo);
       return {
         kind: 'charge',
         name,

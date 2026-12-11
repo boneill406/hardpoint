@@ -23,8 +23,8 @@ const BEAM = LASER.beam;
 if (BEAM === undefined) {
   throw new Error('The laser is a beam');
 }
-/** Ticks of charge before the first shot (0.35 s). */
-const CHARGE_TICKS = 21;
+/** Ticks of charge before the first shot (0.5 s). */
+const CHARGE_TICKS = 30;
 
 interface Target {
   readonly at: Vec2;
@@ -108,7 +108,7 @@ const tickAt = (multiplier: number, reach: number): number =>
   LASER.damage * TICK_SECONDS * multiplier * beamIntensity(BEAM, reach);
 
 describe('laser (real Rapier)', () => {
-  it('charges for 0.35 s, then fires every tick while held', async () => {
+  it('charges for 0.5 s, then fires every tick while held', async () => {
     const { shotTicks } = await lase({ targets: [] }, 40);
     expect(shotTicks[0]).toBe(CHARGE_TICKS - 1);
     expect(shotTicks).toHaveLength(40 - (CHARGE_TICKS - 1));
@@ -170,7 +170,7 @@ describe('laser (real Rapier)', () => {
   });
 
   it('let go, it stops; the next pull charges again', async () => {
-    const { shotTicks } = await lase({ targets: [], trigger: (tick) => tick !== 40 }, 70);
+    const { shotTicks } = await lase({ targets: [], trigger: (tick) => tick !== 40 }, 80);
     expect(shotTicks).not.toContain(40);
     const after = shotTicks.filter((tick) => tick > 40);
     expect(after[0]).toBe(40 + CHARGE_TICKS);
@@ -187,7 +187,7 @@ describe('laser (real Rapier)', () => {
     expect(firstRun).toHaveLength(240);
     const lastOfRun = firstRun.at(-1) ?? 0;
     const resumed = shotTicks.find((tick) => tick > lastOfRun + 1) ?? 0;
-    // 0.5 s before it refills, 1.2 s to 30%, then 0.35 s of charge.
+    // 0.5 s before it refills, 1.2 s to 30%, then 0.5 s of charge.
     expect(resumed - lastOfRun).toBeGreaterThanOrEqual(30 + 72 + CHARGE_TICKS - 2);
     expect(resumed - lastOfRun).toBeLessThanOrEqual(30 + 72 + CHARGE_TICKS + 2);
   });

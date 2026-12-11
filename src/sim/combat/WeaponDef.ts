@@ -253,9 +253,10 @@ export interface ReactorLimiterDef {
 }
 
 /**
- * Hold, then release the rack (the swarm launcher, `VolleyLimiter`): the
- * rack fires in groups of `groupSize`, rounds `interval` s apart and groups
- * `groupGap` s apart: one group per painted target, or one if none (Brendan).
+ * Hold, then release the rack (the swarm launcher, `VolleyLimiter`): one
+ * salvo of `groupSize` with nothing painted, every loaded round with targets
+ * painted (Brendan); in bursts of `groupSize`, rounds `interval` s apart and
+ * bursts `groupGap` s apart.
  * Each fired round reloads on its own in `reloadSeconds`.
  */
 export interface VolleyLimiterDef {

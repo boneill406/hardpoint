@@ -935,8 +935,8 @@ export class Simulation {
       const painting = held && loaded;
       const seen = painting ? this.inPaintCone(vehicle, mount) : [];
       if (painter.update(TICK_SECONDS, painting, seen)) {
-        // Let go: one group per painted target, or one unguided group.
-        mount.weapon.planVolley(painter.volleyTargets);
+        // Let go: the whole rack shared between the painted targets, or one unguided salvo.
+        mount.weapon.planVolley(painter.volleyTargets > 0);
       }
     }
   }

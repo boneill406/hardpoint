@@ -139,25 +139,25 @@ const directHits = (hits: readonly SimEvents['Hit'][], target: number): number =
   hits.filter((hit) => hit.target === target && hit.splash !== true).length;
 
 describe('swarm launcher (real Rapier)', () => {
-  it('nothing painted: one group of 6, unguided', async () => {
+  it('nothing painted: one salvo of 6, unguided', async () => {
     const run = await swarm({ trigger: (tick) => tick < 30, targets: [] }, 100);
     expect(run.shots).toHaveLength(6);
     expect(run.launched.every((target) => target === undefined)).toBe(true);
   });
 
-  it('one tank painted: one group of 6 at it, and most hit', async () => {
+  it('one tank painted: the whole rack of 18 at it, and most hit', async () => {
     const release = 60;
     const run = await swarm(
       { trigger: (tick) => tick < release, targets: [new Vec2(0, 18)] },
       release + 120,
     );
     expect(run.painted[release - 1]).toEqual([2]);
-    expect(run.shots).toHaveLength(6);
+    expect(run.shots).toHaveLength(18);
     expect(run.launched.every((target) => target === 2)).toBe(true);
-    expect(directHits(run.hits, 2)).toBeGreaterThanOrEqual(5);
+    expect(directHits(run.hits, 2)).toBeGreaterThanOrEqual(15);
   });
 
-  it('two tanks painted: two groups in quick succession, one at each, and both are hit', async () => {
+  it('two tanks painted: the rack shared rocket by rocket, 9 each, and both are hit', async () => {
     // Sweep the aim across both (left, then right), then release.
     const aim = (tick: number): Vec2 => (tick < 40 ? new Vec2(-6, 18) : new Vec2(6, 18));
     const run = await swarm(
@@ -165,16 +165,20 @@ describe('swarm launcher (real Rapier)', () => {
       220,
     );
     expect(run.painted[89]).toEqual([2, 3]);
-    expect(run.launched).toEqual([2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3]);
-    expect(directHits(run.hits, 2)).toBeGreaterThan(3);
-    expect(directHits(run.hits, 3)).toBeGreaterThan(3);
+    expect(run.launched).toEqual(Array.from({ length: 18 }, (_, i) => (i % 2 === 0 ? 2 : 3)));
+    expect(directHits(run.hits, 2)).toBeGreaterThan(6);
+    expect(directHits(run.hits, 3)).toBeGreaterThan(6);
   });
 
-  it('paints at most 3: four tanks in the cone get three groups, the whole rack', async () => {
+  it('paints at most 3: four tanks in the cone, and the three painted get 6 each', async () => {
     const targets = [new Vec2(-0.6, 12), new Vec2(0.6, 16), new Vec2(-0.6, 20), new Vec2(0.6, 24)];
     const run = await swarm({ trigger: (tick) => tick < 60, targets }, 160);
-    expect(run.painted[59]).toHaveLength(3);
+    const marked = run.painted[59] ?? [];
+    expect(marked).toHaveLength(3);
     expect(run.shots).toHaveLength(18);
+    for (const target of marked) {
+      expect(run.launched.filter((at) => at === target)).toHaveLength(6);
+    }
   });
 
   it('a tank behind a pillar or off the aim line is not painted; the group flies unguided', async () => {

@@ -71,20 +71,20 @@ describe('VolleyLimiter', () => {
     expect(fire(held)).toEqual([1, 3, 5, 7, 64, 66]);
   });
 
-  it('fires one group unless told more: one per painted target, a gap between groups', () => {
+  it('fires one salvo unless told the whole rack (targets painted), a gap between salvos', () => {
     expect(fire([...hold(5), ...up(20)], new Weapon(GROUPS))).toEqual([5, 6]);
     const weapon = new Weapon(GROUPS);
     fire(hold(5), weapon);
-    weapon.planVolley(3);
+    weapon.planVolley(true);
     expect(fire(up(30), weapon)).toEqual([0, 1, 6, 7, 12, 13]);
   });
 
-  it('a plan for more groups than are loaded fires what is loaded; the plan lasts one release', () => {
+  it('the whole-rack plan lasts one release', () => {
     const weapon = new Weapon(GROUPS);
     fire(hold(5), weapon);
-    weapon.planVolley(5);
+    weapon.planVolley(true);
     expect(fire(up(30), weapon)).toHaveLength(6);
-    // Reloaded, an unplanned release is one group again.
+    // Reloaded, an unplanned release is one salvo again.
     expect(fire([...up(40), true, ...up(10)], weapon)).toEqual([41, 42]);
   });
 

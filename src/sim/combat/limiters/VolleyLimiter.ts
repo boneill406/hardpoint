@@ -12,11 +12,11 @@ type State =
 /**
  * Hold, then release the rack (walker spike, the swarm launcher). The trigger
  * is held for as long as you like (the launcher paints targets meanwhile);
- * letting go fires `groups` groups of `groupSize` (Brendan: one per painted
- * target, or one; `planGroups`, set by the simulation as the trigger is let
- * go), rounds `interval` apart and groups `groupGap` apart, as far as the
- * loaded rounds go. Each fired round
- * reloads on its own timer (`reloadSeconds`), like the rocket pod's (Brendan),
+ * letting go fires one salvo of `groupSize`, or, when the launcher painted
+ * targets (`planWholeRack`, set by the simulation as the trigger is let go),
+ * every loaded round (Brendan). Either way in bursts of `groupSize`, rounds
+ * `interval` apart and bursts `groupGap` apart. Each fired round reloads on
+ * its own timer (`reloadSeconds`), like the rocket pod's (Brendan),
  * so a half-reloaded rack fires what it has. With nothing loaded the trigger
  * does nothing. Its shots come with the trigger up, so it asks for them
  * through `firesUnheld`; a held trigger never fires it.
@@ -25,16 +25,16 @@ export class VolleyLimiter implements FireLimiter {
   private state: State = { phase: 'idle' };
   /** Seconds until each round is loaded again (0 = loaded), in fixed places. */
   private readonly reloads: number[];
-  /** Groups the next release fires (`planGroups`); 1 unless told otherwise. */
-  private groups = 1;
+  /** Whether the next release fires every loaded round (`planWholeRack`) rather than one salvo. */
+  private wholeRack = false;
 
   constructor(private readonly def: VolleyLimiterDef) {
     this.reloads = Array<number>(def.rounds).fill(0);
   }
 
-  /** How many groups the release about to happen fires (one per painted target; at least 1). */
-  planGroups(groups: number): void {
-    this.groups = Math.max(1, Math.floor(groups));
+  /** The release about to happen fires every loaded round (targets were painted), or one salvo. */
+  planWholeRack(whole: boolean): void {
+    this.wholeRack = whole;
   }
 
   update(dt: number, triggerHeld: boolean): void {
@@ -50,9 +50,11 @@ export class VolleyLimiter implements FireLimiter {
         return;
       case 'held':
         if (!triggerHeld) {
-          const rounds = Math.min(this.loaded(), this.groups * this.def.groupSize);
+          const rounds = this.wholeRack
+            ? this.loaded()
+            : Math.min(this.loaded(), this.def.groupSize);
           this.state = { phase: 'firing', left: rounds, wait: 0, inGroup: 0 };
-          this.groups = 1;
+          this.wholeRack = false;
         }
         return;
       case 'firing':
@@ -109,7 +111,7 @@ export class VolleyLimiter implements FireLimiter {
       state.phase === 'firing'
         ? { left: state.left, wait: state.wait, inGroup: state.inGroup }
         : {};
-    return { phase, groups: this.groups, ...reloads, ...extra };
+    return { phase, wholeRack: this.wholeRack ? 1 : 0, ...reloads, ...extra };
   }
 
   private loaded(): number {

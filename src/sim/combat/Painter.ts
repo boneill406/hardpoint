@@ -7,8 +7,9 @@ import type { WeaponDef } from './WeaponDef';
  * simulation finds in the paint cone builds up time; after `paintSeconds` in
  * it without a break it is painted (at most `maxTargets`; painted stays
  * painted until release, even out of the cone). Letting go hands the painted
- * list to the volley: one group of rockets (`groupSize`) per target, in the
- * order they were painted (Brendan).
+ * list to the volley, which takes targets from it in turn, rocket by rocket,
+ * so the rack is shared as it fires (Brendan: 18 on one, 9 each on two, 6
+ * each on three).
  */
 export class Painter {
   private readonly timers = new Map<EntityId, number>();
@@ -17,13 +18,9 @@ export class Painter {
   private next = 0;
   private painting = false;
 
-  constructor(
-    private readonly paint: NonNullable<WeaponDef['paint']>,
-    /** Rockets per group: each painted target gets one group. */
-    private readonly groupSize: number,
-  ) {}
+  constructor(private readonly paint: NonNullable<WeaponDef['paint']>) {}
 
-  /** Groups the release that just happened fires: one per painted target (0 if none). */
+  /** Targets the release that just happened shares its rockets between (0 if none). */
   get volleyTargets(): number {
     return this.volley.length;
   }
@@ -69,12 +66,12 @@ export class Painter {
     return false;
   }
 
-  /** The target for the volley's next rocket: its group's; undefined if nothing was painted. */
+  /** The target for the volley's next rocket, in turn; undefined if nothing was painted. */
   nextTarget(): EntityId | undefined {
     if (this.volley.length === 0) {
       return undefined;
     }
-    const target = this.volley[Math.floor(this.next / this.groupSize) % this.volley.length];
+    const target = this.volley[this.next % this.volley.length];
     this.next++;
     return target;
   }

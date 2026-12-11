@@ -165,19 +165,20 @@ export const HEAVY_ROCKET: WeaponDef = {
  * Rockets family, swarm (weapons design §10, Brendan's idea): hold to paint,
  * release to fire. While held, enemies with any of their hull in a 12° cone
  * along the turret's aim (out to 30 u, in sight) for 0.25 s are painted, up
- * to 3. The rack is 18 micro-rockets in groups of 6 ("swarm groups",
- * Brendan): letting go fires one group at each painted target, 0.2 s apart,
- * each group's six a tick apart, fanned 20°; once a rocket's motor lights it
- * homes at up to 4 rad/s. Nothing painted: one group, unguided. 4 each + 1.5
- * splash (0.5 u). Each round reloads on its own in 6 s, like the pod's; a
- * release fires what is loaded. Starting numbers.
+ * to 3. Nothing painted: a tap fires one salvo of 6, unguided. Targets
+ * painted: the whole rack of 18, shared between them rocket by rocket as it
+ * fires (18 on one, 9 each on two, 6 each on three; Brendan). Bursts of 6 a
+ * tick apart, 0.2 s between bursts, fanned 20°; once a rocket's motor lights
+ * it homes at up to 4 rad/s. 5 each + 2 splash (0.5 u) (Brendan: a little
+ * more than the first 4 + 1.5). Each round reloads on its own in 6 s, like
+ * the pod's; a release fires what is loaded. Starting numbers.
  */
 export const SWARM_LAUNCHER: WeaponDef = {
   name: 'Swarm launcher',
   size: 'large',
   barrel: { length: 0.35, radius: 0.14, look: 'tube-brake', collides: false },
   muzzles: [{ right: -0.12 }, { right: 0 }, { right: 0.12 }],
-  damage: 4,
+  damage: 5,
   projectile: {
     speed: 30,
     launchSpeed: 4,
@@ -188,7 +189,7 @@ export const SWARM_LAUNCHER: WeaponDef = {
     look: 'missile',
     homing: { turnRate: 4 },
   },
-  splash: { radius: 0.5, damage: 1.5 },
+  splash: { radius: 0.5, damage: 2 },
   spread: degToRad(20),
   breaksCover: false,
   paint: { range: 30, angle: degToRad(12), paintSeconds: 0.25, maxTargets: 3 },
@@ -206,7 +207,7 @@ export const SWARM_LAUNCHER: WeaponDef = {
 };
 
 /**
- * Energy family, base (weapons design §10): hold 0.35 s to charge, then a
+ * Energy family, base (weapons design §10): hold 0.5 s to charge, then a
  * full-power red beam for as long as the trigger stays held (Brendan: no
  * ramp; "once it fires, it FIRES"). It runs until it touches something, but
  * weakens with distance (Brendan): 40/s out to 6 u, falling to 30% (12/s) at
@@ -228,7 +229,7 @@ export const LASER: WeaponDef = {
   spread: 0,
   breaksCover: false,
   limiters: [
-    { kind: 'prime', seconds: 21 / 60 },
+    { kind: 'prime', seconds: 30 / 60 },
     { kind: 'reactor', drawPerSecond: 25 },
   ],
 };

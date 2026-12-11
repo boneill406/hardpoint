@@ -62,14 +62,14 @@ export class Weapon {
   }
 
   /**
-   * A swarm launcher's next release (walker spike): how many groups to fire,
-   * one per painted target. Only a `VolleyLimiter` cares; the simulation
+   * A swarm launcher's next release (walker spike): the whole rack (targets
+   * were painted) or one salvo. Only a `VolleyLimiter` cares; the simulation
    * calls this as the trigger is let go, before the limiters update.
    */
-  planVolley(groups: number): void {
+  planVolley(wholeRack: boolean): void {
     for (const limiter of this.limiters) {
       if (limiter instanceof VolleyLimiter) {
-        limiter.planGroups(groups);
+        limiter.planWholeRack(wholeRack);
       }
     }
   }
