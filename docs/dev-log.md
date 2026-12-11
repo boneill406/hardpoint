@@ -51,6 +51,7 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 - **Fix:** `Projectile.motorLit` now allows for float error (6 ticks of 1/60 came to just under the 0.1 s ignition).
 - **Render/UI:** small missiles (`visualScale` 0.6) with smoke trails; `ui/PaintMarkers`: red corner brackets over each tank the player's launcher has painted (plain first version).
 Tests: `VolleyLimiter` (hold fires nothing, release and tap fire the rack, reload in one go, status), `Painter` (0.25 s, restart on leaving, cap, stays painted, targets in turn), homing (coast then turn capped, no target no turn), HUD pips; in Rapier: paint one tank and most of 18 hit it, two tanks get 9 each and both are hit, a pillar or the aim line keeps a tank unpainted (rockets unguided), holding during the reload paints and fires nothing.
+**Changed (Brendan):** the rack reloads like the pod: each round on its own 6 s timer, in fixed pip places, and a release fires whatever is loaded (first built as one 6 s reload for the whole rack). Paint needs a round loaded.
 **Trade-offs:** T-141.
 
 ## 2026-12-10 · Walker spike · Heavy rocket, guided (branch `spike/walker`)

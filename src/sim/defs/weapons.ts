@@ -168,8 +168,9 @@ export const HEAVY_ROCKET: WeaponDef = {
  * to 6. Letting go ripples all 18 micro-rockets out over ~0.57 s, fanned 20°,
  * split in turn between the painted targets; once a rocket's motor lights it
  * homes at up to 4 rad/s. Nothing painted: they fly on unguided, in the fan.
- * 4 each + 1.5 splash (0.5 u); 72 direct if all 18 hit one tank. The rack
- * reloads in one go in 6 s. Starting numbers.
+ * 4 each + 1.5 splash (0.5 u); 72 direct if all 18 hit one tank. Each
+ * round reloads on its own in 6 s, like the pod's (Brendan); a release fires
+ * whatever is loaded. Starting numbers.
  */
 export const SWARM_LAUNCHER: WeaponDef = {
   name: 'Swarm launcher',

@@ -221,9 +221,9 @@ export type LimiterDef =
   | VolleyLimiterDef;
 
 /**
- * Hold, then release the whole rack (the swarm launcher, `VolleyLimiter`):
- * `rounds` fire `interval` s apart once the trigger is let go, then the rack
- * reloads in one go in `reloadSeconds`.
+ * Hold, then release the rack (the swarm launcher, `VolleyLimiter`): every
+ * loaded round fires, `interval` s apart, once the trigger is let go; each
+ * fired round reloads on its own in `reloadSeconds`.
  */
 export interface VolleyLimiterDef {
   readonly kind: 'volley';

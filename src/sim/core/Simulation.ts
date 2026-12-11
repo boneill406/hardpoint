@@ -832,7 +832,7 @@ export class Simulation {
 
   /**
    * Swarm launchers paint (walker spike): while a launcher's trigger is held
-   * with its rack loaded, every enemy tank with any of its hull in the paint
+   * with rounds loaded, every enemy tank with any of its hull in the paint
    * cone along the turret's aim, that a thin line from the turret pivot
    * reaches (cover blocks; other tanks don't), counts toward being painted.
    */
@@ -848,7 +848,7 @@ export class Simulation {
           ? vehicle.command.firePrimary
           : vehicle.command.fireSecondary;
       const rack = mount.weapon.describe().find((status) => status.kind === 'volley');
-      const loaded = rack?.kind === 'volley' && (rack.phase === 'ready' || rack.phase === 'held');
+      const loaded = rack?.kind === 'volley' && rack.phase !== 'firing' && rack.loaded > 0;
       const painting = held && loaded;
       painter.update(TICK_SECONDS, painting, painting ? this.inPaintCone(vehicle, mount) : []);
     }

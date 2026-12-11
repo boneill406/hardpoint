@@ -199,7 +199,7 @@ describe('hudState, railgun (walker spike)', () => {
 });
 
 describe('hudState, swarm launcher (walker spike)', () => {
-  it('a full rack of pips, all lit while held; empty after the volley, refilling left to right', () => {
+  it('the pod’s pips: all lit while held; after the volley each refills on its own', () => {
     const tank = createVehicle(
       { ...PLAYER_TANK, loadout: { main: SWARM_LAUNCHER } },
       {
@@ -220,10 +220,9 @@ describe('hudState, swarm launcher (walker spike)', () => {
       launcher.weapon.update(TICK, false);
       launcher.weapon.tryFire();
     }
-    // Early in the 6 s reload: the second pip hasn't started filling.
-    const reloading = gauge() as { reloading: boolean; loaded: number; rounds: number[] };
-    expect(reloading.reloading).toBe(true);
-    expect(reloading.loaded).toBe(0);
-    expect(reloading.rounds[1]).toBe(0);
+    const after = gauge() as { loaded: number; rounds: number[] };
+    expect(after.loaded).toBe(0);
+    // Fired one after another: each pip is a little behind the one before.
+    expect(after.rounds[0]).toBeGreaterThan(after.rounds[17] ?? 1);
   });
 });

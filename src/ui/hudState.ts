@@ -106,26 +106,19 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
       };
     }
     if (status.kind === 'volley') {
-      // The swarm's rack as pips: full while loaded (lit while held, ready to
-      // ripple), emptying as the volley goes, refilling left to right over the reload.
-      const reloading = status.phase === 'reloading';
-      const rounds = Array.from({ length: status.rounds }, (_, i) =>
-        reloading
-          ? Math.min(1, Math.max(0, status.reload * status.rounds - i))
-          : i < status.loaded
-            ? 1
-            : 0,
-      );
+      // The swarm's rack as the pod's pips (Brendan): fixed places, each
+      // refilling on its own; the loaded ones light while held (all will fire).
+      const { rounds, loaded } = status;
       return {
         kind: 'charge',
         name,
         slot,
         phase: status.phase === 'held' ? 'charging' : status.phase === 'firing' ? 'firing' : 'idle',
-        volley: status.phase === 'held' ? status.rounds : 0,
-        armed: rounds.map((_, i) => status.phase === 'held' && i < status.loaded),
+        volley: status.phase === 'held' ? loaded : 0,
+        armed: armedRounds(rounds, status.phase === 'held' ? loaded : 0),
         rounds,
-        loaded: status.loaded,
-        reloading,
+        loaded,
+        reloading: false,
       };
     }
     if (status.kind === 'magazine') {

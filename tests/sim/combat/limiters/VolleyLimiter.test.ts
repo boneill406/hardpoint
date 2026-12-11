@@ -4,9 +4,9 @@ import type { WeaponDef } from '../../../../src/sim/combat/WeaponDef';
 import { TICK_SECONDS } from '../../../../src/sim/core/time';
 import { SWARM_LAUNCHER } from '../../../../src/sim/defs/weapons';
 
-// Walker spike swarm launcher: hold as long as you like, release fires the
-// whole rack `interval` apart, then it reloads in one go.
-// Test numbers: 4 rounds, 2 ticks apart, 60-tick reload.
+// Walker spike swarm launcher: hold as long as you like, release fires every
+// loaded round `interval` apart; each round reloads on its own, like the pod's.
+// Test numbers: 4 rounds, 2 ticks apart, 60-tick reload per round.
 const RACK: WeaponDef = {
   ...SWARM_LAUNCHER,
   limiters: [{ kind: 'volley', rounds: 4, interval: 2 / 60, reloadSeconds: 1 }],
@@ -40,26 +40,30 @@ describe('VolleyLimiter', () => {
     expect(fire([true, ...up(20)])).toEqual([1, 3, 5, 7]);
   });
 
-  it('reloads in one go: nothing until the reload is done, then a new hold and release fires again', () => {
-    const weapon = new Weapon(RACK);
-    // Rack empties on ticks 1, 3, 5, 7; the reload runs 60 ticks after that.
-    expect(fire([true, ...up(8)], weapon)).toEqual([1, 3, 5, 7]);
-    expect(fire([...hold(10), ...up(10)], weapon)).toEqual([]);
-    expect(fire([...up(50), true, ...up(10)], weapon)).toEqual([51, 53, 55, 57]);
+  it('each round reloads on its own: released mid-reload, it fires the rounds back so far', () => {
+    // Rounds fired on ticks 1, 3, 5, 7 are back on 61, 63, 65, 67. Holding from 30
+    // does nothing while the rack is empty; let go on 64, it fires the two back by then.
+    const held = [true, ...up(29), ...hold(34), ...up(10)];
+    expect(fire(held)).toEqual([1, 3, 5, 7, 64, 66]);
   });
 
-  it('describes the rack: held while the trigger is down, then emptying, then reloading', () => {
+  it('describes the rack: fixed places, each round refilling on its own', () => {
     const weapon = new Weapon(RACK);
     weapon.update(TICK_SECONDS, true);
     expect(weapon.describe()).toContainEqual({
       kind: 'volley',
       phase: 'held',
       loaded: 4,
-      rounds: 4,
-      reload: 1,
+      rounds: [1, 1, 1, 1],
     });
     fire(up(8), weapon);
     const status = weapon.describe().find((entry) => entry.kind === 'volley');
-    expect(status).toMatchObject({ phase: 'reloading', loaded: 0 });
+    if (status?.kind !== 'volley') throw new Error('no rack');
+    expect(status.loaded).toBe(0);
+    // Fired 2 ticks apart: the first round is furthest into its reload.
+    const [first = 0, second = 0, third = 0, fourth = 0] = status.rounds;
+    expect(first).toBeGreaterThan(second);
+    expect(second).toBeGreaterThan(third);
+    expect(third).toBeGreaterThan(fourth);
   });
 });
