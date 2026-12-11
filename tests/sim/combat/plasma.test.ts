@@ -21,6 +21,8 @@ interface Setup {
   /** The target's heading: π faces the shooter (front), 0 faces away (rear). */
   readonly targetHeading?: number;
   readonly crates?: ArenaDef['crates'];
+  /** A second tank beside the first, for the splash. */
+  readonly bystander?: Vec2;
 }
 
 interface Run {
@@ -58,6 +60,15 @@ async function cast(setup: Setup, ticks = 60): Promise<Run> {
           },
         ),
       );
+      if (setup.bystander !== undefined) {
+        sim.world.add(
+          createVehicle(TOUGH, {
+            transform: { position: setup.bystander, heading: Math.PI / 2 },
+            faction: 'insurgent',
+            controller: new ScriptedController(() => IDLE_COMMAND),
+          }),
+        );
+      }
       sim.world.add(
         createVehicle(TOUGH, {
           // Offset a little so the bolt meets the hull, not the target's barrel.
@@ -84,6 +95,7 @@ describe('plasma caster (real Rapier)', () => {
   it('a bolt on the front armor deals the full 30, not ×0.65', async () => {
     const { hits } = await cast({ targetHeading: Math.PI });
     expect(hits).toHaveLength(1);
+    expect(hits[0]?.splash).not.toBe(true);
     expect(hits[0]?.face).toBe('front');
     expect(hits[0]?.damage).toBeCloseTo(PLASMA_CASTER.damage, 9);
   });
@@ -93,6 +105,15 @@ describe('plasma caster (real Rapier)', () => {
     expect(hits).toHaveLength(1);
     expect(hits[0]?.face).toBe('rear');
     expect(hits[0]?.damage).toBeCloseTo(PLASMA_CASTER.damage, 9);
+  });
+
+  it('splashes a tank beside the one it hits, less than a direct hit', async () => {
+    const { hits } = await cast({ bystander: new Vec2(-2, 10) });
+    const splash = hits.filter((hit) => hit.splash === true);
+    expect(hits.filter((hit) => hit.splash !== true)).toHaveLength(1);
+    expect(splash).toHaveLength(1);
+    expect(splash[0]?.damage).toBeGreaterThan(0);
+    expect(splash[0]?.damage).toBeLessThan(PLASMA_CASTER.splash?.damage ?? 0);
   });
 
   it('breaks a crate in its path, which then stops it', async () => {

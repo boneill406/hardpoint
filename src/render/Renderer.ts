@@ -444,7 +444,11 @@ export class Renderer {
   }
 
   /** A missile went off (walker spike `Explosion`): fireball and flash at the height it flew. */
-  blast(point: Vec2, radius: number): void {
+  blast(point: Vec2, radius: number, look: ImpactLook = 'missile'): void {
+    if (look === 'plasma') {
+      this.vfx.plasmaBlast(point, FLIGHT_HEIGHT.plasma, blastScale(radius));
+      return;
+    }
     this.vfx.blast(point, FLIGHT_HEIGHT.missile, blastScale(radius));
   }
 

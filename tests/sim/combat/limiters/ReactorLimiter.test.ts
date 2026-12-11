@@ -56,6 +56,16 @@ describe('ReactorLimiter', () => {
     expect(reactor.locked).toBe(true);
   });
 
+  it('a plasma bolt needs its whole 20 there: at 15 it waits, and the reactor does not lock', () => {
+    const reactor = new Reactor(DEFAULT_REACTOR);
+    reactor.draw(85);
+    const caster = new Weapon(PLASMA_CASTER, reactor);
+    caster.update(TICK_SECONDS, true);
+    expect(caster.tryFire()).toBe(false);
+    expect(reactor.locked).toBe(false);
+    expect(reactor.energy).toBeCloseTo(15, 9);
+  });
+
   it('a laser and a plasma caster drain the same reactor', () => {
     const reactor = new Reactor(DEFAULT_REACTOR);
     const laser = new Weapon(DRAW_ONLY, reactor);

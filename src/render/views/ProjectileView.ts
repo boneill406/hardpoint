@@ -62,12 +62,14 @@ const MISSILE = { diameter: 0.09, body: 0.32, nose: 0.1, flame: 0.14 };
  */
 const GRENADE = { diameter: 0.2, shadow: 0.32 };
 /**
- * A plasma bolt (walker spike, Brendan: green): a white-green core in a
- * larger see-through green ball, both self-lit so they bloom, and a soft
- * green glow on the floor below that travels with it (no real light: lights
- * are few and adding them recompiles shaders).
+ * A plasma bolt (walker spike, Brendan: green, a teardrop rather than an
+ * orb): a white-green core inside a larger see-through green drop, each a
+ * round head with a cone tapering to a point behind it (`tail` × the head's
+ * diameter long), self-lit so they bloom; and a soft green glow on the floor
+ * below that travels with it (no real light: lights are few and adding them
+ * recompiles shaders).
  */
-const PLASMA = { core: 0.18, glow: 0.42, floorGlow: 0.9 };
+const PLASMA = { core: 0.18, glow: 0.42, tail: 1.6, floorGlow: 0.9 };
 
 /**
  * Motion streak: a fixed-length trail behind each shot, fading from `opacity`
@@ -99,7 +101,7 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   fuel: { length: 0, opacity: 0 },
   laser: { length: 0, opacity: 0 },
   // Slow: a short tail, so the ball reads as moving.
-  plasma: { length: 0.9, opacity: 0.6 },
+  plasma: { length: 1.2, opacity: 0.5 },
 };
 
 const STREAK_WIDTH: Readonly<Record<Look, number>> = {
@@ -515,24 +517,30 @@ export class ProjectileView implements EntityView {
     }
   }
 
-  /** A glowing ball (core inside a see-through glow) and its glow on the floor. */
+  /** A glowing teardrop (core inside a see-through glow) and its glow on the floor. */
   private buildPlasma(scene: Scene, name: string, scale: number): void {
     const radius = this.projectile.weapon.projectile.radius;
     const parts: [string, number, StandardMaterial][] = [
       ['core', PLASMA.core, this.materials.plasmaCore],
       ['glow', PLASMA.glow, this.materials.plasmaGlow],
     ];
-    for (const [part, diameter, material] of parts) {
-      const ball = MeshBuilder.CreateSphere(
-        `${name}-${part}`,
-        { diameter: diameter * scale, segments: 10 },
+    for (const [part, size, material] of parts) {
+      const diameter = size * scale;
+      const head = MeshBuilder.CreateSphere(`${name}-${part}`, { diameter, segments: 10 }, scene);
+      head.material = material;
+      head.isPickable = false;
+      head.parent = this.root;
+      // The root is the tip: the head sits on the sim's circle.
+      head.position.z = -radius;
+      // The tail: from the head's widest ring back to a point.
+      const tailLength = diameter * PLASMA.tail;
+      const tail = MeshBuilder.CreateCylinder(
+        `${name}-${part}-tail`,
+        { diameterTop: diameter, diameterBottom: 0, height: tailLength, tessellation: 12 },
         scene,
       );
-      ball.material = material;
-      ball.isPickable = false;
-      ball.parent = this.root;
-      // The root is the tip: the ball sits on the sim's circle.
-      ball.position.z = -radius;
+      tail.material = material;
+      this.alongFlight(tail, -radius - tailLength / 2);
     }
     const glow = MeshBuilder.CreateDisc(
       `${name}-floor-glow`,

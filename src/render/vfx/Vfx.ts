@@ -292,6 +292,19 @@ export class Vfx {
     );
   }
 
+  /** A plasma bolt's splash (walker spike): a green-white pop, spatter and a green flash of light; no smoke. */
+  plasmaBlast(point: Vec2, height: number, scale = 1): void {
+    this.burst('flashPlasma', point, height, Vec2.ZERO, scale * 1.6);
+    this.burst('sparksPlasma', point, height, Vec2.ZERO, scale * 1.3);
+    this.lights.flash(
+      point,
+      height,
+      PLASMA_LIGHT.intensity * 1.5,
+      MISSILE_BLAST_LIGHT.duration,
+      PLASMA_LIGHT.colour,
+    );
+  }
+
   /** Once per frame: shell trails along this frame's movement, and fading muzzle lights. */
   update(
     shells: readonly TrailedShell[],

@@ -2,11 +2,16 @@ import type { Reactor } from '../../vehicles/Reactor';
 import type { ReactorLimiterDef } from '../WeaponDef';
 import type { FireLimiter, LimiterStatus } from './FireLimiter';
 
+/** Slack for float drift, so five 20s always come out of a full 100. */
+const ENERGY_EPSILON = 1e-6;
+
 /**
  * An energy weapon's gate (walker spike, weapons design §3): it fires while
  * its vehicle's shared `Reactor` isn't locked, and each tick it fires it
- * draws `drawPerSecond` × the tick plus `drawPerShot`. A shot may take the
- * pool below its cost: it then empties and locks. The pool, not this limiter, holds the
+ * draws `drawPerSecond` × the tick plus `drawPerShot`. A weapon with a
+ * per-shot cost fires only while the pool holds all of it (Brendan: a plasma
+ * bolt at 4% was a free shot); a beam fires on whatever is left, and running
+ * the pool dry locks it. The pool, not this limiter, holds the
  * state, so two energy weapons on one vehicle compete for it.
  */
 export class ReactorLimiter implements FireLimiter {
@@ -22,7 +27,8 @@ export class ReactorLimiter implements FireLimiter {
   }
 
   canFire(): boolean {
-    return this.reactor.canDraw;
+    const cost = this.def.drawPerShot ?? 0;
+    return this.reactor.canDraw && this.reactor.energy + ENERGY_EPSILON >= cost;
   }
 
   onFired(): void {

@@ -284,6 +284,16 @@ export class GameSession {
     return mount === undefined ? 1 : visualScaleOf(mount.weapon.def);
   }
 
+  /** How a vehicle's named weapon draws its shots ('missile' if the vehicle is gone). */
+  private lookOfWeapon(shooter: EntityId, weapon: string): ImpactLook {
+    const vehicle = this.simulation.world.get(shooter);
+    const mount =
+      vehicle instanceof Vehicle
+        ? vehicle.mounts.find((candidate) => candidate.weapon.def.name === weapon)
+        : undefined;
+    return mount?.weapon.def.projectile.look ?? 'missile';
+  }
+
   private scaleOfShot(id: EntityId): number {
     const shot = this.simulation.world.get(id);
     return shot instanceof Projectile ? visualScaleOf(shot.weapon) : 1;
@@ -388,8 +398,8 @@ export class GameSession {
     events.on('BeamFired', ({ shooter, weapon, from, to }) =>
       renderer.beam(from, to, this.scaleOfWeapon(shooter, weapon)),
     );
-    events.on('Explosion', ({ point, radius }) => {
-      renderer.blast(point, radius);
+    events.on('Explosion', ({ point, radius, attacker, weapon }) => {
+      renderer.blast(point, radius, this.lookOfWeapon(attacker, weapon));
       if (point.distanceTo(this.playerTank.transform.position) <= SHAKE_TRAUMA.nearbyRadius) {
         renderer.shake(SHAKE_TRAUMA.missileBlast * blastScale(radius));
       }
