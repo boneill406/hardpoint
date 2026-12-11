@@ -3,9 +3,9 @@ import { secondsToTicks } from '../core/time';
 import type { Transform } from '../core/Transform';
 import type { GameMode, ModeContext, RunOutcome } from '../modes/GameMode';
 import { ScriptedController } from './ScriptedController';
-import { Vehicle } from '../vehicles/Vehicle';
+import { spotIsClear } from './spotIsClear';
 import { IDLE_COMMAND } from '../vehicles/VehicleCommand';
-import type { HullDef, VehicleDef } from '../vehicles/VehicleDef';
+import type { VehicleDef } from '../vehicles/VehicleDef';
 import { createVehicle } from '../vehicles/VehicleFactory';
 
 /** One target dummy: what it is and where it stands. */
@@ -73,20 +73,7 @@ export class DummyRange implements GameMode {
     this.states[index] = { id: dummy.id, dueTick: undefined };
   }
 
-  /** No vehicle's bounding circle overlaps the dummy's at its spot. */
   private isClear(context: ModeContext, spot: DummySpot): boolean {
-    const reach = boundingRadius(spot.def.hull);
-    return context.world
-      .ofType(Vehicle)
-      .every(
-        (vehicle) =>
-          vehicle.transform.position.distanceTo(spot.transform.position) >=
-          reach + boundingRadius(vehicle.def.hull),
-      );
+    return spotIsClear(context.world, spot.def.hull, spot.transform);
   }
-}
-
-/** Radius of a circle around the whole hull (a box's half-diagonal). */
-function boundingRadius(hull: HullDef): number {
-  return hull.shape === 'circle' ? hull.width / 2 : Math.hypot(hull.length, hull.width) / 2;
 }

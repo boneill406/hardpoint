@@ -45,6 +45,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-11 · Walker spike · Sandbox player respawn (branch `spike/walker`)
+
+- Brendan: an option to respawn the player tank in the sandbox. `?respawn=` (dev panel "Respawn player", Game group, on by default): `PlayerRespawn`, a debug `GameMode` like `DummyRange`, adds a new player tank at the start 2 s after yours is destroyed, once the spot is clear, with the weapons last fitted (picker choices survive). `ModeGroup` runs it alongside the dummies; `spotIsClear` is shared with `DummyRange`. `GameSession.playerTank` is now a getter that follows the current tank (camera, HUD, picker). Tests: respawn timing and place, loadout kept; params.
+
 ## 2026-12-11 · Walker spike · Flame projector back to globs, thinner and closer (branch `spike/walker`)
 
 - Brendan: unsure about the joined stream; back to the original look (two flame puffs per droplet), thinner still (0.12–0.18 u, was 0.2–0.3 originally) and with the globs closer together: `streamSpots` now adds one glob halfway between each droplet and the next its tank fired (within 0.8 u). The breakup shape (`StreamShape`) is gone.

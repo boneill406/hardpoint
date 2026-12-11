@@ -43,6 +43,8 @@ export interface DebugParams {
   readonly enemies: number;
   /** `?dummies=on` adds the M3 armor dummies. */
   readonly dummies: boolean;
+  /** `?respawn=off` stops the sandbox bringing your tank back 2 s after it's destroyed (walker spike; on by default). */
+  readonly respawn: boolean;
   /** `?ai=on` draws each enemy's path, firing spot and state. */
   readonly ai: boolean;
   /** `?nav=on` tints the cells enemies may not drive on. */
@@ -161,6 +163,14 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     kind: 'toggle',
     default: 'off',
     help: 'Sandbox only: three still targets',
+  },
+  {
+    name: 'respawn',
+    label: 'Respawn player',
+    group: 'Game',
+    kind: 'toggle',
+    default: 'on',
+    help: 'Sandbox only: your tank comes back 2 s after it is destroyed, same weapons',
   },
   {
     name: 'armor',
@@ -402,6 +412,7 @@ export function readDebugParams(search: string): DebugParams {
     'grid',
     'hp',
     'dummies',
+    'respawn',
     'ai',
     'nav',
     'shake',
@@ -430,6 +441,7 @@ export function readDebugParams(search: string): DebugParams {
     seed: seedValid ? seed : undefined,
     enemies: enemiesValid ? enemies : DEFAULT_ENEMIES,
     dummies: params.get('dummies') === 'on',
+    respawn: params.get('respawn') !== 'off',
     ai: params.get('ai') === 'on',
     nav: params.get('nav') === 'on',
     shake: params.get('shake') !== 'off',

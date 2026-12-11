@@ -1,0 +1,77 @@
+import type { WeaponDef } from '../combat/WeaponDef';
+import { secondsToTicks } from '../core/time';
+import type { Transform } from '../core/Transform';
+import type { GameMode, ModeContext, RunOutcome } from '../modes/GameMode';
+import { PlayerController } from '../vehicles/controllers/PlayerController';
+import type { PlayerId } from '../vehicles/VehicleCommand';
+import { Vehicle } from '../vehicles/Vehicle';
+import type { VehicleDef } from '../vehicles/VehicleDef';
+import { createVehicle } from '../vehicles/VehicleFactory';
+import { spotIsClear } from './spotIsClear';
+
+/**
+ * The sandbox's player respawn (`?respawn=`, Brendan): when the player's tank
+ * is destroyed, a new one comes back at the start `respawnSeconds` later,
+ * once nothing stands there, with the weapons it last had fitted (so picks
+ * from the weapon picker survive). A debug `GameMode`, so it spawns inside the
+ * tick like any other spawn (rule 3). Never ends.
+ */
+export class PlayerRespawn implements GameMode {
+  readonly outcome: RunOutcome | undefined = undefined;
+  private readonly respawnTicks: number;
+  private loadout: Readonly<Record<string, WeaponDef>>;
+  private dueTick: number | undefined;
+
+  constructor(
+    private readonly playerId: PlayerId,
+    private readonly def: VehicleDef,
+    private readonly spawnAt: Transform,
+    respawnSeconds: number,
+  ) {
+    this.respawnTicks = secondsToTicks(respawnSeconds);
+    this.loadout = def.loadout;
+  }
+
+  start(): void {
+    // The scene spawns the first tank.
+  }
+
+  update(context: ModeContext): void {
+    const tank = this.playerTank(context);
+    if (tank !== undefined) {
+      this.loadout = Object.fromEntries(
+        tank.mounts.map((mount) => [mount.hardpoint.id, mount.weapon.def]),
+      );
+      this.dueTick = undefined;
+      return;
+    }
+    if (this.dueTick === undefined) {
+      this.dueTick = context.tick + this.respawnTicks;
+      return;
+    }
+    if (context.tick >= this.dueTick && spotIsClear(context.world, this.def.hull, this.spawnAt)) {
+      context.world.add(
+        createVehicle(
+          { ...this.def, loadout: this.loadout },
+          {
+            transform: this.spawnAt,
+            faction: 'player',
+            controller: new PlayerController(this.playerId),
+          },
+        ),
+      );
+      this.dueTick = undefined;
+    }
+  }
+
+  private playerTank(context: ModeContext): Vehicle | undefined {
+    return context.world
+      .ofType(Vehicle)
+      .find(
+        (vehicle) =>
+          vehicle.controller instanceof PlayerController &&
+          vehicle.controller.playerId === this.playerId &&
+          !context.world.isRemoving(vehicle.id),
+      );
+  }
+}

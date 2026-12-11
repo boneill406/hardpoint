@@ -38,8 +38,15 @@ import { TelegraphSigns } from '../ui/TelegraphSigns';
 import type { DebugParams } from './debugParams';
 import { DamageTally } from './DamageTally';
 import { RunStats } from './RunStats';
-import { DUMMY_RESPAWN_SECONDS, dummySpots, populateDebugScene } from './debugScene';
+import {
+  DUMMY_RESPAWN_SECONDS,
+  PLAYER_RESPAWN_SECONDS,
+  dummySpots,
+  populateDebugScene,
+} from './debugScene';
 import { DummyRange } from '../sim/debug/DummyRange';
+import { ModeGroup } from '../sim/debug/ModeGroup';
+import { PlayerRespawn } from '../sim/debug/PlayerRespawn';
 
 /** Height (u) of the point the fire-telegraph sign sits on: just above the barrel tip. */
 const MUZZLE_SIGN_HEIGHT = 1.0;
@@ -78,7 +85,19 @@ export interface SessionDeps {
  */
 export class GameSession {
   readonly simulation: Simulation;
-  readonly playerTank: Vehicle;
+  private tank: Vehicle;
+
+  /**
+   * The player's tank. In the sandbox it can respawn (`PlayerRespawn`) as a
+   * new vehicle, so this finds the current one; while it's gone (destroyed,
+   * waiting) it stays the last one, as before.
+   */
+  get playerTank(): Vehicle {
+    if (this.simulation.world.get(this.tank.id) === undefined) {
+      this.tank = findPlayerTankIn(this.simulation, this.deps.playerId) ?? this.tank;
+    }
+    return this.tank;
+  }
   /** The run's numbers for the summary (M5-5), counted from events. */
   readonly stats: RunStats;
   private readonly waves: WaveSurvivalMode | undefined;
@@ -127,12 +146,24 @@ export class GameSession {
                 enemies: debug.enemies,
                 player,
               }),
-            ...(debug.dummies ? { mode: new DummyRange(dummySpots(), DUMMY_RESPAWN_SECONDS) } : {}),
+            mode: new ModeGroup([
+              ...(debug.dummies ? [new DummyRange(dummySpots(), DUMMY_RESPAWN_SECONDS)] : []),
+              ...(debug.respawn
+                ? [
+                    new PlayerRespawn(
+                      playerId,
+                      player,
+                      SLICE_ARENA.playerStart,
+                      PLAYER_RESPAWN_SECONDS,
+                    ),
+                  ]
+                : []),
+            ]),
           }
         : { mode: this.waves }),
       ...(debug.armor === undefined ? {} : { armorRule: debug.armor }),
     });
-    this.playerTank = findPlayerTank(this.simulation, playerId);
+    this.tank = findPlayerTank(this.simulation, playerId);
     this.stats = new RunStats(
       this.playerTank.id,
       this.playerTank.mounts.map((mount) => mount.weapon.def.name),
@@ -502,16 +533,20 @@ export class GameSession {
 
 /** The vehicle driven by `playerId`; input needs its transform to resolve stick aim and `direct` driving. */
 function findPlayerTank(simulation: Simulation, playerId: PlayerId): Vehicle {
-  const tank = simulation.world
+  const tank = findPlayerTankIn(simulation, playerId);
+  if (tank === undefined) {
+    throw new Error(`No vehicle for player ${playerId}`);
+  }
+  return tank;
+}
+
+function findPlayerTankIn(simulation: Simulation, playerId: PlayerId): Vehicle | undefined {
+  return simulation.world
     .ofType(Vehicle)
     .find(
       (vehicle) =>
         vehicle.controller instanceof PlayerController && vehicle.controller.playerId === playerId,
     );
-  if (tank === undefined) {
-    throw new Error(`No vehicle for player ${playerId}`);
-  }
-  return tank;
 }
 
 /** A beam's reach and def (for its falloff); undefined for other shots. */

@@ -36,6 +36,9 @@ const DUMMIES = [
 /** Seconds before a destroyed dummy comes back (Brendan), once its spot is clear. */
 export const DUMMY_RESPAWN_SECONDS = 2;
 
+/** Seconds before your tank comes back in the sandbox (`?respawn=`, walker spike). */
+export const PLAYER_RESPAWN_SECONDS = 2;
+
 /**
  * The debug scene until waves arrive in M5 (M4 plan D14): the player at the
  * start and up to three hunting insurgents from the gates. Hunters are not
