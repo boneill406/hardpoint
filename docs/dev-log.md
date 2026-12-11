@@ -45,6 +45,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-11 · Walker spike · Flame stream breaks up; EMP 60 s (branch `spike/walker`)
+
+- **Flame projector stream** (Brendan: it looked glued together when swept, not sprayed; tight at the nozzle, drops separating the farther it goes): `streamSpots` now takes a `StreamShape`. Joins only within 0.6 u (was 1.5), so a sweep pulls the stream apart; and each droplet's join shrinks with its progress along the arc, from 5% to 60% (a steady per-droplet jitter of ±0.06 so it doesn't end in a line), past which they are separate drops falling to the ground. First tried solid to a third, then drops; Brendan preferred the gradual option before playing it. Tests updated.
+- **EMP launcher** 1 charge, back after **60 s** (was 15; Brendan: no spamming deployables).
+
 ## 2026-12-11 · Walker spike · Longer deployable recharges; flame projector stream (branch `spike/walker`)
 
 - Brendan: mine layer **3 charges, 30 s each** (was 4 × 15 s); smoke launcher **1 charge, 60 s** (was 15 s). Tests updated (mines, smoke, HUD pips).

@@ -580,7 +580,7 @@ export const MINE_LAYER: WeaponDef = {
  * is disabled for 4 s (was 2.5; Brendan: too weak): it can't fire (windups
  * and charges cancel), its turret freezes, and it drives at half speed.
  * Cover doesn't shield it. Mines within 5 u are knocked out as long.
- * No damage. 1 charge, back after 15 s. Starting numbers.
+ * No damage. 1 charge, back after 60 s. Starting numbers.
  */
 export const EMP_LAUNCHER: WeaponDef = {
   name: 'EMP launcher',
@@ -610,7 +610,8 @@ export const EMP_LAUNCHER: WeaponDef = {
   visualScale: 1.4,
   spread: 0,
   breaksCover: false,
-  limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 1, rechargeSeconds: 15 }],
+  // Brendan: 60 s, like smoke (was 15), so deployables can't be spammed.
+  limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 1, rechargeSeconds: 60 }],
 };
 
 /**
