@@ -43,6 +43,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-11 · Walker spike · Deployable recharges; smoke fade splotches; tread decals (branch `spike/walker`)
+
+- **Recharges** (Brendan): smoke launcher 1 charge, back after 15 s (was 2 × 10 s), like the EMP; mine layer 4 charges, 15 s each (was 6 s). Tests updated.
+- **Smoke fading:** Brendan saw circles fading out and back fast while it thinned, like see-through cut-outs. Cause: emission tapered with strength, so sparse new puffs popped in at full opacity and faded on their own. Now emission stops once strength < 0.6 and the puffs out fade together; each puff also fades in over its first 8%.
+- **Floating thin marks** (Brendan: tiny thin vertical marks, usually by enemies, drawn over everything, then gone): likely cause, not confirmed in the browser: `TreadMarks` (see-through decals) wrote depth, and a tank's lowest edge sits below the prints, so the cover silhouette (which draws where something is in front) could show as slivers. Decals no longer write depth. Brendan to confirm.
+
 ## 2026-12-10 · Walker spike · Smoke screen, sixth pass (branch `spike/walker`)
 
 - Brendan: canister, burst, speed and color good; outline good enough; enemies still faintly visible in it, and it should hold longer. Puffs 0.68 → 0.8 alpha, 120 → 150/s; the screen lasts 11 s (was 9), so 7.5 s at full thickness before it thins over 3.5 s.
