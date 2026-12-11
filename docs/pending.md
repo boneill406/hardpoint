@@ -2,6 +2,13 @@
 
 _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about these when he's back to playtesting (or at the start of any session where it fits). Tick items off here; move decisions into the GDD, plans or dev log as usual._
 
+## First thing next session (Brendan, 2026-12-10, on `spike/walker`)
+Brendan asked that nothing change until then. In this order:
+1. **Smoke screen visual bugs:** odd circles showing while it fades away; a visual bug involving the tread marks; "etc." Ask him for details first, then look.
+2. **Smoke launcher recharge:** 15 s, like the EMP (now 2 charges, one back every 10 s). Ask whether that means 1 charge or 2 charges at 15 s each.
+3. **Mine layer recharge:** maybe 15 s too (now 4 charges, 6 s each). Brendan said "maybe"; confirm before changing.
+4. **American spelling sweep** (approved): rename British spellings in code, comments and docs (`colour` → `color`, "grey", "centre", "behaviour", "armour", …; ~81 files), one commit, behavior unchanged, all checks rerun.
+
 ## Needs a quick playtest
 | # | Item | What to report | Blocks |
 |---|---|---|---|
