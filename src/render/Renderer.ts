@@ -48,7 +48,7 @@ import { CRATE_HEIGHT } from './views/PropView';
 import { Vfx } from './vfx/Vfx';
 import type { DrawnSmoke } from './vfx/SmokeScreens';
 import type { Point3 } from './vfx/jaggedLine';
-import { streamSpots, type DrawnDroplet, type StreamShape } from './vfx/fuelStream';
+import { streamSpots, type DrawnDroplet } from './vfx/fuelStream';
 import { TankView } from './views/TankView';
 import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
@@ -113,18 +113,8 @@ export interface DebugState {
  */
 /** Spark bursts a second on a tank an EMP has knocked out (cosmetic). */
 const CRACKLE_RATE = 14;
-/**
- * The flame projector's stream (walker spike; Brendan: tight at the nozzle,
- * separating out the farther it goes; a solid third then drops read wrong):
- * loosening from just past the nozzle, separate drops by 60% of the arc.
- */
-const FUEL_STREAM: StreamShape = {
-  spacing: 0.1,
-  maxGap: 0.6,
-  breakAt: 0.05,
-  brokenBy: 0.6,
-  jitter: 0.06,
-};
+/** The flame projector's globs (walker spike; Brendan): one between each pair of droplets up to 0.8 u apart. */
+const FUEL_STREAM = { between: 1, maxGap: 0.8 };
 /** Where EMP bolts meet what they struck (u up): a tank's hull, a mine's lid. */
 const BOLT_HEIGHT = { tank: 0.65, other: 0.14 };
 /** Spark bursts a second on a mine an EMP has knocked out. */
@@ -405,11 +395,10 @@ export class Renderer {
           owner: entity.owner,
           position: drawn.position,
           height,
-          progress: entity.arcProgress ?? 1,
         });
       }
     }
-    this.vfx.napalm(streamSpots(droplets, FUEL_STREAM), patches);
+    this.vfx.napalm(streamSpots(droplets, FUEL_STREAM.between, FUEL_STREAM.maxGap), patches);
   }
 
   /** A red glow at each laser that is charging, growing with the charge (walker spike). */

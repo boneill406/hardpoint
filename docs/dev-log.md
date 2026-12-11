@@ -45,6 +45,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-11 · Walker spike · Flame projector back to globs, thinner and closer (branch `spike/walker`)
+
+- Brendan: unsure about the joined stream; back to the original look (two flame puffs per droplet), thinner still (0.12–0.18 u, was 0.2–0.3 originally) and with the globs closer together: `streamSpots` now adds one glob halfway between each droplet and the next its tank fired (within 0.8 u). The breakup shape (`StreamShape`) is gone.
+
 ## 2026-12-11 · Walker spike · Flame stream breaks up; EMP 60 s (branch `spike/walker`)
 
 - **Flame projector stream** (Brendan: it looked glued together when swept, not sprayed; tight at the nozzle, drops separating the farther it goes): `streamSpots` now takes a `StreamShape`. Joins only within 0.6 u (was 1.5), so a sweep pulls the stream apart; and each droplet's join shrinks with its progress along the arc, from 5% to 60% (a steady per-droplet jitter of ±0.06 so it doesn't end in a line), past which they are separate drops falling to the ground. First tried solid to a third, then drops; Brendan preferred the gradual option before playing it. Tests updated.

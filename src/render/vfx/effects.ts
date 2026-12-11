@@ -925,14 +925,14 @@ export type ScatterName = 'fuelStream' | 'groundFire' | 'groundSmoke' | 'smokeSc
  * `count` is per spot per frame.
  */
 export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
-  // Placed all along the stream (`streamSpots`), so one puff per spot is enough
-  // (Brendan: a stream of burning fuel, not globs; then slightly thinner).
+  // Globs at each droplet and one between each pair (`streamSpots`; Brendan:
+  // the first look, thinner, globs closer together).
   fuelStream: {
     texture: 'soft',
-    count: 1,
+    count: 2,
     lifetime: [0.1, 0.18],
-    size: [0.14, 0.21],
-    growth: 1.4,
+    size: [0.12, 0.18],
+    growth: 1.6,
     speed: [0.2, 0.6],
     lift: 1,
     spread: 1,
@@ -945,8 +945,8 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     ],
     blend: 'add',
     stretched: false,
-    // Two projectors' streams of ~55 droplets, filled every 0.1 u (~3 spots per droplet) × ~11 frames.
-    capacity: 4000,
+    // Two projectors' streams: ~55 droplets × 2 spots × 2 a frame × ~11 frames.
+    capacity: 5000,
   },
   groundFire: {
     texture: 'soft',
