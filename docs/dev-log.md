@@ -22,6 +22,8 @@ Debt taken on deliberately, each with the condition that clears it.
 | Gamepad run-through of the full loop (2026-11-29: Brendan played with the Xbox pad; right-stick aim was too twitchy, fixed in M5-7; a full win and loss still to confirm): start from the title with A, pause / resume with Start, menus with D-pad / stick, A and B, one win and one loss (GDD §11: both input methods play the full run) | — | Brendan plays it; required before slice sign-off (M7) | M5 |
 | No `CHANGELOG.md` | T-28 | First shareable build (slice sign-off, M7) | M0 |
 | EMP thrown from the turret: "not quite right" (Brendan, 2026-12-10), to adjust later | T-149 | A pass on deployables' launch feel | Walker spike |
+| Burning tanks: the on-fire status is hard to read; needs a new look (Brendan, 2026-12-11) | — | The weapon cosmetics pass | Walker spike |
+| Smoke screen: flickering splotches while it fades are still there after the 2026-12-11 fix (Brendan) | T-150 | Next smoke pass | Walker spike |
 | Autocannon: shell casings eject at a different rate from its fire rate (Brendan, 2026-12-10) | — | The weapon cosmetics pass (with charge-up looks and sound) | Walker spike |
 
 ## Known environment issues
@@ -42,6 +44,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+## 2026-12-11 · Walker spike · Longer deployable recharges; flame projector stream (branch `spike/walker`)
+
+- Brendan: mine layer **3 charges, 30 s each** (was 4 × 15 s); smoke launcher **1 charge, 60 s** (was 15 s). Tests updated (mines, smoke, HUD pips).
+- **Flame projector stream** (Brendan: a stream of burning fuel, not a train of globs; then slightly thinner): `streamSpots` (pure, tested) fills the line between each droplet and the next its tank fired, every 0.1 u (not across gaps over 1.5 u, never between tanks), so the `fuelStream` flames run continuously; one puff per spot, 0.14–0.21 u (was 2 per droplet, 0.2–0.3).
+- Logged follow-ups: smoke fade flicker still there (Brendan); burning tanks need a clearer look (cosmetics pass).
 
 ## 2026-12-11 · Walker spike · American spelling sweep (branch `spike/walker`)
 

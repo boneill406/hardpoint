@@ -38,7 +38,6 @@ import { castsShadow } from './shadows';
 import { createBloom } from './bloom';
 import type { CasingKind } from './vfx/Casings';
 import type { TrailedShell } from './vfx/ShellTrails';
-import type { ScatterSpot } from './vfx/Scatter';
 import type { DrawnPatch } from './vfx/FireGlows';
 import { Hazard } from '../sim/hazards/Hazard';
 import { MINE_LOOK } from './views/mineBlink';
@@ -49,6 +48,7 @@ import { CRATE_HEIGHT } from './views/PropView';
 import { Vfx } from './vfx/Vfx';
 import type { DrawnSmoke } from './vfx/SmokeScreens';
 import type { Point3 } from './vfx/jaggedLine';
+import { streamSpots, type DrawnDroplet } from './vfx/fuelStream';
 import { TankView } from './views/TankView';
 import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
@@ -113,6 +113,8 @@ export interface DebugState {
  */
 /** Spark bursts a second on a tank an EMP has knocked out (cosmetic). */
 const CRACKLE_RATE = 14;
+/** The flame projector's stream (walker spike): burning fuel every `spacing` u between droplets up to `maxGap` u apart. */
+const FUEL_STREAM = { spacing: 0.1, maxGap: 1.5 };
 /** Where EMP bolts meet what they struck (u up): a tank's hull, a mine's lid. */
 const BOLT_HEIGHT = { tank: 0.65, other: 0.14 };
 /** Spark bursts a second on a mine an EMP has knocked out. */
@@ -368,7 +370,7 @@ export class Renderer {
   }
 
   private drawNapalm(entities: readonly Entity[]): void {
-    const droplets: ScatterSpot[] = [];
+    const droplets: DrawnDroplet[] = [];
     const patches: DrawnPatch[] = [];
     for (const entity of entities) {
       if (entity instanceof Hazard) {
@@ -388,10 +390,10 @@ export class Renderer {
       const drawn = this.bridge.drawnTransform(entity.id);
       const height = entity.airHeight;
       if (drawn !== undefined && height !== undefined) {
-        droplets.push({ position: drawn.position, height, radius: 0, chance: 1 });
+        droplets.push({ id: entity.id, owner: entity.owner, position: drawn.position, height });
       }
     }
-    this.vfx.napalm(droplets, patches);
+    this.vfx.napalm(streamSpots(droplets, FUEL_STREAM.spacing, FUEL_STREAM.maxGap), patches);
   }
 
   /** A red glow at each laser that is charging, growing with the charge (walker spike). */

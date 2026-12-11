@@ -8,6 +8,11 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 3. ~~**Mine layer recharge:**~~ 4 charges, 15 s each.
 4. ~~**American spelling sweep**~~ (approved): rename British spellings in code, comments and docs (`color` → `color`, "gray", "center", "behavior", "armor", …; ~81 files), one commit, behavior unchanged, all checks rerun.
 
+## To fix (walker spike)
+- **Smoke screen fade flicker:** splotches still flicker while it fades, after the 2026-12-11 change (Brendan).
+- **Floating thin marks:** Brendan is watching for them (the tread decal change may have fixed it); get a screenshot if they come back.
+- **Cosmetics pass:** burning tanks need a new, readable on-fire look (Brendan); autocannon casing rate; laser charge look and sound.
+
 ## Needs a quick playtest
 | # | Item | What to report | Blocks |
 |---|---|---|---|
