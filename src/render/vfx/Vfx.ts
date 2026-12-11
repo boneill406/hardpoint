@@ -21,7 +21,6 @@ import {
   SCATTERED,
   LASER_LIGHT,
   GROUND_SMOKE_CHANCE,
-  SMOKE_SCREEN,
   type ScatterEffectDef,
   type ScatterName,
   type BurstEffectDef,
@@ -48,15 +47,7 @@ import { beamIntensity } from '../../sim/combat/beam';
 import type { WeaponDef } from '../../sim/combat/WeaponDef';
 import { POOL_SIZE, systemCapacity } from './particleBudget';
 import type { EntityId } from '../../sim/core/Entity';
-
-/** A smoke screen this frame (walker spike). */
-export interface DrawnSmoke {
-  readonly position: Vec2;
-  /** u: how far it blocks sight now. */
-  readonly radius: number;
-  /** 1 thick … 0 gone. */
-  readonly strength: number;
-}
+import { SmokeScreens, SMOKE_SCREEN, type DrawnSmoke } from './SmokeScreens';
 
 /** Particle systems kept per effect: up to this many bursts of one effect can overlap. */
 /** Particle lifetimes and speeds in the defs are per second; Babylon steps `updateSpeed` per 60 Hz frame. */
@@ -84,6 +75,7 @@ export class Vfx {
   private readonly columns: SmokeColumns;
   private readonly scorches: Scorches;
   private readonly empBolts: EmpBolts;
+  private readonly screens: SmokeScreens;
   private readonly electric: ElectricArcs;
   private readonly casings: Casings;
   private readonly chunks: CrateChunks;
@@ -115,6 +107,7 @@ export class Vfx {
     this.columns = new SmokeColumns(scene, this.textures.smoke, SMOKE_COLUMN);
     this.scorches = new Scorches(scene, this.textures.soft);
     this.empBolts = new EmpBolts(scene);
+    this.screens = new SmokeScreens(scene, this.textures.smoke);
     this.electric = new ElectricArcs(scene);
     this.casings = new Casings(scene);
     this.chunks = new CrateChunks(scene);
@@ -346,34 +339,14 @@ export class Vfx {
     this.empBolts.update(frameSeconds, locate);
   }
 
-  /**
-   * A smoke launcher fired (walker spike): a thick ring of smoke thrown out
-   * from the screen's centre; the cloud itself is `smokeScreens`.
-   */
+  /** A smoke launcher fired (walker spike): a puff of launch smoke as its canisters go. */
   smokePop(point: Vec2): void {
-    this.burst('smokePop', point, SMOKE_SCREEN.height, Vec2.ZERO);
-    this.burst('muzzleSmoke', point, SMOKE_SCREEN.height, Vec2.ZERO, 1.5);
+    this.burst('muzzleSmoke', point, SMOKE_SCREEN.launchHeight, Vec2.ZERO, 1.2);
   }
 
-  /**
-   * Once per frame: billowing puffs all through each smoke screen, fewer as
-   * it thins, so it hides what's inside it as the sim says it does.
-   */
+  /** Once per frame: every smoke screen's cloud (`SmokeScreens`). */
   smokeScreens(screens: readonly DrawnSmoke[], frameSeconds: number): void {
-    const spots: ScatterSpot[] = [];
-    for (const screen of screens) {
-      const wanted = SMOKE_SCREEN.puffsPerSecond * screen.strength * frameSeconds;
-      const count = Math.floor(wanted + Math.random());
-      for (let i = 0; i < count; i++) {
-        spots.push({
-          position: screen.position,
-          height: SMOKE_SCREEN.height,
-          radius: screen.radius * SMOKE_SCREEN.spread,
-          chance: 1,
-        });
-      }
-    }
-    this.scatters.get('smokeScreen')?.emit(spots);
+    this.screens.update(screens, frameSeconds);
   }
 
   /** A tank an EMP knocked out crackles: blue sparks somewhere on it, now and then a small arc flash. */
@@ -420,6 +393,7 @@ export class Vfx {
     this.columns.clear();
     this.scorches.clear();
     this.empBolts.clear();
+    this.screens.clear();
     this.electric.clear();
     this.casings.clear();
     this.chunks.clear();
@@ -445,6 +419,7 @@ export class Vfx {
     this.columns.dispose();
     this.scorches.dispose();
     this.empBolts.dispose();
+    this.screens.dispose();
     this.electric.dispose();
     this.casings.dispose();
     this.chunks.dispose();

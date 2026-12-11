@@ -46,7 +46,8 @@ import { ELECTRIC, type ElectrifiedBody } from './vfx/ElectricArcs';
 import type { TrailedSlug } from './vfx/SlugTrails';
 import type { TrackedTank } from './vfx/TreadMarks';
 import { CRATE_HEIGHT } from './views/PropView';
-import { Vfx, type DrawnSmoke } from './vfx/Vfx';
+import { Vfx } from './vfx/Vfx';
+import type { DrawnSmoke } from './vfx/SmokeScreens';
 import type { Point3 } from './vfx/jaggedLine';
 import { TankView } from './views/TankView';
 import { WalkerView } from './views/WalkerView';
@@ -356,6 +357,7 @@ export class Renderer {
       const smoke = entity instanceof Hazard ? entity.smoke : undefined;
       if (smoke !== undefined) {
         screens.push({
+          id: entity.id,
           position: entity.transform.position,
           radius: smoke.def.radius,
           strength: smoke.strength,
@@ -538,13 +540,18 @@ export class Renderer {
   /**
    * Which tanks show through cover this frame (M6-7b, GDD §7): `visible` holds
    * the player and the enemies the player can see; every other tank's
-   * silhouette is hidden, so cover still hides enemies.
+   * silhouette is hidden, so cover still hides enemies. `inSmoke`: tanks to
+   * outline over smoke too (the player's, under a smoke screen).
    */
-  setSilhouettes(visible: ReadonlySet<EntityId>, entities: readonly Entity[]): void {
+  setSilhouettes(
+    visible: ReadonlySet<EntityId>,
+    entities: readonly Entity[],
+    inSmoke: ReadonlySet<EntityId> = new Set(),
+  ): void {
     for (const entity of entities) {
       const view = this.bridge.viewOf(entity.id);
       if (view instanceof TankView || view instanceof WalkerView) {
-        view.setSilhouetteVisible(visible.has(entity.id));
+        view.setSilhouetteVisible(visible.has(entity.id), inSmoke.has(entity.id));
       }
     }
   }

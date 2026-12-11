@@ -16,6 +16,7 @@ import type { WeaponDef } from '../sim/combat/WeaponDef';
 import type { SimEvents } from '../sim/core/SimEvents';
 import { Prop } from '../sim/arena/Prop';
 import type { EntityId } from '../sim/core/Entity';
+import { Hazard } from '../sim/hazards/Hazard';
 import { Simulation } from '../sim/core/Simulation';
 import { Vec2 } from '../sim/core/Vec2';
 import { SLICE_ARENA } from '../sim/defs/arenas';
@@ -44,6 +45,8 @@ import { DummyRange } from '../sim/debug/DummyRange';
 const MUZZLE_SIGN_HEIGHT = 1.0;
 /** Height (u) measured for edge arrows: about a hull's middle. */
 const EDGE_HEIGHT = 0.8;
+/** Outline your tank once it is within this (u) of a smoke screen's edge: the drawn puffs reach a little past it. */
+const SMOKE_OUTLINE_MARGIN = 1;
 
 /** Which gun fired: enough to find its mount. */
 interface ShotRef {
@@ -158,6 +161,23 @@ export class GameSession {
       }
     }
     return shown;
+  }
+
+  /**
+   * The player's tank if it is under a smoke screen (walker spike; Brendan:
+   * show your outline there, as behind cover). Enemies never: smoke hides them.
+   */
+  outlinedInSmoke(): Set<EntityId> {
+    const tank = this.playerTank;
+    const at = tank.transform.position;
+    const covered = this.simulation.world.ofType(Hazard).some((hazard) => {
+      const smoke = hazard.smoke;
+      return (
+        smoke !== undefined &&
+        hazard.transform.position.distanceTo(at) < smoke.radius + SMOKE_OUTLINE_MARGIN
+      );
+    });
+    return covered ? new Set([tank.id]) : new Set();
   }
 
   /** The wave run's status for the HUD; undefined in the sandbox. */

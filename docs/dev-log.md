@@ -43,6 +43,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-10 · Walker spike · Smoke screen, second pass (branch `spike/walker`)
+
+- Brendan: the cloud wasn't cohesive (circles fading in and out) and didn't cover; red, green and blue specks in smoke and shell trails; outline your tank in smoke; rethink how it leaves the tank (picked a ring burst).
+- **Cloud:** `SmokeScreens` replaces the `smokeScreen` scatter and `smokePop` (both deleted): per screen, 8 canisters fly out to a ring and burst; ~30 big puffs (two layers) roll inward and swell, then live as long as the screen, drifting, slowly turning, thinning outside-in with the sim. Thin-instanced quads facing the camera, no depth write, so they blend into one mass.
+- **Specks:** particle textures are now forced to pure white after drawing (`whiten`), keeping only alpha: the canvas gradients' per-channel dithering, un-premultiplied at low alpha, made the colours. Affects every particle effect (they were meant to be white).
+- **Outline:** `TankSilhouette.setVisible(visible, inSmoke)` adds a copy over the smoke for the player's tank within 1 u of a screen (`GameSession.outlinedInSmoke`).
+- **Sim:** the screen is centred on the tank (`ahead: 0`).
+
 ## 2026-12-10 · Walker spike · Smoke launcher; EMP bolts replace the ring (branch `spike/walker`)
 
 - **Smoke launcher** (Brendan's picks from two questionnaires): `SMOKE_LAUNCHER`, a utility deployable. A shot pops a `Smoke` `Hazard` 1.5 u ahead of the turret (5.5 u, 9 s, thinning over 2.5 s; 2 charges / 10 s; `SmokePopped`). `WorldQueries.lineOfSight` is blind through clouds (`SightLine.throughSmoke` to ask past them); shots ignore them (T-152). AI: unchanged except blind fire: when smoke alone hides its target, `roll(id, tick) < blindFire.chance` (0.5) fires at the last aim point for 1.5 s, wandering ±1.5 u, then lost sight as usual (T-151). Picker utility slot; casings none.

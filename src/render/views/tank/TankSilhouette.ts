@@ -27,12 +27,14 @@ const materials = new WeakMap<Scene, Map<string, StandardMaterial>>();
  */
 export class TankSilhouette {
   private readonly copies: AbstractMesh[] = [];
+  /** Copies drawn over smoke (walker spike), made the first time they're needed. */
+  private smokeCopies: AbstractMesh[] | undefined;
 
   constructor(
-    scene: Scene,
-    root: TransformNode,
+    private readonly scene: Scene,
+    private readonly root: TransformNode,
     style: Exclude<SilhouetteStyle, 'off'>,
-    faction: Faction,
+    private readonly faction: Faction,
   ) {
     const material = silhouetteMaterial(scene, style, faction);
     for (const mesh of root.getChildMeshes(false)) {
@@ -49,20 +51,86 @@ export class TankSilhouette {
     }
   }
 
-  setVisible(visible: boolean): void {
+  /**
+   * `inSmoke`: also show it over smoke (walker spike; Brendan: your tank's
+   * outline under your own smoke screen, like behind cover).
+   */
+  setVisible(visible: boolean, inSmoke = false): void {
     for (const copy of this.copies) {
       if (copy.isEnabled() !== visible) {
         copy.setEnabled(visible);
       }
     }
+    const smoky = visible && inSmoke;
+    if (smoky && this.smokeCopies === undefined) {
+      this.smokeCopies = this.copyAll(smokeOutlineMaterial(this.scene, this.faction));
+    }
+    for (const copy of this.smokeCopies ?? []) {
+      if (copy.isEnabled() !== smoky) {
+        copy.setEnabled(smoky);
+      }
+    }
   }
 
   dispose(): void {
-    for (const copy of this.copies) {
+    for (const copy of [...this.copies, ...(this.smokeCopies ?? [])]) {
       copy.dispose();
     }
     this.copies.length = 0;
+    this.smokeCopies = undefined;
   }
+
+  /** Over smoke: with the effects, after the smoke (`alphaIndex`), only where the tank itself is in front. */
+  private copyAll(material: StandardMaterial): AbstractMesh[] {
+    const copies: AbstractMesh[] = [];
+    for (const mesh of this.root.getChildMeshes(false)) {
+      if (mesh.name.endsWith('-silhouette')) {
+        continue;
+      }
+      const copy = (mesh as Mesh).clone(`${mesh.name}-smoke-outline`, mesh.parent, true);
+      if (copy === null) {
+        continue;
+      }
+      copy.material = material;
+      copy.renderingGroupId = RENDER_GROUP.effects;
+      copy.alphaIndex = SMOKE_OUTLINE_ALPHA_INDEX;
+      copy.isPickable = false;
+      copy.receiveShadows = false;
+      copy.setEnabled(false);
+      copies.push(copy);
+    }
+    return copies;
+  }
+}
+
+/** Drawn after the smoke screens (alphaIndex 0) in the effects group. */
+const SMOKE_OUTLINE_ALPHA_INDEX = 1000;
+
+/**
+ * The see-through colour, tested against the tank's own depth (it drew
+ * before the effects), nudged forward so it never loses to itself.
+ */
+function smokeOutlineMaterial(scene: Scene, faction: Faction): StandardMaterial {
+  let cache = materials.get(scene);
+  if (cache === undefined) {
+    cache = new Map();
+    materials.set(scene, cache);
+  }
+  const key = `smoke-${faction}`;
+  const existing = cache.get(key);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const material = new StandardMaterial(`silhouette-${key}`, scene);
+  material.disableLighting = true;
+  material.diffuseColor = Color3.Black();
+  material.specularColor = Color3.Black();
+  material.emissiveColor = COLOURS[faction];
+  material.alpha = 0.45;
+  material.disableDepthWrite = true;
+  material.zOffset = -2;
+  cache.set(key, material);
+  return material;
 }
 
 function silhouetteMaterial(

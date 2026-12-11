@@ -91,7 +91,7 @@ function screens(simulation: Simulation): Hazard[] {
 const FORWARD = { aimPoint: new Vec2(0, 15) };
 
 describe('Smoke launcher', () => {
-  it('pops a screen 1.5 u ahead of the turret, round the tank', async () => {
+  it('pops a screen centred on the tank (canisters thrown all round)', async () => {
     const s = await field((tick) => ({ ...FORWARD, fireUtility: tick === 0 }));
     s.run(1);
     const [screen] = screens(s.simulation);

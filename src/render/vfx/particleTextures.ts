@@ -26,8 +26,26 @@ function draw(scene: Scene, name: string, paint: Painter): Texture {
   const context = texture.getContext() as CanvasRenderingContext2D;
   context.clearRect(0, 0, SIZE, SIZE);
   paint(context);
+  whiten(context);
   texture.update();
   return texture;
+}
+
+/**
+ * Every pixel pure white, keeping only its alpha. Browsers dither canvas
+ * gradients a little differently in each channel; where a puff is nearly
+ * transparent, un-premultiplying blows that noise up into red, green and blue
+ * specks (Brendan saw them in smoke). Colour comes from the effect, not here.
+ */
+function whiten(context: CanvasRenderingContext2D): void {
+  const image = context.getImageData(0, 0, SIZE, SIZE);
+  const { data } = image;
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = 255;
+    data[i + 1] = 255;
+    data[i + 2] = 255;
+  }
+  context.putImageData(image, 0, 0);
 }
 
 /** White, fading smoothly to transparent at the edge. */

@@ -614,8 +614,7 @@ export const EMP_LAUNCHER: WeaponDef = {
 
 /**
  * Deployables, smoke launcher (walker spike; Brendan's picks): press utility
- * to pop a smoke screen round your own tank, centred 1.5 u ahead along the
- * turret, 5.5 u in radius, for 9 s (thinning over the last 2.5 s).
+ * to pop a smoke screen round your own tank (canisters thrown out all round), 5.5 u in radius, for 9 s (thinning over the last 2.5 s).
  * It blocks sight only: nobody sees or aims through it, shots pass. Enemies
  * that lose you in it reposition, and half the time fire blind at where they
  * last saw you first. 2 charges, one back every 10 s. Starting numbers.
@@ -628,7 +627,8 @@ export const SMOKE_LAUNCHER: WeaponDef = {
   damage: 0,
   // Unused (a smoke screen is no projectile) except `look`, for the render layer.
   projectile: { speed: 1, radius: 0.3, lifetime: 1 / 60, look: 'smoke' },
-  smoke: { radius: 5.5, seconds: 9, thinSeconds: 2.5, ahead: 1.5 },
+  // Centred on the tank (Brendan: a ring burst all round it).
+  smoke: { radius: 5.5, seconds: 9, thinSeconds: 2.5, ahead: 0 },
   spread: 0,
   breaksCover: false,
   limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 2, rechargeSeconds: 10 }],

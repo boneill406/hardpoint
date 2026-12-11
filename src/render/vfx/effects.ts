@@ -72,7 +72,6 @@ export type EffectName =
   | 'missileBlast'
   | 'missileSparks'
   | 'missileSmoke'
-  | 'smokePop'
   | 'missileExhaust'
   | 'muzzleSlug'
   | 'flashSlug'
@@ -121,29 +120,6 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     stretched: true,
   },
   // Grey smoke left hanging where a missile went off, for about a second.
-  // A smoke launcher popping (walker spike): thick smoke thrown out fast in
-  // every direction, slowing to a stop as it spreads into the screen.
-  smokePop: {
-    texture: 'smoke',
-    count: 36,
-    // Within plan D19's 1.5 s: the screen's own puffs (`smokeScreen`) hold it after.
-    lifetime: [1, 1.5],
-    size: [1, 1.6],
-    growth: 2.2,
-    speed: [5, 9],
-    speedCurve: [
-      [0, 1],
-      [0.25, 0.15],
-      [1, 0.02],
-    ],
-    lift: 0.05,
-    spread: 1,
-    gravity: 0.1,
-    colour: { start: [0.58, 0.6, 0.62, 0.75], end: [0.66, 0.68, 0.69, 0] },
-    fadeFrom: 0.5,
-    blend: 'alpha',
-    stretched: false,
-  },
   missileSmoke: {
     texture: 'smoke',
     count: 7,
@@ -914,7 +890,7 @@ export interface ScatterEffectDef extends BurstEffectDef {
   readonly capacity: number;
 }
 
-export type ScatterName = 'fuelStream' | 'groundFire' | 'groundSmoke' | 'smokeScreen';
+export type ScatterName = 'fuelStream' | 'groundFire' | 'groundSmoke';
 
 /**
  * The flame projector (walker spike). `fuelStream`: short-lived glowing blobs
@@ -982,39 +958,6 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     stretched: false,
     capacity: 1600,
   },
-  // A smoke screen (walker spike): big slow grey puffs that fade in, hang and
-  // fade out, emitted all through the cloud (`SMOKE_SCREEN`), dense enough to
-  // hide a tank. Ordinary alpha, so it greys out what's behind it.
-  smokeScreen: {
-    texture: 'smoke',
-    count: 1,
-    lifetime: [2.4, 3.4],
-    size: [2.2, 3.2],
-    growth: 1.35,
-    speed: [0.05, 0.3],
-    lift: 0.3,
-    spread: 1,
-    gravity: 0.04,
-    colour: { start: [0.6, 0.62, 0.63, 0.7], end: [0.68, 0.7, 0.7, 0] },
-    colours: [
-      [0, [0.56, 0.58, 0.6, 0]],
-      [0.15, [0.6, 0.62, 0.63, 0.72]],
-      [0.6, [0.64, 0.66, 0.67, 0.62]],
-      [1, [0.7, 0.71, 0.72, 0]],
-    ],
-    blend: 'alpha',
-    stretched: false,
-    // Four screens × 34 puffs/s × 3.4 s.
-    capacity: 600,
-  },
-};
-
-/** How a smoke screen is drawn (walker spike): puffs a second at full strength, how high, how far out. */
-export const SMOKE_SCREEN = {
-  puffsPerSecond: 34,
-  height: 0.6,
-  /** × the screen's radius: puff centres stay inside, their size reaches the edge. */
-  spread: 0.8,
 };
 
 /** The orange glow on the floor under each napalm patch (`FireGlows`). */

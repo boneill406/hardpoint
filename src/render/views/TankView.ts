@@ -143,8 +143,8 @@ export class TankView implements EntityView {
   }
 
   /** Show this tank through cover this frame (M6-7b): the player always, enemies in the player's sight. */
-  setSilhouetteVisible(visible: boolean): void {
-    this.silhouette?.setVisible(visible);
+  setSilhouetteVisible(visible: boolean, inSmoke = false): void {
+    this.silhouette?.setVisible(visible, inSmoke);
   }
 
   dispose(): void {

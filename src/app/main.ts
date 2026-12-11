@@ -456,7 +456,11 @@ async function start(): Promise<void> {
       navGrid: simulation.navGrid,
       vehicles: simulation.world.ofType(Vehicle),
     });
-    renderer.setSilhouettes(session.silhouetted(), simulation.world.all());
+    renderer.setSilhouettes(
+      session.silhouetted(),
+      simulation.world.all(),
+      session.outlinedInSmoke(),
+    );
     renderer.render(simulation.world.all(), clock.alpha, session.playerTank.id, elapsedSeconds);
     const run = session.status;
     hud.setVisible(flow.state !== 'title');
