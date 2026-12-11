@@ -30,17 +30,28 @@ describe('homing rocket (Projectile)', () => {
     return rocket;
   };
 
-  it('coasts straight until its motor lights, then turns toward its target at up to 4 rad/s', () => {
+  it('coasts straight until its motor lights, then turns harder and harder, up to 5 rad/s', () => {
     const rocket = make(2);
-    const ignitionTicks = Math.round((SWARM_LAUNCHER.projectile.ignition ?? 0) / TICK_SECONDS);
+    const { ignition = 0, homing } = SWARM_LAUNCHER.projectile;
+    const ignitionTicks = Math.round(ignition / TICK_SECONDS);
+    const rampTicks = Math.round((homing?.rampSeconds ?? 0) / TICK_SECONDS);
+    const turnOneTick = (): number => {
+      const before = rocket.transform.heading;
+      rocket.step(TICK_SECONDS, noHit, false, new Vec2(10, 0));
+      return rocket.transform.heading - before;
+    };
     for (let i = 0; i < ignitionTicks; i++) {
       expect(rocket.steersBy).toBeUndefined();
-      rocket.step(TICK_SECONDS, noHit, false, new Vec2(10, 0));
+      turnOneTick();
     }
     expect(rocket.transform.heading).toBe(0);
     expect(rocket.steersBy).toBe('target');
-    rocket.step(TICK_SECONDS, noHit, false, new Vec2(10, 0));
-    expect(rocket.transform.heading).toBeCloseTo(4 * TICK_SECONDS, 9);
+    // Just lit: barely turning; half way up the ramp: about half rate; then full rate.
+    expect(turnOneTick()).toBeCloseTo(0, 6);
+    for (let i = 1; i < rampTicks / 2; i++) turnOneTick();
+    expect(turnOneTick()).toBeCloseTo(2.5 * TICK_SECONDS, 3);
+    for (let i = 0; i < rampTicks; i++) turnOneTick();
+    expect(turnOneTick()).toBeCloseTo(5 * TICK_SECONDS, 9);
   });
 
   it('without a target it never steers', () => {

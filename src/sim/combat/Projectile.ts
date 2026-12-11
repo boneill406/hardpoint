@@ -276,7 +276,8 @@ export class Projectile extends Entity {
    * the heavy rocket) turns toward its shooter's aim point while the trigger
    * that fired it stays held; let go once and it flies straight for good
    * (Brendan: no re-grab). A homing rocket (`projectile.homing`, the swarm)
-   * turns toward its target once its motor lights. Nothing to steer toward:
+   * turns toward its target once its motor lights, harder and harder over
+   * `rampSeconds` (`homingTurnRate`). Nothing to steer toward:
    * it holds its heading.
    */
   private steer(dt: number, triggerHeld: boolean, toward: Vec2 | undefined): void {
@@ -286,7 +287,7 @@ export class Projectile extends Entity {
     }
     const by = this.steersBy;
     const turnRate =
-      by === 'aim' ? guidance?.turnRate : by === 'target' ? homing?.turnRate : undefined;
+      by === 'aim' ? guidance?.turnRate : by === 'target' ? this.homingTurnRate(homing) : undefined;
     const { position, heading } = this.transform;
     if (turnRate === undefined || toward === undefined || toward.distanceTo(position) < 1e-6) {
       return;
@@ -295,6 +296,19 @@ export class Projectile extends Entity {
     const maxTurn = turnRate * dt;
     const turn = Math.max(-maxTurn, Math.min(maxTurn, angleDelta(heading, wanted)));
     this.setTransform({ position, heading: wrapAngle(heading + turn) });
+  }
+
+  /** A homing rocket's turn rate now: 0 as the motor lights, building to `turnRate` over `rampSeconds`. */
+  private homingTurnRate(homing: WeaponDef['projectile']['homing']): number | undefined {
+    if (homing === undefined) {
+      return undefined;
+    }
+    const { turnRate, rampSeconds } = homing;
+    if (rampSeconds === undefined || rampSeconds <= 0) {
+      return turnRate;
+    }
+    const burning = this.age + TIME_EPSILON - (this.weapon.projectile.ignition ?? 0);
+    return turnRate * Math.min(1, Math.max(0, burning) / rampSeconds);
   }
 
   /**

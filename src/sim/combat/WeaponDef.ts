@@ -53,8 +53,10 @@ export interface WeaponDef {
      * Homes on a target tank (walker spike, the swarm launcher's micro-rockets):
      * once its motor lights it turns toward the target the launcher painted at
      * up to `turnRate` rad/s; with no target, or once it is gone, it flies straight.
+     * The turn rate builds from 0 over `rampSeconds` after the motor lights, so
+     * rockets leave the tube straight and curve in (Brendan: not a straight line).
      */
-    readonly homing?: { readonly turnRate: number };
+    readonly homing?: { readonly turnRate: number; readonly rampSeconds?: number };
     /**
      * Lobbed (launchers, weapons design §10): the shot flies to the aim point,
      * clamped to `minRange`–`maxRange` u and to the arena, in `flightTime` s,
