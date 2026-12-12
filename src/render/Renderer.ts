@@ -73,7 +73,6 @@ const BARRICADE_EFFECTS = {
   deployDust: 0.8,
   sparks: 0.6,
   smoke: 0.8,
-  wornSmoke: 0.5,
   wornSparks: 0.3,
 } as const;
 
@@ -318,7 +317,7 @@ export class Renderer {
   /**
    * Barricades show their wear (walker spike; Brendan: a gradual darkening
    * didn't read): each drop to a worse stage (`wearStage`) bursts sparks and
-   * grit along it, and a worn one smokes and, wrecked, spits sparks. The view
+   * grit along it, and a wrecked one spits sparks (no smoke: steel doesn't, Brendan). The view
    * leans and darkens its panels. Cosmetic randomness, so `Math.random`.
    */
   private drawWornCover(entities: readonly Entity[], frameSeconds: number): void {
@@ -359,15 +358,6 @@ export class Renderer {
         position.add(
           Vec2.fromHeading(heading + Math.PI / 2).scale((Math.random() - 0.5) * width * 0.9),
         );
-      if (Math.random() < look.smokePerSecond * frameSeconds) {
-        this.vfx.burst(
-          'muzzleSmoke',
-          spot(),
-          BARRICADE_EFFECTS.height + 0.3,
-          Vec2.ZERO,
-          BARRICADE_EFFECTS.wornSmoke,
-        );
-      }
       if (Math.random() < look.sparksPerSecond * frameSeconds) {
         this.vfx.burst(
           'missileSparks',

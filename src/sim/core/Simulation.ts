@@ -482,7 +482,9 @@ export class Simulation {
         } else if (target instanceof Prop) {
           this.hitCover(target, projectile, result.hit.point);
         }
-        this.explode(projectile, target instanceof Vehicle ? target.id : undefined);
+        // The struck tank or barricade took the direct hit; its own blast spares it.
+        const direct = target instanceof Vehicle || target instanceof Prop ? target.id : undefined;
+        this.explode(projectile, direct);
         this.reportBeam(projectile);
         continue;
       }
@@ -1147,7 +1149,8 @@ export class Simulation {
   /**
    * A blast (walker spike): every vehicle within the radius, but the `spared`,
    * takes falloff damage, measured to the nearest point of its hull, if a thin
-   * line from the blast reaches it (cover blocks splash). Mines within the
+   * line from the blast reaches it (cover blocks splash). Barricades in reach
+   * take it too, measured to their nearest point (Brendan). Mines within the
    * radius are tripped and go off next tick, so they chain (Brendan).
    */
   private blast(blast: {
@@ -1187,6 +1190,17 @@ export class Simulation {
       });
       if (result.destroyed) {
         this.world.remove(target.id);
+      }
+    }
+    for (const prop of this.world.ofType(Prop)) {
+      if (prop.health === undefined || spared.includes(prop.id)) {
+        continue;
+      }
+      const box = { length: prop.size.depth, width: prop.size.width };
+      const nearest = closestPointOnHull(box, prop.transform, point);
+      const amount = splashDamage(splash, nearest.distanceTo(point));
+      if (amount > 0 && this.lineReaches(point, prop, nearest)) {
+        this.damageBarricade(prop, amount, attacker, weapon, nearest);
       }
     }
     for (const hazard of this.world.ofType(Hazard)) {
@@ -1391,7 +1405,7 @@ export class Simulation {
    * A shot on a barricade (walker spike): its damage comes straight off the
    * barricade's health, whatever the weapon (no armor faces; Brendan: any shot
    * wears it down). At 0 it goes at the end of the tick and the nav grid
-   * reopens. Splash doesn't reach it (T-155).
+   * reopens. Blasts reach it too (Brendan); flames and napalm don't (T-155).
    */
   private damageBarricade(
     prop: Prop,
@@ -1548,7 +1562,7 @@ export class Simulation {
    * hull, or its center): nothing but other vehicles in the way. The line runs
    * a little past `aim` into the hull, so it meets the target itself.
    */
-  private lineReaches(start: Vec2, target: Vehicle, aim: Vec2): boolean {
+  private lineReaches(start: Vec2, target: Entity, aim: Vec2): boolean {
     const inward = target.transform.position.sub(aim);
     const end =
       inward.length() > 1e-6 ? aim.add(inward.scale(Math.min(1, 0.1 / inward.length()))) : aim;

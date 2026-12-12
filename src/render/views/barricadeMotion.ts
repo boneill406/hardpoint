@@ -44,8 +44,6 @@ export interface WearLook {
   readonly lean: readonly number[];
   /** Each panel's twist about its upright (rad). */
   readonly twist: readonly number[];
-  /** Smoke wisps a second, rising off it. */
-  readonly smokePerSecond: number;
   /** Spits of sparks a second. */
   readonly sparksPerSecond: number;
 }
@@ -55,7 +53,8 @@ const DEG = Math.PI / 180;
 /**
  * Wear in clear steps, not a smooth fade (Brendan: a gradual darkening didn't
  * read). Fresh above 2/3 health, battered above 1/3, wrecked below; each drop
- * is marked by a burst of sparks and grit (`Renderer`).
+ * is marked by a burst of sparks and grit (`Renderer`). No smoke: steel
+ * doesn't smoke (Brendan).
  */
 export const BARRICADE_WEAR: readonly WearLook[] = [
   {
@@ -63,7 +62,6 @@ export const BARRICADE_WEAR: readonly WearLook[] = [
     stripeTint: 0,
     lean: [0, 0, 0],
     twist: [0, 0, 0],
-    smokePerSecond: 0,
     sparksPerSecond: 0,
   },
   {
@@ -71,7 +69,6 @@ export const BARRICADE_WEAR: readonly WearLook[] = [
     stripeTint: 0.35,
     lean: [6 * DEG, -2 * DEG, 9 * DEG],
     twist: [3 * DEG, -4 * DEG, 0],
-    smokePerSecond: 2,
     sparksPerSecond: 0,
   },
   {
@@ -79,7 +76,6 @@ export const BARRICADE_WEAR: readonly WearLook[] = [
     stripeTint: 0.75,
     lean: [14 * DEG, 5 * DEG, 22 * DEG],
     twist: [7 * DEG, -9 * DEG, 5 * DEG],
-    smokePerSecond: 5,
     sparksPerSecond: 1.2,
   },
 ];

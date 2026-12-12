@@ -7,7 +7,7 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
-import { BARRICADE_DEPLOYER, LIGHT_CANNON } from '../../../src/sim/defs/weapons';
+import { BARRICADE_DEPLOYER, GRENADE_LAUNCHER, LIGHT_CANNON } from '../../../src/sim/defs/weapons';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { IDLE_COMMAND } from '../../../src/sim/vehicles/VehicleCommand';
 import type { VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
@@ -19,6 +19,8 @@ interface FieldOptions {
   readonly player?: (tick: number) => Partial<VehicleCommand>;
   readonly pillars?: readonly BoxDef[];
   readonly deployer?: WeaponDef;
+  /** The main gun, if not the cannon. */
+  readonly primary?: WeaponDef;
   /** An idle insurgent stands here, facing the player (none if left out). */
   readonly enemyAt?: Vec2;
 }
@@ -54,7 +56,11 @@ async function field(options: FieldOptions = {}): Promise<Run> {
         createVehicle(
           {
             ...PLAYER_TANK,
-            loadout: { ...PLAYER_TANK.loadout, rear: options.deployer ?? BARRICADE_DEPLOYER },
+            loadout: {
+              ...PLAYER_TANK.loadout,
+              ...(options.primary === undefined ? {} : { main: options.primary }),
+              rear: options.deployer ?? BARRICADE_DEPLOYER,
+            },
           },
           {
             transform: { position: Vec2.ZERO, heading: 0 },
@@ -113,6 +119,9 @@ function onlyBarricade(simulation: Simulation): Prop {
   }
   return barricade;
 }
+
+/** Where the grenade test aims once the barricade is up. */
+let landing = new Vec2(0, 20);
 
 /** A deployer that comes back after a tick, to place several in one test. */
 const QUICK_DEPLOYER: WeaponDef = {
@@ -209,6 +218,29 @@ describe('Barricade', () => {
     expect(run.struck.at(-1)?.healthLeft).toBe(0);
     expect(barricades(run.simulation)).toHaveLength(0);
     expect(run.simulation.navGrid?.isOpenAt(position)).toBe(true);
+    run.simulation.dispose();
+  });
+
+  it('a grenade landing beyond it wears it down by splash, measured to its nearest point', async () => {
+    // Backed off past the launcher's minimum range, the grenade clears the barricade
+    // (crate height) and lands 1 u past its far face.
+    const run = await field({
+      primary: GRENADE_LAUNCHER,
+      player: (tick) => ({
+        aimPoint: tick >= 1 ? landing : new Vec2(0, 20),
+        fireUtility: tick === 0,
+        throttle: tick >= 5 && tick < 65 ? -1 : 0,
+        firePrimary: tick === 100,
+      }),
+    });
+    run.run(2);
+    const barricade = onlyBarricade(run.simulation);
+    landing = barricade.transform.position.add(new Vec2(0, barricade.size.depth / 2 + 1));
+    run.run(160);
+    expect(run.struck).toHaveLength(1);
+    const { damage } = run.struck[0] ?? { damage: 0 };
+    expect(damage).toBeGreaterThan(0);
+    expect(damage).toBeLessThan(GRENADE_LAUNCHER.splash?.damage ?? 0);
     run.simulation.dispose();
   });
 

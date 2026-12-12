@@ -27,7 +27,6 @@ Debt taken on deliberately, each with the condition that clears it.
 | Safari stale paint: swarm lock boxes and floating thin marks, fixed 2026-12-11 by removing CSS filters, opacity fades and blurred shadows from moving overlays; confirm in play | — | Brendan sees neither again | Walker spike |
 | Sentry: run stats don't credit its kills or hits to you (T-154) | T-154 | Deployables get stats of their own, or the summary counts owned entities | Walker spike |
 | Barricade destroyed effect: fine for now, Brendan wants to revisit it | — | A cosmetics pass on deployables | Walker spike |
-| Barricade: only direct hits and beams hurt it, not flames, napalm or splash (T-155); Brendan asked, answer pending | T-155 | Brendan says whether flames should burn it | Walker spike |
 | Autocannon: shell casings eject at a different rate from its fire rate (Brendan, 2026-12-10) | — | The weapon cosmetics pass (with charge-up looks and sound) | Walker spike |
 
 ## Known environment issues
@@ -48,6 +47,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+## 2026-12-12 · Walker spike · Barricade: blasts hurt it, no smoke (branch `spike/walker`)
+
+- Brendan (playtest): the wear stages and the burst on each drop read clearly; **no smoke** (steel doesn't smoke); keep flames and napalm off it, but **blast splash should hurt it**. The sentry's existing hit flash is fine.
+- `blast` now damages barricades too: falloff splash measured to the box's nearest point (`closestPointOnHull`), if a thin line from the blast reaches it (`lineReaches`, now taking any entity; tanks don't shield it, other cover does). A direct hit's own blast spares the barricade it hit (as it spares a struck tank), so it isn't counted twice. Mine blasts count too. T-155 narrowed to flames and napalm.
+- `BARRICADE_WEAR` drops smoke; battered keeps the darker tint and knocked panels, wrecked adds the spits of sparks.
+- Test: a grenade lobbed over it, landing 1 u past its far face, takes splash off it (less than full); fails without the change.
 
 ## 2026-12-11 · Walker spike · Barricade wear in steps (branch `spike/walker`)
 

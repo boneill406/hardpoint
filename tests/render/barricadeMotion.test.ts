@@ -39,13 +39,12 @@ describe('barricade wear', () => {
     expect(wearStage(0)).toBe(2);
   });
 
-  it('each stage looks worse than the last: darker, more askew, smokier', () => {
+  it('each stage looks worse than the last: darker and more askew', () => {
     expect(BARRICADE_WEAR).toHaveLength(3);
     for (let stage = 1; stage < BARRICADE_WEAR.length; stage++) {
       const now = BARRICADE_WEAR[stage];
       const before = BARRICADE_WEAR[stage - 1];
       expect(now?.tint).toBeGreaterThan(before?.tint ?? 1);
-      expect(now?.smokePerSecond).toBeGreaterThan(before?.smokePerSecond ?? 1);
       expect(Math.max(...(now?.lean ?? []))).toBeGreaterThan(Math.max(...(before?.lean ?? [])));
     }
   });
