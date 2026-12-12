@@ -46,6 +46,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-11 · Walker spike · Sentry lamp: even blink, red on target (branch `spike/walker`)
+
+- Brendan: the end-of-life blink was wonky; make it regular, speeding up; and red while locked on. The blink was `rate × age`, so each rise in rate jumped its phase. `SentryLamp` now keeps its own phase, advanced by the current rate (1.5 → 6 Hz over the last 5 s), so the intervals shorten evenly. The lamp is red whenever the sentry is aiming at an enemy (its command has an aim point), green otherwise; the blink applies to both. Tests: steady, blinking, shortening intervals, rates.
+
 ## 2026-12-11 · Walker spike · Fix: sandbox respawn froze the game (branch `spike/walker`)
 
 - Brendan: after dying in the sandbox, the game froze. `PlayerRespawn` rebuilt the tank with `createVehicle` and the last-fitted loadout, but the weapon picker skips the size check (any weapon on any hardpoint), so the factory's check threw inside the tick, every tick, after a mismatched pick (a small gun on the main mount, a large one on the coax). Now it builds the tank from its def and refits the picked weapons, as the picker does. Regression test: respawn with a machine gun on the main mount.

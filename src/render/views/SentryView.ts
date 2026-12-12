@@ -18,7 +18,8 @@ import { castShadow } from '../shadows';
 import { gunRecoil, HIT_FLASH } from '../vfx/effects';
 import { hitFlash, recoilOffset } from '../vfx/firingMotion';
 import type { EntityView, FrameTiming } from './EntityView';
-import { deployScale, sentryLamp } from './sentryMotion';
+import { deployScale } from './sentryMotion';
+import { SentryLamp } from './SentryLamp';
 import { heatGlow } from './tank/tankMotion';
 
 /**
@@ -44,15 +45,20 @@ const COLORS: Readonly<Record<Faction, { readonly armor: Color3; readonly steel:
   insurgent: { armor: Color3.FromHexString('#8a6a3e'), steel: Color3.FromHexString('#4a4640') },
 };
 
-/** The status lamp's lit color: green, so it doesn't read as an enemy's fire warning. */
-const LAMP_COLOR = new Color3(0.35, 1, 0.45);
+/** The status lamp: green while it's watching, red while it has a target (Brendan). */
+const LAMP_COLORS = {
+  watching: new Color3(0.35, 1, 0.45),
+  locked: new Color3(1, 0.18, 0.12),
+} as const;
+/** How bright the lamp is between blinks, so it never vanishes. */
+const LAMP_OFF = 0.12;
 
 /**
  * A deployed sentry (walker spike): a tripod with a hub on top, and a turret
  * that swivels with the sim's turret heading, carrying the machine gun, whose
  * tip is the sim's muzzle. It unfolds as it's set down, recoils and glows
- * with heat like a tank's gun, and its green lamp blinks faster over its last
- * seconds before it shuts down. Read-only, like every view; no silhouette
+ * with heat like a tank's gun. Its lamp is green, red while it has a target,
+ * and blinks faster and faster over its last seconds before it shuts down. Read-only, like every view; no silhouette
  * (only your own tank and visible enemies get one).
  */
 export class SentryView implements EntityView {
@@ -69,6 +75,7 @@ export class SentryView implements EntityView {
   private recoilAge = Number.POSITIVE_INFINITY;
   private flashAge = Number.POSITIVE_INFINITY;
   private age = 0;
+  private readonly blinker = new SentryLamp();
 
   constructor(
     scene: Scene,
@@ -128,8 +135,11 @@ export class SentryView implements EntityView {
     this.steel.emissiveColor.set(flash, flash, flash);
     const [r, g, b] = heatGlow(this.heat());
     this.barrel.emissiveColor.set(flash + r, flash + g, flash + b);
-    const lit = sentryLamp(this.vehicle.lifetime.fraction, this.age);
-    this.lamp.emissiveColor.copyFrom(LAMP_COLOR.scale(0.15 + 0.85 * lit));
+    // The controller aims only while it has an enemy in sight and range.
+    const locked = this.vehicle.command.aimPoint !== undefined;
+    const lit = this.blinker.update(this.vehicle.lifetime.fraction, frame.seconds);
+    const color = locked ? LAMP_COLORS.locked : LAMP_COLORS.watching;
+    this.lamp.emissiveColor.copyFrom(color.scale(lit ? 1 : LAMP_OFF));
   }
 
   dispose(): void {
