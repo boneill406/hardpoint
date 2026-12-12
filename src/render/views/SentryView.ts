@@ -1,11 +1,4 @@
-import {
-  Color3,
-  MeshBuilder,
-  Quaternion,
-  StandardMaterial,
-  TransformNode,
-  Vector3,
-} from '@babylonjs/core';
+import { Color3, MeshBuilder, StandardMaterial, TransformNode } from '@babylonjs/core';
 import type { Mesh, Scene } from '@babylonjs/core';
 import { lerpAngle, wrapAngle } from '../../sim/core/angles';
 import type { Transform } from '../../sim/core/Transform';
@@ -18,7 +11,8 @@ import { castShadow } from '../shadows';
 import { gunRecoil, HIT_FLASH } from '../vfx/effects';
 import { hitFlash, recoilOffset } from '../vfx/firingMotion';
 import type { EntityView, FrameTiming } from './EntityView';
-import { deployScale } from './sentryMotion';
+import { LEG_LENGTH, SENTRY_LEGS, sentryPose } from './sentryMotion';
+import { SentryController } from '../../sim/vehicles/controllers/SentryController';
 import { SentryLamp } from './SentryLamp';
 import { heatGlow } from './tank/tankMotion';
 
@@ -28,12 +22,10 @@ import { heatGlow } from './tank/tankMotion';
  * tracers fly (`FLIGHT_HEIGHT.tracer`, 0.82), so shots leave its tip.
  */
 const BODY = {
-  /** Three legs, splayed out from under the hub to feet this far from the center. */
+  /** Three legs (`SENTRY_LEGS` sets their hinge, length and fold). */
   legs: 3,
   legDiameter: 0.07,
-  hubAttach: { radius: 0.12, height: 0.5 },
-  footRadius: 0.48,
-  foot: { diameter: 0.16, height: 0.05 },
+  foot: { diameter: 0.16, height: SENTRY_LEGS.footHeight },
   hub: { diameter: 0.42, height: 0.2, y: 0.52 },
   turret: { width: 0.36, height: 0.22, depth: 0.42, y: 0.74 },
   gunHeight: 0.82,
@@ -56,13 +48,18 @@ const LAMP_OFF = 0.12;
 /**
  * A deployed sentry (walker spike): a tripod with a hub on top, and a turret
  * that swivels with the sim's turret heading, carrying the machine gun, whose
- * tip is the sim's muzzle. It unfolds as it's set down, recoils and glows
+ * tip is the sim's muzzle. It lands folded and unfolds in step with the sim's
+ * setup time (`sentryPose`), then recoils and glows
  * with heat like a tank's gun. Its lamp is green, red while it has a target,
  * and blinks faster and faster over its last seconds before it shuts down. Read-only, like every view; no silhouette
  * (only your own tank and visible enemies get one).
  */
 export class SentryView implements EntityView {
   private readonly root: TransformNode;
+  /** Everything above the legs' hinges: rides up and down as the legs unfold. */
+  private readonly body: TransformNode;
+  private readonly legs: TransformNode[] = [];
+  private readonly turretLift: TransformNode;
   private readonly turret: TransformNode;
   private readonly gun: TransformNode;
   private readonly armor: StandardMaterial;
@@ -74,7 +71,6 @@ export class SentryView implements EntityView {
   private readonly recoilShape: { readonly kick: number; readonly returnTime: number };
   private recoilAge = Number.POSITIVE_INFINITY;
   private flashAge = Number.POSITIVE_INFINITY;
-  private age = 0;
   private readonly blinker = new SentryLamp();
 
   constructor(
@@ -90,9 +86,13 @@ export class SentryView implements EntityView {
     this.lamp = material(scene, `${name}-lamp`, Color3.Black());
     this.lamp.disableLighting = true;
 
+    this.body = new TransformNode(`${name}-body`, scene);
+    this.body.parent = this.root;
     this.buildStand(scene, name);
+    this.turretLift = new TransformNode(`${name}-turret-lift`, scene);
+    this.turretLift.parent = this.body;
     this.turret = new TransformNode(`${name}-turret`, scene);
-    this.turret.parent = this.root;
+    this.turret.parent = this.turretLift;
     this.turret.position.z = vehicle.def.turret.pivotForward;
     this.mount = vehicle.mounts[0];
     const forward = this.mount?.hardpoint.at.forward ?? 0;
@@ -105,7 +105,7 @@ export class SentryView implements EntityView {
     this.recoilShape =
       this.mount === undefined ? { kick: 0, returnTime: 1 } : gunRecoil(this.mount.weapon.def);
     this.buildTurret(scene, name, barrelLength, barrelRadius);
-    this.root.scaling.setAll(deployScale(0));
+    this.pose(0);
   }
 
   hitFlash(): void {
@@ -117,12 +117,11 @@ export class SentryView implements EntityView {
   }
 
   update(transform: Transform, frame: FrameTiming): void {
-    this.age += frame.seconds;
     this.recoilAge += frame.seconds;
     this.flashAge += frame.seconds;
     this.root.position = toBabylonPosition(transform.position);
     this.root.rotation.y = toBabylonRotationY(transform.heading);
-    this.root.scaling.setAll(deployScale(this.age));
+    const lampOn = this.pose(this.setupProgress(frame.alpha));
     const { turret } = this.vehicle;
     const aim = lerpAngle(turret.previousHeading, turret.heading, frame.alpha);
     this.turret.rotation.y = toBabylonRotationY(wrapAngle(aim - transform.heading));
@@ -139,7 +138,30 @@ export class SentryView implements EntityView {
     const locked = this.vehicle.command.aimPoint !== undefined;
     const lit = this.blinker.update(this.vehicle.lifetime.fraction, frame.seconds);
     const color = locked ? LAMP_COLORS.locked : LAMP_COLORS.watching;
-    this.lamp.emissiveColor.copyFrom(color.scale(lit ? 1 : LAMP_OFF));
+    this.lamp.emissiveColor.copyFrom(lampOn ? color.scale(lit ? 1 : LAMP_OFF) : Color3.Black());
+  }
+
+  /** 0 … 1 through the sim's setup time, smoothed between ticks with `alpha`. */
+  private setupProgress(alpha: number): number {
+    const controller = this.vehicle.controller;
+    if (!(controller instanceof SentryController) || controller.setupTicks === 0) {
+      return 1;
+    }
+    const done = controller.setupDone;
+    const between = done < controller.setupTicks ? alpha : 0;
+    return Math.min(1, (done + between) / controller.setupTicks);
+  }
+
+  /** Places the body, legs and turret for this point of the unfold; true once the lamp is on. */
+  private pose(progress: number): boolean {
+    const pose = sentryPose(progress);
+    this.body.position.y = pose.hingeHeight - SENTRY_LEGS.standHeight;
+    for (const leg of this.legs) {
+      // Negative pitch swings a down-pointing leg out along the hinge's facing.
+      leg.rotation.x = -pose.legAngle;
+    }
+    this.turretLift.position.y = pose.turretOffset;
+    return pose.lampOn;
   }
 
   dispose(): void {
@@ -155,38 +177,42 @@ export class SentryView implements EntityView {
     return 0;
   }
 
-  /** The tripod: legs from under the hub out to foot pads on the floor, and the hub. */
+  /**
+   * The tripod: each leg hinges under the hub, one straight back and two
+   * splayed forward; its strut hangs down from the hinge with a foot pad at the
+   * end, and `pose` swings it.
+   */
   private buildStand(scene: Scene, name: string): void {
-    const { hubAttach, footRadius } = BODY;
-    for (let leg = 0; leg < BODY.legs; leg++) {
-      // One leg straight back, two splayed forward.
-      const angle = Math.PI + (leg * 2 * Math.PI) / BODY.legs;
-      const out = new Vector3(Math.sin(angle), 0, Math.cos(angle));
-      const top = out.scale(hubAttach.radius).add(new Vector3(0, hubAttach.height, 0));
-      const bottom = out.scale(footRadius).add(new Vector3(0, BODY.foot.height, 0));
-      const span = top.subtract(bottom);
+    for (let index = 0; index < BODY.legs; index++) {
+      const angle = Math.PI + (index * 2 * Math.PI) / BODY.legs;
+      const hinge = new TransformNode(`${name}-hinge-${index}`, scene);
+      hinge.parent = this.body;
+      hinge.position.set(
+        Math.sin(angle) * SENTRY_LEGS.hingeOut,
+        SENTRY_LEGS.standHeight,
+        Math.cos(angle) * SENTRY_LEGS.hingeOut,
+      );
+      hinge.rotation.y = angle;
       const strut = MeshBuilder.CreateCylinder(
-        `${name}-leg-${leg}`,
-        { height: span.length(), diameter: BODY.legDiameter, tessellation: 6 },
+        `${name}-leg-${index}`,
+        { height: LEG_LENGTH, diameter: BODY.legDiameter, tessellation: 6 },
         scene,
       );
-      const midpoint = bottom.add(span.scale(0.5));
-      this.part(strut, midpoint.x, midpoint.y, midpoint.z, this.steel);
-      strut.rotationQuaternion = new Quaternion();
-      Quaternion.FromUnitVectorsToRef(Vector3.Up(), span.normalize(), strut.rotationQuaternion);
+      this.part(strut, 0, -LEG_LENGTH / 2, 0, this.steel, hinge);
       const foot = MeshBuilder.CreateCylinder(
-        `${name}-foot-${leg}`,
+        `${name}-foot-${index}`,
         { height: BODY.foot.height, diameter: BODY.foot.diameter, tessellation: 8 },
         scene,
       );
-      this.part(foot, bottom.x, BODY.foot.height / 2, bottom.z, this.steel);
+      this.part(foot, 0, -LEG_LENGTH, 0, this.steel, hinge);
+      this.legs.push(hinge);
     }
     const hub = MeshBuilder.CreateCylinder(
       `${name}-hub`,
       { height: BODY.hub.height, diameter: BODY.hub.diameter, tessellation: 12 },
       scene,
     );
-    this.part(hub, 0, BODY.hub.y, 0, this.armor);
+    this.part(hub, 0, BODY.hub.y, 0, this.armor, this.body);
   }
 
   /** The turret block, the barrel (its tip is the gun node's origin, at the sim's muzzle) and the lamp. */

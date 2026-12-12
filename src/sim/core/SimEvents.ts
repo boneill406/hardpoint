@@ -113,6 +113,11 @@ export interface SimEvents {
   };
   /** A smoke launcher popped a screen (walker spike), centered at `point`. */
   SmokePopped: { readonly point: Vec2; readonly radius: number; readonly owner: EntityId };
+  /**
+   * A deployable couldn't be placed (walker spike: no room behind the tank
+   * for its sentry), so it didn't fire and nothing was spent. Once per press.
+   */
+  DeployBlocked: { readonly vehicle: EntityId; readonly weapon: string };
   /** A sentry was set down (walker spike) by `owner`, at `point`. */
   SentryDeployed: { readonly sentry: EntityId; readonly owner: EntityId; readonly point: Vec2 };
   /**

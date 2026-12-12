@@ -81,9 +81,11 @@ export const INSURGENT_AI: AiDef = {
 /**
  * A deployed sentry (walker spike; Brendan's picks): shoots the nearest enemy
  * it can see within 16 u (the insurgents' own reach), once its gun is within
- * 3° of it. Starting numbers.
+ * 3° of it, after 0.6 s to unfold. Starting numbers.
  */
 export const SENTRY_AI: SentryAiDef = {
+  // Brendan: ready only once its legs are down.
+  setupSeconds: 0.6,
   range: 16,
   turretTolerance: degToRad(3),
   // MG round 0.04 + ~0.15 for its 1° spread at 16 u.

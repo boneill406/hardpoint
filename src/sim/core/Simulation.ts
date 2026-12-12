@@ -111,6 +111,8 @@ export class Simulation {
   /** Each continuous weapon's current burst (`vehicle:hardpoint` → burst number and the last tick it fired). */
   private readonly bursts = new Map<string, { burst: number; tick: number }>();
   private burstCount = 0;
+  /** Sentry deployer presses refused for lack of room (`vehicle:hardpoint`), held until released. */
+  private readonly blockedPresses = new Set<string>();
   private ticks = 0;
   private readonly mode: GameMode | undefined;
 
@@ -200,7 +202,9 @@ export class Simulation {
       this.paintTargets(vehicle);
     }
     for (const vehicle of vehicles) {
-      for (const shot of vehicle.fireWeapons(TICK_SECONDS, this.rng)) {
+      this.releaseBlockedPresses(vehicle);
+      const mayFire = (mount: WeaponMount): boolean => this.roomToDeploy(vehicle, mount);
+      for (const shot of vehicle.fireWeapons(TICK_SECONDS, this.rng, mayFire)) {
         const burst = this.burstOf(vehicle, shot);
         const beam = this.castBeam(vehicle, shot);
         const reach = beam?.reach ?? this.flameReach(vehicle, shot);
@@ -1235,9 +1239,9 @@ export class Simulation {
 
   /**
    * A sentry deployer fired (walker spike): a sentry on the vehicle's side,
-   * beside its hull (`sentrySpot`), facing where its turret faces. One each:
-   * the owner's older sentry shuts down. With no room on any side nothing is
-   * placed and the charge is spent (T-153).
+   * just behind its hull (`sentrySpot`), facing where its turret faces. One
+   * each: the owner's older sentry shuts down. `roomToDeploy` has already made
+   * sure there's room this tick.
    */
   private placeSentry(vehicle: Vehicle, deploy: SentryDeployDef): void {
     const spot = sentrySpot(vehicle, deploy, this.worldQueries);
@@ -1262,6 +1266,39 @@ export class Simulation {
       }),
     );
     this.events.emit('SentryDeployed', { sentry: sentry.id, owner: vehicle.id, point: spot });
+  }
+
+  /**
+   * Whether a deployer may fire now: anything but a sentry deployer may; a
+   * sentry deployer only with room behind the tank. Refused, the press is
+   * aborted (Brendan): `DeployBlocked` once, nothing spent, and it stays
+   * refused until the trigger is let go, so it never goes off later by itself.
+   */
+  private roomToDeploy(vehicle: Vehicle, mount: WeaponMount): boolean {
+    const deploy = mount.weapon.def.sentry;
+    if (deploy === undefined) {
+      return true;
+    }
+    const key = `${vehicle.id}:${mount.hardpoint.id}`;
+    if (this.blockedPresses.has(key)) {
+      return false;
+    }
+    if (sentrySpot(vehicle, deploy, this.worldQueries) !== undefined) {
+      return true;
+    }
+    this.blockedPresses.add(key);
+    this.events.emit('DeployBlocked', { vehicle: vehicle.id, weapon: mount.weapon.def.name });
+    return false;
+  }
+
+  /** A refused press ends when its trigger is released. */
+  private releaseBlockedPresses(vehicle: Vehicle): void {
+    for (const mount of vehicle.mounts) {
+      const key = `${vehicle.id}:${mount.hardpoint.id}`;
+      if (this.blockedPresses.has(key) && !triggerHeld(vehicle.command, mount.hardpoint.trigger)) {
+        this.blockedPresses.delete(key);
+      }
+    }
   }
 
   /** Vehicles with a lifetime (sentries) age; one whose time is up shuts down. */

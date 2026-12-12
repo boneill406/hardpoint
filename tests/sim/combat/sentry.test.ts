@@ -5,7 +5,7 @@ import { Simulation } from '../../../src/sim/core/Simulation';
 import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { INSURGENT_AI } from '../../../src/sim/defs/ai';
+import { INSURGENT_AI, SENTRY_AI } from '../../../src/sim/defs/ai';
 import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { SENTRY, SENTRY_DEPLOYER } from '../../../src/sim/defs/weapons';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
@@ -20,8 +20,8 @@ import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 // Walker spike, deployables: the sentry turret (Brendan's picks).
 
 const TICKS_PER_SECOND = 60;
-/** Where the sentry goes ahead of a player tank at the origin facing +z: half the hull, the gap, its radius. */
-const AHEAD = PLAYER_TANK.hull.length / 2 + 0.4 + SENTRY.hull.width / 2;
+/** How far behind a player tank at the origin facing +z the sentry goes: half the hull, the gap, its radius. */
+const BEHIND = PLAYER_TANK.hull.length / 2 + 0.4 + SENTRY.hull.width / 2;
 
 interface FieldOptions {
   readonly player?: (tick: number) => Partial<VehicleCommand>;
@@ -38,6 +38,7 @@ interface Run {
   readonly expired: SimEvents['VehicleExpired'][];
   readonly hits: SimEvents['Hit'][];
   readonly shots: SimEvents['ShotFired'][];
+  readonly blocked: SimEvents['DeployBlocked'][];
   readonly run: (ticks: number) => void;
 }
 
@@ -89,6 +90,8 @@ async function field(options: FieldOptions = {}): Promise<Run> {
   const expired: SimEvents['VehicleExpired'][] = [];
   const hits: SimEvents['Hit'][] = [];
   const shots: SimEvents['ShotFired'][] = [];
+  const blocked: SimEvents['DeployBlocked'][] = [];
+  simulation.events.on('DeployBlocked', (event) => blocked.push(event));
   simulation.events.on('SentryDeployed', (event) => deployed.push(event));
   simulation.events.on('VehicleExpired', (event) => expired.push(event));
   simulation.events.on('Hit', (event) => hits.push(event));
@@ -99,6 +102,7 @@ async function field(options: FieldOptions = {}): Promise<Run> {
     expired,
     hits,
     shots,
+    blocked,
     run: (count) => {
       for (let i = 0; i < count; i++) {
         simulation.tick(new Map());
@@ -123,26 +127,48 @@ function onlySentry(simulation: Simulation): Vehicle {
 }
 
 describe('Sentry turret', () => {
-  it('sets a sentry on your side down just ahead of the hull, facing where the turret faces', async () => {
+  it('drops a sentry on your side just behind the hull, facing where the turret faces', async () => {
     const run = await field();
     run.run(1);
     const sentry = onlySentry(run.simulation);
     expect(sentry.faction).toBe('player');
     expect(sentry.transform.position.x).toBeCloseTo(0, 6);
-    expect(sentry.transform.position.z).toBeCloseTo(AHEAD, 6);
+    expect(sentry.transform.position.z).toBeCloseTo(-BEHIND, 6);
     expect(sentry.turret.heading).toBeCloseTo(0, 6);
     expect(run.deployed).toHaveLength(1);
     expect(run.deployed[0]?.sentry).toBe(sentry.id);
     run.simulation.dispose();
   });
 
-  it('goes behind the tank when cover blocks the spot ahead', async () => {
+  it('with something in the way, aborts: DeployBlocked once, nothing placed or spent', async () => {
+    // Held for half a second against a pillar, let go, driven clear, pressed again.
     const run = await field({
-      pillars: [{ center: new Vec2(0, 2.5), width: 2, depth: 1 }],
+      pillars: [{ center: new Vec2(0, -2.5), width: 2, depth: 1 }],
+      player: (tick) => ({
+        fireUtility: tick < 30 || tick === 120,
+        throttle: tick >= 40 && tick < 100 ? 1 : 0,
+      }),
     });
+    run.run(100);
+    expect(sentries(run.simulation)).toHaveLength(0);
+    expect(run.blocked).toHaveLength(1);
+    expect(run.blocked[0]?.weapon).toBe(SENTRY_DEPLOYER.name);
+    run.run(21);
+    expect(sentries(run.simulation)).toHaveLength(1);
+    expect(run.blocked).toHaveLength(1);
+    run.simulation.dispose();
+  });
+
+  it('does nothing while it unfolds (0.6 s), then fires', async () => {
+    const run = await field({ enemyAt: new Vec2(8, -10) });
     run.run(1);
     const sentry = onlySentry(run.simulation);
-    expect(sentry.transform.position.z).toBeCloseTo(-AHEAD, 6);
+    const heading = sentry.turret.heading;
+    run.run(SENTRY_AI.setupSeconds * TICKS_PER_SECOND);
+    expect(run.shots.filter((shot) => shot.shooter === sentry.id)).toEqual([]);
+    expect(sentry.turret.heading).toBe(heading);
+    run.run(TICKS_PER_SECOND);
+    expect(run.shots.filter((shot) => shot.shooter === sentry.id).length).toBeGreaterThan(0);
     run.simulation.dispose();
   });
 
@@ -160,7 +186,7 @@ describe('Sentry turret', () => {
   });
 
   it("can't be pushed: a tank driving into it stops against it", async () => {
-    const run = await field({ player: (tick) => ({ fireUtility: tick === 0, throttle: 1 }) });
+    const run = await field({ player: (tick) => ({ fireUtility: tick === 0, throttle: -1 }) });
     run.run(1);
     const sentry = onlySentry(run.simulation);
     const placed = sentry.transform.position;
@@ -169,14 +195,14 @@ describe('Sentry turret', () => {
     const tank = run.simulation.world
       .ofType(Vehicle)
       .find((vehicle) => vehicle.def.name === PLAYER_TANK.name);
-    // Its nose stopped at the sentry, not through it.
-    const nose = (tank?.transform.position.z ?? 0) + PLAYER_TANK.hull.length / 2;
-    expect(nose).toBeLessThan(placed.z - SENTRY.hull.width / 2 + 0.05);
+    // Its rear stopped at the sentry, not through it.
+    const rear = (tank?.transform.position.z ?? 0) - PLAYER_TANK.hull.length / 2;
+    expect(rear).toBeGreaterThan(placed.z + SENTRY.hull.width / 2 - 0.05);
     run.simulation.dispose();
   });
 
   it('turns to an enemy it can see in range and shoots it', async () => {
-    const run = await field({ enemyAt: new Vec2(8, 10) });
+    const run = await field({ enemyAt: new Vec2(8, -10) });
     run.run(2 * TICKS_PER_SECOND);
     const sentry = onlySentry(run.simulation);
     const fromSentry = run.hits.filter((hit) => hit.attacker === sentry.id);
@@ -186,7 +212,7 @@ describe('Sentry turret', () => {
   });
 
   it('holds fire at an enemy out of range', async () => {
-    const run = await field({ enemyAt: new Vec2(0, 22) });
+    const run = await field({ enemyAt: new Vec2(0, -22) });
     run.run(2 * TICKS_PER_SECOND);
     const sentry = onlySentry(run.simulation);
     expect(run.shots.filter((shot) => shot.shooter === sentry.id)).toEqual([]);
@@ -195,8 +221,8 @@ describe('Sentry turret', () => {
 
   it('holds fire at an enemy behind cover', async () => {
     const run = await field({
-      enemyAt: new Vec2(0, 12),
-      pillars: [{ center: new Vec2(0, 7), width: 3, depth: 1 }],
+      enemyAt: new Vec2(0, -12),
+      pillars: [{ center: new Vec2(0, -7), width: 3, depth: 1 }],
     });
     run.run(2 * TICKS_PER_SECOND);
     const sentry = onlySentry(run.simulation);
@@ -205,8 +231,8 @@ describe('Sentry turret', () => {
   });
 
   it('holds fire with its owner between it and the enemy', async () => {
-    // Sentry ahead of the tank; the enemy straight behind the tank.
-    const run = await field({ enemyAt: new Vec2(0, -10) });
+    // Sentry behind the tank; the enemy straight ahead of it.
+    const run = await field({ enemyAt: new Vec2(0, 10) });
     run.run(2 * TICKS_PER_SECOND);
     const sentry = onlySentry(run.simulation);
     expect(run.shots.filter((shot) => shot.shooter === sentry.id)).toEqual([]);
@@ -216,7 +242,7 @@ describe('Sentry turret', () => {
   it('draws fire: an enemy closer to it than to you shoots it', async () => {
     // Nearer the sentry (7.2 u) than the tank (8.5 u), with a clear line to both.
     const run = await field({
-      enemyAt: new Vec2(6, 6),
+      enemyAt: new Vec2(6, -6),
       enemy: new AiController(INSURGENT_AI),
     });
     run.run(12 * TICKS_PER_SECOND);
@@ -245,9 +271,10 @@ describe('Sentry turret', () => {
     };
     const run = await field({
       deployer: quick,
-      player: (tick) => ({ fireUtility: tick === 0 || tick === 10 }),
+      // Drives clear of the first before placing the second.
+      player: (tick) => ({ fireUtility: tick === 0 || tick === 70, throttle: tick < 60 ? 1 : 0 }),
     });
-    run.run(11);
+    run.run(71);
     const first = run.deployed[0]?.sentry;
     expect(run.deployed).toHaveLength(2);
     expect(run.expired.map((event) => event.vehicle)).toEqual([first]);

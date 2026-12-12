@@ -30,6 +30,7 @@ import type { WeaponMount } from '../sim/combat/WeaponMount';
 import { Vehicle } from '../sim/vehicles/Vehicle';
 import type { PlayerId } from '../sim/vehicles/VehicleCommand';
 import { PaintMarkers } from '../ui/PaintMarkers';
+import { Toast } from '../ui/Toast';
 import { AiStateLabels } from '../ui/AiStateLabels';
 import { EdgeIndicators, type EdgeTarget } from '../ui/EdgeIndicators';
 import { HealthOverlay } from '../ui/HealthOverlay';
@@ -57,6 +58,9 @@ const EDGE_HEIGHT = 0.8;
  * drawn puffs reach a little past it) and is full `ramp` u further in.
  */
 const SMOKE_OUTLINE = { margin: 1, ramp: 2.5 };
+
+/** Shown when your sentry has no room to go down behind you (Brendan's wording). */
+const DEPLOY_BLOCKED_MESSAGE = 'Sentry deployment obstructed';
 
 /** Which gun fired: enough to find its mount. */
 interface ShotRef {
@@ -107,6 +111,8 @@ export class GameSession {
   private readonly tally = new DamageTally();
   private readonly aiLabels: AiStateLabels | undefined;
   private readonly paintMarkers = new PaintMarkers(document.body);
+  /** Short messages, such as a deploy with no room. */
+  private readonly toast = new Toast(document.body);
   private readonly edges: EdgeIndicators;
   /** Casings waiting to be thrown out (the cannon's comes a moment after the shot). */
   private readonly casings = new TickQueue<ShotRef & { readonly kind: CasingKind }>();
@@ -228,6 +234,7 @@ export class GameSession {
   /** Once per frame after rendering: overlays that follow entities on screen. */
   updateOverlays(frameSeconds: number): void {
     this.ejectDueCasings();
+    this.toast.update(frameSeconds);
     const { renderer } = this.deps;
     const vehicles = this.simulation.world.ofType(Vehicle);
     const projector = {
@@ -282,6 +289,7 @@ export class GameSession {
     this.overlay?.dispose();
     this.aiLabels?.dispose();
     this.paintMarkers.dispose();
+    this.toast.dispose();
     this.edges.dispose();
   }
 
@@ -472,6 +480,11 @@ export class GameSession {
     });
     events.on('EmpBurst', ({ point, radius, struck }) => renderer.empBurst(point, radius, struck));
     events.on('SmokePopped', ({ point }) => renderer.smokePopped(point));
+    events.on('DeployBlocked', ({ vehicle }) => {
+      if (vehicle === this.playerTank.id) {
+        this.toast.show(DEPLOY_BLOCKED_MESSAGE);
+      }
+    });
     events.on('SentryDeployed', ({ sentry, point }) => {
       this.sentries.add(sentry);
       renderer.sentryDeployed(point);

@@ -252,8 +252,10 @@ export class Vehicle extends Entity implements VehicleView {
    * allow it fires.
    * Spread comes from the simulation's `Rng`, in a fixed order (vehicles in
    * world order, hardpoints in def order), so it replays identically.
+   * `mayFire` is asked about a weapon that would fire now; false holds it
+   * (walker spike: a sentry deployer with no room), so nothing is spent.
    */
-  fireWeapons(dt: number, rng: Rng): Shot[] {
+  fireWeapons(dt: number, rng: Rng, mayFire?: (mount: WeaponMount) => boolean): Shot[] {
     const shots: Shot[] = [];
     this.reactor.update(dt);
     for (const mount of this.mounts) {
@@ -266,7 +268,11 @@ export class Vehicle extends Entity implements VehicleView {
         continue; // a mortar waits until the vehicle has settled
       }
       const unheld = !this.disabled.active && mount.weapon.firesUnheld();
-      if ((held || unheld) && mount.weapon.tryFire()) {
+      const wants = (held || unheld) && mount.weapon.canFire();
+      if (wants && mayFire !== undefined && !mayFire(mount)) {
+        continue;
+      }
+      if (wants && mount.weapon.tryFire()) {
         shots.push({
           mount,
           origin: this.launchPoint(mount),

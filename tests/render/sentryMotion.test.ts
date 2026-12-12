@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { deployScale, SENTRY_DEPLOY } from '../../src/render/views/sentryMotion';
+import {
+  LEG_LENGTH,
+  SENTRY_LEGS,
+  sentryPose,
+  STANDING_ANGLE,
+} from '../../src/render/views/sentryMotion';
 import { SENTRY_LAMP, SentryLamp } from '../../src/render/views/SentryLamp';
 
-/** Seconds between each switch of the lamp, at 600 frames a second, as it runs out over `seconds`. */
+/** Seconds of each switch of the lamp, at 600 frames a second, as it runs out over `seconds`. */
 function switchTimes(seconds: number): number[] {
   const lamp = new SentryLamp();
   const dt = 1 / 600;
@@ -35,7 +40,6 @@ describe('SentryLamp', () => {
     const times = switchTimes(5);
     const gaps = times.slice(1).map((time, i) => time - (times[i] ?? 0));
     for (let i = 1; i < gaps.length; i++) {
-      // Each half-blink is no longer than the one before (a frame of slack).
       expect(gaps[i] ?? 0).toBeLessThanOrEqual((gaps[i - 1] ?? 0) + 1 / 600 + 1e-9);
     }
     expect(gaps.at(-1) ?? 1).toBeLessThan((gaps[0] ?? 0) / 2);
@@ -48,18 +52,34 @@ describe('SentryLamp', () => {
   });
 });
 
-describe('deployScale', () => {
-  it('unfolds from its starting size to full size', () => {
-    expect(deployScale(0)).toBeCloseTo(SENTRY_DEPLOY.from, 9);
-    expect(deployScale(SENTRY_DEPLOY.seconds)).toBeCloseTo(1, 9);
-    expect(deployScale(10)).toBeCloseTo(1, 9);
+describe('sentryPose', () => {
+  it('drops folded, lamp dark', () => {
+    const start = sentryPose(0);
+    expect(start.legAngle).toBe(SENTRY_LEGS.foldedAngle);
+    expect(start.hingeHeight).toBeCloseTo(SENTRY_LEGS.restHeight + SENTRY_LEGS.dropHeight, 9);
+    expect(start.lampOn).toBe(false);
   });
 
-  it('overshoots a little before settling, but never by much', () => {
-    const peak = Math.max(
-      ...Array.from({ length: 100 }, (_, i) => deployScale((i / 100) * SENTRY_DEPLOY.seconds)),
+  it('stands exactly as built when set up: feet on the floor, turret up, lamp lit', () => {
+    const done = sentryPose(1);
+    expect(done.legAngle).toBeCloseTo(STANDING_ANGLE, 9);
+    expect(done.hingeHeight).toBeCloseTo(SENTRY_LEGS.standHeight, 9);
+    expect(done.turretOffset).toBeCloseTo(0, 9);
+    expect(done.lampOn).toBe(true);
+    // The feet reach the floor at the standing angle.
+    expect(done.hingeHeight - LEG_LENGTH * Math.cos(done.legAngle)).toBeCloseTo(
+      SENTRY_LEGS.footHeight,
+      9,
     );
-    expect(peak).toBeGreaterThan(1);
-    expect(peak).toBeLessThan(1.1);
+  });
+
+  it('never sinks below its resting height and only rises once landed', () => {
+    let previous = sentryPose(0.2).hingeHeight;
+    for (let i = 21; i <= 100; i++) {
+      const pose = sentryPose(i / 100);
+      expect(pose.hingeHeight).toBeGreaterThanOrEqual(SENTRY_LEGS.restHeight - 1e-9);
+      expect(pose.hingeHeight).toBeGreaterThanOrEqual(previous - 1e-9);
+      previous = pose.hingeHeight;
+    }
   });
 });

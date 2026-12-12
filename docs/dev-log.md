@@ -47,6 +47,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-11 · Walker spike · Sentry: dropped behind, aborts when blocked, unfolds (branch `spike/walker`)
+
+- Brendan (playtest): placement depended on obstacles, so it was unpredictable, and dropping in front got in the way of driving; it just popped into existence; when obstructed, abort and say so. Picks: always behind; lands folded and unfolds; ready only once unfolded (~0.6 s); keep 60 health.
+- `sentrySpot` now checks only behind the hull. `Vehicle.fireWeapons` takes `mayFire(mount)`, asked only of a weapon that would fire now; the sim refuses a sentry deployer with no room, so no limiter advances and the charge is kept (resolves T-153). The refused press emits `DeployBlocked` once and stays refused until the trigger is released, so it never goes off on its own later. `Toast` (`src/ui`) shows "Sentry deployment obstructed" for 1.6 s, fading by color.
+- `SentryAiDef.setupSeconds` (0.6): the controller returns idle until then (turret still, gun silent) and exposes `setupDone` / `setupTicks`, so `SentryView` unfolds in step with the sim (`sentryPose`, pure: drops folded 0–20%, legs swing down and out and lift the body once the feet touch, 20–75%, turret rises, lamp lights at 90%). The scale pop is gone.
+- Tests: placed behind; blocked → `DeployBlocked` once, nothing placed, then placed after release and a new press once clear; idle while unfolding, firing after; the other sentry tests moved to the rear; `sentryPose` drop, final stance, monotonic rise.
+
 ## 2026-12-11 · Walker spike · Overlay stale paint: swarm lock box, damage numbers (branch `spike/walker`)
 
 - Brendan: holding a swarm lock while driving left a trail of lock boxes on screen; he wondered whether the floating thin marks were the same thing. Likely yes, the Safari stale-paint family (M3-6, M4-5d): the lock box's corners had a CSS `drop-shadow` filter and moved every frame. Now one SVG per box, its glow a wider, faint copy of the lines (as the fire warning's since M4-5d).

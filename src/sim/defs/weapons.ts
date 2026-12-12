@@ -679,8 +679,9 @@ export const SENTRY: VehicleDef = {
 
 /**
  * Deployables, sentry turret (walker spike; Brendan's picks): press utility
- * to set a `SENTRY` down just ahead of the tank (behind, or to a side, if a
- * wall or tank is in the way). One at a time; 1 charge, back after 60 s.
+ * to drop a `SENTRY` just behind the tank; it unfolds and is ready 0.6 s
+ * later. If something is in the way, nothing happens and nothing is spent
+ * ("Sentry deployment obstructed"). One at a time; 1 charge, back after 60 s.
  */
 export const SENTRY_DEPLOYER: WeaponDef = {
   name: 'Sentry turret',
