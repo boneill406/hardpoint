@@ -47,6 +47,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-11 · Walker spike · Sentry setup 1 s (branch `spike/walker`)
+
+- Brendan: the deployment should last a full second before it can shoot. `SENTRY_AI.setupSeconds` 0.6 → 1; the unfold stretches with it (it follows the sim's setup time).
+
 ## 2026-12-11 · Walker spike · Sentry: dropped behind, aborts when blocked, unfolds (branch `spike/walker`)
 
 - Brendan (playtest): placement depended on obstacles, so it was unpredictable, and dropping in front got in the way of driving; it just popped into existence; when obstructed, abort and say so. Picks: always behind; lands folded and unfolds; ready only once unfolded (~0.6 s); keep 60 health.
