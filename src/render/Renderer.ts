@@ -52,6 +52,8 @@ import { streamSpots, type DrawnDroplet } from './vfx/fuelStream';
 import { TankView } from './views/TankView';
 import { SentryView } from './views/SentryView';
 import { BarricadeView } from './views/BarricadeView';
+import { Prop } from '../sim/arena/Prop';
+import { BARRICADE_WEAR, wearStage } from './views/barricadeMotion';
 import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
 import { FLIGHT_HEIGHT } from './views/ProjectileView';
@@ -71,6 +73,8 @@ const BARRICADE_EFFECTS = {
   deployDust: 0.8,
   sparks: 0.6,
   smoke: 0.8,
+  wornSmoke: 0.5,
+  wornSparks: 0.3,
 } as const;
 
 /** Three points along a barricade (its middle and near each end), where its effects play. */
@@ -152,6 +156,8 @@ export class Renderer {
   private readonly bridge: RenderBridge;
   /** Tanks drawn last frame, so EMP bolts know a hull from a mine. */
   private drawnTankIds = new Set<EntityId>();
+  /** Each barricade's wear stage last frame, to mark each drop (`drawWornCover`). */
+  private readonly coverStages = new Map<EntityId, number>();
   private readonly arenaView: ArenaView;
   private readonly vfx: Vfx;
   private readonly shaker = new CameraShake(SHAKE);
@@ -229,6 +235,7 @@ export class Renderer {
     this.burnFlames(entities);
     this.drawNapalm(entities);
     this.drawDisabled(entities, frameSeconds);
+    this.drawWornCover(entities, frameSeconds);
     this.drawSmoke(entities, frameSeconds);
     this.drawnTankIds = new Set(
       entities.filter((entity) => entity instanceof Vehicle).map((entity) => entity.id),
@@ -308,6 +315,76 @@ export class Renderer {
    * The flame projector (walker spike): each droplet in the air where it is
    * drawn, at its height on the arc, and each napalm patch.
    */
+  /**
+   * Barricades show their wear (walker spike; Brendan: a gradual darkening
+   * didn't read): each drop to a worse stage (`wearStage`) bursts sparks and
+   * grit along it, and a worn one smokes and, wrecked, spits sparks. The view
+   * leans and darkens its panels. Cosmetic randomness, so `Math.random`.
+   */
+  private drawWornCover(entities: readonly Entity[], frameSeconds: number): void {
+    const seen = new Set<EntityId>();
+    for (const entity of entities) {
+      if (!(entity instanceof Prop) || entity.health === undefined) {
+        continue;
+      }
+      seen.add(entity.id);
+      const { position, heading } = entity.transform;
+      const width = entity.size.width;
+      const stage = wearStage(entity.health.current / entity.health.max);
+      const before = this.coverStages.get(entity.id) ?? 0;
+      this.coverStages.set(entity.id, stage);
+      if (stage > before) {
+        for (const along of barricadePoints(position, heading, width)) {
+          this.vfx.burst(
+            'missileSparks',
+            along,
+            BARRICADE_EFFECTS.height,
+            Vec2.ZERO,
+            BARRICADE_EFFECTS.sparks,
+          );
+          this.vfx.burst(
+            'dustSmall',
+            along,
+            BARRICADE_EFFECTS.height,
+            Vec2.ZERO,
+            BARRICADE_EFFECTS.deployDust,
+          );
+        }
+      }
+      const look = BARRICADE_WEAR[stage];
+      if (look === undefined) {
+        continue;
+      }
+      const spot = (): Vec2 =>
+        position.add(
+          Vec2.fromHeading(heading + Math.PI / 2).scale((Math.random() - 0.5) * width * 0.9),
+        );
+      if (Math.random() < look.smokePerSecond * frameSeconds) {
+        this.vfx.burst(
+          'muzzleSmoke',
+          spot(),
+          BARRICADE_EFFECTS.height + 0.3,
+          Vec2.ZERO,
+          BARRICADE_EFFECTS.wornSmoke,
+        );
+      }
+      if (Math.random() < look.sparksPerSecond * frameSeconds) {
+        this.vfx.burst(
+          'missileSparks',
+          spot(),
+          BARRICADE_EFFECTS.height,
+          Vec2.ZERO,
+          BARRICADE_EFFECTS.wornSparks,
+        );
+      }
+    }
+    for (const id of this.coverStages.keys()) {
+      if (!seen.has(id)) {
+        this.coverStages.delete(id);
+      }
+    }
+  }
+
   /**
    * Tanks an EMP knocked out crackle (walker spike): about `CRACKLE_RATE`
    * small blue spark bursts a second each, at random spots on the hull.

@@ -34,11 +34,60 @@ export function raiseSeconds(panels: number): number {
   return (panels - 1) * BARRICADE_RAISE.staggerSeconds + BARRICADE_RAISE.swingSeconds;
 }
 
+/** How a barricade shows its damage at one wear stage (walker spike). */
+export interface WearLook {
+  /** Steel toward scorched (0..1). */
+  readonly tint: number;
+  /** The stripe toward scorched (0..1). */
+  readonly stripeTint: number;
+  /** Each panel's lean back toward the tank (rad), knocked askew by hits. */
+  readonly lean: readonly number[];
+  /** Each panel's twist about its upright (rad). */
+  readonly twist: readonly number[];
+  /** Smoke wisps a second, rising off it. */
+  readonly smokePerSecond: number;
+  /** Spits of sparks a second. */
+  readonly sparksPerSecond: number;
+}
+
+const DEG = Math.PI / 180;
+
 /**
- * How worn a barricade looks at `healthFraction` (0..1): 0 fresh, 1 about to
- * go. It darkens and scorches as it loses health, so you can read how much
- * cover is left without the debug health bars.
+ * Wear in clear steps, not a smooth fade (Brendan: a gradual darkening didn't
+ * read). Fresh above 2/3 health, battered above 1/3, wrecked below; each drop
+ * is marked by a burst of sparks and grit (`Renderer`).
  */
-export function barricadeWear(healthFraction: number): number {
-  return 1 - Math.min(1, Math.max(0, healthFraction));
+export const BARRICADE_WEAR: readonly WearLook[] = [
+  {
+    tint: 0,
+    stripeTint: 0,
+    lean: [0, 0, 0],
+    twist: [0, 0, 0],
+    smokePerSecond: 0,
+    sparksPerSecond: 0,
+  },
+  {
+    tint: 0.45,
+    stripeTint: 0.35,
+    lean: [6 * DEG, -2 * DEG, 9 * DEG],
+    twist: [3 * DEG, -4 * DEG, 0],
+    smokePerSecond: 2,
+    sparksPerSecond: 0,
+  },
+  {
+    tint: 0.8,
+    stripeTint: 0.75,
+    lean: [14 * DEG, 5 * DEG, 22 * DEG],
+    twist: [7 * DEG, -9 * DEG, 5 * DEG],
+    smokePerSecond: 5,
+    sparksPerSecond: 1.2,
+  },
+];
+
+/** Health fractions below which each next stage starts. */
+const STAGE_BELOW = [2 / 3, 1 / 3] as const;
+
+/** Which wear stage (index into `BARRICADE_WEAR`) a barricade is at, by `healthFraction` (0..1). */
+export function wearStage(healthFraction: number): number {
+  return STAGE_BELOW.filter((below) => healthFraction < below).length;
 }

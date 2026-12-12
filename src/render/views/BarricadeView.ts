@@ -8,7 +8,7 @@ import { castShadow } from '../shadows';
 import { HIT_FLASH } from '../vfx/effects';
 import { hitFlash } from '../vfx/firingMotion';
 import type { EntityView, FrameTiming } from './EntityView';
-import { barricadeWear, panelRaise } from './barricadeMotion';
+import { BARRICADE_WEAR, panelRaise, wearStage } from './barricadeMotion';
 
 /** Proportions (u). The panels fill the sim's box: `PROP_HEIGHT.barricade` high, as deep as the footprint. */
 const SHAPE = {
@@ -34,8 +34,9 @@ const COLORS = {
  * A placed barricade (walker spike): a dark base rail and three steel panels
  * with a yellow stripe, braced behind. They lie flat toward the tank when it
  * appears and swing up one after another (`panelRaise`); the sim's box blocks
- * shots at once (T-156). It darkens toward scorched as it loses health
- * (`barricadeWear`) and flashes white when hit. Read-only, like every view.
+ * shots at once (T-156). It wears in steps (`BARRICADE_WEAR`): darker, its
+ * panels knocked back and askew; the renderer adds smoke and sparks. It
+ * flashes white when hit. Read-only, like every view.
  */
 export class BarricadeView implements EntityView {
   private readonly root: TransformNode;
@@ -93,14 +94,20 @@ export class BarricadeView implements EntityView {
     this.flashAge += frame.seconds;
     this.root.position = toBabylonPosition(transform.position, 0);
     this.root.rotation.y = toBabylonRotationY(transform.heading);
+    const look = BARRICADE_WEAR[this.stage()] ?? BARRICADE_WEAR[0];
     this.hinges.forEach((hinge, index) => {
-      // -π/2: lying flat toward the tank (local -z); 0: upright.
-      hinge.rotation.x = -(Math.PI / 2) * (1 - panelRaise(this.age, index));
+      // -π/2: lying flat toward the tank (local -z); 0: upright; worn, knocked back and askew.
+      const lean = look?.lean[index] ?? 0;
+      hinge.rotation.x = -(Math.PI / 2) * (1 - panelRaise(this.age, index)) - lean;
+      hinge.rotation.y = look?.twist[index] ?? 0;
     });
-    const health = this.prop.health;
-    const wear = health === undefined ? 0 : barricadeWear(health.current / health.max);
-    Color3.LerpToRef(COLORS.steel, COLORS.scorched, wear * 0.85, this.steel.diffuseColor);
-    Color3.LerpToRef(COLORS.stripe, COLORS.scorched, wear * 0.7, this.stripe.diffuseColor);
+    Color3.LerpToRef(COLORS.steel, COLORS.scorched, look?.tint ?? 0, this.steel.diffuseColor);
+    Color3.LerpToRef(
+      COLORS.stripe,
+      COLORS.scorched,
+      look?.stripeTint ?? 0,
+      this.stripe.diffuseColor,
+    );
     const flash = HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration);
     this.steel.emissiveColor.set(flash, flash, flash);
     this.stripe.emissiveColor.set(flash, flash, flash);
@@ -108,6 +115,12 @@ export class BarricadeView implements EntityView {
 
   dispose(): void {
     this.root.dispose(false, true);
+  }
+
+  /** Its wear stage now (`wearStage`). */
+  private stage(): number {
+    const health = this.prop.health;
+    return health === undefined ? 0 : wearStage(health.current / health.max);
   }
 
   /** One panel: the plate (front face flush with the box's front), its stripe, and a brace behind. */

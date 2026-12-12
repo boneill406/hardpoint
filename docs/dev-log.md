@@ -26,6 +26,8 @@ Debt taken on deliberately, each with the condition that clears it.
 | Smoke screen: flickering splotches while it fades are still there after the 2026-12-11 fix (Brendan) | T-150 | Next smoke pass | Walker spike |
 | Safari stale paint: swarm lock boxes and floating thin marks, fixed 2026-12-11 by removing CSS filters, opacity fades and blurred shadows from moving overlays; confirm in play | — | Brendan sees neither again | Walker spike |
 | Sentry: run stats don't credit its kills or hits to you (T-154) | T-154 | Deployables get stats of their own, or the summary counts owned entities | Walker spike |
+| Barricade destroyed effect: fine for now, Brendan wants to revisit it | — | A cosmetics pass on deployables | Walker spike |
+| Barricade: only direct hits and beams hurt it, not flames, napalm or splash (T-155); Brendan asked, answer pending | T-155 | Brendan says whether flames should burn it | Walker spike |
 | Autocannon: shell casings eject at a different rate from its fire rate (Brendan, 2026-12-10) | — | The weapon cosmetics pass (with charge-up looks and sound) | Walker spike |
 
 ## Known environment issues
@@ -46,6 +48,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+## 2026-12-11 · Walker spike · Barricade wear in steps (branch `spike/walker`)
+
+- Brendan (playtest): placement ahead, the obstructed message, 150 health, blocking your own shots, the raise, the hit flash and the destroyed effect (for now) all good; **the wear didn't read**. The smooth darkening is replaced by **three stages** (`wearStage`: fresh above 2/3 health, battered above 1/3, wrecked below; `BARRICADE_WEAR` as data): each drop bursts sparks and grit along it; battered, it is clearly darker, its panels knocked back and askew, and it smokes; wrecked, darker still, leaning further, smoking harder and spitting sparks (`Renderer.drawWornCover`, cosmetic `Math.random`, T-150).
+- Brendan asked for a hit flash on the sentry: it already had one (`SentryView.hitFlash`, the tanks' flash, on every non-continuous `Hit`), so no change.
+- Tests: the stage thresholds, and each stage darker, more askew and smokier than the last.
 
 ## 2026-12-11 · Walker spike · Barricade (branch `spike/walker`)
 

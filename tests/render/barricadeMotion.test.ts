@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   BARRICADE_RAISE,
-  barricadeWear,
+  BARRICADE_WEAR,
   panelRaise,
   raiseSeconds,
+  wearStage,
 } from '../../src/render/views/barricadeMotion';
 
 describe('barricade raise', () => {
@@ -29,10 +30,23 @@ describe('barricade raise', () => {
 });
 
 describe('barricade wear', () => {
-  it('is 0 at full health, 1 at none, clamped outside', () => {
-    expect(barricadeWear(1)).toBe(0);
-    expect(barricadeWear(0)).toBe(1);
-    expect(barricadeWear(0.25)).toBeCloseTo(0.75);
-    expect(barricadeWear(2)).toBe(0);
+  it('goes in three clear steps: fresh above 2/3 health, battered above 1/3, wrecked below', () => {
+    expect(wearStage(1)).toBe(0);
+    expect(wearStage(0.67)).toBe(0);
+    expect(wearStage(0.6)).toBe(1);
+    expect(wearStage(0.34)).toBe(1);
+    expect(wearStage(0.3)).toBe(2);
+    expect(wearStage(0)).toBe(2);
+  });
+
+  it('each stage looks worse than the last: darker, more askew, smokier', () => {
+    expect(BARRICADE_WEAR).toHaveLength(3);
+    for (let stage = 1; stage < BARRICADE_WEAR.length; stage++) {
+      const now = BARRICADE_WEAR[stage];
+      const before = BARRICADE_WEAR[stage - 1];
+      expect(now?.tint).toBeGreaterThan(before?.tint ?? 1);
+      expect(now?.smokePerSecond).toBeGreaterThan(before?.smokePerSecond ?? 1);
+      expect(Math.max(...(now?.lean ?? []))).toBeGreaterThan(Math.max(...(before?.lean ?? [])));
+    }
   });
 });
