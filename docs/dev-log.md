@@ -47,6 +47,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-11 · Walker spike · Barricade (branch `spike/walker`)
+
+- Brendan's picks: placed **ahead, square to the turret's aim**; **3 u wide, crate height**, so direct shots stop on it (yours too) and lobbed ones clear it; **150 health, any shot wears it down**. No time limit (he didn't pick one); 1 charge back after 60 s and one at a time, like the other deployables (my defaults; not asked separately).
+- `BARRICADE_DEPLOYER` (picker utility slot, "Barricade"), `WeaponDef.barricade` (`BarricadeDeployDef`: width 3, depth 0.5, health 150, gap 0.5). The barricade is a `Prop` (kind `barricade`, `PROP_HEIGHT` 1.1) with the new optional `health` and `owner` (`PropExtras`); not `destructible`, so the cannon doesn't one-shot it and the gauss gun doesn't pierce it.
+- `barricadeSpot` (pure): from the turret pivot along its heading, past the hull's corners and the longest barrel plus the gap; a 0.5 u circle swept to the center, then out to each end, must touch nothing. The sim's sweep test ignores the tank and looks past its own old barricade, which is replaced. Blocked: aborted like the sentry (`DeployBlocked`, "Barricade deployment obstructed").
+- Damage: a projectile's direct hit (`weapon.damage × damageScale`, no armor faces) and a beam's tick come off its health (`BarricadeHit`); at 0 it is removed. Placing, replacing (`BarricadeLowered`) and destroying it mark the nav grid stale, so tanks path round it and its cells reopen. Sight and shots need nothing new: it's a physics box like a crate. Splash and flames don't hurt it (T-155).
+- `BarricadeView`: a dark base rail and three steel panels with a yellow stripe, braced behind, lying flat toward the tank and swinging up one after another with a small overshoot (`panelRaise`, pure, ~0.4 s; the sim box blocks at once, T-156); darkens toward scorched with lost health (`barricadeWear`), flashes white when hit. Dust along its base when placed or replaced; sparks, smoke and dust along it when shot down. Damage numbers show on the health overlay; no health bar (vehicles only).
+- Tests: placed ahead past the barrel, follows the turret not the hull, aborted when blocked, stops your own cannon shot (damage off the barricade, none on the enemy behind it), blocks sight and closes its nav cells, removed at 0 with cells reopened, a new one replaces the old in the same spot (fails without the look-past). Render: raise and wear math.
+
 ## 2026-12-11 · Walker spike · EMP knocks out sentries (branch `spike/walker`)
 
 - Brendan: the EMP should affect the sentry, effects included, its light off like the mines'. `empBurst` spared every vehicle of the thrower's side; now it spares only tanks: sentries, like mines, are knocked out whoever's EMP it is. The disabled effects already covered any vehicle (arcs and crackle sized to the hull, bolts at tank height); `SentryView` now keeps the lamp dark while disabled. Test: your own EMP knocks out your sentry (it stops firing, its turret freezes), your tank is spared.

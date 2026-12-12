@@ -47,6 +47,7 @@ export const FLIGHT_HEIGHT: Readonly<Record<Look, number>> = {
   // A smoke launcher fires nothing: the screen is `Vfx.smokeScreens`.
   smoke: 0.05,
   sentry: 0.05,
+  barricade: 0.05,
   // Thrown from the rear deck; drawn on its arc like a grenade.
   emp: 0.6,
 };
@@ -112,6 +113,7 @@ const STREAK: Readonly<Record<Look, { length: number; opacity: number }>> = {
   mine: { length: 0, opacity: 0 },
   smoke: { length: 0, opacity: 0 },
   sentry: { length: 0, opacity: 0 },
+  barricade: { length: 0, opacity: 0 },
   emp: { length: 0, opacity: 0 },
 };
 
@@ -129,6 +131,7 @@ const STREAK_WIDTH: Readonly<Record<Look, number>> = {
   mine: 0.01,
   smoke: 0.01,
   sentry: 0.01,
+  barricade: 0.01,
   emp: 0.01,
 };
 
@@ -211,6 +214,7 @@ function materialsFor(scene: Scene): Materials {
       mine: glowing('mine-streak-mat', '#000000', 0),
       smoke: glowing('smoke-streak-mat', '#000000', 0),
       sentry: glowing('sentry-streak-mat', '#000000', 0),
+      barricade: glowing('barricade-streak-mat', '#000000', 0),
       emp: glowing('emp-streak-mat', '#000000', 0),
     },
   };

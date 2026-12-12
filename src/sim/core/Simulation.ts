@@ -10,8 +10,11 @@ import type { Shot, WeaponMount } from '../combat/WeaponMount';
 import { closestPointOnHull, splashDamage } from '../combat/splash';
 import { hullInCone } from '../combat/cone';
 import { beamIntensity } from '../combat/beam';
-import type { SentryDeployDef, WeaponDef } from '../combat/WeaponDef';
+import type { BarricadeDeployDef, SentryDeployDef, WeaponDef } from '../combat/WeaponDef';
 import { sentrySpot } from '../combat/sentrySpot';
+import { barricadeSpot } from '../combat/barricadeSpot';
+import { Health } from '../combat/Health';
+import type { Transform } from './Transform';
 import { SentryController } from '../vehicles/controllers/SentryController';
 import { createVehicle } from '../vehicles/VehicleFactory';
 import { Hazard } from '../hazards/Hazard';
@@ -234,6 +237,11 @@ export class Simulation {
         const sentry = shot.mount.weapon.def.sentry;
         if (sentry !== undefined) {
           this.placeSentry(vehicle, sentry);
+          continue;
+        }
+        const barricade = shot.mount.weapon.def.barricade;
+        if (barricade !== undefined) {
+          this.placeBarricade(vehicle, barricade);
           continue;
         }
         if (shot.mount.weapon.def.cone !== undefined) {
@@ -472,7 +480,7 @@ export class Simulation {
         if (target instanceof Vehicle) {
           this.damageVehicle(target, projectile, result.hit, part);
         } else if (target instanceof Prop) {
-          this.hitCover(target, projectile);
+          this.hitCover(target, projectile, result.hit.point);
         }
         this.explode(projectile, target instanceof Vehicle ? target.id : undefined);
         this.reportBeam(projectile);
@@ -946,6 +954,14 @@ export class Simulation {
   private burnWithBeam(shooter: Vehicle, shot: Shot, beam: BeamShot, burst: number): void {
     const def = shot.mount.weapon.def;
     const { hit, target } = beam;
+    if (def.beam !== undefined && hit !== undefined && target === undefined) {
+      const struck = this.bodies.entityOf(hit.body);
+      if (struck instanceof Prop && struck.health !== undefined) {
+        const amount = def.damage * TICK_SECONDS * beamIntensity(def.beam, beam.reach);
+        this.damageBarricade(struck, amount, shooter.id, def.name, hit.point, true);
+      }
+      return;
+    }
     if (def.beam === undefined || hit === undefined || target === undefined) {
       return;
     }
@@ -1279,20 +1295,131 @@ export class Simulation {
    * refused until the trigger is let go, so it never goes off later by itself.
    */
   private roomToDeploy(vehicle: Vehicle, mount: WeaponMount): boolean {
-    const deploy = mount.weapon.def.sentry;
-    if (deploy === undefined) {
+    const { sentry, barricade } = mount.weapon.def;
+    if (sentry === undefined && barricade === undefined) {
       return true;
     }
     const key = `${vehicle.id}:${mount.hardpoint.id}`;
     if (this.blockedPresses.has(key)) {
       return false;
     }
-    if (sentrySpot(vehicle, deploy, this.worldQueries) !== undefined) {
+    const spot =
+      sentry !== undefined
+        ? sentrySpot(vehicle, sentry, this.worldQueries)
+        : barricade !== undefined
+          ? this.barricadeSpotOf(vehicle, barricade)
+          : undefined;
+    if (spot !== undefined) {
       return true;
     }
     this.blockedPresses.add(key);
     this.events.emit('DeployBlocked', { vehicle: vehicle.id, weapon: mount.weapon.def.name });
     return false;
+  }
+
+  /**
+   * A barricade deployer fired (walker spike): a barricade ahead of the tank,
+   * square to its aim (`barricadeSpot`). One each: the owner's older one is
+   * taken down (`BarricadeLowered`). `roomToDeploy` has already made sure
+   * there's room this tick. The nav grid is rebuilt after removals, so tanks
+   * path round it from the next tick.
+   */
+  private placeBarricade(vehicle: Vehicle, deploy: BarricadeDeployDef): void {
+    const spot = this.barricadeSpotOf(vehicle, deploy);
+    if (spot === undefined) {
+      return;
+    }
+    const old = this.barricadeOf(vehicle.id);
+    if (old !== undefined) {
+      this.events.emit('BarricadeLowered', { barricade: old.id, point: old.transform.position });
+      this.world.remove(old.id);
+    }
+    const barricade = this.world.add(
+      new Prop(spot, 'barricade', { width: deploy.width, depth: deploy.depth }, false, {
+        health: new Health(deploy.health),
+        owner: vehicle.id,
+      }),
+    );
+    this.navStale = true;
+    this.events.emit('BarricadeDeployed', {
+      barricade: barricade.id,
+      owner: vehicle.id,
+      point: spot.position,
+      heading: spot.heading,
+    });
+  }
+
+  /**
+   * Where `vehicle`'s barricade would stand now, if there's room: past its
+   * hull and its longest barrel, measured from the turret pivot. The tank and
+   * its own old barricade (about to be taken down) don't count as in the way.
+   */
+  private barricadeSpotOf(vehicle: Vehicle, deploy: BarricadeDeployDef): Transform | undefined {
+    const pivot = vehicle.turretPivot();
+    const { hull, turret } = vehicle.def;
+    const corner =
+      hull.shape === 'circle' ? hull.width / 2 : Math.hypot(hull.length, hull.width) / 2;
+    let reach = Math.abs(turret.pivotForward) + corner;
+    for (const mount of vehicle.mounts) {
+      reach = Math.max(reach, vehicle.muzzlePosition(mount).distanceTo(pivot));
+    }
+    const old = this.barricadeOf(vehicle.id);
+    const blocked = (from: Vec2, to: Vec2, radius: number): boolean => {
+      const hit = this.physics.castCircle(from, to, radius, this.bodies.bodyOf(vehicle.id));
+      if (hit === undefined || old === undefined || this.bodies.entityOf(hit.body) !== old) {
+        return hit !== undefined;
+      }
+      // The old barricade goes when the new one stands: look past it.
+      return (
+        this.physics.castCircle(hit.point, to, radius, this.bodies.bodyOf(old.id)) !== undefined
+      );
+    };
+    return barricadeSpot({ pivot, heading: vehicle.turret.heading, reach }, deploy, blocked);
+  }
+
+  /** `owner`'s standing barricade, if any. */
+  private barricadeOf(owner: EntityId): Prop | undefined {
+    return this.world
+      .ofType(Prop)
+      .find(
+        (prop) =>
+          prop.kind === 'barricade' && prop.owner === owner && !this.world.isRemoving(prop.id),
+      );
+  }
+
+  /**
+   * A shot on a barricade (walker spike): its damage comes straight off the
+   * barricade's health, whatever the weapon (no armor faces; Brendan: any shot
+   * wears it down). At 0 it goes at the end of the tick and the nav grid
+   * reopens. Splash doesn't reach it (T-155).
+   */
+  private damageBarricade(
+    prop: Prop,
+    amount: number,
+    attacker: EntityId,
+    weapon: string,
+    point: Vec2,
+    continuous = false,
+  ): void {
+    const health = prop.health;
+    if (health === undefined || health.depleted || this.world.isRemoving(prop.id)) {
+      return;
+    }
+    const damage = health.damage(amount);
+    this.events.emit('BarricadeHit', {
+      barricade: prop.id,
+      attacker,
+      weapon,
+      damage,
+      healthLeft: health.current,
+      destroyed: health.depleted,
+      point,
+      ...(continuous ? { continuous } : {}),
+    });
+    if (health.depleted) {
+      this.world.remove(prop.id);
+      this.navStale = true;
+    }
   }
 
   /** A refused press ends when its trigger is released. */
@@ -1458,7 +1585,12 @@ export class Simulation {
    * (a crate) in one hit, through the normal removal path; its collider goes at
    * the next tick's physics sync. Other shots just stop on it.
    */
-  private hitCover(prop: Prop, projectile: Projectile): void {
+  private hitCover(prop: Prop, projectile: Projectile, point: Vec2): void {
+    if (prop.health !== undefined) {
+      const amount = projectile.weapon.damage * projectile.damageScale;
+      this.damageBarricade(prop, amount, projectile.owner, projectile.weapon.name, point);
+      return;
+    }
     if (prop.destructible && projectile.weapon.breaksCover) {
       this.world.remove(prop.id);
       this.navStale = true;

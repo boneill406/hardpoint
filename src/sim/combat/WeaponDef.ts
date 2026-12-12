@@ -43,7 +43,8 @@ export interface WeaponDef {
       | 'mine'
       | 'emp'
       | 'smoke'
-      | 'sentry';
+      | 'sentry'
+      | 'barricade';
     /**
      * Hitscan (the railgun): the shot crosses its whole range (`speed` ×
      * `lifetime`, with `lifetime` one tick) in the tick it fires, so it is
@@ -178,6 +179,12 @@ export interface WeaponDef {
    * projectile. One at a time: placing another shuts the old one down.
    */
   readonly sentry?: SentryDeployDef;
+  /**
+   * A barricade deployer (walker spike; Brendan): each shot stands a barricade
+   * (a `Prop` with health) up ahead of the tank, across its aim, instead of
+   * launching a projectile. One at a time: placing another takes the old one down.
+   */
+  readonly barricade?: BarricadeDeployDef;
   readonly napalm?: {
     readonly douseRadius: number;
     readonly mergeRadius: number;
@@ -450,6 +457,18 @@ export interface ChargeLimiterDef {
   /** Seconds between a volley's rounds. */
   readonly volleyInterval: number;
   /** Least time from the end of one volley (or tap) to the start of the next charge. */
+  readonly gap: number;
+}
+
+/** What a barricade deployer stands up, and where (walker spike). */
+export interface BarricadeDeployDef {
+  /** Across the aim (u). */
+  readonly width: number;
+  /** Along the aim (u). */
+  readonly depth: number;
+  /** Worn down by every direct hit, whatever its weapon (no armor faces). */
+  readonly health: number;
+  /** Space left between the tank (hull or longest barrel, whichever reaches further) and the barricade (u). */
   readonly gap: number;
 }
 

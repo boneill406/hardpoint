@@ -115,11 +115,36 @@ export interface SimEvents {
   SmokePopped: { readonly point: Vec2; readonly radius: number; readonly owner: EntityId };
   /**
    * A deployable couldn't be placed (walker spike: no room behind the tank
-   * for its sentry), so it didn't fire and nothing was spent. Once per press.
+   * for its sentry, or ahead of it for its barricade), so it didn't fire and
+   * nothing was spent. Once per press.
    */
   DeployBlocked: { readonly vehicle: EntityId; readonly weapon: string };
   /** A sentry was set down (walker spike) by `owner`, at `point`. */
   SentryDeployed: { readonly sentry: EntityId; readonly owner: EntityId; readonly point: Vec2 };
+  /** A barricade was stood up (walker spike) by `owner`, centered at `point`, square to `heading`. */
+  BarricadeDeployed: {
+    readonly barricade: EntityId;
+    readonly owner: EntityId;
+    readonly point: Vec2;
+    readonly heading: number;
+  };
+  /**
+   * A shot struck a barricade (walker spike): `damage` came off its health
+   * (no armor faces). `destroyed`: it is removed at the end of the tick.
+   */
+  BarricadeHit: {
+    readonly barricade: EntityId;
+    readonly attacker: EntityId;
+    readonly weapon: string;
+    readonly damage: number;
+    readonly healthLeft: number;
+    readonly destroyed: boolean;
+    readonly point: Vec2;
+    /** A beam's tick, not a single shot. */
+    readonly continuous?: boolean;
+  };
+  /** A barricade was taken down because its owner stood up another (walker spike). `EntityDestroyed` follows. */
+  BarricadeLowered: { readonly barricade: EntityId; readonly point: Vec2 };
   /**
    * A vehicle ran out of time and shut down (walker spike: a sentry's
    * lifetime, or an old sentry replaced): removed without a `Hit`, so no

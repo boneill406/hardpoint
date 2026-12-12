@@ -14,6 +14,8 @@ export const CRATE_HEIGHT = PROP_HEIGHT.crate;
 const LOOK: Readonly<Record<PropKind, { readonly height: number; readonly color: Color3 }>> = {
   pillar: { height: PROP_HEIGHT.pillar, color: new Color3(0.5, 0.5, 0.52) },
   crate: { height: CRATE_HEIGHT, color: new Color3(0.55, 0.4, 0.22) },
+  // Drawn by `BarricadeView`; here only so every kind has a look.
+  barricade: { height: PROP_HEIGHT.barricade, color: new Color3(0.29, 0.32, 0.3) },
 };
 
 /**

@@ -51,6 +51,7 @@ import type { Point3 } from './vfx/jaggedLine';
 import { streamSpots, type DrawnDroplet } from './vfx/fuelStream';
 import { TankView } from './views/TankView';
 import { SentryView } from './views/SentryView';
+import { BarricadeView } from './views/BarricadeView';
 import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
 import { FLIGHT_HEIGHT } from './views/ProjectileView';
@@ -63,6 +64,20 @@ const SENTRY_EFFECTS = {
   sparks: 0.5,
   smoke: 0.7,
 } as const;
+
+/** Barricade effects: how high its sparks and smoke start (u) and their sizes. */
+const BARRICADE_EFFECTS = {
+  height: 0.6,
+  deployDust: 0.8,
+  sparks: 0.6,
+  smoke: 0.8,
+} as const;
+
+/** Three points along a barricade (its middle and near each end), where its effects play. */
+function barricadePoints(center: Vec2, heading: number, width: number): readonly Vec2[] {
+  const across = Vec2.fromHeading(heading + Math.PI / 2).scale(width / 3);
+  return [center.sub(across), center, center.add(across)];
+}
 
 /** A position on the canvas in CSS pixels from its top-left. */
 export interface ScreenPoint {
@@ -364,6 +379,39 @@ export class Renderer {
     this.vfx.burst('muzzleSmoke', point, SENTRY_EFFECTS.height, Vec2.ZERO, SENTRY_EFFECTS.smoke);
   }
 
+  /** A barricade was stood up (`BarricadeDeployed`): dust along its base as the panels swing up. */
+  barricadeDeployed(point: Vec2, heading: number, width: number): void {
+    for (const along of barricadePoints(point, heading, width)) {
+      this.vfx.burst('dustSmall', along, 0.05, Vec2.ZERO, BARRICADE_EFFECTS.deployDust);
+    }
+  }
+
+  /** A barricade was shot down (`BarricadeHit`, destroyed): sparks, grit and smoke along it. */
+  barricadeDestroyed(point: Vec2, heading: number, width: number): void {
+    for (const along of barricadePoints(point, heading, width)) {
+      this.vfx.burst(
+        'missileSparks',
+        along,
+        BARRICADE_EFFECTS.height,
+        Vec2.ZERO,
+        BARRICADE_EFFECTS.sparks,
+      );
+      this.vfx.burst(
+        'muzzleSmoke',
+        along,
+        BARRICADE_EFFECTS.height,
+        Vec2.ZERO,
+        BARRICADE_EFFECTS.smoke,
+      );
+      this.vfx.burst('dustSmall', along, 0.05, Vec2.ZERO, BARRICADE_EFFECTS.deployDust);
+    }
+  }
+
+  /** A barricade was taken down for a new one (`BarricadeLowered`): a puff of dust where it stood. */
+  barricadeLowered(point: Vec2, heading: number, width: number): void {
+    this.barricadeDeployed(point, heading, width);
+  }
+
   /** A smoke launcher fired (`SmokePopped`): smoke thrown out round the tank. */
   smokePopped(point: Vec2): void {
     this.vfx.smokePop(point);
@@ -612,7 +660,12 @@ export class Renderer {
   /** A tank took damage (`Hit`): it flashes white-hot. */
   hitFlash(id: EntityId): void {
     const view = this.bridge.viewOf(id);
-    if (view instanceof TankView || view instanceof WalkerView || view instanceof SentryView) {
+    if (
+      view instanceof TankView ||
+      view instanceof WalkerView ||
+      view instanceof SentryView ||
+      view instanceof BarricadeView
+    ) {
       view.hitFlash();
     }
   }
@@ -667,8 +720,8 @@ export class Renderer {
     } else if (look === 'emp') {
       // A soft thump off the rear deck, like a grenade's.
       this.vfx.burst('muzzleSmoke', origin, height, forward, 0.5);
-    } else if (look === 'sentry') {
-      // Nothing at the hardpoint: the sentry's own puff comes from `SentryDeployed`.
+    } else if (look === 'sentry' || look === 'barricade') {
+      // Nothing at the hardpoint: the deployable's own puff comes from its placement event.
     } else if (look === 'smoke') {
       // Nothing at the hardpoint: the screen pops from the turret (`SmokePopped`).
     } else if (look === 'mine') {

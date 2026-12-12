@@ -11,6 +11,7 @@ import { HazardView } from './views/HazardView';
 import { MineView } from './views/MineView';
 import { ProjectileView } from './views/ProjectileView';
 import { PropView } from './views/PropView';
+import { BarricadeView } from './views/BarricadeView';
 import { SentryView } from './views/SentryView';
 import { TankView } from './views/TankView';
 import { WalkerView } from './views/WalkerView';
@@ -113,6 +114,9 @@ export class RenderBridge {
     }
     if (entity instanceof Hazard) {
       return new HazardView(this.scene, `hazard-${entity.id}`);
+    }
+    if (entity instanceof Prop && entity.kind === 'barricade') {
+      return new BarricadeView(this.scene, `barricade-${entity.id}`, entity);
     }
     if (entity instanceof Prop) {
       return new PropView(this.scene, `${entity.kind}-${entity.id}`, entity);

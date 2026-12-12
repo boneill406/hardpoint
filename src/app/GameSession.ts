@@ -34,6 +34,7 @@ import { Toast } from '../ui/Toast';
 import { AiStateLabels } from '../ui/AiStateLabels';
 import { EdgeIndicators, type EdgeTarget } from '../ui/EdgeIndicators';
 import { HealthOverlay } from '../ui/HealthOverlay';
+import { BARRICADE_DEPLOYER } from '../sim/defs/weapons';
 import type { Hud } from '../ui/Hud';
 import { TelegraphSigns } from '../ui/TelegraphSigns';
 import type { DebugParams } from './debugParams';
@@ -59,8 +60,18 @@ const EDGE_HEIGHT = 0.8;
  */
 const SMOKE_OUTLINE = { margin: 1, ramp: 2.5 };
 
-/** Shown when your sentry has no room to go down behind you (Brendan's wording). */
-const DEPLOY_BLOCKED_MESSAGE = 'Sentry deployment obstructed';
+/** Shown when your sentry has no room to go down behind you (Brendan's wording), or your barricade ahead. */
+const DEPLOY_BLOCKED_MESSAGE = {
+  sentry: 'Sentry deployment obstructed',
+  barricade: 'Barricade deployment obstructed',
+} as const;
+
+/** Where a barricade stands, kept from `BarricadeDeployed` for its effects once it's gone. */
+interface BarricadePlace {
+  readonly point: Vec2;
+  readonly heading: number;
+  readonly width: number;
+}
 
 /** Which gun fired: enough to find its mount. */
 interface ShotRef {
@@ -123,6 +134,7 @@ export class GameSession {
   >();
   /** Sentries on the field (walker spike): they blow up small and shut down with sparks. */
   private readonly sentries = new Set<EntityId>();
+  private readonly barricades = new Map<EntityId, BarricadePlace>();
   /** What each tank and prop is made of, for impact effects. */
   private readonly surfaces = new Map<EntityId, ImpactSurface>();
 
@@ -302,11 +314,29 @@ export class GameSession {
     const entity = this.simulation.world.get(id);
     if (entity instanceof Vehicle) {
       this.surfaces.set(id, 'metal');
+    } else if (entity instanceof Prop && entity.kind === 'barricade') {
+      this.surfaces.set(id, 'metal');
     } else if (entity instanceof Prop) {
       this.surfaces.set(id, entity.destructible ? 'wood' : 'stone');
       if (entity.destructible) {
         this.crates.set(id, { position: entity.transform.position, ...entity.size });
       }
+    }
+  }
+
+  /** A barricade hit: a damage number and a flash, like a tank's; sparks and smoke when it goes. */
+  private barricadeHit(hit: SimEvents['BarricadeHit']): void {
+    const { renderer } = this.deps;
+    if (hit.continuous === true) {
+      this.tally.add(hit.barricade, hit.point, hit.damage);
+    } else {
+      this.overlay?.recordHit(hit.point, hit.damage);
+      renderer.hitFlash(hit.barricade);
+    }
+    const place = this.barricades.get(hit.barricade);
+    if (hit.destroyed && place !== undefined) {
+      renderer.barricadeDestroyed(place.point, place.heading, place.width);
+      this.barricades.delete(hit.barricade);
     }
   }
 
@@ -393,7 +423,8 @@ export class GameSession {
       look === 'mine' ||
       look === 'emp' ||
       look === 'smoke' ||
-      look === 'sentry'
+      look === 'sentry' ||
+      look === 'barricade'
     ) {
       return; // rockets, grenades, gauss and rail shots, flames and energy weapons leave no casing
     }
@@ -480,9 +511,24 @@ export class GameSession {
     });
     events.on('EmpBurst', ({ point, radius, struck }) => renderer.empBurst(point, radius, struck));
     events.on('SmokePopped', ({ point }) => renderer.smokePopped(point));
-    events.on('DeployBlocked', ({ vehicle }) => {
+    events.on('DeployBlocked', ({ vehicle, weapon }) => {
       if (vehicle === this.playerTank.id) {
-        this.toast.show(DEPLOY_BLOCKED_MESSAGE);
+        const barricade = weapon === BARRICADE_DEPLOYER.name;
+        this.toast.show(DEPLOY_BLOCKED_MESSAGE[barricade ? 'barricade' : 'sentry']);
+      }
+    });
+    events.on('BarricadeDeployed', ({ barricade, point, heading }) => {
+      const prop = this.simulation.world.get(barricade);
+      const width = prop instanceof Prop ? prop.size.width : 0;
+      this.barricades.set(barricade, { point, heading, width });
+      renderer.barricadeDeployed(point, heading, width);
+    });
+    events.on('BarricadeHit', (hit) => this.barricadeHit(hit));
+    events.on('BarricadeLowered', ({ barricade }) => {
+      const place = this.barricades.get(barricade);
+      if (place !== undefined) {
+        renderer.barricadeLowered(place.point, place.heading, place.width);
+        this.barricades.delete(barricade);
       }
     });
     events.on('SentryDeployed', ({ sentry, point }) => {

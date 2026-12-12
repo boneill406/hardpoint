@@ -24,7 +24,7 @@ export function refitsFor(vehicle: Vehicle, slot: WeaponSlot, weaponId: string):
 
 /**
  * Which slots a weapon may be picked for (walker spike picker; Brendan):
- * deployables (the mine layer, the EMP and smoke launchers, the sentry) only in utility, every
+ * deployables (the mine layer, the EMP and smoke launchers, the sentry, the barricade) only in utility, every
  * other weapon only in primary or secondary.
  */
 export function slotsFor(weapon: WeaponDef): readonly WeaponSlot[] {
@@ -32,7 +32,8 @@ export function slotsFor(weapon: WeaponDef): readonly WeaponSlot[] {
     weapon.deploy !== undefined ||
     weapon.emp !== undefined ||
     weapon.smoke !== undefined ||
-    weapon.sentry !== undefined;
+    weapon.sentry !== undefined ||
+    weapon.barricade !== undefined;
   return deployable ? ['utility'] : ['primary', 'secondary'];
 }
 

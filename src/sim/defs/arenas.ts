@@ -25,6 +25,8 @@ function crate(x: number, z: number): BoxDef {
 export const PROP_HEIGHT: Readonly<Record<PropKind, number>> = {
   pillar: 2.5,
   crate: 1.1,
+  // Walker spike: a placed barricade is crate height (Brendan): you shoot over it, lobs clear it.
+  barricade: 1.1,
 };
 
 export const SLICE_ARENA: ArenaDef = {

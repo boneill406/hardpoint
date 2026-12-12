@@ -654,6 +654,7 @@ const IMPACTS: Readonly<
     mine: [],
     smoke: [],
     sentry: [],
+    barricade: [],
     // An EMP never hits for damage; its burst is `EmpBurst`.
     emp: [],
   },
@@ -671,6 +672,7 @@ const IMPACTS: Readonly<
     mine: [],
     smoke: [],
     sentry: [],
+    barricade: [],
     // An EMP never hits for damage; its burst is `EmpBurst`.
     emp: [],
   },
@@ -691,6 +693,7 @@ const IMPACTS: Readonly<
     mine: [],
     smoke: [],
     sentry: [],
+    barricade: [],
     // An EMP never hits for damage; its burst is `EmpBurst`.
     emp: [],
   },

@@ -13,17 +13,19 @@ function wholeTicks(seconds: number): boolean {
 describe.each(Object.values(WEAPONS))('$name def', (def: WeaponDef) => {
   it('has positive damage (a mine layer: its blast), speed and radius, and at least one limiter', () => {
     // A mine layer's damage is its blast; an EMP does none, but disables for a while; smoke lasts;
-    // a sentry's is its own gun's.
+    // a sentry's is its own gun's; a barricade does none, but stands for a while.
     const damage =
       def.sentry !== undefined
         ? (def.sentry.vehicle.loadout.gun?.damage ?? 0)
-        : def.smoke !== undefined
-          ? def.smoke.seconds
-          : def.emp !== undefined
-            ? def.emp.seconds
-            : def.deploy === undefined
-              ? def.damage
-              : (def.splash?.damage ?? 0);
+        : def.barricade !== undefined
+          ? def.barricade.health
+          : def.smoke !== undefined
+            ? def.smoke.seconds
+            : def.emp !== undefined
+              ? def.emp.seconds
+              : def.deploy === undefined
+                ? def.damage
+                : (def.splash?.damage ?? 0);
     expect(damage).toBeGreaterThan(0);
     expect(def.projectile.speed).toBeGreaterThan(0);
     expect(def.projectile.radius).toBeGreaterThan(0);

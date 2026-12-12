@@ -697,6 +697,26 @@ export const SENTRY_DEPLOYER: WeaponDef = {
   limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 1, rechargeSeconds: 60 }],
 };
 
+/**
+ * A barricade deployer (walker spike; Brendan's picks): press utility to stand
+ * a 3 u steel barricade up ahead of the tank, square to its aim, crate high
+ * (you shoot over it; lobbed shots clear it). 150 health, every direct hit
+ * wears it down; no time limit, one at a time. No room: aborted, like the sentry.
+ */
+export const BARRICADE_DEPLOYER: WeaponDef = {
+  name: 'Barricade',
+  size: 'small',
+  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
+  muzzles: [{ right: 0 }],
+  damage: 0,
+  // Unused (a barricade is no projectile) except `look`, for the render layer.
+  projectile: { speed: 1, radius: 0.3, lifetime: 1 / 60, look: 'barricade' },
+  barricade: { width: 3, depth: 0.5, health: 150, gap: 0.5 },
+  spread: 0,
+  breaksCover: false,
+  limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 1, rechargeSeconds: 60 }],
+};
+
 export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'light-cannon': LIGHT_CANNON,
   'heavy-cannon': HEAVY_CANNON,
@@ -719,5 +739,6 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'emp-launcher': EMP_LAUNCHER,
   'smoke-launcher': SMOKE_LAUNCHER,
   'sentry-turret': SENTRY_DEPLOYER,
+  barricade: BARRICADE_DEPLOYER,
   'insurgent-cannon': INSURGENT_CANNON,
 };
