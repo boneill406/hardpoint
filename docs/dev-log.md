@@ -24,6 +24,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | EMP thrown from the turret: "not quite right" (Brendan, 2026-12-10), to adjust later | T-149 | A pass on deployables' launch feel | Walker spike |
 | Burning tanks: the on-fire status is hard to read; needs a new look (Brendan, 2026-12-11) | — | The weapon cosmetics pass | Walker spike |
 | Smoke screen: flickering splotches while it fades are still there after the 2026-12-11 fix (Brendan) | T-150 | Next smoke pass | Walker spike |
+| Safari stale paint: swarm lock boxes and floating thin marks, fixed 2026-12-11 by removing CSS filters, opacity fades and blurred shadows from moving overlays; confirm in play | — | Brendan sees neither again | Walker spike |
 | Sentry: run stats don't credit its kills or hits to you (T-154) | T-154 | Deployables get stats of their own, or the summary counts owned entities | Walker spike |
 | Autocannon: shell casings eject at a different rate from its fire rate (Brendan, 2026-12-10) | — | The weapon cosmetics pass (with charge-up looks and sound) | Walker spike |
 
@@ -45,6 +46,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+## 2026-12-11 · Walker spike · Overlay stale paint: swarm lock box, damage numbers (branch `spike/walker`)
+
+- Brendan: holding a swarm lock while driving left a trail of lock boxes on screen; he wondered whether the floating thin marks were the same thing. Likely yes, the Safari stale-paint family (M3-6, M4-5d): the lock box's corners had a CSS `drop-shadow` filter and moved every frame. Now one SVG per box, its glow a wider, faint copy of the lines (as the fire warning's since M4-5d).
+- Second suspect for the thin marks: the floating damage numbers (on by default in the sandbox, `?hp=`), which moved every frame while fading by `opacity`, with a blurred text shadow. They now fade by their colors' alpha with a hard outline, and the bars' labels lose their blur too. The tread-mark `disableDepthWrite` change stays.
+- Not reproducible here (no headless Safari); Brendan to confirm.
 
 ## 2026-12-11 · Walker spike · Sentry lamp: even blink, red on target (branch `spike/walker`)
 

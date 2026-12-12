@@ -3,14 +3,14 @@
 _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about these when he's back to playtesting (or at the start of any session where it fits). Tick items off here; move decisions into the GDD, plans or dev log as usual._
 
 ## ~~First thing next session~~ Done 2026-12-11 (`spike/walker`)
-1. ~~**Smoke screen visual bugs:**~~ Fading splotches fixed. Floating thin marks: likely fix (tread decals no longer write depth); Brendan to confirm.
+1. ~~**Smoke screen visual bugs:**~~ Fading splotches fixed. Floating thin marks: likely fix (tread decals no longer write depth; 2026-12-11 also no opacity fades or blurred shadows on the moving damage numbers, Safari stale paint); Brendan to confirm.
 2. ~~**Smoke launcher recharge:**~~ 1 charge, 15 s.
 3. ~~**Mine layer recharge:**~~ 4 charges, 15 s each.
 4. ~~**American spelling sweep**~~ (approved): rename British spellings in code, comments and docs (`color` → `color`, "gray", "center", "behavior", "armor", …; ~81 files), one commit, behavior unchanged, all checks rerun.
 
 ## To fix (walker spike)
 - **Smoke screen fade flicker:** splotches still flicker while it fades, after the 2026-12-11 change (Brendan).
-- **Floating thin marks:** Brendan is watching for them (the tread decal change may have fixed it); get a screenshot if they come back.
+- **Floating thin marks:** Brendan is watching for them (2026-12-11: probably Safari stale paint from moving overlays, like the swarm lock-box trail he saw; both fixed); get a screenshot if they come back.
 - **Cosmetics pass:** burning tanks need a new, readable on-fire look (Brendan); autocannon casing rate; laser charge look and sound.
 
 ## Needs a quick playtest

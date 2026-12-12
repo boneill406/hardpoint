@@ -48,7 +48,8 @@ export class HealthOverlay {
       pointerEvents: 'none',
       font: '12px/1.2 ui-monospace, Menlo, monospace',
       color: '#f2f2f2',
-      textShadow: '0 1px 2px #000',
+      // Hard, not blurred: the bars' labels move every frame (see `fadeFloater`).
+      textShadow: '0 1px 0 #000',
     });
     parent.append(this.layer);
   }
@@ -62,10 +63,9 @@ export class HealthOverlay {
       left: '0',
       top: '0',
       font: 'bold 15px/1 ui-monospace, Menlo, monospace',
-      color: '#ffe3a3',
-      textShadow: '0 1px 2px #000, 0 0 4px #000',
       whiteSpace: 'nowrap',
     });
+    fadeFloater(element, 1);
     this.layer.append(element);
     // Render-side randomness only (never in the sim).
     this.floaters.push({ element, point, drift: (Math.random() - 0.5) * 20, age: 0 });
@@ -122,7 +122,7 @@ export class HealthOverlay {
       }
       const rise = FLOAT.rise * (1 - (1 - t) * (1 - t));
       floater.element.style.transform = `translate(-50%, -50%) translate(${at.x + floater.drift}px, ${at.y - rise}px)`;
-      floater.element.style.opacity = String(t < 0.5 ? 1 : 1 - (t - 0.5) * 2);
+      fadeFloater(floater.element, t < 0.5 ? 1 : 1 - (t - 0.5) * 2);
     }
   }
 
@@ -151,4 +151,16 @@ export class HealthOverlay {
     this.tags.set(id, tag);
     return tag;
   }
+}
+
+/**
+ * Fades a damage number by its colors' alpha, with a hard (unblurred)
+ * outline. Not `opacity` and no blurred shadow: a moving element fading by
+ * opacity gets its own compositing layer, and Safari leaves thin stale slivers
+ * of it on screen (Brendan's "floating thin marks"; same family as M3-6, M4-5d).
+ */
+function fadeFloater(element: HTMLElement, alpha: number): void {
+  const a = alpha.toFixed(3);
+  element.style.color = `rgba(255, 227, 163, ${a})`;
+  element.style.textShadow = `0 1px 0 rgba(0, 0, 0, ${a}), 1px 0 0 rgba(0, 0, 0, ${a}), -1px 0 0 rgba(0, 0, 0, ${a}), 0 -1px 0 rgba(0, 0, 0, ${a})`;
 }

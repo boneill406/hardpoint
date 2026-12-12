@@ -56,28 +56,48 @@ export class PaintMarkers {
       width: `${SIZE}px`,
       height: `${SIZE}px`,
     });
-    // Four corner brackets.
-    for (const [vertical, horizontal] of [
-      ['top', 'left'],
-      ['top', 'right'],
-      ['bottom', 'left'],
-      ['bottom', 'right'],
-    ] as const) {
-      const corner = document.createElement('div');
-      Object.assign(corner.style, {
-        position: 'absolute',
-        [vertical]: '0',
-        [horizontal]: '0',
-        width: '12px',
-        height: '12px',
-        [`border-${vertical}`]: `2px solid ${COLOR}`,
-        [`border-${horizontal}`]: `2px solid ${COLOR}`,
-        filter: `drop-shadow(0 0 3px ${COLOR})`,
-      });
-      marker.append(corner);
-    }
+    marker.append(bracketsSvg());
     this.layer.append(marker);
     this.markers.set(id, marker);
     return marker;
   }
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** Corner bracket arm length (px). */
+const ARM = 12;
+
+/**
+ * Four corner brackets as one SVG, the glow a wider, faint copy of the same
+ * lines drawn underneath. Not a CSS `filter`: Safari leaves stale paint behind
+ * filtered elements that move every frame (Brendan: a trail of boxes as the
+ * screen scrolled; M4-5d).
+ */
+function bracketsSvg(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', String(SIZE));
+  svg.setAttribute('height', String(SIZE));
+  svg.setAttribute('viewBox', `0 0 ${SIZE} ${SIZE}`);
+  svg.style.overflow = 'visible';
+  const inset = 1;
+  const far = SIZE - inset;
+  const path = [
+    `M ${inset} ${inset + ARM} V ${inset} H ${inset + ARM}`,
+    `M ${far - ARM} ${inset} H ${far} V ${inset + ARM}`,
+    `M ${inset} ${far - ARM} V ${far} H ${inset + ARM}`,
+    `M ${far - ARM} ${far} H ${far} V ${far - ARM}`,
+  ].join(' ');
+  for (const [width, opacity] of [
+    [6, 0.3],
+    [2, 1],
+  ] as const) {
+    const lines = document.createElementNS(SVG_NS, 'path');
+    lines.setAttribute('d', path);
+    lines.setAttribute('fill', 'none');
+    lines.setAttribute('stroke', COLOR);
+    lines.setAttribute('stroke-width', String(width));
+    lines.setAttribute('stroke-opacity', String(opacity));
+    svg.append(lines);
+  }
+  return svg;
 }
