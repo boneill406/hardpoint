@@ -3,7 +3,7 @@ import { Simulation } from '../../../src/sim/core/Simulation';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { PlayerRespawn } from '../../../src/sim/debug/PlayerRespawn';
 import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
-import { MINE_LAYER, SMOKE_LAUNCHER } from '../../../src/sim/defs/weapons';
+import { MACHINE_GUN, MINE_LAYER, SMOKE_LAUNCHER } from '../../../src/sim/defs/weapons';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { PlayerController } from '../../../src/sim/vehicles/controllers/PlayerController';
 import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
@@ -78,6 +78,21 @@ describe('PlayerRespawn (sandbox)', () => {
     const fitted = players(simulation)[0]?.mounts.find((m) => m.hardpoint.id === 'rear');
     expect(fitted?.weapon.def).toBe(SMOKE_LAUNCHER);
     expect(fitted?.weapon.def).not.toBe(MINE_LAYER);
+    simulation.dispose();
+  });
+
+  it("comes back even with a picked weapon that doesn't fit its hardpoint's size", async () => {
+    // The picker skips the size check: a small machine gun on the large main mount.
+    const simulation = await sandbox();
+    run(simulation, 1);
+    const first = players(simulation)[0];
+    if (first === undefined) throw new Error('no player');
+    first.refit('main', MACHINE_GUN);
+    run(simulation, 2);
+    simulation.world.remove(first.id);
+    expect(() => run(simulation, 130)).not.toThrow();
+    const fitted = players(simulation)[0]?.mounts.find((m) => m.hardpoint.id === 'main');
+    expect(fitted?.weapon.def).toBe(MACHINE_GUN);
     simulation.dispose();
   });
 });

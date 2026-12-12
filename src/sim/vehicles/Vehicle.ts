@@ -98,7 +98,8 @@ export class Vehicle extends Entity implements VehicleView {
    * Debug weapon swap (walker spike weapon picker): fits `weapon` to
    * `hardpointId`, replacing what was there, ready to fire. Skips the size
    * check `createVehicle` makes, so any weapon can be tried anywhere. Only
-   * `Simulation` calls it, inside a tick (CLAUDE.md rule 3).
+   * `Simulation` calls it, inside a tick (CLAUDE.md rule 3), and the sandbox's
+   * `PlayerRespawn` on a tank it hasn't added yet.
    */
   refit(hardpointId: string, weapon: WeaponDef): void {
     const hardpoint = this.def.hardpoints.find((candidate) => candidate.id === hardpointId);

@@ -50,18 +50,29 @@ export class PlayerRespawn implements GameMode {
       return;
     }
     if (context.tick >= this.dueTick && spotIsClear(context.world, this.def.hull, this.spawnAt)) {
-      context.world.add(
-        createVehicle(
-          { ...this.def, loadout: this.loadout },
-          {
-            transform: this.spawnAt,
-            faction: 'player',
-            controller: new PlayerController(this.playerId),
-          },
-        ),
-      );
+      context.world.add(this.rebuiltTank());
       this.dueTick = undefined;
     }
+  }
+
+  /**
+   * A new tank from the def, then refitted with the weapons last fitted. Not
+   * `createVehicle` with that loadout: the picker skips the size check (any
+   * weapon on any hardpoint), and the factory's check would throw on such a
+   * pick every tick, freezing the game (Brendan, 2026-12-11).
+   */
+  private rebuiltTank(): Vehicle {
+    const tank = createVehicle(this.def, {
+      transform: this.spawnAt,
+      faction: 'player',
+      controller: new PlayerController(this.playerId),
+    });
+    for (const [hardpoint, weapon] of Object.entries(this.loadout)) {
+      if (this.def.loadout[hardpoint] !== weapon) {
+        tank.refit(hardpoint, weapon);
+      }
+    }
+    return tank;
   }
 
   private playerTank(context: ModeContext): Vehicle | undefined {

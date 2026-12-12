@@ -46,6 +46,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-11 · Walker spike · Fix: sandbox respawn froze the game (branch `spike/walker`)
+
+- Brendan: after dying in the sandbox, the game froze. `PlayerRespawn` rebuilt the tank with `createVehicle` and the last-fitted loadout, but the weapon picker skips the size check (any weapon on any hardpoint), so the factory's check threw inside the tick, every tick, after a mismatched pick (a small gun on the main mount, a large one on the coax). Now it builds the tank from its def and refits the picked weapons, as the picker does. Regression test: respawn with a machine gun on the main mount.
+
 ## 2026-12-11 · Walker spike · Sentry turret (branch `spike/walker`)
 
 - Brendan's picks (questionnaire): 20 s life, 60 s recharge, light MG, can't be pushed, enemies shoot it, needs line of sight; smaller than a tank, on legs, with a small swiveling single-barrel turret. Later it could carry other guns (a light missile battery).
