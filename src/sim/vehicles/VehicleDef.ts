@@ -32,6 +32,11 @@ export interface VehicleDef {
   readonly loadout: Readonly<Record<string, WeaponDef>>;
   /** Energy pool for energy weapons (walker spike); `DEFAULT_REACTOR` when left out. */
   readonly reactor?: ReactorDef;
+  /**
+   * Seconds before it shuts down and is removed (walker spike: a deployed
+   * sentry). Left out, it lasts until destroyed.
+   */
+  readonly lifetime?: number;
 }
 
 /**
@@ -93,8 +98,16 @@ export interface HullDef {
   readonly shape?: 'box' | 'circle';
 }
 
-/** One entry per `Locomotion` implementation; `kind` picks the class. Legged or hover come later. */
-export type LocomotionDef = TrackedLocomotionDef | LeggedLocomotionDef;
+/** One entry per `Locomotion` implementation; `kind` picks the class. Hover comes later. */
+export type LocomotionDef = TrackedLocomotionDef | LeggedLocomotionDef | StaticLocomotionDef;
+
+/**
+ * Doesn't move at all (walker spike: a deployed sentry). Its body is anchored
+ * too, so tanks and shots can't shove it: they stop against it like a pillar.
+ */
+export interface StaticLocomotionDef {
+  readonly kind: 'static';
+}
 
 /**
  * Twin-stick walking (walker spike): walk in any direction at up to `topSpeed`,

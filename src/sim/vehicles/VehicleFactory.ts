@@ -3,6 +3,7 @@ import type { Controller } from './controllers/Controller';
 import type { Faction } from './Faction';
 import type { Locomotion } from './locomotion/Locomotion';
 import { LeggedLocomotion } from './locomotion/LeggedLocomotion';
+import { StaticLocomotion } from './locomotion/StaticLocomotion';
 import { TrackedLocomotion } from './locomotion/TrackedLocomotion';
 import { Vehicle } from './Vehicle';
 import type { LocomotionDef, VehicleDef } from './VehicleDef';
@@ -36,6 +37,8 @@ function createLocomotion(def: LocomotionDef): Locomotion {
       return new TrackedLocomotion(def);
     case 'legged':
       return new LeggedLocomotion(def);
+    case 'static':
+      return new StaticLocomotion();
   }
 }
 

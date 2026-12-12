@@ -10,7 +10,10 @@ import type { Shot, WeaponMount } from '../combat/WeaponMount';
 import { closestPointOnHull, splashDamage } from '../combat/splash';
 import { hullInCone } from '../combat/cone';
 import { beamIntensity } from '../combat/beam';
-import type { WeaponDef } from '../combat/WeaponDef';
+import type { SentryDeployDef, WeaponDef } from '../combat/WeaponDef';
+import { sentrySpot } from '../combat/sentrySpot';
+import { SentryController } from '../vehicles/controllers/SentryController';
+import { createVehicle } from '../vehicles/VehicleFactory';
 import { Hazard } from '../hazards/Hazard';
 import { FirePatch } from '../hazards/FirePatch';
 import { Mine } from '../hazards/Mine';
@@ -224,6 +227,11 @@ export class Simulation {
           this.popSmoke(vehicle, smoke);
           continue;
         }
+        const sentry = shot.mount.weapon.def.sentry;
+        if (sentry !== undefined) {
+          this.placeSentry(vehicle, sentry);
+          continue;
+        }
         if (shot.mount.weapon.def.cone !== undefined) {
           this.flame(vehicle, shot, burst ?? 0);
           continue;
@@ -243,6 +251,7 @@ export class Simulation {
     this.burnPatches();
     this.burnVehicles();
     this.thinSmoke();
+    this.expireVehicles();
     for (const vehicle of vehicles) {
       vehicle.disabled.step(TICK_SECONDS);
     }
@@ -1222,6 +1231,54 @@ export class Simulation {
       .add(Vec2.fromHeading(vehicle.turret.heading).scale(def.ahead));
     this.world.add(new Hazard(center, vehicle.id, new Smoke(def)));
     this.events.emit('SmokePopped', { point: center, radius: def.radius, owner: vehicle.id });
+  }
+
+  /**
+   * A sentry deployer fired (walker spike): a sentry on the vehicle's side,
+   * beside its hull (`sentrySpot`), facing where its turret faces. One each:
+   * the owner's older sentry shuts down. With no room on any side nothing is
+   * placed and the charge is spent (T-153).
+   */
+  private placeSentry(vehicle: Vehicle, deploy: SentryDeployDef): void {
+    const spot = sentrySpot(vehicle, deploy, this.worldQueries);
+    if (spot === undefined) {
+      return;
+    }
+    for (const old of this.world.ofType(Vehicle)) {
+      const controller = old.controller;
+      if (
+        controller instanceof SentryController &&
+        controller.owner === vehicle.id &&
+        !this.world.isRemoving(old.id)
+      ) {
+        this.expire(old);
+      }
+    }
+    const sentry = this.world.add(
+      createVehicle(deploy.vehicle, {
+        transform: { position: spot, heading: vehicle.turret.heading },
+        faction: vehicle.faction,
+        controller: new SentryController(vehicle.id, deploy.ai),
+      }),
+    );
+    this.events.emit('SentryDeployed', { sentry: sentry.id, owner: vehicle.id, point: spot });
+  }
+
+  /** Vehicles with a lifetime (sentries) age; one whose time is up shuts down. */
+  private expireVehicles(): void {
+    for (const vehicle of this.world.ofType(Vehicle)) {
+      if (vehicle.lifetime.step(TICK_SECONDS) && !this.world.isRemoving(vehicle.id)) {
+        this.expire(vehicle);
+      }
+    }
+  }
+
+  private expire(vehicle: Vehicle): void {
+    this.world.remove(vehicle.id);
+    this.events.emit('VehicleExpired', {
+      vehicle: vehicle.id,
+      point: vehicle.transform.position,
+    });
   }
 
   /** Smoke screens age and thin; one that has cleared is removed. */

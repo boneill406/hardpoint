@@ -13,6 +13,7 @@ import {
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { FakePhysicsWorld } from '../physics/FakePhysicsWorld';
 import { drive, scriptedTank, TEST_TANK } from '../vehicles/testVehicles';
+import { movingLocomotion } from '../vehicles/movingLocomotion';
 
 const SEED = 42;
 const NO_COMMANDS: ReadonlyMap<PlayerId, VehicleCommand> = new Map();
@@ -104,7 +105,7 @@ describe('Simulation', () => {
     runTicks(simulation, 60);
     const tank = moverOf(simulation);
     expect(tank.command).toEqual(drive(1));
-    expect(tank.linearVelocity.z).toBeCloseTo(TEST_TANK.locomotion.topSpeed, 9);
+    expect(tank.linearVelocity.z).toBeCloseTo(movingLocomotion(TEST_TANK.locomotion).topSpeed, 9);
     expect(tank.transform.position.z).toBeCloseTo(7.5, 0);
     expect(tank.transform.position.x).toBeCloseTo(0, 9);
   });

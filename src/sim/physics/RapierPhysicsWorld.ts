@@ -115,8 +115,13 @@ export class RapierPhysicsWorld implements PhysicsWorld {
 
   addVehicleBody(spec: VehicleBodySpec): BodyHandle {
     const { position, heading } = spec.transform;
+    // An anchored body is kinematic: it moves only at the velocity it's given, and contacts never push it.
+    const desc =
+      spec.anchored === true
+        ? RAPIER.RigidBodyDesc.kinematicVelocityBased()
+        : RAPIER.RigidBodyDesc.dynamic();
     const body = this.world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
+      desc
         .setTranslation(position.x, position.z)
         .setRotation(toRapierAngle(heading))
         // Velocity is set every tick; a sleeping body would ignore it.

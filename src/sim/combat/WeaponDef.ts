@@ -2,6 +2,8 @@ import type { FirePatchDef } from '../hazards/FirePatch';
 import type { MineDef } from '../hazards/Mine';
 import type { SmokeDef } from '../hazards/Smoke';
 import type { BurnDef } from '../vehicles/Burning';
+import type { SentryAiDef } from '../ai/SentryAiDef';
+import type { VehicleDef } from '../vehicles/VehicleDef';
 /**
  * A weapon as plain data (CLAUDE.md rule 8), in designer terms: seconds,
  * rounds, rates. Per-shot numbers are derived from these by the limiters.
@@ -40,7 +42,8 @@ export interface WeaponDef {
       | 'plasma'
       | 'mine'
       | 'emp'
-      | 'smoke';
+      | 'smoke'
+      | 'sentry';
     /**
      * Hitscan (the railgun): the shot crosses its whole range (`speed` ×
      * `lifetime`, with `lifetime` one tick) in the tick it fires, so it is
@@ -169,6 +172,12 @@ export interface WeaponDef {
    * launching a projectile. It blocks sight, not shots.
    */
   readonly smoke?: SmokeDef;
+  /**
+   * A sentry deployer (walker spike; Brendan): each shot places a sentry (a
+   * `Vehicle` that never moves) beside the tank instead of launching a
+   * projectile. One at a time: placing another shuts the old one down.
+   */
+  readonly sentry?: SentryDeployDef;
   readonly napalm?: {
     readonly douseRadius: number;
     readonly mergeRadius: number;
@@ -441,5 +450,15 @@ export interface ChargeLimiterDef {
   /** Seconds between a volley's rounds. */
   readonly volleyInterval: number;
   /** Least time from the end of one volley (or tap) to the start of the next charge. */
+  readonly gap: number;
+}
+
+/** What a sentry deployer places, and how (walker spike). */
+export interface SentryDeployDef {
+  /** The sentry itself: a vehicle def with `static` locomotion and a `lifetime`. */
+  readonly vehicle: VehicleDef;
+  /** How it picks and shoots targets. */
+  readonly ai: SentryAiDef;
+  /** Space left between the tank's hull and the sentry (u). */
   readonly gap: number;
 }

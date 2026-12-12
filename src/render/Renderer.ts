@@ -50,9 +50,19 @@ import type { DrawnSmoke } from './vfx/SmokeScreens';
 import type { Point3 } from './vfx/jaggedLine';
 import { streamSpots, type DrawnDroplet } from './vfx/fuelStream';
 import { TankView } from './views/TankView';
+import { SentryView } from './views/SentryView';
 import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
 import { FLIGHT_HEIGHT } from './views/ProjectileView';
+
+/** Sentry effects (walker spike): sizes relative to each effect's defaults, and the turret's height (u). */
+const SENTRY_EFFECTS = {
+  height: 0.7,
+  deployDust: 1,
+  blast: 0.55,
+  sparks: 0.5,
+  smoke: 0.7,
+} as const;
 
 /** A position on the canvas in CSS pixels from its top-left. */
 export interface ScreenPoint {
@@ -337,6 +347,23 @@ export class Renderer {
     this.vfx.empBurst(point, radius, struck, this.boltLocator);
   }
 
+  /** A sentry was set down (`SentryDeployed`): a puff of dust where its feet land; the view unfolds. */
+  sentryDeployed(point: Vec2): void {
+    this.vfx.burst('dustSmall', point, 0.05, Vec2.ZERO, SENTRY_EFFECTS.deployDust);
+  }
+
+  /** A sentry was destroyed: a small blast, not a tank's explosion (no smoke column or scorch). */
+  sentryDestroyed(id: EntityId, fallback: Vec2): void {
+    const point = this.bridge.drawnTransform(id)?.position ?? fallback;
+    this.vfx.blast(point, SENTRY_EFFECTS.height, SENTRY_EFFECTS.blast);
+  }
+
+  /** A sentry's time ran out (`VehicleExpired`): it shuts down with a spit of sparks and smoke. */
+  sentryShutDown(point: Vec2): void {
+    this.vfx.burst('missileSparks', point, SENTRY_EFFECTS.height, Vec2.ZERO, SENTRY_EFFECTS.sparks);
+    this.vfx.burst('muzzleSmoke', point, SENTRY_EFFECTS.height, Vec2.ZERO, SENTRY_EFFECTS.smoke);
+  }
+
   /** A smoke launcher fired (`SmokePopped`): smoke thrown out round the tank. */
   smokePopped(point: Vec2): void {
     this.vfx.smokePop(point);
@@ -585,7 +612,7 @@ export class Renderer {
   /** A tank took damage (`Hit`): it flashes white-hot. */
   hitFlash(id: EntityId): void {
     const view = this.bridge.viewOf(id);
-    if (view instanceof TankView || view instanceof WalkerView) {
+    if (view instanceof TankView || view instanceof WalkerView || view instanceof SentryView) {
       view.hitFlash();
     }
   }
@@ -612,6 +639,9 @@ export class Renderer {
     if ((view instanceof TankView || view instanceof WalkerView) && !flamer) {
       view.recoil(hardpoint);
     }
+    if (view instanceof SentryView) {
+      view.recoil();
+    }
     const height = FLIGHT_HEIGHT[look];
     const forward = Vec2.fromHeading(heading);
     if (look === 'shell') {
@@ -637,6 +667,8 @@ export class Renderer {
     } else if (look === 'emp') {
       // A soft thump off the rear deck, like a grenade's.
       this.vfx.burst('muzzleSmoke', origin, height, forward, 0.5);
+    } else if (look === 'sentry') {
+      // Nothing at the hardpoint: the sentry's own puff comes from `SentryDeployed`.
     } else if (look === 'smoke') {
       // Nothing at the hardpoint: the screen pops from the turret (`SmokePopped`).
     } else if (look === 'mine') {

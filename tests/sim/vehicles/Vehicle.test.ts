@@ -7,6 +7,7 @@ import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import type { Vehicle } from '../../../src/sim/vehicles/Vehicle';
 import { FakePhysicsWorld } from '../physics/FakePhysicsWorld';
 import { drive, scriptedTank, TEST_TANK } from './testVehicles';
+import { movingLocomotion } from './movingLocomotion';
 
 /** Runs the vehicle's tick phases with a no-collision physics world (no Simulation). */
 function tickVehicle(vehicle: Vehicle, ticks: number): void {
@@ -85,6 +86,7 @@ describe('Vehicle', () => {
       burning: { left: 0, perSecond: 0, attacker: 0 },
       reactor: { energy: 100, sinceDraw: -1, locked: 0 },
       disabled: { left: 0 },
+      lifetime: {},
     });
   });
 });
@@ -105,7 +107,10 @@ describe('createVehicle', () => {
     const tank = scriptedTank(drive(1));
     tank.applyCommand(drive(1));
     tickVehicle(tank, 120);
-    expect(tank.linearVelocity.length()).toBeCloseTo(TEST_TANK.locomotion.topSpeed, 9);
+    expect(tank.linearVelocity.length()).toBeCloseTo(
+      movingLocomotion(TEST_TANK.locomotion).topSpeed,
+      9,
+    );
   });
 });
 

@@ -36,6 +36,8 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 | # | Item | Notes |
 |---|---|---|
 | 13 | ~~**Smoke launcher** (walker spike)~~ Built 2026-12-10 | Was decided, not built: pops around your tank, ~5–6 u, 8–10 s; AI stops firing and repositions, sometimes fires blind. Details in `design/weapons.md` (Deployables) |
+| 14 | ~~**Sentry turret** (walker spike)~~ Built 2026-12-11 | Needs a playtest: placement, how much fire it draws, 20 s / 60 s, the look. Details in `design/weapons.md` (Deployables) |
+| 15 | **Barricade / shield / overshield** (Brendan, 2026-12-11: "not sure how I want this to exist") | Suggested: a **barricade** deployable next (temporary cover; reuses props and the nav rebuild); a held **front shield** later as an energy utility; **overshield** (extra health layer, no armor faces, decays) as an upgrade or pickup with the ammo pickups. Undecided |
 
 ## Needs a download
 | # | Item | Notes |

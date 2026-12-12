@@ -186,6 +186,7 @@ export class PhysicsBridge {
         length: hull.length,
         width: hull.width,
         ...(hull.shape === undefined ? {} : { shape: hull.shape }),
+        ...(entity.def.locomotion.kind === 'static' ? { anchored: true } : {}),
         mass,
       });
     }

@@ -14,6 +14,7 @@ import type { VehicleDef } from '../../../src/sim/vehicles/VehicleDef';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { bareHull, drive } from '../vehicles/testVehicles';
 import { hullBox, penetration, seconds, TOLERANCE } from './overlap';
+import { movingLocomotion } from '../vehicles/movingLocomotion';
 
 // M2-3b, against real Rapier: tanks against tanks, hulls only (no weapons fitted,
 // so barrels don't touch first; barrel contact has its own tests). The player tank (mass 30,
@@ -167,7 +168,7 @@ describe('tank vs tank (real Rapier)', () => {
     );
     // Over the last second, long after the ram has settled.
     const creep = last(run.b).position.z - (run.b.at(-61)?.position.z ?? 0);
-    const { topSpeed, accelTime } = PLAYER_TANK.locomotion;
+    const { topSpeed, accelTime } = movingLocomotion(PLAYER_TANK.locomotion);
     const expected =
       (PLAYER_TANK.mass * (topSpeed / accelTime) * TICK_SECONDS) / INSURGENT_TANK.mass;
     expect(creep).toBeCloseTo(expected, 1);

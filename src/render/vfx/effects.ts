@@ -653,6 +653,7 @@ const IMPACTS: Readonly<
     // A mine is laid, never fired at anything; its blast is `Explosion`.
     mine: [],
     smoke: [],
+    sentry: [],
     // An EMP never hits for damage; its burst is `EmpBurst`.
     emp: [],
   },
@@ -669,6 +670,7 @@ const IMPACTS: Readonly<
     plasma: ['flashPlasma', 'sparksPlasma', 'dustSmall'],
     mine: [],
     smoke: [],
+    sentry: [],
     // An EMP never hits for damage; its burst is `EmpBurst`.
     emp: [],
   },
@@ -688,6 +690,7 @@ const IMPACTS: Readonly<
     plasma: ['flashPlasma', 'sparksPlasma'],
     mine: [],
     smoke: [],
+    sentry: [],
     // An EMP never hits for damage; its burst is `EmpBurst`.
     emp: [],
   },

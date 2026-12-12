@@ -113,6 +113,14 @@ export interface SimEvents {
   };
   /** A smoke launcher popped a screen (walker spike), centered at `point`. */
   SmokePopped: { readonly point: Vec2; readonly radius: number; readonly owner: EntityId };
+  /** A sentry was set down (walker spike) by `owner`, at `point`. */
+  SentryDeployed: { readonly sentry: EntityId; readonly owner: EntityId; readonly point: Vec2 };
+  /**
+   * A vehicle ran out of time and shut down (walker spike: a sentry's
+   * lifetime, or an old sentry replaced): removed without a `Hit`, so no
+   * explosion. `EntityDestroyed` follows.
+   */
+  VehicleExpired: { readonly vehicle: EntityId; readonly point: Vec2 };
   /** An EMP knocked out a tank's weapons and turret for `seconds` (walker spike). */
   VehicleDisabled: { readonly vehicle: EntityId; readonly seconds: number };
   /** A mine went off (walker spike): its blast follows as `Explosion` and splash `Hit`s. */

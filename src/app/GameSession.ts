@@ -115,6 +115,8 @@ export class GameSession {
     EntityId,
     { readonly position: Vec2; readonly width: number; readonly depth: number }
   >();
+  /** Sentries on the field (walker spike): they blow up small and shut down with sparks. */
+  private readonly sentries = new Set<EntityId>();
   /** What each tank and prop is made of, for impact effects. */
   private readonly surfaces = new Map<EntityId, ImpactSurface>();
 
@@ -307,7 +309,9 @@ export class GameSession {
       return; // flames on the tank show it instead
     }
     renderer.hitFlash(hit.target);
-    if (hit.destroyed && this.surfaces.get(hit.target) === 'metal') {
+    if (hit.destroyed && this.sentries.delete(hit.target)) {
+      renderer.sentryDestroyed(hit.target, hit.point);
+    } else if (hit.destroyed && this.surfaces.get(hit.target) === 'metal') {
       renderer.explode(hit.target, hit.point);
     }
     const player = this.playerTank.id;
@@ -380,7 +384,8 @@ export class GameSession {
       look === 'plasma' ||
       look === 'mine' ||
       look === 'emp' ||
-      look === 'smoke'
+      look === 'smoke' ||
+      look === 'sentry'
     ) {
       return; // rockets, grenades, gauss and rail shots, flames and energy weapons leave no casing
     }
@@ -467,6 +472,15 @@ export class GameSession {
     });
     events.on('EmpBurst', ({ point, radius, struck }) => renderer.empBurst(point, radius, struck));
     events.on('SmokePopped', ({ point }) => renderer.smokePopped(point));
+    events.on('SentryDeployed', ({ sentry, point }) => {
+      this.sentries.add(sentry);
+      renderer.sentryDeployed(point);
+    });
+    events.on('VehicleExpired', ({ vehicle, point }) => {
+      if (this.sentries.delete(vehicle)) {
+        renderer.sentryShutDown(point);
+      }
+    });
     events.on('GateWarning', ({ gate, seconds }) => {
       renderer.warnGate(gate, seconds);
       this.edges.warnGate(gate, seconds);

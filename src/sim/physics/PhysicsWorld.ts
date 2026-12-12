@@ -34,6 +34,11 @@ export interface VehicleBodySpec {
   readonly shape?: 'box' | 'circle';
   /** Relative units; heavier bodies push harder in contacts (M2-3b). */
   readonly mass: number;
+  /**
+   * Contacts can't move it (walker spike: a sentry): tanks stop against it as
+   * against a pillar. Its velocity is still set each tick (always zero).
+   */
+  readonly anchored?: boolean;
 }
 
 /** Where a body ended up after a step, in sim conventions (architecture.md §9). */

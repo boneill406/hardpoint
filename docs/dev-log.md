@@ -24,6 +24,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | EMP thrown from the turret: "not quite right" (Brendan, 2026-12-10), to adjust later | T-149 | A pass on deployables' launch feel | Walker spike |
 | Burning tanks: the on-fire status is hard to read; needs a new look (Brendan, 2026-12-11) | — | The weapon cosmetics pass | Walker spike |
 | Smoke screen: flickering splotches while it fades are still there after the 2026-12-11 fix (Brendan) | T-150 | Next smoke pass | Walker spike |
+| Sentry: run stats don't credit its kills or hits to you (T-154) | T-154 | Deployables get stats of their own, or the summary counts owned entities | Walker spike |
 | Autocannon: shell casings eject at a different rate from its fire rate (Brendan, 2026-12-10) | — | The weapon cosmetics pass (with charge-up looks and sound) | Walker spike |
 
 ## Known environment issues
@@ -44,6 +45,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+## 2026-12-11 · Walker spike · Sentry turret (branch `spike/walker`)
+
+- Brendan's picks (questionnaire): 20 s life, 60 s recharge, light MG, can't be pushed, enemies shoot it, needs line of sight; smaller than a tank, on legs, with a small swiveling single-barrel turret. Later it could carry other guns (a light missile battery).
+- Sim: the sentry is a `Vehicle` from a def (`SENTRY`, in `defs/weapons.ts` beside its deployer, since `vehicles.ts` imports that file), not a new entity type. New pieces, each behind an existing extension point: `StaticLocomotion` (`kind: 'static'`, zero velocity), `SentryController` (aims at the nearest enemy it can see within 16 u, fires within 3°, holds if an ally is in the line; `SENTRY_AI`), `Lifetime` on `Vehicle` (`VehicleDef.lifetime`; tanks have none). `SENTRY_DEPLOYER` (`WeaponDef.sentry`, utility, `semi` + `stock` 1 × 60 s) places it via `sentrySpot`: ahead of the hull, else behind, right, left, wherever a sentry-sized circle swept out from the tank's center touches nothing (T-153). One each: placing another shuts the old one down. Events `SentryDeployed`, `VehicleExpired` (time up: removed with no `Hit`, so no explosion).
+- Can't be pushed: `VehicleBodySpec.anchored` (new optional field on the `PhysicsWorld` spec) makes a static-locomotion vehicle's body kinematic in Rapier, so tanks stop against it like a pillar and knockback has nothing to move.
+- Enemies shoot it with no AI change: `nearestHostile` already picks the closest vehicle of another side, so it draws fire when it's nearer than you. Friendly fire is on, as for tanks: your own shots can hit it (T-154).
+- Render: `SentryView` (three splayed legs with foot pads, a hub, a turret block with the MG barrel at tracer height, recoil, heat glow, hit flash) unfolds as it's set down (`deployScale`) with a puff of dust; its green lamp blinks faster over the last quarter of its life (`sentryLamp`). Destroyed: a small blast instead of a tank's explosion; shut down: sparks and smoke. No silhouette. Picker: "Sentry turret" in the utility slot.
+- Tests: placement (ahead; behind when cover blocks), expiry at 20 s without a `Hit`, can't be pushed, shoots a visible enemy in range, holds fire out of range / behind cover / with its owner in the way, an AI enemy shoots it when it's nearer, charges, one at a time; `Lifetime`, lamp and unfold math.
 
 ## 2026-12-11 · Walker spike · Sandbox player respawn (branch `spike/walker`)
 

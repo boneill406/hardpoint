@@ -17,6 +17,7 @@ import { Disabled } from './Disabled';
 import { Reactor } from './Reactor';
 import { DEFAULT_REACTOR } from '../defs/reactor';
 import { Knockback } from './Knockback';
+import { Lifetime } from './Lifetime';
 import type { VehicleDef } from './VehicleDef';
 import type { WeaponDef } from '../combat/WeaponDef';
 import type { VehicleView } from './VehicleView';
@@ -35,6 +36,7 @@ export interface VehicleSnapshot extends EntitySnapshot {
   readonly burning: Readonly<Record<string, number>>;
   readonly disabled: Readonly<Record<string, number>>;
   readonly reactor: Readonly<Record<string, number>>;
+  readonly lifetime: Readonly<Record<string, number>>;
 }
 
 /**
@@ -64,6 +66,8 @@ export class Vehicle extends Entity implements VehicleView {
   readonly disabled = new Disabled();
   /** The energy pool energy weapons draw on (walker spike; `DEFAULT_REACTOR` unless the def says). */
   readonly reactor: Reactor;
+  /** Time left before it shuts down (a deployed sentry); unlimited for tanks. */
+  readonly lifetime: Lifetime;
   private activeCommand: VehicleCommand = IDLE_COMMAND;
 
   constructor(
@@ -78,6 +82,7 @@ export class Vehicle extends Entity implements VehicleView {
     this.health = new Health(def.health);
     this.armor = new ArmorProfile(def.armor);
     this.reactor = new Reactor(def.reactor ?? DEFAULT_REACTOR);
+    this.lifetime = new Lifetime(def.lifetime);
     this.mountList = def.hardpoints.flatMap((hardpoint) => {
       const weapon = def.loadout[hardpoint.id];
       return weapon === undefined ? [] : [new WeaponMount(hardpoint, weapon, this.reactor)];
@@ -338,6 +343,7 @@ export class Vehicle extends Entity implements VehicleView {
       burning: this.burning.snapshot(),
       disabled: this.disabled.snapshot(),
       reactor: this.reactor.snapshot(),
+      lifetime: this.lifetime.snapshot(),
     };
   }
 }

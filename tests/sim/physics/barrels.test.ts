@@ -14,6 +14,7 @@ import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { capsuleAxis, segmentDistance } from '../../../src/sim/core/segments';
 import { CANNON_TANK, drive } from '../vehicles/testVehicles';
 import { seconds } from './overlap';
+import { movingLocomotion } from '../vehicles/movingLocomotion';
 
 // M3-8b, against real Rapier: barrels are solid. They stop the tank nosing in,
 // stall the turret against walls, bump other tanks, and stop shots (damage: see damage.test.ts).
@@ -162,7 +163,10 @@ describe('solid barrels (real Rapier)', () => {
       },
     ]);
     run.advance(seconds(1));
-    expect(tankAt(run, 0).linearVelocity.length()).toBeCloseTo(CANNON_TANK.locomotion.topSpeed, 1);
+    expect(tankAt(run, 0).linearVelocity.length()).toBeCloseTo(
+      movingLocomotion(CANNON_TANK.locomotion).topSpeed,
+      1,
+    );
     run.simulation.dispose();
   });
 

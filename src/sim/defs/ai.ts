@@ -1,5 +1,6 @@
 import type { AiDef } from '../ai/AiDef';
 import type { NavGridOptions } from '../ai/NavGrid';
+import type { SentryAiDef } from '../ai/SentryAiDef';
 import { degToRad } from '../core/angles';
 
 // AI tuning (GDD §5, M4 plan). Starting values: edit and save to try them in play.
@@ -75,4 +76,16 @@ export const INSURGENT_AI: AiDef = {
     // Walker spike starting values: half the time, for 1.5 s, ±1.5 u.
     blindFire: { chance: 0.5, seconds: 1.5, scatter: 1.5 },
   },
+};
+
+/**
+ * A deployed sentry (walker spike; Brendan's picks): shoots the nearest enemy
+ * it can see within 16 u (the insurgents' own reach), once its gun is within
+ * 3° of it. Starting numbers.
+ */
+export const SENTRY_AI: SentryAiDef = {
+  range: 16,
+  turretTolerance: degToRad(3),
+  // MG round 0.04 + ~0.15 for its 1° spread at 16 u.
+  allyCheckRadius: 0.2,
 };

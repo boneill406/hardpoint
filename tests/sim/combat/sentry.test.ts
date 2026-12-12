@@ -1,0 +1,257 @@
+import { describe, expect, it } from 'vitest';
+import type { BoxDef } from '../../../src/sim/arena/ArenaDef';
+import type { WeaponDef } from '../../../src/sim/combat/WeaponDef';
+import { Simulation } from '../../../src/sim/core/Simulation';
+import type { SimEvents } from '../../../src/sim/core/SimEvents';
+import { Vec2 } from '../../../src/sim/core/Vec2';
+import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
+import { INSURGENT_AI } from '../../../src/sim/defs/ai';
+import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { SENTRY, SENTRY_DEPLOYER } from '../../../src/sim/defs/weapons';
+import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
+import { AiController } from '../../../src/sim/vehicles/controllers/AiController';
+import type { Controller } from '../../../src/sim/vehicles/controllers/Controller';
+import { SentryController } from '../../../src/sim/vehicles/controllers/SentryController';
+import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
+import { IDLE_COMMAND } from '../../../src/sim/vehicles/VehicleCommand';
+import type { VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
+import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
+
+// Walker spike, deployables: the sentry turret (Brendan's picks).
+
+const TICKS_PER_SECOND = 60;
+/** Where the sentry goes ahead of a player tank at the origin facing +z: half the hull, the gap, its radius. */
+const AHEAD = PLAYER_TANK.hull.length / 2 + 0.4 + SENTRY.hull.width / 2;
+
+interface FieldOptions {
+  readonly player?: (tick: number) => Partial<VehicleCommand>;
+  /** Where an insurgent stands (none if left out), and who drives it (idle by default). */
+  readonly enemyAt?: Vec2;
+  readonly enemy?: Controller;
+  readonly pillars?: readonly BoxDef[];
+  readonly deployer?: WeaponDef;
+}
+
+interface Run {
+  readonly simulation: Simulation;
+  readonly deployed: SimEvents['SentryDeployed'][];
+  readonly expired: SimEvents['VehicleExpired'][];
+  readonly hits: SimEvents['Hit'][];
+  readonly shots: SimEvents['ShotFired'][];
+  readonly run: (ticks: number) => void;
+}
+
+/** The player at the origin facing +z with a sentry deployer on `utility`, in an open walled field. */
+async function field(options: FieldOptions = {}): Promise<Run> {
+  const player = options.player ?? ((tick: number) => ({ fireUtility: tick === 0 }));
+  const simulation = new Simulation({
+    seed: 1,
+    physics: await RapierPhysicsWorld.create(),
+    arena: {
+      name: 'Field',
+      width: 50,
+      depth: 50,
+      wall: { thickness: 1, height: 2 },
+      playerStart: { position: Vec2.ZERO, heading: 0 },
+      gates: [],
+      pillars: options.pillars ?? [],
+      crates: [],
+    },
+    populate: (sim) => {
+      sim.world.add(
+        createVehicle(
+          {
+            ...PLAYER_TANK,
+            loadout: { ...PLAYER_TANK.loadout, rear: options.deployer ?? SENTRY_DEPLOYER },
+          },
+          {
+            transform: { position: Vec2.ZERO, heading: 0 },
+            faction: 'player',
+            controller: new ScriptedController((tick) => ({ ...IDLE_COMMAND, ...player(tick) })),
+          },
+        ),
+      );
+      if (options.enemyAt !== undefined) {
+        sim.world.add(
+          createVehicle(
+            { ...INSURGENT_TANK, health: 1000 },
+            {
+              transform: { position: options.enemyAt, heading: Math.PI },
+              faction: 'insurgent',
+              controller: options.enemy ?? new ScriptedController(() => IDLE_COMMAND),
+            },
+          ),
+        );
+      }
+    },
+  });
+  const deployed: SimEvents['SentryDeployed'][] = [];
+  const expired: SimEvents['VehicleExpired'][] = [];
+  const hits: SimEvents['Hit'][] = [];
+  const shots: SimEvents['ShotFired'][] = [];
+  simulation.events.on('SentryDeployed', (event) => deployed.push(event));
+  simulation.events.on('VehicleExpired', (event) => expired.push(event));
+  simulation.events.on('Hit', (event) => hits.push(event));
+  simulation.events.on('ShotFired', (event) => shots.push(event));
+  return {
+    simulation,
+    deployed,
+    expired,
+    hits,
+    shots,
+    run: (count) => {
+      for (let i = 0; i < count; i++) {
+        simulation.tick(new Map());
+        simulation.events.flush();
+      }
+    },
+  };
+}
+
+function sentries(simulation: Simulation): Vehicle[] {
+  return simulation.world
+    .ofType(Vehicle)
+    .filter((vehicle) => vehicle.controller instanceof SentryController);
+}
+
+function onlySentry(simulation: Simulation): Vehicle {
+  const [sentry, ...rest] = sentries(simulation);
+  if (sentry === undefined || rest.length > 0) {
+    throw new Error(`expected one sentry, found ${rest.length + (sentry === undefined ? 0 : 1)}`);
+  }
+  return sentry;
+}
+
+describe('Sentry turret', () => {
+  it('sets a sentry on your side down just ahead of the hull, facing where the turret faces', async () => {
+    const run = await field();
+    run.run(1);
+    const sentry = onlySentry(run.simulation);
+    expect(sentry.faction).toBe('player');
+    expect(sentry.transform.position.x).toBeCloseTo(0, 6);
+    expect(sentry.transform.position.z).toBeCloseTo(AHEAD, 6);
+    expect(sentry.turret.heading).toBeCloseTo(0, 6);
+    expect(run.deployed).toHaveLength(1);
+    expect(run.deployed[0]?.sentry).toBe(sentry.id);
+    run.simulation.dispose();
+  });
+
+  it('goes behind the tank when cover blocks the spot ahead', async () => {
+    const run = await field({
+      pillars: [{ center: new Vec2(0, 2.5), width: 2, depth: 1 }],
+    });
+    run.run(1);
+    const sentry = onlySentry(run.simulation);
+    expect(sentry.transform.position.z).toBeCloseTo(-AHEAD, 6);
+    run.simulation.dispose();
+  });
+
+  it('shuts down after 20 s with VehicleExpired, not a Hit', async () => {
+    const run = await field();
+    run.run(1);
+    const id = onlySentry(run.simulation).id;
+    run.run(20 * TICKS_PER_SECOND - 2);
+    expect(sentries(run.simulation)).toHaveLength(1);
+    run.run(2);
+    expect(sentries(run.simulation)).toHaveLength(0);
+    expect(run.expired.map((event) => event.vehicle)).toEqual([id]);
+    expect(run.hits.filter((hit) => hit.target === id)).toEqual([]);
+    run.simulation.dispose();
+  });
+
+  it("can't be pushed: a tank driving into it stops against it", async () => {
+    const run = await field({ player: (tick) => ({ fireUtility: tick === 0, throttle: 1 }) });
+    run.run(1);
+    const sentry = onlySentry(run.simulation);
+    const placed = sentry.transform.position;
+    run.run(2 * TICKS_PER_SECOND);
+    expect(sentry.transform.position.distanceTo(placed)).toBeLessThan(1e-6);
+    const tank = run.simulation.world
+      .ofType(Vehicle)
+      .find((vehicle) => vehicle.def.name === PLAYER_TANK.name);
+    // Its nose stopped at the sentry, not through it.
+    const nose = (tank?.transform.position.z ?? 0) + PLAYER_TANK.hull.length / 2;
+    expect(nose).toBeLessThan(placed.z - SENTRY.hull.width / 2 + 0.05);
+    run.simulation.dispose();
+  });
+
+  it('turns to an enemy it can see in range and shoots it', async () => {
+    const run = await field({ enemyAt: new Vec2(8, 10) });
+    run.run(2 * TICKS_PER_SECOND);
+    const sentry = onlySentry(run.simulation);
+    const fromSentry = run.hits.filter((hit) => hit.attacker === sentry.id);
+    expect(fromSentry.length).toBeGreaterThan(0);
+    expect(fromSentry.every((hit) => hit.weapon === 'Machine gun')).toBe(true);
+    run.simulation.dispose();
+  });
+
+  it('holds fire at an enemy out of range', async () => {
+    const run = await field({ enemyAt: new Vec2(0, 22) });
+    run.run(2 * TICKS_PER_SECOND);
+    const sentry = onlySentry(run.simulation);
+    expect(run.shots.filter((shot) => shot.shooter === sentry.id)).toEqual([]);
+    run.simulation.dispose();
+  });
+
+  it('holds fire at an enemy behind cover', async () => {
+    const run = await field({
+      enemyAt: new Vec2(0, 12),
+      pillars: [{ center: new Vec2(0, 7), width: 3, depth: 1 }],
+    });
+    run.run(2 * TICKS_PER_SECOND);
+    const sentry = onlySentry(run.simulation);
+    expect(run.shots.filter((shot) => shot.shooter === sentry.id)).toEqual([]);
+    run.simulation.dispose();
+  });
+
+  it('holds fire with its owner between it and the enemy', async () => {
+    // Sentry ahead of the tank; the enemy straight behind the tank.
+    const run = await field({ enemyAt: new Vec2(0, -10) });
+    run.run(2 * TICKS_PER_SECOND);
+    const sentry = onlySentry(run.simulation);
+    expect(run.shots.filter((shot) => shot.shooter === sentry.id)).toEqual([]);
+    run.simulation.dispose();
+  });
+
+  it('draws fire: an enemy closer to it than to you shoots it', async () => {
+    // Nearer the sentry (7.2 u) than the tank (8.5 u), with a clear line to both.
+    const run = await field({
+      enemyAt: new Vec2(6, 6),
+      enemy: new AiController(INSURGENT_AI),
+    });
+    run.run(12 * TICKS_PER_SECOND);
+    const sentryHits = run.hits.filter((hit) => hit.weapon === INSURGENT_TANK.loadout.main?.name);
+    expect(sentryHits.length).toBeGreaterThan(0);
+    expect(run.deployed[0]?.sentry).toBeDefined();
+    expect(sentryHits[0]?.target).toBe(run.deployed[0]?.sentry);
+    run.simulation.dispose();
+  });
+
+  it('holds 1 charge, back 60 s after it was used', async () => {
+    // Pressed every other tick (the deployer is semi-automatic).
+    const run = await field({ player: (tick) => ({ fireUtility: tick % 2 === 0 }) });
+    run.run(1);
+    run.run(30 * TICKS_PER_SECOND);
+    expect(run.deployed).toHaveLength(1);
+    run.run(30 * TICKS_PER_SECOND);
+    expect(run.deployed).toHaveLength(2);
+    run.simulation.dispose();
+  });
+
+  it('one each: placing another shuts the old one down', async () => {
+    const quick: WeaponDef = {
+      ...SENTRY_DEPLOYER,
+      limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 2, rechargeSeconds: 60 }],
+    };
+    const run = await field({
+      deployer: quick,
+      player: (tick) => ({ fireUtility: tick === 0 || tick === 10 }),
+    });
+    run.run(11);
+    const first = run.deployed[0]?.sentry;
+    expect(run.deployed).toHaveLength(2);
+    expect(run.expired.map((event) => event.vehicle)).toEqual([first]);
+    expect(onlySentry(run.simulation).id).toBe(run.deployed[1]?.sentry);
+    run.simulation.dispose();
+  });
+});

@@ -1,5 +1,8 @@
 import { degToRad } from '../core/angles';
 import type { WeaponDef } from '../combat/WeaponDef';
+import type { VehicleDef } from '../vehicles/VehicleDef';
+import { SENTRY_ARMOR } from './armor';
+import { SENTRY_AI } from './ai';
 
 // Weapon tuning (GDD §4, §5; M3 plan starting values). Designer terms: rounds
 // per second, rounds to overheat. Every timing is a whole number of 60 Hz
@@ -638,6 +641,61 @@ export const SMOKE_LAUNCHER: WeaponDef = {
   limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 1, rechargeSeconds: 60 }],
 };
 
+/**
+ * A deployed sentry (walker spike; Brendan's picks): a small round stand on
+ * legs with a fast-swiveling turret and the light machine gun. It never moves
+ * and can't be pushed; enemies shoot it like any tank (so it draws fire),
+ * 60 health. Shuts down after 20 s. Defined here, beside its deployer, since
+ * `vehicles.ts` imports this file. Starting numbers.
+ */
+export const SENTRY: VehicleDef = {
+  name: 'Sentry',
+  // Unused: an anchored body doesn't move in contacts.
+  mass: 10,
+  hull: { length: 1, width: 1, shape: 'circle' },
+  health: 60,
+  armor: SENTRY_ARMOR,
+  locomotion: { kind: 'static' },
+  turret: {
+    traverseRate: 5,
+    spinUpTime: 0,
+    snapAngle: degToRad(1),
+    minAimDistance: 0.8,
+    pivotForward: 0,
+  },
+  hardpoints: [
+    {
+      id: 'gun',
+      on: 'turret',
+      at: { forward: 0.25, right: 0 },
+      size: 'small',
+      trigger: 'primary',
+      height: 0,
+    },
+  ],
+  loadout: { gun: MACHINE_GUN },
+  lifetime: 20,
+};
+
+/**
+ * Deployables, sentry turret (walker spike; Brendan's picks): press utility
+ * to set a `SENTRY` down just ahead of the tank (behind, or to a side, if a
+ * wall or tank is in the way). One at a time; 1 charge, back after 60 s.
+ */
+export const SENTRY_DEPLOYER: WeaponDef = {
+  name: 'Sentry turret',
+  size: 'small',
+  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
+  muzzles: [{ right: 0 }],
+  damage: 0,
+  // Unused (a sentry is no projectile) except `look`, for the render layer.
+  projectile: { speed: 1, radius: 0.3, lifetime: 1 / 60, look: 'sentry' },
+  sentry: { vehicle: SENTRY, ai: SENTRY_AI, gap: 0.4 },
+  spread: 0,
+  breaksCover: false,
+  limiters: [{ kind: 'semi' }, { kind: 'stock', charges: 1, rechargeSeconds: 60 }],
+};
+
 export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'light-cannon': LIGHT_CANNON,
   'heavy-cannon': HEAVY_CANNON,
@@ -659,5 +717,6 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'mine-layer': MINE_LAYER,
   'emp-launcher': EMP_LAUNCHER,
   'smoke-launcher': SMOKE_LAUNCHER,
+  'sentry-turret': SENTRY_DEPLOYER,
   'insurgent-cannon': INSURGENT_CANNON,
 };
