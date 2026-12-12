@@ -1197,7 +1197,11 @@ export class Simulation {
     const struck: EntityId[] = [];
     const disabled: EntityId[] = [];
     for (const target of this.world.ofType(Vehicle)) {
-      if (target.id === projectile.owner || target.faction === side) {
+      if (target.id === projectile.owner) {
+        continue;
+      }
+      // Your side's tanks are spared; sentries, like mines, are knocked out whoever's they are (Brendan).
+      if (target.faction === side && !(target.controller instanceof SentryController)) {
         continue;
       }
       const nearest = closestPointOnHull(target.def.hull, target.transform, point);

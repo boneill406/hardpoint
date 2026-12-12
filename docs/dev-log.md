@@ -47,6 +47,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-11 · Walker spike · EMP knocks out sentries (branch `spike/walker`)
+
+- Brendan: the EMP should affect the sentry, effects included, its light off like the mines'. `empBurst` spared every vehicle of the thrower's side; now it spares only tanks: sentries, like mines, are knocked out whoever's EMP it is. The disabled effects already covered any vehicle (arcs and crackle sized to the hull, bolts at tank height); `SentryView` now keeps the lamp dark while disabled. Test: your own EMP knocks out your sentry (it stops firing, its turret freezes), your tank is spared.
+
 ## 2026-12-11 · Walker spike · Sentry setup 1 s (branch `spike/walker`)
 
 - Brendan: the deployment should last a full second before it can shoot. `SENTRY_AI.setupSeconds` 0.6 → 1; the unfold stretches with it (it follows the sim's setup time).

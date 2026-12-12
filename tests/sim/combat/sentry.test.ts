@@ -7,7 +7,7 @@ import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import { INSURGENT_AI, SENTRY_AI } from '../../../src/sim/defs/ai';
 import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
-import { SENTRY, SENTRY_DEPLOYER } from '../../../src/sim/defs/weapons';
+import { EMP_LAUNCHER, SENTRY, SENTRY_DEPLOYER } from '../../../src/sim/defs/weapons';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { AiController } from '../../../src/sim/vehicles/controllers/AiController';
 import type { Controller } from '../../../src/sim/vehicles/controllers/Controller';
@@ -279,6 +279,35 @@ describe('Sentry turret', () => {
     expect(run.deployed).toHaveLength(2);
     expect(run.expired.map((event) => event.vehicle)).toEqual([first]);
     expect(onlySentry(run.simulation).id).toBe(run.deployed[1]?.sentry);
+    run.simulation.dispose();
+  });
+
+  it('an EMP knocks it out, even your own: it stops firing and its turret freezes', async () => {
+    // Drop the sentry, turn the turret to face back past it, swap to the EMP and throw it there.
+    const behind = new Vec2(0, -6);
+    const run = await field({
+      enemyAt: new Vec2(8, -10),
+      player: (tick) => ({ fireUtility: tick === 0 || tick === 90, aimPoint: behind }),
+    });
+    run.run(1);
+    const sentry = onlySentry(run.simulation);
+    const player = run.simulation.world
+      .ofType(Vehicle)
+      .find((vehicle) => vehicle.def.name === PLAYER_TANK.name);
+    player?.refit('rear', EMP_LAUNCHER);
+    const bursts: SimEvents['EmpBurst'][] = [];
+    run.simulation.events.on('EmpBurst', (event) => bursts.push(event));
+    run.run(89 + 60);
+    expect(bursts).toHaveLength(1);
+    expect(bursts[0]?.struck).toContain(sentry.id);
+    expect(sentry.disabled.active).toBe(true);
+    const heading = sentry.turret.heading;
+    const shotsBefore = run.shots.filter((shot) => shot.shooter === sentry.id).length;
+    run.run(60);
+    expect(run.shots.filter((shot) => shot.shooter === sentry.id)).toHaveLength(shotsBefore);
+    expect(sentry.turret.heading).toBe(heading);
+    // Your own tank is still spared.
+    expect(player?.disabled.active).toBe(false);
     run.simulation.dispose();
   });
 });

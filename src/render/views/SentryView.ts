@@ -138,7 +138,9 @@ export class SentryView implements EntityView {
     const locked = this.vehicle.command.aimPoint !== undefined;
     const lit = this.blinker.update(this.vehicle.lifetime.fraction, frame.seconds);
     const color = locked ? LAMP_COLORS.locked : LAMP_COLORS.watching;
-    this.lamp.emissiveColor.copyFrom(lampOn ? color.scale(lit ? 1 : LAMP_OFF) : Color3.Black());
+    // Knocked out by an EMP, the lamp goes dark, like a mine's (Brendan).
+    const dark = !lampOn || this.vehicle.disabled.active;
+    this.lamp.emissiveColor.copyFrom(dark ? Color3.Black() : color.scale(lit ? 1 : LAMP_OFF));
   }
 
   /** 0 … 1 through the sim's setup time, smoothed between ticks with `alpha`. */
