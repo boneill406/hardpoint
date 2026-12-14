@@ -4,7 +4,8 @@ import type { WeaponSlot } from '../sim/vehicles/VehicleDef';
 const CSS = `
 .weapon-picker { position: fixed; top: 12px; right: 12px; z-index: 55; width: 250px; padding: 10px 12px;
   color: #e6e6dc; font: 12px/1.35 ui-monospace, Menlo, monospace;
-  background: rgba(14, 16, 15, 0.94); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 4px; }
+  background: rgba(14, 16, 15, 0.94); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 4px;
+  max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; }
 .weapon-picker[hidden] { display: none; }
 .weapon-picker-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
 .weapon-picker-title { font-weight: 700; letter-spacing: 0.12em; color: #f2e6b8; }
@@ -71,6 +72,11 @@ export class WeaponPicker {
         select.value = id;
       }
     }
+  }
+
+  /** Adds a section under the weapons (the crosshair editor, P8); it shares the panel's key and click isolation. */
+  addSection(section: HTMLElement): void {
+    this.root.append(section);
   }
 
   toggle(): void {

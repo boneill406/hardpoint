@@ -46,6 +46,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P8: full-ring crosshair and crosshair editor (branch `p8-crosshair-editor`)
+
+- Brendan (P7d check-in): the crosshair felt too integrated. Make it a full circle, put every weapon indicator outside it at the distance the magazine pips were, and make it customizable in the game; the swarm's segments should each be fully enclosed. Picked: the editor in the weapon picker (L); edit ring, gauges and marks (not colors); keep the slashes, on the outer layer.
+- **Look as data** (`ui/crosshairStyle`): `CrosshairStyle` (ring radius and width; gauge distance, width, length, circle size and spacing, gap, even spacing; center mark, barrel mark, slashes) with `DEFAULT_CROSSHAIR` (ring 13 px, gauges at 19 px). `NUMBER_SPECS` is the one list of sliders and ranges; `parseStyle` fills missing parts with defaults and clamps, so old or hand-edited settings can't break it. Tested.
+- **Geometry** (`ringGeometry`): every function takes a `ringLayout(style)`; with even spacing on, the gap is solved by bisection so arc end → slash → mine → mine all match for any sizes (tests check four styles).
+- **Crosshair**: a full ring; arcs, rounds, slashes and mines on the outer layer; the swarm's salvos are enclosed bands (outlined, filled once loaded, `sectorPath`); `setStyle` rebuilds it live.
+- **Editor** (`ui/CrosshairEditor`, in `WeaponPicker.addSection`; the picker now scrolls if taller than the window): sliders, center and barrel selects, slashes and even-spacing checkboxes (the gap slider is off while even spacing solves it), "Reset to default", "Copy settings" (JSON). Changes save to localStorage and apply everywhere (T-161).
+
 ## 2026-12-14 · P7d: crosshair even spacing, salvo segments, barrel cross, one reloading color (branch `p7d-crosshair-even`)
 
 - Brendan (P7c check-in): the barrel marker a cross, always shown; the separators not right and the bottom gap bigger than the top; the swarm as three curved segments, one per salvo, empty until loaded; one reloading color everywhere (the HUD swarm's). Picked slashes that continue the arcs' bottom ends outward, and asked that nothing overlap a slash and every gap around them be even.

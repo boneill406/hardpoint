@@ -22,5 +22,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P5 | Damage stages and brief enemy health bar (D5) | Done |
 | P6 | Pad aim: crosshair, aim line, auto-range, D-pad range (D6) | Done |
 | P7 | Crosshair weapon gauges (Brendan, 2026-12-14): split ring, heat / reload / magazine / stock gauges by trigger; charge and energy undecided | Done |
+| P8 | Crosshair editor (Brendan, 2026-12-14): a full ring with every gauge on one layer outside it; the look as data (`CrosshairStyle`), edited live in the weapon picker (L), saved in the browser (T-161) | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

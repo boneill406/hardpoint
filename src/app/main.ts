@@ -34,6 +34,8 @@ import type { ScreenXY } from '../ui/edgeArrow';
 import { clipToView } from '../ui/clipToView';
 import { Crosshair } from '../ui/Crosshair';
 import { crosshairGauges } from '../ui/crosshairGauges';
+import { CrosshairEditor } from '../ui/CrosshairEditor';
+import { parseStyle, serializeStyle } from '../ui/crosshairStyle';
 import { hudState } from '../ui/hudState';
 import { FpsCounter } from '../ui/FpsCounter';
 import { DevPanel } from '../ui/DevPanel';
@@ -72,6 +74,8 @@ const STICK_AIM_REACH = 8;
 /** The controller crosshair's aim line (M5-8): its thickness (u, a shell's), and the height it's drawn at (u, where shells fly). */
 const CROSSHAIR_RAY_RADIUS = 0.07;
 const CROSSHAIR_HEIGHT = 0.87;
+/** Where the crosshair's look (P8 editor) is saved in localStorage. */
+const CROSSHAIR_KEY = 'hardpoint.crosshair';
 /** Inset (px) from the screen edge where an off-screen controller crosshair stops. */
 const CROSSHAIR_EDGE_MARGIN = 24;
 /** Seconds the pad range ("10 u") shows beside the crosshair after the D-pad changes it (P6). */
@@ -332,7 +336,16 @@ async function start(): Promise<void> {
 
   // The aim line first, so the crosshair draws over it (Brendan, P6b).
   const aimLine = new AimLine(document.body);
-  const crosshair = new Crosshair(document.body);
+  const savedLook = parseStyle(localStorage.getItem(CROSSHAIR_KEY));
+  const crosshair = new Crosshair(document.body, savedLook);
+  // The crosshair editor (P8) lives in the weapon picker, so only in the playground.
+  if (weaponPicker !== undefined) {
+    const editor = new CrosshairEditor(savedLook, (look) => {
+      crosshair.setStyle(look);
+      localStorage.setItem(CROSSHAIR_KEY, serializeStyle(look));
+    });
+    weaponPicker.addSection(editor.element);
+  }
   /**
    * The crosshair (M5-7): a reticle at the aim point and a dot where the barrel
    * points at the same distance, from the tank as drawn this frame. The system

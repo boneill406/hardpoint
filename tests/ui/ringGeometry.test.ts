@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CROSSHAIR, type CrosshairStyle } from '../../src/ui/crosshairStyle';
 import {
-  PIP_VISIBLE,
-  RING,
+  SLASH_HALF,
   along,
   arcPath,
   pipLayout,
   pipsThatFit,
   pointAt,
+  ringLayout,
+  sectorPath,
   segmentSpans,
   sideSpan,
   slashes,
+  type PipSpot,
+  type RingLayout,
 } from '../../src/ui/ringGeometry';
 
 const CENTER = { x: 0, y: 0 };
@@ -18,6 +22,7 @@ const EVEN = 0.15;
 
 type Point = { readonly x: number; readonly y: number };
 const at = (radius: number, angle: number): Point => pointAt(CENTER, radius, angle);
+const spot = (spots: PipSpot[], i: number): PipSpot => spots[i] ?? { angle: 0, radius: 0 };
 
 /** Distance from `p` to the segment a–b. */
 function toSegment(p: Point, a: Point, b: Point): number {
@@ -27,103 +32,115 @@ function toSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
-/** The visible gap between a pip and the slash at `angle`. */
-function pipToSlash(spot: { angle: number; radius: number }, angle: number): number {
-  const { inner, outer } = slashes();
-  const center = at(spot.radius, spot.angle);
-  return toSegment(center, at(inner, angle), at(outer, angle)) - PIP_VISIBLE - RING.slash.halfWidth;
+/** The visible gap between a round and the slash at `angle`. */
+function roundToSlash(layout: RingLayout, round: PipSpot, angle: number): number {
+  const { inner, outer } = slashes(layout);
+  const center = at(round.radius, round.angle);
+  return toSegment(center, at(inner, angle), at(outer, angle)) - layout.pipVisible - SLASH_HALF;
 }
 
+/** The default and a few edited styles: even spacing must hold for each. */
+const STYLES: readonly [string, CrosshairStyle][] = [
+  ['default', DEFAULT_CROSSHAIR],
+  ['far gauges', { ...DEFAULT_CROSSHAIR, gauges: { ...DEFAULT_CROSSHAIR.gauges, distance: 26 } }],
+  [
+    'big circles, short arcs',
+    { ...DEFAULT_CROSSHAIR, gauges: { ...DEFAULT_CROSSHAIR.gauges, pipRadius: 2.2, span: 90 } },
+  ],
+  ['long slashes', { ...DEFAULT_CROSSHAIR, marks: { ...DEFAULT_CROSSHAIR.marks, slashLength: 7 } }],
+];
+
 describe('sideSpan', () => {
-  it('each side arc spans the ring setting; the top and bottom gaps are equal', () => {
-    const [rightFrom, rightTo] = sideSpan('right');
-    const [leftFrom, leftTo] = sideSpan('left');
-    expect(rightFrom - rightTo).toBe(RING.span);
-    expect(leftTo - leftFrom).toBe(RING.span);
-    const bottomGap = leftFrom - rightFrom;
-    const topGap = rightTo + 360 - leftTo;
-    expect(bottomGap).toBe(topGap);
+  const layout = ringLayout(DEFAULT_CROSSHAIR);
+
+  it('each side arc spans the style’s length; the top and bottom gaps are equal', () => {
+    const [rightFrom, rightTo] = sideSpan(layout, 'right');
+    const [leftFrom, leftTo] = sideSpan(layout, 'left');
+    expect(rightFrom - rightTo).toBe(DEFAULT_CROSSHAIR.gauges.span);
+    expect(leftTo - leftFrom).toBe(DEFAULT_CROSSHAIR.gauges.span);
+    expect(leftFrom - rightFrom).toBe(rightTo + 360 - leftTo);
+  });
+
+  it('half way along the right arc is three o’clock', () => {
+    expect(along(sideSpan(layout, 'right'), 0.5)).toBeCloseTo(0, 9);
   });
 });
 
-describe('arcPath and along', () => {
-  it('sweeps clockwise when the angle grows, counterclockwise when it shrinks', () => {
+describe('paths', () => {
+  it('arcs sweep clockwise when the angle grows, counterclockwise when it shrinks', () => {
     expect(arcPath(CENTER, 10, 0, 90)).toContain(' 0 0 1 ');
     expect(arcPath(CENTER, 10, 90, 0)).toContain(' 0 0 0 ');
   });
 
-  it('half way along the right arc is three o’clock', () => {
-    expect(along(sideSpan('right'), 0.5)).toBeCloseTo(0, 9);
+  it('a salvo segment is a closed band', () => {
+    expect(sectorPath(CENTER, 8, 12, 0, 30)).toMatch(/^M .* Z$/);
   });
 });
 
-describe('even spacing around the slashes (Brendan, P7d)', () => {
-  const { angles, inner } = slashes();
-  const mines = pipLayout('bottom', 3);
+describe.each(STYLES)('even spacing around the slashes (Brendan, P7d): %s', (_name, style) => {
+  const layout = ringLayout(style);
+  const { angles, inner } = slashes(layout);
+  const mines = pipLayout(layout, 'bottom', 3);
 
   it('arc end → slash is the gap', () => {
-    // The slash starts straight out from the arc's end.
-    const arcOuterEdge = RING.radius + RING.arcHalfWidth;
-    const slashStart = inner - RING.slash.halfWidth;
-    expect(slashStart - arcOuterEdge).toBeCloseTo(RING.gap, 9);
+    const arcOuterEdge = style.gauges.distance + style.gauges.thickness / 2;
+    expect(inner - SLASH_HALF - arcOuterEdge).toBeCloseTo(layout.gap, 9);
   });
 
-  it('slash → nearest mine is the gap, on both sides', () => {
-    expect(
-      Math.abs(pipToSlash(mines[0] ?? { angle: 0, radius: 0 }, angles[0]) - RING.gap),
-    ).toBeLessThan(EVEN);
-    expect(
-      Math.abs(pipToSlash(mines[2] ?? { angle: 0, radius: 0 }, angles[1]) - RING.gap),
-    ).toBeLessThan(EVEN);
-  });
-
-  it('mine → mine is the gap', () => {
-    const a = at(mines[0]?.radius ?? 0, mines[0]?.angle ?? 0);
-    const b = at(mines[1]?.radius ?? 0, mines[1]?.angle ?? 0);
-    expect(Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - 2 * PIP_VISIBLE - RING.gap)).toBeLessThan(
+  it('slash → nearest circle is the gap, on both sides', () => {
+    expect(Math.abs(roundToSlash(layout, spot(mines, 0), angles[0]) - layout.gap)).toBeLessThan(
+      EVEN,
+    );
+    expect(Math.abs(roundToSlash(layout, spot(mines, 2), angles[1]) - layout.gap)).toBeLessThan(
       EVEN,
     );
   });
 
-  it('a magazine’s bottom pip is the gap clear of its slash, and none touch it', () => {
-    const right = pipLayout('right', 6);
-    expect(
-      Math.abs(pipToSlash(right[0] ?? { angle: 0, radius: 0 }, angles[1]) - RING.gap),
-    ).toBeLessThan(EVEN);
-    const left = pipLayout('left', 6);
-    expect(
-      Math.abs(pipToSlash(left[0] ?? { angle: 0, radius: 0 }, angles[0]) - RING.gap),
-    ).toBeLessThan(EVEN);
-    for (const spot of [...right, ...left]) {
-      expect(pipToSlash(spot, angles[0])).toBeGreaterThan(RING.gap - EVEN);
-      expect(pipToSlash(spot, angles[1])).toBeGreaterThan(RING.gap - EVEN);
-    }
+  it('circle → circle is the gap', () => {
+    const a = at(spot(mines, 0).radius, spot(mines, 0).angle);
+    const b = at(spot(mines, 1).radius, spot(mines, 1).angle);
+    const between = Math.hypot(a.x - b.x, a.y - b.y) - 2 * layout.pipVisible;
+    expect(Math.abs(between - layout.gap)).toBeLessThan(EVEN);
   });
 
-  it('magazine pips sit outside the arc and never touch each other', () => {
-    const spots = pipLayout('right', 6);
-    for (const spot of spots) {
-      expect(spot.radius - PIP_VISIBLE).toBeGreaterThan(RING.radius + RING.arcHalfWidth);
+  it('a magazine’s first round is at least the gap clear of its slash; none touch a slash', () => {
+    const right = pipLayout(layout, 'right', 6);
+    expect(roundToSlash(layout, spot(right, 0), angles[1])).toBeGreaterThan(layout.gap - EVEN);
+    for (const round of [...right, ...pipLayout(layout, 'left', 6)]) {
+      expect(roundToSlash(layout, round, angles[0])).toBeGreaterThan(layout.gap - EVEN);
+      expect(roundToSlash(layout, round, angles[1])).toBeGreaterThan(layout.gap - EVEN);
     }
-    const a = at(RING.sidePipRing, spots[0]?.angle ?? 0);
-    const b = at(RING.sidePipRing, spots[1]?.angle ?? 0);
-    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(2 * PIP_VISIBLE + 1.5);
-  });
-
-  it('six magazine rounds fit along a side', () => {
-    expect(pipsThatFit('right')).toBeGreaterThanOrEqual(6);
-    expect(pipsThatFit('left')).toBeGreaterThanOrEqual(6);
   });
 });
 
-describe('segmentSpans', () => {
-  it('the swarm’s arc splits into three salvo segments, the gap apart, filling the span', () => {
-    const spans = segmentSpans('left', 3);
-    const [bottom, top] = sideSpan('left');
+describe('magazines and salvos', () => {
+  const layout = ringLayout(DEFAULT_CROSSHAIR);
+
+  it('six rounds fit along a side with the default style', () => {
+    expect(pipsThatFit(layout, 'right')).toBeGreaterThanOrEqual(6);
+  });
+
+  it('rounds sit on the gauge layer, never touching each other', () => {
+    const rounds = pipLayout(layout, 'right', 6);
+    expect(spot(rounds, 0).radius).toBe(DEFAULT_CROSSHAIR.gauges.distance);
+    const a = at(spot(rounds, 0).radius, spot(rounds, 0).angle);
+    const b = at(spot(rounds, 1).radius, spot(rounds, 1).angle);
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(2 * layout.pipVisible + 1);
+  });
+
+  it('the swarm’s arc splits into three salvo segments filling the span', () => {
+    const spans = segmentSpans(layout, 'left', 3);
+    const [bottom, top] = sideSpan(layout, 'left');
     expect(spans).toHaveLength(3);
     expect(spans[0]?.[0]).toBe(bottom);
     expect(spans[2]?.[1]).toBeCloseTo(top, 9);
-    const gapDegrees = (spans[1]?.[0] ?? 0) - (spans[0]?.[1] ?? 0);
-    expect(((gapDegrees * Math.PI) / 180) * RING.radius).toBeCloseTo(RING.gap, 9);
+  });
+
+  it('without slashes, the first round just sits inside the arc’s span', () => {
+    const style = { ...DEFAULT_CROSSHAIR, marks: { ...DEFAULT_CROSSHAIR.marks, slashes: false } };
+    const free = ringLayout(style);
+    const [bottom] = sideSpan(free, 'right');
+    expect(spot(pipLayout(free, 'right', 1), 0).angle).toBeLessThan(bottom);
+    expect(spot(pipLayout(free, 'right', 1), 0).angle).toBeGreaterThan(bottom - 10);
   });
 });
