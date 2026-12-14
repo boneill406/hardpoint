@@ -41,21 +41,6 @@ describe('crosshairGauges', () => {
     ]);
   });
 
-  it('dims when ready and nothing is changing; brightens while reloading or hot', () => {
-    const [readyCannon, coldMg, fullMines] = crosshairGauges([
-      cannon(1),
-      mg(0),
-      pips('stock', [1, 1, 1]),
-    ]);
-    expect([readyCannon?.dim, coldMg?.dim, fullMines?.dim]).toEqual([true, true, true]);
-    const [reloading, hot, spent] = crosshairGauges([
-      cannon(0.4),
-      mg(0.5),
-      pips('stock', [1, 1, 0.2]),
-    ]);
-    expect([reloading?.dim, hot?.dim, spent?.dim]).toEqual([false, false, false]);
-  });
-
   it('a heat arc fills with heat, has the re-arm tick, and alerts when overheated', () => {
     const [gauge] = crosshairGauges([mg(1, true)]);
     expect(gauge).toMatchObject({ kind: 'arc', tone: 'heat', fill: 1, marker: 0.3, alert: true });
@@ -63,14 +48,30 @@ describe('crosshairGauges', () => {
 
   it('a mortar that is moving shows its arc blocked, not ready', () => {
     const [gauge] = crosshairGauges([cannon(1, false)]);
-    expect(gauge).toMatchObject({ tone: 'blocked', ready: false, dim: false });
+    expect(gauge).toMatchObject({ tone: 'blocked', ready: false });
   });
 
-  it('magazines are pips too; charge and volley weapons get the plain placeholder arc', () => {
+  it('magazines are pips too', () => {
     const magazine = { ...pips('magazine', [1, 1, 0, 0]), slot: 'primary' as const };
-    expect(crosshairGauges([magazine])[0]?.kind).toBe('pips');
-    const pod = { ...pips('charge', [1, 1]), slot: 'primary' as const };
-    expect(crosshairGauges([pod])[0]).toMatchObject({ kind: 'arc', tone: 'placeholder' });
+    expect(crosshairGauges([magazine])[0]).toMatchObject({ kind: 'pips', pips: [1, 1, 0, 0] });
+  });
+
+  it("the rocket pod's rounds are pips, the ones about to fire marked armed", () => {
+    const pod = {
+      ...pips('charge', [1, 1, 1, 0.5]),
+      slot: 'primary' as const,
+      phase: 'charging' as const,
+      armed: [true, true, false, false],
+    };
+    expect(crosshairGauges([pod])[0]).toMatchObject({
+      kind: 'pips',
+      armed: [true, true, false, false],
+    });
+  });
+
+  it("the railgun's charge gets the plain placeholder arc", () => {
+    const railgun = { ...cannon(0.5), charging: true };
+    expect(crosshairGauges([railgun])[0]).toMatchObject({ kind: 'arc', tone: 'placeholder' });
   });
 
   it('only the first weapon on each trigger gets a gauge', () => {

@@ -33,29 +33,29 @@ export interface ArcGauge {
   readonly marker: number | undefined;
   /** Overheated: blinks red until it cools to the marker. */
   readonly alert: boolean;
-  /** Ready and nothing changing: drawn faint (Brendan: dim when ready). */
-  readonly dim: boolean;
   /** Ready to fire (a reload's flash when this turns true). */
   readonly ready: boolean;
 }
 
-/** One small plain circle per round or charge (Brendan): magazines and deployables. */
+/**
+ * One small plain circle per round or charge (Brendan): magazines, deployables,
+ * and the rocket pod's and swarm's rounds (P7b).
+ */
 export interface PipGauge {
   readonly kind: 'pips';
   readonly side: GaugeSide;
   /** Per pip: 0 empty … 1 full; in between it's refilling (drawn as a clock wedge). */
   readonly pips: readonly number[];
-  readonly dim: boolean;
+  /** Per pip: about to fire while the trigger is held (pod and swarm): drawn orange (Brendan). */
+  readonly armed: readonly boolean[];
 }
-
-/** Below this heat a gun counts as cold, so its gauge dims. */
-const COLD = 0.02;
 
 /**
  * The crosshair's gauges for the player's weapons (P7): one per side, the
- * first weapon on each trigger. Heat and reload fill an arc; magazines and
- * deployables (stock) are pips; charge and energy are a plain arc for now
- * (T-160). Each dims when full or ready and nothing is changing.
+ * first weapon on each trigger. Heat and reload fill an arc; magazines,
+ * deployables (stock) and the pod's and swarm's rounds are pips; the
+ * railgun's charge and energy weapons are a plain arc for now (T-160). Always
+ * fully visible (Brendan, P7b: no fading when unused).
  */
 export function crosshairGauges(weapons: readonly WeaponGauge[]): CrosshairGauge[] {
   const gauges: CrosshairGauge[] = [];
@@ -75,9 +75,8 @@ function gaugeFor(weapon: WeaponGauge, side: GaugeSide): CrosshairGauge {
   switch (weapon.kind) {
     case 'heat': {
       const fill = clamp01(weapon.heat);
-      const dim = fill < COLD && !weapon.overheated;
       const base = { kind: 'arc', side, fill, tone: 'heat', marker: weapon.rearmAt } as const;
-      return { ...base, alert: weapon.overheated, dim, ready: !weapon.overheated };
+      return { ...base, alert: weapon.overheated, ready: !weapon.overheated };
     }
     case 'reload': {
       if (weapon.charging === true) {
@@ -86,22 +85,16 @@ function gaugeFor(weapon: WeaponGauge, side: GaugeSide): CrosshairGauge {
       const fill = clamp01(weapon.progress);
       const tone = weapon.planted ? 'reload' : 'blocked';
       const ready = weapon.ready && weapon.planted;
-      const dim = ready && fill >= 1;
-      return { kind: 'arc', side, fill, tone, marker: undefined, alert: false, dim, ready };
+      return { kind: 'arc', side, fill, tone, marker: undefined, alert: false, ready };
     }
-    case 'charge': {
-      if (weapon.source === 'magazine' || weapon.source === 'stock') {
-        const pips = weapon.rounds.map(clamp01);
-        return { kind: 'pips', side, pips, dim: pips.every((pip) => pip >= 1) };
-      }
-      return placeholder(side, weapon.loaded / Math.max(1, weapon.rounds.length));
-    }
+    case 'charge':
+      return { kind: 'pips', side, pips: weapon.rounds.map(clamp01), armed: weapon.armed };
     case 'energy':
       return placeholder(side, weapon.energy);
   }
 }
 
-/** Charge and energy weapons, until their look is decided (T-160): a plain dim arc. */
+/** The railgun's charge and energy weapons, until their look is decided (T-160): a plain arc. */
 function placeholder(side: GaugeSide, fill: number): ArcGauge {
   return {
     kind: 'arc',
@@ -110,7 +103,6 @@ function placeholder(side: GaugeSide, fill: number): ArcGauge {
     tone: 'placeholder',
     marker: undefined,
     alert: false,
-    dim: true,
     ready: true,
   };
 }

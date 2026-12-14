@@ -1,6 +1,6 @@
 import type { ScreenXY } from './edgeArrow';
 import { heatColor, type CrosshairGauge, type GaugeSide } from './crosshairGauges';
-import { RING, along, arcPath, pipAngles, pointAt, sideSpan, wedgePath } from './ringGeometry';
+import { RING, along, arcPath, pipLayout, pointAt, sideSpan, wedgePath } from './ringGeometry';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** The reticle's box (px): room for the ring, its pips and their dark edges. */
@@ -19,8 +19,12 @@ const CSS = `
 const CREAM = [242, 230, 184] as const;
 const BLOCKED = [140, 140, 140] as const;
 const ALERT = [235, 70, 50] as const;
-/** Alpha of a gauge at rest (dim) and while it's telling you something. */
-const ALPHA = { dim: 0.38, bright: 0.95, track: 0.22, edge: 0.5 } as const;
+/** A pod or swarm round about to fire while the trigger is held (Brendan, P7b). */
+const ARMED = [240, 150, 50] as const;
+/** Gauges are always fully visible (Brendan, P7b: no fading); the empty part of an arc is a faint track. */
+const ALPHA = { bright: 0.95, track: 0.25, edge: 0.5 } as const;
+/** The small cross at the center (Brendan, P7b): half its width (px). */
+const CROSS_HALF = 3;
 /** Seconds a reload flashes white as it comes ready. */
 const READY_FLASH = 0.15;
 /** Overheat blinks per second. */
@@ -46,7 +50,7 @@ interface SideNodes {
  * up. The reticle is a ring split into left and right arcs, and those arcs are
  * the gauges of the weapons on those triggers (`crosshairGauges`): heat and
  * reload fill them, magazines are small circles along them, deployables are
- * small circles under the ring. Each dims when ready. SVG over the canvas,
+ * small circles under the ring; the center is a small cross. SVG over the canvas,
  * read-only; colors fade by alpha, never CSS opacity (Safari stale paint).
  */
 export class Crosshair {
@@ -73,7 +77,7 @@ export class Crosshair {
       right: this.buildSide(svg, 'right'),
       bottom: this.buildSide(svg, 'bottom'),
     };
-    svg.append(centerDot(3.2, rgba([20, 20, 20], ALPHA.edge)), centerDot(1.8, rgba(CREAM, 1)));
+    svg.append(...centerCross());
     this.aim.append(svg);
     this.barrel = document.createElement('div');
     this.barrel.className = 'crosshair crosshair-barrel';
@@ -127,12 +131,11 @@ export class Crosshair {
     nodes.pips.replaceChildren();
     nodes.marker.setAttribute('stroke', 'none');
     if (gauge === undefined || gauge.kind === 'pips') {
-      // No weapon on this trigger, or one shown as pips: the side arc is plain crosshair.
-      const alpha = gauge === undefined ? ALPHA.dim : ALPHA.track;
-      nodes.track.setAttribute('stroke', rgba(CREAM, side === 'bottom' ? 0 : alpha));
+      // No weapon on this trigger, or one shown as pips (outside the ring): the side arc is plain crosshair.
+      nodes.track.setAttribute('stroke', rgba(CREAM, side === 'bottom' ? 0 : ALPHA.bright));
       nodes.fill.setAttribute('d', '');
       if (gauge !== undefined) {
-        this.drawPips(nodes.pips, side, gauge.pips, gauge.dim);
+        this.drawPips(nodes.pips, side, gauge.pips, gauge.armed);
       }
       return;
     }
@@ -150,12 +153,12 @@ export class Crosshair {
       nodes.marker.setAttribute('y1', String(inner.y));
       nodes.marker.setAttribute('x2', String(outer.x));
       nodes.marker.setAttribute('y2', String(outer.y));
-      nodes.marker.setAttribute('stroke', rgba(CREAM, gauge.dim ? ALPHA.dim : ALPHA.bright));
+      nodes.marker.setAttribute('stroke', rgba(CREAM, ALPHA.bright));
     }
   }
 
   private fillColor(gauge: Extract<CrosshairGauge, { kind: 'arc' }>, flashing: boolean): string {
-    const alpha = gauge.dim ? ALPHA.dim : ALPHA.bright;
+    const alpha = ALPHA.bright;
     if (flashing) {
       return rgba([255, 255, 255], 1);
     }
@@ -172,31 +175,33 @@ export class Crosshair {
       case 'blocked':
         return rgba(BLOCKED, ALPHA.bright);
       case 'placeholder':
-        return rgba(CREAM, ALPHA.dim);
+        return rgba(CREAM, alpha);
     }
   }
 
-  /** Small plain circles (Brendan): full, refilling (a clock wedge in an outline), or empty (outline). */
+  /**
+   * Small plain circles (Brendan), on their own ring outside the arcs
+   * (`pipLayout`): full, refilling (a clock wedge in an outline), or empty (an
+   * outline); orange when armed (about to fire).
+   */
   private drawPips(
     group: SVGGElement,
     side: GaugeSide,
     pips: readonly number[],
-    dim: boolean,
+    armed: readonly boolean[],
   ): void {
-    const alpha = dim ? ALPHA.dim : ALPHA.bright;
-    const radius = side === 'bottom' ? RING.radius + 4 : RING.radius;
-    pipAngles(side, pips.length).forEach((angle, i) => {
-      const at = pointAt(CENTER, radius, angle);
+    pipLayout(side, pips.length).forEach((spot, i) => {
+      const at = pointAt(CENTER, spot.radius, spot.angle);
       const value = pips[i] ?? 0;
-      const full = value >= 1;
+      const color = rgba(armed[i] === true ? ARMED : CREAM, ALPHA.bright);
       const edge = circle(at, RING.pipRadius + 1, rgba([20, 20, 20], ALPHA.edge));
-      const body = circle(at, RING.pipRadius, full ? rgba(CREAM, alpha) : 'none');
-      body.setAttribute('stroke', rgba(CREAM, alpha));
+      const body = circle(at, RING.pipRadius, value >= 1 ? color : 'none');
+      body.setAttribute('stroke', color);
       body.setAttribute('stroke-width', '0.8');
       group.append(edge, body);
       const wedge = wedgePath(at, RING.pipRadius, value);
       if (wedge !== undefined) {
-        group.append(path(wedge, 'none', 0, rgba(CREAM, alpha)));
+        group.append(path(wedge, 'none', 0, color));
       }
     });
   }
@@ -221,8 +226,11 @@ function circle(at: ScreenXY, radius: number, fill: string): SVGCircleElement {
   return element;
 }
 
-function centerDot(radius: number, fill: string): SVGCircleElement {
-  return circle(CENTER, radius, fill);
+/** The center's small cross: a dark edge under thin cream lines. */
+function centerCross(): SVGPathElement[] {
+  const { x, y } = CENTER;
+  const d = `M ${x - CROSS_HALF} ${y} H ${x + CROSS_HALF} M ${x} ${y - CROSS_HALF} V ${y + CROSS_HALF}`;
+  return [path(d, rgba([20, 20, 20], ALPHA.edge), 3), path(d, rgba(CREAM, ALPHA.bright), 1.2)];
 }
 
 function rgba(rgb: readonly [number, number, number] | readonly number[], alpha: number): string {

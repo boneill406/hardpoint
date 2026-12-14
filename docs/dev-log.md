@@ -46,6 +46,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P7b: crosshair gauge fixes (branch `p7b-crosshair-fixes`)
+
+- Brendan (P7 check-in): heat arc reads well and the blink is good; but the pips overlapped (mines and magazines), the center looked wrong, the pod and swarm shouldn't be a plain bar, and no fading when unused.
+- **Pips**: were spaced in degrees (17° on a 13 px ring: under 4 px between centers, for 6 px circles), so they overlapped, and a six-round magazine crowded the arc. Now `pipLayout` spaces them 6.5 px apart on their own ring (19 px) just outside the arcs, as many per row as fit, further rows 5 px out (the swarm's 18 rounds: three rows of six); pip radius 1.7 px.
+- **Rocket pod and swarm**: their rounds are pips; the ones the release will fire turn orange while the trigger is held (Brendan's pick). T-160 now covers only the railgun's charge and energy weapons.
+- **No fading**: every gauge is always fully visible; the empty part of an arc stays a faint track. A side with no weapon, or one shown as pips, is a plain cream arc.
+- **Center**: a small cross, 6 px, on a dark edge (Brendan's pick), instead of the dot.
+- Tests: pips never touch and sit outside the ring; six in one row inside the span; the swarm's three rows; pod pips carry armed rounds; the railgun's charge stays a placeholder arc.
+
 ## 2026-12-14 · P7: crosshair weapon gauges (branch `p7-crosshair-gauges`)
 
 - Brendan: see your weapons' state at the crosshair; on a round crosshair the indicators should follow its curve; pips as small plain circles. Picked a split ring, gauges by trigger (secondary left, primary right, utility below), dim when ready, arcs of about 110° each to start.
