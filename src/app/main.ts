@@ -204,19 +204,22 @@ async function start(): Promise<void> {
   // Physics loads asynchronously; the first session must exist before the first frame.
   let session = await GameSession.create(seedFor(debug), deps);
   let clock = new FixedClock();
-  // Debug weapon picker (walker spike): picks become refits, applied on the next tick and kept on restart.
+  // Debug weapon picker (playground): picks become refits, applied on the next tick and kept on restart.
   const weaponChoice: WeaponChoice = {};
   const pendingDebug: SimDebugAction[] = [];
-  const weaponPicker = new WeaponPicker(
-    document.body,
-    Object.entries(WEAPONS).map(([id, def]) => ({ id, name: def.name, slots: slotsFor(def) })),
-    (slot, weaponId) => {
-      weaponChoice[slot] = weaponId;
-      pendingDebug.push(...refitsFor(session.playerTank, slot, weaponId));
-    },
-  );
+  // Only in the playground (`?arsenal=on`, ADR-0007): the slice has its fixed loadout.
+  const weaponPicker = debug.arsenal
+    ? new WeaponPicker(
+        document.body,
+        Object.entries(WEAPONS).map(([id, def]) => ({ id, name: def.name, slots: slotsFor(def) })),
+        (slot, weaponId) => {
+          weaponChoice[slot] = weaponId;
+          pendingDebug.push(...refitsFor(session.playerTank, slot, weaponId));
+        },
+      )
+    : undefined;
   const showFitted = (): void =>
-    weaponPicker.show({
+    weaponPicker?.show({
       primary: fittedWeaponId(session.playerTank, 'primary'),
       secondary: fittedWeaponId(session.playerTank, 'secondary'),
       utility: fittedWeaponId(session.playerTank, 'utility'),

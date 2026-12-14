@@ -9,7 +9,7 @@ Solo hobby project by Brendan (software engineer). He wants Claude to do most of
 - `docs/gdd.md`: slice design, tuning values, acceptance criteria
 - `docs/architecture.md`: layers, classes, folder layout, frame flow
 - `docs/milestones.md`: milestones and task IDs
-- `docs/adr/`: architecture decisions (ADR-0001 to 0006)
+- `docs/adr/`: architecture decisions (ADR-0001 to 0007)
 - `docs/lessons-learned.md`: why the prototype failed (don't repeat it)
 - `docs/dev-log.md`: per-task log of what was built, issues and resolutions; open follow-ups; known environment issues
 - `docs/tradeoffs.md`: register of every deliberate trade-off (`T-nn`), with what was given up and when to revisit

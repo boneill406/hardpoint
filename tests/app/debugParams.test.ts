@@ -4,7 +4,7 @@ import { DEBUG_PARAM_SPECS, readDebugParams } from '../../src/app/debugParams';
 describe('readDebugParams', () => {
   it('reads valid parameters with no warnings', () => {
     const params = readDebugParams(
-      '?fps=20&interp=off&pad=direct&grid=on&cam=proto&armor=struck&hp=off&enemies=3&dummies=on&respawn=off&ai=on&nav=on&mode=sandbox&wave=4&chassis=walker&seed=42&shake=off&hitstop=off&shadows=off&assist=off&bloom=off&silhouette=outline&res=2',
+      '?fps=20&interp=off&pad=direct&grid=on&cam=proto&armor=struck&hp=off&enemies=3&dummies=on&respawn=off&ai=on&nav=on&mode=sandbox&wave=4&arsenal=on&chassis=walker&seed=42&shake=off&hitstop=off&shadows=off&assist=off&bloom=off&silhouette=outline&res=2',
     );
     expect(params).toEqual({
       fps: 20,
@@ -16,6 +16,7 @@ describe('readDebugParams', () => {
       hp: false,
       mode: 'sandbox',
       wave: 4,
+      arsenal: true,
       chassis: 'walker',
       seed: 42,
       enemies: 3,
@@ -34,6 +35,15 @@ describe('readDebugParams', () => {
     });
   });
 
+  it('the walker needs the playground: without ?arsenal=on it falls back to the tank, with a warning', () => {
+    const params = readDebugParams('?chassis=walker');
+    expect(params.arsenal).toBe(false);
+    expect(params.chassis).toBe('tank');
+    expect(params.warnings).toEqual([
+      'Ignoring ?chassis=walker: the walker needs ?arsenal=on (the playground)',
+    ]);
+  });
+
   it('defaults everything when there is no query string (pad: triggers, camera: slice, hp: on)', () => {
     expect(readDebugParams('')).toEqual({
       fps: undefined,
@@ -45,6 +55,7 @@ describe('readDebugParams', () => {
       hp: true,
       mode: 'waves',
       wave: 1,
+      arsenal: false,
       chassis: 'tank',
       seed: undefined,
       enemies: 1,
@@ -105,9 +116,12 @@ describe("DEBUG_PARAM_SPECS (the dev panel's list)", () => {
         expect(spec.options).toContain(spec.default);
       }
       for (const value of values.filter((v) => v !== '')) {
-        expect(readDebugParams(`?${spec.name}=${value}`).warnings, `${spec.name}=${value}`).toEqual(
-          [],
-        );
+        // The walker needs the playground (ADR-0007).
+        const needs = spec.name === 'chassis' ? 'arsenal=on&' : '';
+        expect(
+          readDebugParams(`?${needs}${spec.name}=${value}`).warnings,
+          `${spec.name}=${value}`,
+        ).toEqual([]);
       }
     }
   });

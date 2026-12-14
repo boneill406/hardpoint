@@ -7,7 +7,8 @@
 | [0003](0003-simulation-decoupled-from-rendering.md) | Simulation decoupled from rendering | Accepted |
 | [0004](0004-oop-composition-over-ecs.md) | Object-oriented composition instead of an ECS library | Accepted |
 | [0005](0005-rapier-2d-physics.md) | Rapier 2D for simulation physics | Accepted |
-| [0006](0006-hazard-entity.md) | `Hazard`, a fourth kind of entity | Accepted (on `spike/walker`) |
+| [0006](0006-hazard-entity.md) | `Hazard`, a fourth kind of entity | Accepted |
+| [0007](0007-playground-on-main.md) | Post-slice content on `main`, behind a playground switch | Accepted |
 
 **Format:** Context → Decision → Alternatives considered → Consequences → Revisit when. Never edit an accepted ADR's decision; supersede it with a new ADR.
 

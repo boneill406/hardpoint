@@ -1,12 +1,12 @@
 # Game Design Document — Vertical Slice
 
-_Hardpoint (working title). Scope: vertical slice only. Accepted — 2026-11-18._
+_Hardpoint (working title). Scope: vertical slice only. Accepted — 2026-11-18. Updated 2026-12-13: light cannon and mines (ADR-0007)._
 _See `vision.md` for pillars, `architecture.md` for structure._
 
 ## 1. Slice summary
 The player drives one tracked tank through **5 escalating waves** of insurgent tanks in a single arena. Clear wave 5 to win; lose when your tank is destroyed. A run lasts 3–5 minutes and ends with a summary screen and instant restart.
 
-**Pillar check:** directional armor + breakable cover → *Position is power*. Weighty driving, juice and clear telegraphs → *Heavy and readable*. Cannon + machine gun with distinct roles → *Few weapons, each distinct*.
+**Pillar check:** directional armor + breakable cover → *Position is power*. Weighty driving, juice and clear telegraphs → *Heavy and readable*. Cannon + machine gun + mines with distinct roles → *Few weapons, each distinct*.
 
 ## 2. Run flow
 
@@ -63,23 +63,25 @@ Escalation uses **count, timing (staggered or together), clustering (one gate or
 | Aim turret | Mouse (ground point) | Right stick (smoothed: follows once pushed past half way, swings at up to 3 rad/s) |
 | Fire cannon (primary) | LMB / Space | RB |
 | Fire machine gun (secondary) | RMB / F (hold) | LB (hold) |
-| Utility (walker spike: drop a mine) | E | X |
+| Drop a mine (utility) | E | X |
 | Pause | P or Esc (in fullscreen the browser also exits fullscreen on Esc) | Start |
 
 _Xbox: the `triggers` scheme, chosen by Brendan in play over `tank` (left stick Y throttle, X turn; fire on the triggers) and `direct` (left stick points where to go). The others stay available as `?pad=tank` / `?pad=direct`._
 
 ## 4. Weapons and damage
 
-| | Cannon (primary) | Machine gun (secondary) |
-|---|---|---|
-| Role | Heavy, deliberate, breaks cover | Fast, chip damage, finishing |
-| Base damage | 50 | 3 per round |
-| Limiter | `ReloadLimiter`: 1.5 s (prototype 1.35; trying slower) | `ReloadLimiter` 12 rounds/s (raised from 10 in play) + `HeatLimiter`: 30 rounds to overheat (2.5 s of fire, no cooling while firing), cools 0.25/s when idle, re-arms at 30% heat |
-| Projectile speed | 90 u/s (prototype 68; raised in play) | 100 u/s |
-| Spread | none | 1° cone |
-| Firing | Hold to fire (fires whenever reloaded) | Hold to fire |
-| vs. crates | Destroys in 1 hit | No effect |
-| vs. pillars/walls | Impact only | Impact only |
+| | Light cannon (primary) | Machine gun (secondary) | Mine layer (utility) |
+|---|---|---|---|
+| Role | Steady, deliberate, breaks cover | Fast, chip damage, finishing | Drop behind you; punish whoever follows |
+| Base damage | 25 | 3 per round | 40 splash, 2.6 u radius, falloff to the edge; hurts you too |
+| Limiter | `ReloadLimiter`: 0.9 s | `ReloadLimiter` 12 rounds/s (raised from 10 in play) + `HeatLimiter`: 30 rounds to overheat (2.5 s of fire, no cooling while firing), cools 0.25/s when idle, re-arms at 30% heat | `SemiLimiter` (one per press) + `StockLimiter`: 3 charges, each back 30 s after use; at most 4 of yours on the field (a 5th fizzles the oldest) |
+| Projectile speed | 80 u/s | 100 u/s | Laid 1.5 u behind the hull |
+| Spread | none | 1° cone | — |
+| Firing | Hold to fire (fires whenever reloaded) | Hold to fire | Arms after 1 s; set off by an enemy tank within 1.2 u (your own never go off under you), by a blast or by burning napalm |
+| vs. crates | Destroys in 1 hit | No effect | Blast is blocked by cover |
+| vs. pillars/walls | Impact only | Impact only | — |
+
+_Changed 2026-12-13 (Brendan, ADR-0007): the slice's cannon was 50 damage, 1.5 s reload, 90 u/s; the light cannon from the weapons playground replaces it, and the mine layer joins the slice. The waves were balanced around the old cannon: the M7 balance pass checks them again._
 
 **Damage formula:** `damage = base × armorMultiplier(hit angle relative to target hull)`.
 Front = within ±45° of hull forward; rear = within ±45° of hull back; otherwise side. **Rule `struck` (picked in play at M3):** the face is the one the shell actually hit (from the surface normal; a corner hit goes to the face it is more square to). The alternative rule `direction` (where the shot came from relative to the hull) stays available as `?armor=direction` (M3 plan D5).
@@ -99,7 +101,7 @@ Weaker than the player by design, so numbers carry the threat.
 | Weapon | Cannon: 12 base damage, 2.4 s reload, 3° aim spread, 0.5 s windup (telegraph) before each shot |
 | Visual | Same primitive tank, insurgent colors, distinct silhouette detail |
 
-Kills to expect with the cannon: front = 2 hits (32.5 each), side = 2 hits (50 each), **rear = 1 hit** (62.5). The one-shot rear kill is the deliberate payoff for flanking. Machine gun alone needs ~20 side hits, about two-thirds of a heat bar.
+Kills to expect with the light cannon: front = 4 hits (16.25 each), side = 3 hits (25 each), **rear = 2 hits** (31.25). Flanking still halves the hits needed, but the old cannon's one-shot rear kill (50 × 1.25 = 62.5) is gone; the M7 balance pass decides whether to restore a rear payoff (e.g., a higher rear multiplier or insurgent health of 50). Machine gun alone needs ~20 side hits, about two-thirds of a heat bar. A mine at its center deals 40 (no armor faces).
 
 ### AI behavior
 
@@ -112,6 +114,7 @@ Kills to expect with the cannon: front = 2 hits (32.5 each), side = 2 hits (50 e
 - Telegraph: a **hazard sign** (yellow-and-black warning triangle with "!") over the enemy's barrel **0.5 s** before each shot, filling up as the shot nears (readability pillar). Longer than the first 0.3 s because the player has to react *and* get a tank with inertia moving (0.4 s tried, then 0.5 s picked in play).
 - **Friendly fire is on:** shells damage any vehicle they hit, including other enemies, which rewards baiting enemies into each other's line of fire. To keep the AI from looking foolish, enemies **hold fire when an ally is in their line of fire** (a ray check before each shot), so friendly hits mostly happen when allies move into the path after a shot is fired.
 - Enemies avoid driving through each other; spawn gates stagger arrivals.
+- **Mines:** paths cost extra near the player's mines the AI can see, so it drives round them when it reasonably can; mines behind cover go unseen and catch it out.
 
 ## 6. Arena
 - About **46 × 46 units** (prototype was 38 × 38), enclosed by walls.
@@ -122,7 +125,7 @@ Kills to expect with the cannon: front = 2 hits (32.5 each), side = 2 hits (50 e
 
 ## 7. Camera, HUD and readability
 - **Camera:** high angle between top-down and isometric: **58° elevation, 34 u from the focus, 43° vertical field of view** (chosen in play over the prototype's ≈82° / 23 u / 38°, which stays available as `?cam=proto`). Smoothed follow from the prototype: the focus eases after the player (`1 − e^(−3.2·dt)` per frame). Framing: the camera travels until a wall's top edge reaches the screen edge, so every wall and corner can come into view; past the side walls the view shows terrain, never void.
-- **HUD:** armor bar, cannon reload bar, MG heat bar, `WAVE n / 5`, enemies remaining, breather countdown.
+- **HUD:** armor bar, cannon reload bar, MG heat bar, mine charges (one pip each), `WAVE n / 5`, enemies remaining, breather countdown.
 - **Off-screen indicators:** edge-of-screen arrows for enemies outside the view (the arena is larger than one screen).
 - **Spawn warnings:** gate glow plus an edge arrow if the gate is off-screen.
 - **Damage feedback:** hit flash on any damaged vehicle; the player's armor bar pulses when critical (≤30%).
@@ -139,13 +142,13 @@ Kills to expect with the cannon: front = 2 hits (32.5 each), side = 2 hits (50 e
 - Tread marks and MG heat glow (from prototype).
 - Vehicle clash: sparks and a shake scaled by impact strength when vehicles collide (`VehiclesCollided` event, M2 plan D1).
 - Hull pitches back when accelerating, dips forward when braking, and rocks on a gear change (the look of inertia). Pulled forward into M2-6 with the primitive tank view.
-- Placeholder sound effects: cannon, machine gun, impact, explosion, wave start/clear.
+- Placeholder sound effects: cannon, machine gun, mine, impact, explosion, wave start/clear.
 
 ## 9. Run summary
 Victory or defeat banner · waves cleared · time · kills · shots fired / hit / accuracy (per weapon) · damage taken. Buttons: **Restart** (default) and **Title**.
 
 ## 10. Out of scope for the slice
-Credits/pickups, garage/upgrades, ammo limits, multiple chassis, walker legs, additional enemy types, MG pushing crates (physics cover), room-clearing mode, co-op, settings menu, key rebinding, save data, Blender assets, music.
+Credits/pickups, garage/upgrades, ammo limits, multiple chassis, walker legs, the weapons playground beyond the light cannon, MG and mines (`?arsenal=on`, ADR-0007), additional enemy types, MG pushing crates (physics cover), room-clearing mode, co-op, settings menu, key rebinding, save data, Blender assets, music.
 
 ## 11. Acceptance criteria
 - [ ] A full run (win or lose) plays start to finish with no page refresh.

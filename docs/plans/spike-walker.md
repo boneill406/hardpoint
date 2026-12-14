@@ -1,6 +1,6 @@
 # Spike: walker prototype
 
-_Branch `spike/walker`, **not merged** (Brendan, 2026-12-09). Outside the slice; if it's kept, it becomes post-slice backlog work with its own milestone. If it's dropped, tag `spike/walker` and delete the branch (CLAUDE.md workflow 4)._
+_Branch `spike/walker`, started 2026-12-09. **Closed 2026-12-13: merged to `main` behind the playground switch** (`?arsenal=on`, ADR-0007; `plans/spike-wrapup.md`); the branch tip is tagged `spike/walker`. Steps 2 and 3 (mech model, procedural legs) continue on `spike/walker-legs` from `main`, then a playtest decides keep or drop._
 
 ## Design (Brendan's picks)
 - **Two legs**, heavy and deliberate.

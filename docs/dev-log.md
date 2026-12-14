@@ -48,6 +48,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-13 · Walker spike wrap-up: playground switch, slice gets the light cannon and mines (branch `spike/walker`, merged to `main`)
+
+- Brendan's picks (`plans/spike-wrapup.md`): merge the whole spike behind a switch; the light cannon becomes the slice's main gun; mines join the slice; the walker is finished later on its own branch.
+- **ADR-0007:** post-slice content lives on `main` behind `?arsenal=on` (dev panel "Playground"). Off, the game is the slice: the player tank's fixed loadout (light cannon, MG, mine layer), no weapon picker, the tank only. `main.ts` builds the `WeaponPicker` only with it on; `readDebugParams` falls back to the tank for `?chassis=walker` without it and warns. ADR-0006 confirmed.
+- **GDD:** §4 weapons table now light cannon (25, 0.9 s, 80 u/s), MG, mine layer (40 splash over 2.6 u, 3 charges × 30 s, at most 4 on the field); controls row "Drop a mine (utility)"; HUD mine pips; AI avoids mines it sees; §10 names the playground as out of scope. **The one-shot rear kill is gone** (rear is now 2 hits on a 60-health insurgent): flagged for the M7 balance pass.
+- Architecture: a playground note under §1 and `?arsenal=on` in the debug params. `spike-walker.md` closed out (steps 2–3 continue on `spike/walker-legs`).
+- Tests: `?chassis=walker` without the playground falls back to the tank with a warning; the full-options parse includes `arsenal=on`; the dev-panel options test pairs `chassis` with it.
+
 ## 2026-12-12 · Walker spike · Barricade: blasts hurt it, no smoke (branch `spike/walker`)
 
 - Brendan (playtest): the wear stages and the burst on each drop read clearly; **no smoke** (steel doesn't smoke); keep flames and napalm off it, but **blast splash should hurt it**. The sentry's existing hit flash is fine.

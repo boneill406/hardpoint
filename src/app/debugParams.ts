@@ -32,7 +32,12 @@ export interface DebugParams {
   readonly mode: GameModeName;
   /** `?wave=N` starts the run at wave N (1–5), for testing later waves. */
   readonly wave: number;
-  /** The player's vehicle (`?chassis=tank|walker`): the walker spike, twin-stick. */
+  /**
+   * The playground (`?arsenal=on`, ADR-0007): post-slice content, the weapon
+   * picker (L) and the walker chassis. Off, the game is the slice.
+   */
+  readonly arsenal: boolean;
+  /** The player's vehicle (`?chassis=tank|walker`): the walker needs `?arsenal=on`. */
   readonly chassis: ChassisName;
   /**
    * `?seed=N` pins every run's seed, to replay one (M5 plan D9); without it
@@ -130,13 +135,21 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     help: 'Waves only',
   },
   {
+    name: 'arsenal',
+    label: 'Playground',
+    group: 'Game',
+    kind: 'toggle',
+    default: 'off',
+    help: 'Post-slice content: weapon picker (L), every weapon and deployable, the walker',
+  },
+  {
     name: 'chassis',
     label: 'Player vehicle',
     group: 'Game',
     kind: 'choice',
     options: ['tank', 'walker'],
     default: 'tank',
-    help: 'Walker spike: twin-stick mech',
+    help: 'Walker: twin-stick mech (needs Playground)',
   },
   {
     name: 'seed',
@@ -393,6 +406,11 @@ export function readDebugParams(search: string): DebugParams {
     warn('chassis', chassis, CHASSIS.join(' | '));
   }
 
+  const arsenal = params.get('arsenal') === 'on';
+  if (chassisValid && chassis === 'walker' && !arsenal) {
+    warnings.push('Ignoring ?chassis=walker: the walker needs ?arsenal=on (the playground)');
+  }
+
   const waveText = params.get('wave');
   const wave = Number(waveText);
   const waveValid = waveText !== null && Number.isInteger(wave) && wave >= 1 && wave <= MAX_WAVE;
@@ -408,6 +426,7 @@ export function readDebugParams(search: string): DebugParams {
   }
 
   for (const name of [
+    'arsenal',
     'interp',
     'grid',
     'hp',
@@ -437,7 +456,8 @@ export function readDebugParams(search: string): DebugParams {
     hp: params.get('hp') !== 'off',
     mode: modeValid ? mode : 'waves',
     wave: waveValid ? wave : 1,
-    chassis: chassisValid ? chassis : 'tank',
+    arsenal,
+    chassis: chassisValid && (arsenal || chassis !== 'walker') ? chassis : 'tank',
     seed: seedValid ? seed : undefined,
     enemies: enemiesValid ? enemies : DEFAULT_ENEMIES,
     dummies: params.get('dummies') === 'on',

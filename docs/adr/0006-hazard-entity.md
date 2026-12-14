@@ -1,6 +1,6 @@
 # ADR-0006: `Hazard`, a fourth kind of entity
 
-- **Status:** Accepted (on `spike/walker`; confirm when the spike's weapons are merged)
+- **Status:** Accepted (confirmed 2026-12-13, merged with the walker spike; ADR-0007)
 - **Date:** 2026-12-10
 - **Extends:** ADR-0004 and CLAUDE.md rule 7 (`Entity → Vehicle | Projectile | Prop` becomes `Entity → Vehicle | Projectile | Prop | Hazard`). The rule itself (one level of inheritance at most) is unchanged.
 
