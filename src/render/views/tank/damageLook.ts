@@ -8,7 +8,8 @@
  */
 export const DAMAGE_LOOK = {
   // Each stage starts clearly visible (Brendan, P6b: the faint starts didn't read).
-  smoke: { below: 0.5, from: 5, to: 10 },
+  // Puffs live about twice as long since P6f, so fewer per second keep the same density.
+  smoke: { below: 0.5, from: 3, to: 6 },
   // Below this the smoke turns thick and black (Brendan, P6c: 50% and 25% looked alike).
   heavySmokeBelow: 0.25,
   // Many small sparks from all over the hull, not bigger ones (Brendan, P6c).

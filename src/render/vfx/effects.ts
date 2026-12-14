@@ -538,49 +538,51 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     blend: 'add',
     stretched: true,
   },
-  // A damaged tank (P5; billowing from the vents, P6e): each puff starts small
-  // just above the grille, pops up and out, then slows (drag) while it swells
-  // about six times and rolls upward on gentle lift. Mid-gray (P6d).
+  // A damaged tank (P5; billowing from the vents, P6e; higher and longer, P6f):
+  // each puff starts small just above the grille, pops up and out, slows
+  // (drag) but keeps rising on its lift while it swells about seven times, and
+  // lingers up to 2.8 s, so the column reads (the one exception to plan D19's
+  // 1.5 s, Brendan). Darker mid-gray (P6f).
   damageSmoke: {
     texture: 'smoke',
     count: 2,
-    lifetime: [1, 1.45],
+    lifetime: [2.1, 2.8],
     size: [0.12, 0.18],
-    growth: 6,
-    speed: [0.9, 1.5],
+    growth: 7,
+    speed: [1, 1.6],
     lift: 1,
-    spread: 0.8,
-    gravity: 0.5,
+    spread: 0.75,
+    gravity: 0.8,
     speedCurve: [
       [0, 1],
-      [0.35, 0.3],
-      [1, 0.15],
+      [0.3, 0.35],
+      [1, 0.3],
     ],
-    color: { start: [0.36, 0.35, 0.34, 0.5], end: [0.52, 0.51, 0.5, 0] },
+    color: { start: [0.27, 0.26, 0.25, 0.55], end: [0.4, 0.39, 0.38, 0] },
     blend: 'alpha',
     stretched: false,
-    fadeFrom: 0.4,
+    fadeFrom: 0.5,
   },
   // A badly damaged tank (P6c, below a quarter): the same billow, thick and black, bigger and denser.
   damageSmokeHeavy: {
     texture: 'smoke',
     count: 3,
-    lifetime: [1.1, 1.5],
+    lifetime: [2.3, 3],
     size: [0.16, 0.24],
-    growth: 6.5,
-    speed: [1.1, 1.8],
+    growth: 7.5,
+    speed: [1.2, 1.9],
     lift: 1,
-    spread: 0.85,
-    gravity: 0.6,
+    spread: 0.8,
+    gravity: 0.9,
     speedCurve: [
       [0, 1],
-      [0.35, 0.3],
-      [1, 0.15],
+      [0.3, 0.35],
+      [1, 0.3],
     ],
     color: { start: [0.06, 0.06, 0.06, 0.8], end: [0.16, 0.15, 0.15, 0] },
     blend: 'alpha',
     stretched: false,
-    fadeFrom: 0.45,
+    fadeFrom: 0.5,
   },
   // A badly damaged tank shorting out (P6d): small sparks like an impact's, but
   // more of them and living long enough to see (Brendan: visible, not big).

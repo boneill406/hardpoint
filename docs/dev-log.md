@@ -46,6 +46,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-13 · P6f: damage smoke billows higher and lingers (branch `p6f-taller-smoke`)
+
+- Brendan (P6e check-in): vents right, mid-gray reads as light damage; the smoke should billow higher (it vanished soon after appearing) and the light gray be a little darker.
+- Puffs live 2.1–2.8 s (heavy 2.3–3 s; were ≤ 1.5), keep 30% of their launch speed instead of 15%, rise on stronger lift (0.8–0.9) and grow about 7×. The light smoke is darker (0.27 → 0.4). Since puffs live about twice as long, light and heavy smoke emit 3 → 6 bursts/s (were 5 → 10), keeping the density. The effects test allows these two up to 3 s (T-159), every other effect still 1.5 s.
+
 ## 2026-12-13 · P6e: damage smoke billows from the vents (branch `p6e-billowing-smoke`)
 
 - Brendan: the smoke didn't billow, and seemed to come up through the metal rather than the engine vents.

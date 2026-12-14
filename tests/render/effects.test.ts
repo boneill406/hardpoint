@@ -14,8 +14,14 @@ describe('impact effects (M6-1a)', () => {
   });
 });
 
+/**
+ * The one exception to the 1.5 s rule (P6f, Brendan): a damaged tank's smoke
+ * billows high and lingers, so its column reads. Still capped at 3 s.
+ */
+const LINGERING = new Set(['damageSmoke', 'damageSmokeHeavy']);
+
 // Invariants any tuning must keep, not the values themselves.
-describe.each(Object.entries(EFFECTS))('%s effect def', (_name, def) => {
+describe.each(Object.entries(EFFECTS))('%s effect def', (name, def) => {
   it('has sane ranges: min ≤ max, positive lifetimes and sizes, at least one particle', () => {
     expect(def.count).toBeGreaterThanOrEqual(1);
     expect(def.lifetime[0]).toBeGreaterThan(0);
@@ -31,7 +37,7 @@ describe.each(Object.entries(EFFECTS))('%s effect def', (_name, def) => {
   });
 
   it('lives under a second and a half, so effects never linger over the action (plan D19)', () => {
-    expect(def.lifetime[1]).toBeLessThanOrEqual(1.5);
+    expect(def.lifetime[1]).toBeLessThanOrEqual(LINGERING.has(name) ? 3 : 1.5);
   });
 });
 
