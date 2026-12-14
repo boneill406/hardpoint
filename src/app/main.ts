@@ -33,6 +33,8 @@ import { AimLine, type AimLineShape, type AimPath } from '../ui/AimLine';
 import type { ScreenXY } from '../ui/edgeArrow';
 import { clipToView } from '../ui/clipToView';
 import { Crosshair } from '../ui/Crosshair';
+import { crosshairGauges } from '../ui/crosshairGauges';
+import { hudState } from '../ui/hudState';
 import { FpsCounter } from '../ui/FpsCounter';
 import { DevPanel } from '../ui/DevPanel';
 import { Hud } from '../ui/Hud';
@@ -637,6 +639,7 @@ async function start(): Promise<void> {
     const run = session.status;
     hud.setVisible(flow.state !== 'title');
     hud.update(session.playerTank, run);
+    crosshair.setGauges(crosshairGauges(hudState(session.playerTank).weapons), elapsedSeconds);
     hud.revealTank(
       renderer.screenPositionOf(session.playerTank.id, HUD_TANK_HEIGHT),
       HUD_TANK_REACH,

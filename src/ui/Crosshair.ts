@@ -1,37 +1,60 @@
 import type { ScreenXY } from './edgeArrow';
+import { heatColor, type CrosshairGauge, type GaugeSide } from './crosshairGauges';
+import { RING, along, arcPath, pipAngles, pointAt, sideSpan, wedgePath } from './ringGeometry';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** The reticle's box (px): room for the ring, its pips and their dark edges. */
+const SIZE = 44;
+const CENTER: ScreenXY = { x: SIZE / 2, y: SIZE / 2 };
 
 const CSS = `
 .crosshair { position: fixed; left: 0; top: 0; pointer-events: none; }
 .crosshair[hidden] { display: none; }
-.crosshair-aim { width: 30px; height: 30px; }
+.crosshair-aim { width: ${SIZE}px; height: ${SIZE}px; }
 .crosshair-barrel { width: 8px; height: 8px; border-radius: 50%; background: #f2e6b8;
   box-shadow: 0 0 0 1px #141414; }
 `;
 
-const RETICLE = `
-<svg viewBox="0 0 30 30" width="30" height="30" style="display:block;overflow:visible">
-  <circle cx="15" cy="15" r="9" fill="none" stroke="#141414" stroke-width="4"/>
-  <circle cx="15" cy="15" r="9" fill="none" stroke="#f2e6b8" stroke-width="2"/>
-  <g stroke="#141414" stroke-width="4" stroke-linecap="round">
-    <line x1="15" y1="0" x2="15" y2="5"/><line x1="15" y1="25" x2="15" y2="30"/>
-    <line x1="0" y1="15" x2="5" y2="15"/><line x1="25" y1="15" x2="30" y2="15"/>
-  </g>
-  <g stroke="#f2e6b8" stroke-width="2" stroke-linecap="round">
-    <line x1="15" y1="0" x2="15" y2="5"/><line x1="15" y1="25" x2="15" y2="30"/>
-    <line x1="0" y1="15" x2="5" y2="15"/><line x1="25" y1="15" x2="30" y2="15"/>
-  </g>
-</svg>`;
+/** Cream (the crosshair's color) as r, g, b. */
+const CREAM = [242, 230, 184] as const;
+const BLOCKED = [140, 140, 140] as const;
+const ALERT = [235, 70, 50] as const;
+/** Alpha of a gauge at rest (dim) and while it's telling you something. */
+const ALPHA = { dim: 0.38, bright: 0.95, track: 0.22, edge: 0.5 } as const;
+/** Seconds a reload flashes white as it comes ready. */
+const READY_FLASH = 0.15;
+/** Overheat blinks per second. */
+const BLINK_RATE = 4;
+
+/** One side's SVG pieces. */
+interface SideNodes {
+  readonly edge: SVGPathElement;
+  readonly track: SVGPathElement;
+  readonly fill: SVGPathElement;
+  readonly marker: SVGLineElement;
+  readonly pips: SVGGElement;
+  /** Was it ready last frame (for the flash)? */
+  wasReady: boolean;
+  /** Seconds left of its ready flash. */
+  flash: number;
+}
 
 /**
- * The player's crosshair (M5-7, Brendan): a reticle on the ground where you are
- * aiming (the mouse point, or the stick's aim point), and a small dot where the
- * barrel points right now, so you can see the turret catching up. HTML over
- * the canvas, read-only; hidden outside play.
+ * The player's crosshair (M5-7; split ring with weapon gauges, P7, Brendan): a
+ * reticle where you are aiming (the mouse point, or the pad's aim point) and a
+ * small dot where the barrel points right now, so you see the turret catching
+ * up. The reticle is a ring split into left and right arcs, and those arcs are
+ * the gauges of the weapons on those triggers (`crosshairGauges`): heat and
+ * reload fill them, magazines are small circles along them, deployables are
+ * small circles under the ring. Each dims when ready. SVG over the canvas,
+ * read-only; colors fade by alpha, never CSS opacity (Safari stale paint).
  */
 export class Crosshair {
   private readonly style: HTMLStyleElement;
   private readonly aim: HTMLDivElement;
   private readonly barrel: HTMLDivElement;
+  private readonly sides: Record<GaugeSide, SideNodes>;
+  private seconds = 0;
 
   constructor(parent: HTMLElement) {
     this.style = document.createElement('style');
@@ -39,10 +62,23 @@ export class Crosshair {
     document.head.append(this.style);
     this.aim = document.createElement('div');
     this.aim.className = 'crosshair crosshair-aim';
-    this.aim.innerHTML = RETICLE;
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${SIZE} ${SIZE}`);
+    svg.setAttribute('width', String(SIZE));
+    svg.setAttribute('height', String(SIZE));
+    svg.style.display = 'block';
+    svg.style.overflow = 'visible';
+    this.sides = {
+      left: this.buildSide(svg, 'left'),
+      right: this.buildSide(svg, 'right'),
+      bottom: this.buildSide(svg, 'bottom'),
+    };
+    svg.append(centerDot(3.2, rgba([20, 20, 20], ALPHA.edge)), centerDot(1.8, rgba(CREAM, 1)));
+    this.aim.append(svg);
     this.barrel = document.createElement('div');
     this.barrel.className = 'crosshair crosshair-barrel';
     parent.append(this.barrel, this.aim);
+    this.setGauges([], 0);
     this.update(undefined, undefined);
   }
 
@@ -52,11 +88,145 @@ export class Crosshair {
     place(this.barrel, barrel);
   }
 
+  /** Once per frame: the player's weapon gauges (`crosshairGauges`), `seconds` since last frame. */
+  setGauges(gauges: readonly CrosshairGauge[], seconds: number): void {
+    this.seconds += seconds;
+    for (const side of ['left', 'right', 'bottom'] as const) {
+      const gauge = gauges.find((candidate) => candidate.side === side);
+      this.drawSide(this.sides[side], side, gauge, seconds);
+    }
+  }
+
   dispose(): void {
     this.aim.remove();
     this.barrel.remove();
     this.style.remove();
   }
+
+  private buildSide(svg: SVGSVGElement, side: GaugeSide): SideNodes {
+    const span = sideSpan(side);
+    const whole = side === 'bottom' ? '' : arcPath(CENTER, RING.radius, span[0], span[1]);
+    const edge = path(whole, rgba([20, 20, 20], ALPHA.edge), 4.5);
+    const track = path(whole, rgba(CREAM, ALPHA.track), 2.2);
+    const fill = path('', rgba(CREAM, ALPHA.bright), 2.2);
+    const marker = document.createElementNS(SVG_NS, 'line');
+    marker.setAttribute('stroke-width', '1.5');
+    marker.setAttribute('stroke-linecap', 'round');
+    const pips = document.createElementNS(SVG_NS, 'g');
+    svg.append(edge, track, fill, marker, pips);
+    return { edge, track, fill, marker, pips, wasReady: true, flash: 0 };
+  }
+
+  private drawSide(
+    nodes: SideNodes,
+    side: GaugeSide,
+    gauge: CrosshairGauge | undefined,
+    seconds: number,
+  ): void {
+    const span = sideSpan(side);
+    nodes.pips.replaceChildren();
+    nodes.marker.setAttribute('stroke', 'none');
+    if (gauge === undefined || gauge.kind === 'pips') {
+      // No weapon on this trigger, or one shown as pips: the side arc is plain crosshair.
+      const alpha = gauge === undefined ? ALPHA.dim : ALPHA.track;
+      nodes.track.setAttribute('stroke', rgba(CREAM, side === 'bottom' ? 0 : alpha));
+      nodes.fill.setAttribute('d', '');
+      if (gauge !== undefined) {
+        this.drawPips(nodes.pips, side, gauge.pips, gauge.dim);
+      }
+      return;
+    }
+    nodes.track.setAttribute('stroke', rgba(CREAM, ALPHA.track));
+    nodes.flash = gauge.ready && !nodes.wasReady ? READY_FLASH : Math.max(0, nodes.flash - seconds);
+    nodes.wasReady = gauge.ready;
+    const end = along(span, gauge.fill);
+    nodes.fill.setAttribute('d', gauge.fill > 0 ? arcPath(CENTER, RING.radius, span[0], end) : '');
+    nodes.fill.setAttribute('stroke', this.fillColor(gauge, nodes.flash > 0));
+    if (gauge.marker !== undefined) {
+      const angle = along(span, gauge.marker);
+      const inner = pointAt(CENTER, RING.radius - 3, angle);
+      const outer = pointAt(CENTER, RING.radius + 3, angle);
+      nodes.marker.setAttribute('x1', String(inner.x));
+      nodes.marker.setAttribute('y1', String(inner.y));
+      nodes.marker.setAttribute('x2', String(outer.x));
+      nodes.marker.setAttribute('y2', String(outer.y));
+      nodes.marker.setAttribute('stroke', rgba(CREAM, gauge.dim ? ALPHA.dim : ALPHA.bright));
+    }
+  }
+
+  private fillColor(gauge: Extract<CrosshairGauge, { kind: 'arc' }>, flashing: boolean): string {
+    const alpha = gauge.dim ? ALPHA.dim : ALPHA.bright;
+    if (flashing) {
+      return rgba([255, 255, 255], 1);
+    }
+    switch (gauge.tone) {
+      case 'heat': {
+        const blinkOn = Math.floor(this.seconds * BLINK_RATE * 2) % 2 === 0;
+        if (gauge.alert) {
+          return rgba(ALERT, blinkOn ? 1 : 0.35);
+        }
+        return rgba(heatColor(gauge.fill), alpha);
+      }
+      case 'reload':
+        return rgba(CREAM, alpha);
+      case 'blocked':
+        return rgba(BLOCKED, ALPHA.bright);
+      case 'placeholder':
+        return rgba(CREAM, ALPHA.dim);
+    }
+  }
+
+  /** Small plain circles (Brendan): full, refilling (a clock wedge in an outline), or empty (outline). */
+  private drawPips(
+    group: SVGGElement,
+    side: GaugeSide,
+    pips: readonly number[],
+    dim: boolean,
+  ): void {
+    const alpha = dim ? ALPHA.dim : ALPHA.bright;
+    const radius = side === 'bottom' ? RING.radius + 4 : RING.radius;
+    pipAngles(side, pips.length).forEach((angle, i) => {
+      const at = pointAt(CENTER, radius, angle);
+      const value = pips[i] ?? 0;
+      const full = value >= 1;
+      const edge = circle(at, RING.pipRadius + 1, rgba([20, 20, 20], ALPHA.edge));
+      const body = circle(at, RING.pipRadius, full ? rgba(CREAM, alpha) : 'none');
+      body.setAttribute('stroke', rgba(CREAM, alpha));
+      body.setAttribute('stroke-width', '0.8');
+      group.append(edge, body);
+      const wedge = wedgePath(at, RING.pipRadius, value);
+      if (wedge !== undefined) {
+        group.append(path(wedge, 'none', 0, rgba(CREAM, alpha)));
+      }
+    });
+  }
+}
+
+function path(d: string, stroke: string, width: number, fill = 'none'): SVGPathElement {
+  const element = document.createElementNS(SVG_NS, 'path');
+  element.setAttribute('d', d);
+  element.setAttribute('fill', fill);
+  element.setAttribute('stroke', stroke);
+  element.setAttribute('stroke-width', String(width));
+  element.setAttribute('stroke-linecap', 'round');
+  return element;
+}
+
+function circle(at: ScreenXY, radius: number, fill: string): SVGCircleElement {
+  const element = document.createElementNS(SVG_NS, 'circle');
+  element.setAttribute('cx', at.x.toFixed(2));
+  element.setAttribute('cy', at.y.toFixed(2));
+  element.setAttribute('r', String(radius));
+  element.setAttribute('fill', fill);
+  return element;
+}
+
+function centerDot(radius: number, fill: string): SVGCircleElement {
+  return circle(CENTER, radius, fill);
+}
+
+function rgba(rgb: readonly [number, number, number] | readonly number[], alpha: number): string {
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
 }
 
 function place(element: HTMLDivElement, at: ScreenXY | undefined): void {

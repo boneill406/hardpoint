@@ -32,6 +32,8 @@ export type WeaponGauge = ReloadGauge | HeatGauge | ChargeGauge | EnergyGauge;
  */
 export interface ChargeGauge {
   readonly kind: 'charge';
+  /** Which limiter it shows: the crosshair draws magazines and stock as pips, charge and volley apart (P7). */
+  readonly source: 'charge' | 'stock' | 'volley' | 'magazine';
   readonly name: string;
   readonly slot: WeaponSlot;
   readonly phase: 'idle' | 'charging' | 'firing';
@@ -109,6 +111,7 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
       const loaded = rounds.filter(isLoaded).length;
       return {
         kind: 'charge',
+        source: 'charge',
         name,
         slot,
         phase: status.phase,
@@ -124,6 +127,7 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
       const { rounds, count } = status;
       return {
         kind: 'charge',
+        source: 'stock',
         name,
         slot,
         phase: 'idle',
@@ -151,6 +155,7 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
       const firing = painted ? loaded : Math.min(loaded, salvo);
       return {
         kind: 'charge',
+        source: 'volley',
         name,
         slot,
         phase: status.phase === 'held' ? 'charging' : status.phase === 'firing' ? 'firing' : 'idle',
@@ -174,6 +179,7 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
       });
       return {
         kind: 'charge',
+        source: 'magazine',
         name,
         slot,
         phase: 'idle',

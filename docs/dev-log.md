@@ -46,6 +46,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P7: crosshair weapon gauges (branch `p7-crosshair-gauges`)
+
+- Brendan: see your weapons' state at the crosshair; on a round crosshair the indicators should follow its curve; pips as small plain circles. Picked a split ring, gauges by trigger (secondary left, primary right, utility below), dim when ready, arcs of about 110° each to start.
+- **Logic** (`ui/crosshairGauges.ts`, pure): `hudState`'s gauges → one per side (the first weapon on each trigger). Heat: an arc filling with heat, the HUD bar's colors (`heatColor`), a re-arm tick, blinking red when overheated. Reload: an arc that empties on firing and refills, white for 0.15 s as it comes ready, gray while a planted weapon can't fire (the mortar moving). Magazine and stock: pips. Charge and volley (pod, swarm, railgun's charge) and energy (laser, plasma): a plain dim arc for now (T-160). Each dims when full or ready. `ChargeGauge` gained `source` so magazines and stock can be told from charge and volley.
+- **Geometry** (`ui/ringGeometry.ts`, pure): `RING` (radius 13 px, 110° per side, pip radius 2.2 px), side spans from their bottom ends, arc paths, pip angles (evenly spread, at most 17° apart, so a few bunch in the middle), clock wedges for refilling pips.
+- **Drawing** (`ui/Crosshair`): an SVG ring of the two arcs on a dark edge, a center dot, the pips; all fading by color alpha (Safari). A side with no weapon is a plain dim arc. Shown with the mouse and the pad. The barrel dot is unchanged.
+- Tests: the slice loadout's sides and kinds; dim vs bright; heat tick and alert; the mortar blocked; magazine pips vs the charge placeholder; one gauge per trigger; heat colors match the HUD; ring geometry.
+
 ## 2026-12-13 · P6g: damage smoke as one plume (branch `p6g-smoke-plumes`)
 
 - Brendan (P6f check-in): height and gray right, but the smoke came out in disparate patches; it should be a cohesive plume.

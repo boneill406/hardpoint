@@ -41,6 +41,7 @@ describe('hudState', () => {
       },
       {
         kind: 'charge',
+        source: 'stock',
         name: 'Mine layer',
         slot: 'utility',
         phase: 'idle',

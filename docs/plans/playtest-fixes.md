@@ -21,5 +21,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P4 | Deployable summary stats (D4) | Done |
 | P5 | Damage stages and brief enemy health bar (D5) | Done |
 | P6 | Pad aim: crosshair, aim line, auto-range, D-pad range (D6) | Done |
+| P7 | Crosshair weapon gauges (Brendan, 2026-12-14): split ring, heat / reload / magazine / stock gauges by trigger; charge and energy undecided | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).
