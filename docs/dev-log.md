@@ -46,6 +46,18 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-13 · P6: pad aim (crosshair, aim line, range) and follow-ups (branch `p6-pad-aim`)
+
+- Brendan (`plans/playtest-fixes.md` D6): pad aim was hard, and launchers, the swarm and the flame projector had no way to set distance.
+- **Crosshair** (pad): on the aim-assist target when one is locked (`assistTarget`, pure: the visible enemy nearest the aim line in the 8° / 22 u cone), otherwise at the **pad range** out along the stick, stopped 0.5 u inside the walls (`rangedAimPoint`, `app/padAim.ts`). Replaces M5-8's "first thing the line touches", which jumped around.
+- **Range**: `PadRange` (pure), D-pad up/down in 2 u steps, 4–18 u, starting at 8, kept across the run (`PAD_RANGE` in bindings). It goes to the sim as the stick aim's `distance`, so lobbed weapons land there; shown as "10 u" beside the crosshair for 1.2 s after it changes.
+- **Lock**: a locked enemy makes the aim a point on it, so lobs land on it; the pull (`aimAssistTurn`) is unchanged. `?assist=off` turns off both.
+- **Aim line** (`ui/AimLine`, SVG): from the primary gun's muzzle, solid to the first thing a shot would hit (`firstHitPoint` from the turret pivot; not when that's the locked enemy), dotted on to the crosshair; with a lobbed weapon fitted, a dotted arc to where it lands (`lobArc`; a sketch, T-157). Pad only.
+- **Summary**: the accuracy line drops "N hits ·" (Brendan: the landed count says it): "12 / 20 shots landed (60%)".
+- **HUD over your tank** (Brendan): the bottom-left panel fades to 25% while the player's tank is within 45 px of it (`coversPoint`, pure; `Hud.revealTank`). Static element, so a CSS opacity transition (the Safari stale-paint rule is about moving overlays).
+- **Barrel glow still too white** (Brendan): the glow adds to the lit steel, so red and green both clipped and blue sat near 0.8. Top stop now (1, 0.62, 0.12), 0.85 stop (1, 0.42, 0.06), and the barrel's own steel dims to a fifth at full heat (`heatDim`; each gun gets its own color copy, since the palette's is shared).
+- Tests: `PadRange`, `assistTarget`, `rangedAimPoint`, `lobArc`, stick distance in `intentToCommand`, `coversPoint`, `heatDim`, accuracy format.
+
 ## 2026-12-13 · P5: enemy damage stages and a brief health bar (branch `p5-damage-stages`)
 
 - Brendan (`plans/playtest-fixes.md` D5): show enemy health on the tank, plus a thin bar for ~2 s after each hit, enemies only; no always-on bars.

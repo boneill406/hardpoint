@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aimAssistTurn } from '../../src/input/aimAssist';
+import { aimAssistTurn, assistTarget } from '../../src/input/aimAssist';
 import { degToRad } from '../../src/sim/core/angles';
 import { Vec2 } from '../../src/sim/core/Vec2';
 
@@ -39,5 +39,22 @@ describe('aimAssistTurn', () => {
       0.1,
     );
     expect(turn).toBeCloseTo(degToRad(2), 9);
+  });
+});
+
+describe('assistTarget', () => {
+  it('locks the visible enemy nearest the aim line inside the cone and range', () => {
+    const near = { id: 1, position: at(6, 10), visible: true };
+    const nearer = { id: 2, position: at(-2, 15), visible: true };
+    expect(assistTarget(0, Vec2.ZERO, [near, nearer], DEF)?.id).toBe(2);
+  });
+
+  it('locks nothing outside the cone, out of range, or behind cover', () => {
+    const targets = [
+      { id: 1, position: at(20, 10), visible: true },
+      { id: 2, position: at(3, 30), visible: true },
+      { id: 3, position: at(3, 10), visible: false },
+    ];
+    expect(assistTarget(0, Vec2.ZERO, targets, DEF)).toBeUndefined();
   });
 });

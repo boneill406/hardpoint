@@ -98,9 +98,10 @@ const HEAT_GLOW_STOPS: readonly {
   { heat: 0, rgb: [0, 0, 0] },
   { heat: 0.35, rgb: [0.42, 0.04, 0.02] },
   { heat: 0.6, rgb: [0.85, 0.22, 0.04] },
-  { heat: 0.85, rgb: [1, 0.5, 0.12] },
-  // Yellow-hot, not pure white (Brendan: white looked unreal).
-  { heat: 1, rgb: [1, 0.76, 0.38] },
+  { heat: 0.85, rgb: [1, 0.42, 0.06] },
+  // Yellow-hot, not white (Brendan, twice): kept saturated, little blue, since
+  // it adds to the lit steel and bloom; the steel dims as it heats (`heatDim`).
+  { heat: 1, rgb: [1, 0.62, 0.12] },
 ];
 
 export function heatGlow(heat: number): readonly [number, number, number] {
@@ -118,5 +119,14 @@ export function heatGlow(heat: number): readonly [number, number, number] {
       below.rgb[2] + (above.rgb[2] - below.rgb[2]) * t,
     ];
   }
-  return [1, 0.76, 0.38];
+  return [1, 0.62, 0.12];
+}
+
+/**
+ * How much of a barrel's own lit steel color still shows at `heat` (0..1):
+ * full when cold, a fifth at full heat, so the gray under the glow can't wash
+ * it toward white.
+ */
+export function heatDim(heat: number): number {
+  return 1 - 0.8 * Math.min(1, Math.max(0, heat));
 }

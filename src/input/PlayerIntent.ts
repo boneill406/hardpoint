@@ -13,8 +13,11 @@ export type DriveIntent =
 /** Where the player wants the turret to point. `none` keeps the previous aim. */
 export type AimIntent =
   | { readonly kind: 'point'; readonly point: Vec2 }
-  /** A world-space direction from the tank (gamepad right stick). */
-  | { readonly kind: 'direction'; readonly direction: Vec2 }
+  /**
+   * A world-space direction from the tank (gamepad right stick), aimed
+   * `distance` u out (the pad's range, P6; a fixed 8 u if left out).
+   */
+  | { readonly kind: 'direction'; readonly direction: Vec2; readonly distance?: number }
   | { readonly kind: 'none' };
 
 /**
@@ -30,6 +33,9 @@ export interface PlayerIntent {
   readonly fireSecondary: boolean;
   /** The utility trigger (walker spike: deployables, the mine layer). */
   readonly fireUtility: boolean;
+  /** D-pad up / down held (pad only): step the aim range (P6, `PadRange`). */
+  readonly rangeUp?: boolean;
+  readonly rangeDown?: boolean;
 }
 
 export const NO_INTENT: PlayerIntent = {

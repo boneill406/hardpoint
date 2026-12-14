@@ -1,8 +1,9 @@
 import { FireLatch } from '../input/FireLatch';
 import { GamepadDevice } from '../input/GamepadDevice';
-import { AIM_ASSIST, PAD_SCHEMES, WALKER_PAD_SCHEME } from '../input/bindings';
-import { aimAssistTurn } from '../input/aimAssist';
-import type { AimIntent, PlayerIntent } from '../input/PlayerIntent';
+import { AIM_ASSIST, PAD_RANGE, PAD_SCHEMES, WALKER_PAD_SCHEME } from '../input/bindings';
+import { aimAssistTurn, assistTarget } from '../input/aimAssist';
+import { PadRange } from '../input/PadRange';
+import type { PlayerIntent } from '../input/PlayerIntent';
 import { InputGate } from '../input/InputGate';
 import { InputManager } from '../input/InputManager';
 import { intentToCommand } from '../input/intentToCommand';
@@ -15,6 +16,8 @@ import { Arena } from '../sim/arena/Arena';
 import { lerpAngle } from '../sim/core/angles';
 import { FixedClock } from '../sim/core/FixedClock';
 import { Vec2 } from '../sim/core/Vec2';
+import type { EntityId } from '../sim/core/Entity';
+import { lobArc, rangedAimPoint, type FloorBounds } from './padAim';
 import { SLICE_ARENA } from '../sim/defs/arenas';
 import { SLICE_WAVES } from '../sim/defs/waves';
 import { WEAPONS } from '../sim/defs/weapons';
@@ -23,6 +26,8 @@ import { Vehicle } from '../sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type PlayerId } from '../sim/vehicles/VehicleCommand';
 import { amountLabel } from '../ui/amountLabel';
 import { Banner } from '../ui/Banner';
+import { AimLine, type AimLineShape } from '../ui/AimLine';
+import type { ScreenXY } from '../ui/edgeArrow';
 import { clipToView } from '../ui/clipToView';
 import { Crosshair } from '../ui/Crosshair';
 import { FpsCounter } from '../ui/FpsCounter';
@@ -59,12 +64,20 @@ const HIT_STOP_SECONDS = 0.06;
 /** With no aim point yet, the barrel dot sits this far out (u), like stick aim. */
 const STICK_AIM_REACH = 8;
 
-/** The controller crosshair's aim line (M5-8): how far it reaches (u), its thickness (u, a shell's), and the height it's drawn at (u, where shells fly). */
-const CROSSHAIR_RAY_LENGTH = 70;
+/** The controller crosshair's aim line (M5-8): its thickness (u, a shell's), and the height it's drawn at (u, where shells fly). */
 const CROSSHAIR_RAY_RADIUS = 0.07;
 const CROSSHAIR_HEIGHT = 0.87;
 /** Inset (px) from the screen edge where an off-screen controller crosshair stops. */
 const CROSSHAIR_EDGE_MARGIN = 24;
+/** Seconds the pad range ("10 u") shows beside the crosshair after the D-pad changes it (P6). */
+const RANGE_LABEL_SECONDS = 1.2;
+/** The HUD panel fades while the player's tank is within this many px of it (measured at this height, u). */
+const HUD_TANK_REACH = 45;
+const HUD_TANK_HEIGHT = 0.6;
+/** How far short of the crosshair (u) a hit must be to count as an obstacle on the aim line. */
+const OBSTACLE_SLACK = 0.6;
+/** No arena (never in play): nothing clips the pad aim. */
+const UNBOUNDED_FLOOR: FloorBounds = { halfWidth: 1e6, halfDepth: 1e6 };
 
 /** The one local player in the slice. */
 const PLAYER_ID: PlayerId = 1;
@@ -304,18 +317,20 @@ async function start(): Promise<void> {
    * points at the same distance, from the tank as drawn this frame. The system
    * cursor is hidden over the game while playing (the reticle replaces it).
    */
-  const showCrosshair = (aimIntent: AimIntent | undefined, aimPoint: Vec2 | undefined): void => {
+  const showCrosshair = (aimPoint: Vec2 | undefined): void => {
     canvas.style.cursor = flow.state === 'playing' ? 'none' : '';
     const tank = session.playerTank;
     const drawn = renderer.drawnTransformOf(tank.id);
     if (flow.state !== 'playing' || drawn === undefined) {
       crosshair.update(undefined, undefined);
+      aimLine.update(undefined);
       return;
     }
-    if (aimIntent?.kind === 'direction') {
-      showStickCrosshair(aimIntent.direction, drawn.position);
+    if (padAim !== undefined) {
+      showStickCrosshair(padAim, drawn.position);
       return;
     }
+    aimLine.update(undefined);
     const aim = aimPoint ?? lastAim;
     lastAim = aim;
     const reach = aim === undefined ? STICK_AIM_REACH : aim.distanceTo(drawn.position);
@@ -331,60 +346,140 @@ async function start(): Promise<void> {
     return from.add(Vec2.fromHeading(heading).scale(reach));
   };
   /**
-   * Controller crosshair (M5-8, Brendan): the reticle rides the aim line and
-   * sits on the first thing it touches (enemy, cover, wall), using the game's
-   * own shapes so it matches where a shot goes; if that's off-screen it stops
-   * at the screen edge along the line.
+   * Controller crosshair (P6, Brendan; was M5-8's first-hit reticle): the
+   * reticle sits on the locked target, else at the pad range along the stick
+   * (stopped at the walls); off-screen it stops at the screen edge along the
+   * line. The aim line runs from the gun to it.
    */
-  const showStickCrosshair = (direction: Vec2, drawnPosition: Vec2): void => {
+  const showStickCrosshair = (pad: PadAim, drawnPosition: Vec2): void => {
     const tank = session.playerTank;
-    const from = tank.turretPivot();
-    const far = from.add(direction.scale(CROSSHAIR_RAY_LENGTH));
-    const hit =
-      session.simulation.queries.firstHitPoint(from, far, CROSSHAIR_RAY_RADIUS, tank.id) ?? far;
+    const toDrawn = drawnPosition.sub(tank.transform.position);
     const tankOnScreen = renderer.groundToScreen(drawnPosition, CROSSHAIR_HEIGHT);
-    const hitOnScreen = renderer.groundToScreen(hit, CROSSHAIR_HEIGHT);
+    const pointOnScreen = renderer.groundToScreen(pad.point.add(toDrawn), CROSSHAIR_HEIGHT);
     const reticle =
-      tankOnScreen === undefined || hitOnScreen === undefined
+      tankOnScreen === undefined || pointOnScreen === undefined
         ? undefined
         : clipToView(
             tankOnScreen,
-            hitOnScreen,
+            pointOnScreen,
             canvas.clientWidth,
             canvas.clientHeight,
             CROSSHAIR_EDGE_MARGIN,
           );
-    const reach = hit.distanceTo(from);
+    const reach = pad.point.distanceTo(tank.transform.position);
     crosshair.update(
       reticle,
       renderer.groundToScreen(barrelPoint(drawnPosition, reach), CROSSHAIR_HEIGHT),
     );
+    aimLine.update(reticle === undefined ? undefined : aimLineShape(pad, reticle, toDrawn));
   };
   /**
-   * Controller aim assist (M5-8): while the stick is aiming, visible enemies
-   * near the aim line pull it toward them (`aimAssistTurn`). The mouse is never
-   * assisted. `?assist=off`.
+   * The aim line (P6): solid from the primary gun's muzzle to the first thing a
+   * shot would hit (unless that's the locked target), dotted on to the
+   * crosshair; with a lobbed weapon fitted, a dotted arc to where it lands.
+   * `toDrawn` shifts sim points onto the tank as drawn this frame.
    */
-  const assistAim = (intent: PlayerIntent, playing: boolean, seconds: number): PlayerIntent => {
-    if (!debug.assist || !playing || intent.aim.kind !== 'direction') {
+  const aimLineShape = (
+    pad: PadAim,
+    reticle: ScreenXY,
+    toDrawn: Vec2,
+  ): AimLineShape | undefined => {
+    const tank = session.playerTank;
+    const primary =
+      tank.mounts.find((mount) => mount.hardpoint.trigger === 'primary') ?? tank.mounts[0];
+    if (primary === undefined) {
+      return undefined;
+    }
+    const from = renderer.muzzleScreenPosition(tank, primary.hardpoint.id, CROSSHAIR_HEIGHT);
+    if (from === undefined) {
+      return undefined;
+    }
+    const pivot = tank.turretPivot();
+    const { queries } = session.simulation;
+    const hit = queries.firstHitPoint(pivot, pad.point, CROSSHAIR_RAY_RADIUS, tank.id);
+    const struck =
+      hit === undefined
+        ? undefined
+        : queries.firstVehicleHit(pivot, pad.point, CROSSHAIR_RAY_RADIUS, tank.id);
+    const blocked =
+      hit !== undefined &&
+      hit.distanceTo(pad.point) > OBSTACLE_SLACK &&
+      (pad.locked === undefined || struck?.id !== pad.locked);
+    const obstacle = blocked
+      ? renderer.groundToScreen(hit.add(toDrawn), CROSSHAIR_HEIGHT)
+      : undefined;
+    const lobber = tank.mounts.find((mount) => mount.weapon.def.projectile.arc !== undefined);
+    const arcDef = lobber?.weapon.def.projectile.arc;
+    const arc =
+      lobber === undefined || arcDef === undefined
+        ? undefined
+        : lobArc(tank.muzzlePosition(lobber), pad.point, arcDef).flatMap((point) => {
+            const onScreen = renderer.groundToScreen(point.point.add(toDrawn), point.height);
+            return onScreen === undefined ? [] : [onScreen];
+          });
+    const rangeLabel =
+      pad.locked === undefined && rangeShownFor > 0 ? `${padRange.value} u` : undefined;
+    return { from, obstacle, to: reticle, arc, rangeLabel };
+  };
+  /** This frame's pad aim (P6): the point aimed at and the locked enemy, if any; undefined for the mouse. */
+  interface PadAim {
+    readonly point: Vec2;
+    readonly locked: EntityId | undefined;
+  }
+  let padAim: PadAim | undefined;
+  const padRange = new PadRange(PAD_RANGE);
+  /** Seconds the range label has left to show. */
+  let rangeShownFor = 0;
+  const aimLine = new AimLine(document.body);
+  /**
+   * Controller aim (M5-8, P6): visible enemies near the stick's aim pull it
+   * toward them (`aimAssistTurn`), and the nearest one in the assist cone is
+   * locked: the aim becomes a point on it, so lobbed shots land on it. Nothing
+   * locked, the aim is the pad range out along the stick, stopped at the walls.
+   * The mouse is never assisted. `?assist=off` turns off the pull and the lock.
+   */
+  const padAimIntent = (intent: PlayerIntent, playing: boolean, seconds: number): PlayerIntent => {
+    padAim = undefined;
+    rangeShownFor = Math.max(0, rangeShownFor - seconds);
+    if (!playing || intent.aim.kind !== 'direction') {
       return intent;
+    }
+    if (padRange.update(intent.rangeUp ?? false, intent.rangeDown ?? false)) {
+      rangeShownFor = RANGE_LABEL_SECONDS;
     }
     const tank = session.playerTank;
     const from = tank.turretPivot();
     const { queries } = session.simulation;
-    const targets = queries
-      .vehicles()
-      .filter((vehicle) => vehicle.faction !== tank.faction)
-      .map((vehicle) => ({
-        position: vehicle.transform.position,
-        visible: queries.lineOfSight(from, vehicle.transform.position, {
-          viewer: tank.id,
-          target: vehicle.id,
-        }),
-      }));
-    const turn = aimAssistTurn(intent.aim.direction.heading(), from, targets, AIM_ASSIST, seconds);
-    const direction = turn === 0 ? undefined : gamepad.nudgeAim(turn);
-    return direction === undefined ? intent : { ...intent, aim: { kind: 'direction', direction } };
+    let direction = intent.aim.direction;
+    let locked: { readonly id: EntityId; readonly position: Vec2 } | undefined;
+    if (debug.assist) {
+      const targets = queries
+        .vehicles()
+        .filter((vehicle) => vehicle.faction !== tank.faction)
+        .map((vehicle) => ({
+          id: vehicle.id,
+          position: vehicle.transform.position,
+          visible: queries.lineOfSight(from, vehicle.transform.position, {
+            viewer: tank.id,
+            target: vehicle.id,
+          }),
+        }));
+      const turn = aimAssistTurn(direction.heading(), from, targets, AIM_ASSIST, seconds);
+      direction = (turn === 0 ? undefined : gamepad.nudgeAim(turn)) ?? direction;
+      locked = assistTarget(direction.heading(), from, targets, AIM_ASSIST);
+    }
+    if (locked !== undefined) {
+      padAim = { point: locked.position, locked: locked.id };
+      return { ...intent, aim: { kind: 'point', point: locked.position } };
+    }
+    const position = tank.transform.position;
+    const bounds = session.simulation.arena ?? UNBOUNDED_FLOOR;
+    const point = rangedAimPoint(position, direction, padRange.value, bounds);
+    padAim = { point, locked: undefined };
+    return {
+      ...intent,
+      aim: { kind: 'direction', direction, distance: point.distanceTo(position) },
+    };
   };
   let lastAim: Vec2 | undefined;
   const fireLatch = new FireLatch();
@@ -423,7 +518,7 @@ async function start(): Promise<void> {
       gate.block(); // just started or resumed: wait for the starting key to be let go
     }
     const steadyPlay = before === 'playing' && flow.state === 'playing';
-    const intent = assistAim(gate.filter(input.read(nowMs)), steadyPlay, elapsedSeconds);
+    const intent = padAimIntent(gate.filter(input.read(nowMs)), steadyPlay, elapsedSeconds);
     const command = steadyPlay
       ? fireLatch.apply(intentToCommand(intent, session.playerTank.transform, twinStick))
       : IDLE_COMMAND;
@@ -469,10 +564,14 @@ async function start(): Promise<void> {
     const run = session.status;
     hud.setVisible(flow.state !== 'title');
     hud.update(session.playerTank, run);
+    hud.revealTank(
+      renderer.screenPositionOf(session.playerTank.id, HUD_TANK_HEIGHT),
+      HUD_TANK_REACH,
+    );
     const inPlay = flow.state === 'playing' || flow.state === 'ending';
     banner.update(run === undefined || !inPlay ? undefined : waveHudState(run).banner);
     session.updateOverlays(elapsedSeconds);
-    showCrosshair(steadyPlay ? intent.aim : undefined, steadyPlay ? command.aimPoint : undefined);
+    showCrosshair(steadyPlay ? command.aimPoint : undefined);
     lastCpuSeconds = (performance.now() - cpuStarted) / 1000;
     lastSimSeconds = simSeconds;
   };

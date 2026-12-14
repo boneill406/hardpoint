@@ -77,6 +77,13 @@ describe('intentToCommand', () => {
       expect(aimPoint?.z).toBeCloseTo(20, 12);
     });
 
+    it('a stick direction with a distance (the pad range) aims that far out', () => {
+      const aim = withAim({ kind: 'direction', direction: new Vec2(0.3, 0), distance: 14 });
+      const { aimPoint } = intentToCommand(aim, TANK);
+      expect(aimPoint?.x).toBeCloseTo(24, 12);
+      expect(aimPoint?.z).toBeCloseTo(20, 12);
+    });
+
     it('no aim gives no aim point, so the turret holds its heading', () => {
       expect(intentToCommand(NO_INTENT, TANK).aimPoint).toBeUndefined();
     });

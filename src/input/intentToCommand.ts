@@ -5,7 +5,7 @@ import { Vec2 } from '../sim/core/Vec2';
 import type { VehicleCommand } from '../sim/vehicles/VehicleCommand';
 import type { AimIntent, DriveIntent, PlayerIntent } from './PlayerIntent';
 
-/** Stick aim becomes a ground point this far from the tank (u). Far enough that turret aim is stable. */
+/** Stick aim with no range becomes a ground point this far from the tank (u). Far enough that turret aim is stable. */
 const STICK_AIM_DISTANCE = 8;
 /** `direct` driving: the heading error (and above) at which the tank turns at full rate. */
 const DIRECT_FULL_TURN_ANGLE = degToRad(30);
@@ -75,7 +75,7 @@ function aimToPoint(aim: AimIntent, tankPosition: Vec2): Vec2 | undefined {
     case 'point':
       return aim.point;
     case 'direction':
-      return tankPosition.add(aim.direction.normalize().scale(STICK_AIM_DISTANCE));
+      return tankPosition.add(aim.direction.normalize().scale(aim.distance ?? STICK_AIM_DISTANCE));
     case 'none':
       return undefined;
   }

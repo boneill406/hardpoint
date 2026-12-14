@@ -232,13 +232,13 @@ export function formatRunTime(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-/** "15 hits · 12 / 20 shots landed (60%)"; "no shots" when the weapon wasn't fired. */
-export function formatAccuracy({ fired, hit, landed }: WeaponStats): string {
+/** "12 / 20 shots landed (60%)"; "no shots" when the weapon wasn't fired. */
+export function formatAccuracy({ fired, landed }: WeaponStats): string {
   if (fired === 0) {
     return 'no shots';
   }
   const percent = Math.round((landed / fired) * 100);
-  return `${hit} hits · ${landed} / ${fired} shots landed (${percent}%)`;
+  return `${landed} / ${fired} shots landed (${percent}%)`;
 }
 
 /** "3 used · 64 damage · 1 kill"; damage once it has done some, kills always (Brendan); "not used" otherwise. */

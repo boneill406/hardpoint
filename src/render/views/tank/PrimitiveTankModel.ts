@@ -1,6 +1,6 @@
 import { castShadow } from '../../shadows';
 import { RENDER_GROUP } from '../../renderGroups';
-import { heatGlow } from './tankMotion';
+import { heatDim, heatGlow } from './tankMotion';
 import {
   Color3,
   DynamicTexture,
@@ -81,6 +81,8 @@ export class PrimitiveTankModel implements TankModel {
   /** Each gun's own barrel material, so one barrel can glow with heat (M6-4). */
   private readonly gunMaterials = new Map<string, StandardMaterial>();
   private readonly gunHeat = new Map<string, number>();
+  /** Each gun's cold steel color, which dims as it heats (`heatDim`). */
+  private readonly gunSteel = new Map<string, Color3>();
   private flash = 0;
   private readonly treadMaterials: StandardMaterial[] = [];
   private readonly textures: DynamicTexture[] = [];
@@ -186,7 +188,12 @@ export class PrimitiveTankModel implements TankModel {
       material.emissiveColor.set(glow, glow * 0.92, glow * 0.8);
     }
     for (const [hardpoint, material] of this.gunMaterials) {
-      const [r, g, b] = heatGlow(this.gunHeat.get(hardpoint) ?? 0);
+      const heat = this.gunHeat.get(hardpoint) ?? 0;
+      const [r, g, b] = heatGlow(heat);
+      const steel = this.gunSteel.get(hardpoint);
+      if (steel !== undefined) {
+        material.diffuseColor.copyFrom(steel).scaleInPlace(heatDim(heat));
+      }
       material.emissiveColor.set(
         Math.min(1, glow + r),
         Math.min(1, glow * 0.92 + g),
@@ -395,6 +402,9 @@ export class PrimitiveTankModel implements TankModel {
     // Each gun's tube gets its own material (same steel look), so it can glow with heat alone.
     const tube = this.material(`barrel-${hardpoint.id}`, palette.steel);
     this.gunMaterials.set(hardpoint.id, tube);
+    // Its own color object: the palette's is shared, and this one dims with heat.
+    this.gunSteel.set(hardpoint.id, tube.diffuseColor.clone());
+    tube.diffuseColor = tube.diffuseColor.clone();
     switch (weapon.barrel.look) {
       case 'tube-brake':
         this.buildTubeBrake(gun, weapon.barrel.length, palette, tube);

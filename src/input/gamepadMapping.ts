@@ -38,6 +38,8 @@ export function gamepadIntent(state: GamepadState, scheme: PadScheme): PlayerInt
     firePrimary: pressed(state, scheme.firePrimary),
     fireSecondary: pressed(state, scheme.fireSecondary),
     fireUtility: pressed(state, scheme.fireUtility),
+    rangeUp: pressed(state, PAD.buttons.dpadUp),
+    rangeDown: pressed(state, PAD.buttons.dpadDown),
   };
 }
 

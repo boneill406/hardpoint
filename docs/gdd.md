@@ -60,7 +60,7 @@ Escalation uses **count, timing (staggered or together), clustering (one gate or
 |---|---|---|
 | Throttle / reverse | W / S | RT / LT (analog) |
 | Turn hull | A / D | Left stick X |
-| Aim turret | Mouse (ground point) | Right stick (smoothed: follows once pushed past half way, swings at up to 3 rad/s) |
+| Aim turret | Mouse (ground point) | Right stick (smoothed: follows once pushed past half way, swings at up to 3 rad/s); D-pad up/down sets the aim range (4–18 u, 2 u steps); an aim line shows the shot's path |
 | Fire cannon (primary) | LMB / Space | RB |
 | Fire machine gun (secondary) | RMB / F (hold) | LB (hold) |
 | Drop a mine (utility) | E | X |

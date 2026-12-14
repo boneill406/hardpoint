@@ -84,10 +84,10 @@ describe('summary formatting', () => {
 
   it('shows tanks hit, then shots landed out of shots fired with a rounded percentage', () => {
     expect(formatAccuracy({ weapon: 'Cannon', fired: 20, hit: 12, landed: 12 })).toBe(
-      '12 hits · 12 / 20 shots landed (60%)',
+      '12 / 20 shots landed (60%)',
     );
     expect(formatAccuracy({ weapon: 'Gauss gun', fired: 3, hit: 4, landed: 1 })).toBe(
-      '4 hits · 1 / 3 shots landed (33%)',
+      '1 / 3 shots landed (33%)',
     );
     expect(formatAccuracy({ weapon: 'Cannon', fired: 0, hit: 0, landed: 0 })).toBe('no shots');
   });

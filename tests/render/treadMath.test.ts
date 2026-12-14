@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { markOpacity, trackPoints } from '../../src/render/vfx/treadMath';
-import { heatGlow } from '../../src/render/views/tank/tankMotion';
+import { heatDim, heatGlow } from '../../src/render/views/tank/tankMotion';
 
 describe('trackPoints', () => {
   it('facing +z, the right track is toward +x and the left toward −x', () => {
@@ -32,8 +32,8 @@ describe('heatGlow', () => {
     expect(warm[0]).toBeGreaterThan(warm[1] * 5);
     const full = heatGlow(1);
     expect(full[0]).toBe(1);
-    expect(full[1]).toBeGreaterThan(0.6);
-    expect(full[2]).toBeLessThan(0.5);
+    expect(full[1]).toBeGreaterThan(0.5);
+    expect(full[2]).toBeLessThan(0.2);
   });
 
   it('changes smoothly: no jumps between nearby heats, and it only brightens as heat rises', () => {
@@ -46,5 +46,13 @@ describe('heatGlow', () => {
       }
       last = now;
     }
+  });
+});
+
+describe('heatDim', () => {
+  it('shows all the steel cold and a fifth at full heat', () => {
+    expect(heatDim(0)).toBe(1);
+    expect(heatDim(1)).toBeCloseTo(0.2, 9);
+    expect(heatDim(2)).toBeCloseTo(0.2, 9);
   });
 });

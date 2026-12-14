@@ -133,6 +133,12 @@ export const STICK_AIM = { followFrom: 0.5, turnRate: 3 } as const;
  */
 export const AIM_ASSIST = { cone: (8 * Math.PI) / 180, range: 22, pullRate: 1 } as const;
 
+/**
+ * The pad's aim range when nothing is locked (P6, Brendan): starts at 8 u (the
+ * old fixed distance), 4–18 u, D-pad up/down in 2 u steps.
+ */
+export const PAD_RANGE = { start: 8, min: 4, max: 18, step: 2 } as const;
+
 /** Opens and closes the dev panel (the key left of 1). Never counts as "press any key". */
 export const DEV_PANEL_KEY = 'Backquote';
 

@@ -19,6 +19,34 @@ export interface AssistTarget {
 }
 
 /**
+ * The enemy the assist locks onto (P6): the visible one nearest the aim line
+ * within the cone and range, or none. The crosshair sits on it and lobbed
+ * shots land on it.
+ */
+export function assistTarget<T extends AssistTarget>(
+  aimHeading: number,
+  from: Vec2,
+  targets: readonly T[],
+  def: AimAssistDef,
+): T | undefined {
+  let best: { readonly target: T; readonly delta: number } | undefined;
+  for (const target of targets) {
+    const offset = target.position.sub(from);
+    if (!target.visible || offset.length() > def.range || offset.length() === 0) {
+      continue;
+    }
+    const delta = angleDelta(aimHeading, offset.heading());
+    if (
+      Math.abs(delta) <= def.cone &&
+      (best === undefined || Math.abs(delta) < Math.abs(best.delta))
+    ) {
+      best = { target, delta };
+    }
+  }
+  return best?.target;
+}
+
+/**
  * Controller aim assist (M5-8, Brendan: "hard to track an enemy"): how far
  * (rad, signed) to turn the aim this frame toward the visible enemy nearest
  * the aim line, if one is within the cone and range. Because the pull keeps
@@ -32,20 +60,11 @@ export function aimAssistTurn(
   def: AimAssistDef,
   frameSeconds: number,
 ): number {
-  let best: number | undefined;
-  for (const target of targets) {
-    const offset = target.position.sub(from);
-    if (!target.visible || offset.length() > def.range || offset.length() === 0) {
-      continue;
-    }
-    const delta = angleDelta(aimHeading, offset.heading());
-    if (Math.abs(delta) <= def.cone && (best === undefined || Math.abs(delta) < Math.abs(best))) {
-      best = delta;
-    }
-  }
-  if (best === undefined) {
+  const target = assistTarget(aimHeading, from, targets, def);
+  if (target === undefined) {
     return 0;
   }
+  const best = angleDelta(aimHeading, target.position.sub(from).heading());
   const maxStep = def.pullRate * Math.max(0, frameSeconds);
   return Math.max(-maxStep, Math.min(maxStep, best));
 }

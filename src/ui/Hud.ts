@@ -9,13 +9,16 @@ import {
   type WeaponGauge,
 } from './hudState';
 import { waveHudState } from './waveHud';
+import { coversPoint } from './coversPoint';
+import type { ScreenXY } from './edgeArrow';
 
 /** Styles live with the component: the HUD is the only HTML in the game so far. */
 const CSS = `
 .hud { position: fixed; left: 16px; bottom: 16px; width: 240px; padding: 10px 12px;
   background: rgba(14, 16, 15, 0.72); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px;
   font: 11px/1.2 ui-monospace, Menlo, monospace; color: #e6e6dc; letter-spacing: 0.06em;
-  pointer-events: none; user-select: none; }
+  pointer-events: none; user-select: none; transition: opacity 0.2s; }
+.hud.hud-see-through { opacity: 0.25; }
 .hud-row + .hud-row { margin-top: 8px; }
 .hud-head { display: flex; justify-content: space-between; margin-bottom: 3px; text-transform: uppercase; }
 .hud-value { opacity: 0.8; }
@@ -127,6 +130,17 @@ export class Hud {
   /** Hidden on the title screen (M5-4). */
   setVisible(visible: boolean): void {
     this.root.hidden = !visible;
+  }
+
+  /**
+   * Fades the panel nearly away while the player's tank is behind it (P6
+   * follow-up, Brendan), so the HUD never hides your own tank. `tank` is its
+   * screen point (CSS px), `reach` how far around it the tank is drawn.
+   */
+  revealTank(tank: ScreenXY | undefined, reach: number): void {
+    const covered =
+      tank !== undefined && coversPoint(this.root.getBoundingClientRect(), tank, reach);
+    this.root.classList.toggle('hud-see-through', covered);
   }
 
   /** The breather repaired the player (`BreatherStarted`): flash the armor bar and show what was gained. */
