@@ -18,7 +18,7 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 |---|---|---|---|
 | 1 | **Gamepad run-through**: start from the title with A, pause / resume with Start, menus with D-pad / stick, A and B, one full **win** and one full **loss** on the pad | Anything that didn't work | Slice sign-off (GDD §11) |
 | 2 | **Pad aim settings**: stick aim speed (`STICK_AIM`: follows past half push, 3 rad/s) and aim assist (`AIM_ASSIST`: 8° cone, 22 u, 1 rad/s pull) | Too slow / fast, too sticky / weak | — |
-| 3 | **Frame rate**: last reading 50 fps, cpu ~11 ms, ~290 draws (target 60 fps on an M1 MacBook Air). Which Mac is this? A Safari profile would pin down the remaining fixed cost: Timelines → record ~5 s of wave 5 → JavaScript & Events → Call Trees → Bottom Up → screenshot the top ~15 rows | Mac model + profile screenshot | M7-3 |
+| 3 | **Frame rate**: last reading 50 fps, cpu ~11 ms, ~290 draws (target 60 fps on an M1 MacBook Air). Brendan's Mac (2026-12-13): **MacBook Air M1 (2020), 16 GB, macOS Tahoe 26.6.2**, the target machine itself. A Safari profile would pin down the remaining fixed cost: Timelines → record ~5 s of wave 5 → JavaScript & Events → Call Trees → Bottom Up → screenshot the top ~15 rows | Mac model + profile screenshot | M7-3 |
 
 ## Needs a decision or a look in play
 | # | Item | Options / current state |
