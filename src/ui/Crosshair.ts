@@ -1,13 +1,25 @@
 import type { ScreenXY } from './edgeArrow';
 import { heatColor, type CrosshairGauge, type GaugeSide } from './crosshairGauges';
-import { CENTER_STROKE, DEFAULT_CROSSHAIR, type CrosshairStyle } from './crosshairStyle';
+import {
+  CENTER_STROKE,
+  DEFAULT_CROSSHAIR,
+  shapeInnerEdge,
+  type CrosshairStyle,
+} from './crosshairStyle';
+import {
+  advanceFlash,
+  flashStrength,
+  markerSize,
+  startFlash,
+  type HitFlash,
+  type HitSource,
+} from './hitMarker';
 import { centerParts, centerPlace, shapeParts, type ReticlePart } from './reticleGeometry';
 import {
-  PIP_OUTLINE,
   SLASH_HALF,
   along,
   arcPath,
-  pipLayout,
+  dashSpans,
   pointAt,
   ringLayout,
   sideSpan,
@@ -76,6 +88,8 @@ export class Crosshair {
   private layout: RingLayout;
   private sides: Record<GaugeSide, SideNodes>;
   private gauges: readonly CrosshairGauge[] = [];
+  private flash: HitFlash | undefined;
+  private hitMarker: SVGGElement = document.createElementNS(SVG_NS, 'g');
   private seconds = 0;
 
   constructor(parent: HTMLElement, look: CrosshairStyle = DEFAULT_CROSSHAIR) {
@@ -124,10 +138,17 @@ export class Crosshair {
   setGauges(gauges: readonly CrosshairGauge[], seconds: number): void {
     this.gauges = gauges;
     this.seconds += seconds;
+    this.flash = advanceFlash(this.flash, seconds);
+    this.drawHitMarker();
     for (const side of ['left', 'right', 'bottom'] as const) {
       const gauge = gauges.find((candidate) => candidate.side === side);
       this.drawSide(this.sides[side], side, gauge);
     }
+  }
+
+  /** One of your hits on an enemy (P13): flashes the hitmarker, or the utility's dashes for a deployable's. */
+  flashHit(source: HitSource, kill: boolean): void {
+    this.flash = startFlash(this.flash, source, kill);
   }
 
   dispose(): void {
@@ -142,6 +163,8 @@ export class Crosshair {
     const svg = this.aimSvg;
     svg.replaceChildren();
     svg.append(...strokeParts(shapeParts(style.reticle), style.reticle.thickness));
+    this.hitMarker = document.createElementNS(SVG_NS, 'g');
+    svg.append(this.hitMarker);
     if (style.marks.slashes) {
       svg.append(...slashStrokes(this.layout));
     }
@@ -177,13 +200,15 @@ export class Crosshair {
     const span = sideSpan(this.layout, side);
     nodes.rounds.replaceChildren();
     nodes.marker.setAttribute('stroke', 'none');
-    if (gauge === undefined || gauge.kind === 'pips') {
+    if (gauge === undefined || gauge.kind === 'rounds') {
       // No weapon, or one shown as rounds (in the arc's place): no arc on this side.
       nodes.edge.setAttribute('stroke', 'none');
       nodes.track.setAttribute('stroke', 'none');
       nodes.fill.setAttribute('d', '');
       if (gauge !== undefined) {
-        drawRounds(nodes.rounds, this.layout, side, gauge);
+        const flash =
+          side === 'bottom' && this.flash?.source === 'deployable' ? this.flash : undefined;
+        drawRounds(nodes.rounds, this.layout, side, gauge, flash);
       }
       return;
     }
@@ -200,6 +225,27 @@ export class Crosshair {
       nodes.marker.setAttribute('d', line(inner, outer));
       nodes.marker.setAttribute('stroke', rgba(CREAM, ALPHA.bright * fade));
     }
+  }
+
+  /** The hitmarker (P13): four diagonal ticks round the center, cream for a hit, red and larger for a kill. */
+  private drawHitMarker(): void {
+    const flash = this.flash;
+    if (flash === undefined || flash.source !== 'weapon') {
+      this.hitMarker.replaceChildren();
+      return;
+    }
+    const room = shapeInnerEdge(this.layout.style.reticle) - 1;
+    const { inner, outer } = markerSize(flash, room);
+    const strength = flashStrength(flash);
+    const color = flash.kill ? ALERT : CREAM;
+    const d = [45, 135, 225, 315]
+      .map((angle) => line(pointAt(CENTER, inner, angle), pointAt(CENTER, outer, angle)))
+      .join(' ');
+    const width = flash.kill ? 2 : 1.6;
+    this.hitMarker.replaceChildren(
+      path(d, rgba(DARK, ALPHA.edge * strength), width + EDGE),
+      path(d, rgba(color, strength), width),
+    );
   }
 
   private fillColor(gauge: Extract<CrosshairGauge, { kind: 'arc' }>): string {
@@ -228,27 +274,36 @@ export class Crosshair {
 const CENTER: ScreenXY = { x: 0, y: 0 };
 
 /**
- * Rounds (Brendan): filled once loaded, an outline while not (P7c), orange
- * when armed (about to fire). Small plain circles; the swarm has one per
- * salvo (P12, Brendan; was a curved segment each).
+ * Rounds as dashes (P13, Brendan): the side's arc (or the bottom stretch) cut
+ * into one dash per round (the swarm: per salvo), as wide as the arcs. A
+ * loaded round is cream, orange while armed (about to fire); an empty one is
+ * the faint track (P7c: empty while reloading, filled once loaded).
+ * `flash`: the bottom's dashes light up for a deployable's hit (red for a
+ * kill), at full strength over the indicators' fade.
  */
 function drawRounds(
   group: SVGGElement,
   layout: RingLayout,
   side: GaugeSide,
-  gauge: Extract<CrosshairGauge, { kind: 'pips' }>,
+  gauge: Extract<CrosshairGauge, { kind: 'rounds' }>,
+  flash: HitFlash | undefined,
 ): void {
-  const fade = layout.style.gauges.opacity;
-  const colorOf = (i: number): string =>
-    rgba(gauge.armed[i] === true ? HUD.armed : HUD.ready, ALPHA.bright * fade);
-  pipLayout(layout, side, gauge.pips.length).forEach((spot, i) => {
-    const at = pointAt(CENTER, spot.radius, spot.angle);
-    const color = colorOf(i);
-    group.append(
-      circle(at, spot.size + PIP_OUTLINE, rgba(DARK, ALPHA.edge * fade)),
-      circle(at, spot.size, gauge.pips[i] === true ? color : 'none', color, PIP_OUTLINE),
-    );
-  });
+  const { distance, thickness, opacity: fade } = layout.style.gauges;
+  const spans = dashSpans(layout, side, gauge.loaded.length);
+  const paths = spans.map(([from, to]) => arcPath(CENTER, distance, from, to));
+  const lit = flash === undefined ? 0 : flashStrength(flash);
+  const colorOf = (i: number): string => {
+    if (lit > 0 && flash !== undefined) {
+      return rgba(flash.kill ? ALERT : CREAM, Math.max(ALPHA.bright * fade, lit));
+    }
+    if (gauge.loaded[i] !== true) {
+      return rgba(CREAM, ALPHA.track * fade);
+    }
+    return rgba(gauge.armed[i] === true ? HUD.armed : HUD.ready, ALPHA.bright * fade);
+  };
+  // Every dark edge under every dash, so neighbours never cut into each other.
+  group.append(...paths.map((d) => path(d, rgba(DARK, ALPHA.edge * fade), thickness + EDGE)));
+  group.append(...paths.map((d, i) => path(d, colorOf(i), thickness)));
 }
 
 /** The slashes (P10): short ticks across the outer circle between the side arcs and the utility's rounds. */
@@ -328,23 +383,6 @@ function path(d: string, stroke: string, width: number, fill = 'none'): SVGPathE
   element.setAttribute('stroke-width', String(width));
   element.setAttribute('stroke-linecap', 'round');
   element.setAttribute('stroke-linejoin', 'round');
-  return element;
-}
-
-function circle(
-  at: ScreenXY,
-  radius: number,
-  fill: string,
-  stroke = 'none',
-  width = 0,
-): SVGCircleElement {
-  const element = document.createElementNS(SVG_NS, 'circle');
-  element.setAttribute('cx', at.x.toFixed(2));
-  element.setAttribute('cy', at.y.toFixed(2));
-  element.setAttribute('r', String(radius));
-  element.setAttribute('fill', fill);
-  element.setAttribute('stroke', stroke);
-  element.setAttribute('stroke-width', String(width));
   return element;
 }
 

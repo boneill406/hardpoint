@@ -119,6 +119,26 @@ export class RunStats {
     this.weaponEntry(weapon).fired++;
   }
 
+  /**
+   * Whose a hit on an enemy was, for the crosshair's hit feedback (P13):
+   * one of the player's weapons, something their utility placed (a sentry's
+   * gun, a mine, napalm), or neither (an enemy's hit, a hit on the player or
+   * their own sentry). The same attribution as the summary's counts.
+   */
+  hitSource(hit: SimEvents['Hit']): 'weapon' | 'deployable' | undefined {
+    const { attacker, target, weapon } = hit;
+    if (target === this.playerId || this.sentries.has(target)) {
+      return undefined;
+    }
+    if (this.sentries.has(attacker)) {
+      return 'deployable';
+    }
+    if (attacker !== this.playerId) {
+      return undefined;
+    }
+    return this.isDeployable(weapon) ? 'deployable' : 'weapon';
+  }
+
   onHit(hit: SimEvents['Hit']): void {
     const { attacker, target, weapon, damage, destroyed, projectile, burst } = hit;
     if (target === this.playerId) {

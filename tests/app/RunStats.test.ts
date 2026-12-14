@@ -183,6 +183,26 @@ describe('RunStats: deployables (P4)', () => {
     expect(summary.damageTaken).toBe(0);
   });
 
+  it('hit feedback (P13): your weapons, your deployables, or not yours', () => {
+    const stats = new RunStats(
+      PLAYER,
+      ['Light cannon', 'Mine layer', 'Sentry turret'],
+      isDeployable,
+    );
+    stats.onSentryDeployed({
+      sentry: SENTRY,
+      owner: PLAYER,
+      point: Vec2.ZERO,
+      weapon: 'Sentry turret',
+    });
+    expect(stats.hitSource(hit(PLAYER, ENEMY, 'Light cannon', 25))).toBe('weapon');
+    expect(stats.hitSource(hit(PLAYER, ENEMY, 'Mine layer', 30))).toBe('deployable');
+    expect(stats.hitSource(hit(SENTRY, ENEMY, 'Light MG', 3))).toBe('deployable');
+    expect(stats.hitSource(hit(ENEMY, PLAYER, 'Insurgent cannon', 12))).toBeUndefined();
+    expect(stats.hitSource(hit(PLAYER, SENTRY, 'Light cannon', 25))).toBeUndefined();
+    expect(stats.hitSource(hit(ENEMY, ENEMY + 1, 'Insurgent cannon', 12))).toBeUndefined();
+  });
+
   it('formats as used, damage once there is some, and always the kills', () => {
     expect(formatDeployable({ weapon: 'Mine layer', used: 0, damage: 0, kills: 0 })).toBe(
       'not used',

@@ -46,6 +46,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P13: dashes for rounds, hitmarker, Brendan's default (branch `p13-dashes-hitmarker`)
+
+- Brendan (P12 check-in): faded indicators, default buttons and the aim line stop work; the pips look awkward on their own, the swarm's especially; wanted a hit indicator near the reticle. Picked: a dashed arc for rounds, a hitmarker X with kills distinct, the utility dashes flashing for deployable hits. Sent his settings (four arcs, gap cross, gauges at 25 px, 80°): now `DEFAULT_CROSSHAIR` and a preset.
+- **Dashes** (`ringGeometry.dashSpans`): a side's arc cut into one dash per round, the bottom stretch between the ticks into the utility's; round-ended strokes as wide as the arcs, so with one angular gap of `gap + thickness` every visible spacing (arc end → tick → dash → dash) is `gap` by construction. Too many to fit: the gaps close and dashes become dots, inside the stretch. Replaces pips, their fitting and the even-spacing solver; the circle size, circle spacing and even-spacing settings are gone (old saves drop them). The crosshair gauge kind is now `rounds` (`loaded` per round).
+- **Hit feedback** (`ui/hitMarker`, pure, tested): `RunStats.hitSource` (tested) says whether a `Hit` was the player's weapon, their deployable (a sentry's gun, a mine, napalm) or neither; `GameSession` passes it to `Crosshair.flashHit` (afterburn only when it kills). Weapon hits: four diagonal ticks round the center, cream 0.2 s; kills red, larger (a small pop), 0.4 s, never cut short by a plain hit; kept inside the reticle's inner edge. Deployable hits: the bottom dashes light (red for a kill). Flames keep it lit while they hit.
+
 ## 2026-12-14 · P12: swarm pips, faded indicators, your own default, aim line stops at obstructions (branch `p12-swarm-pips`)
 
 - Brendan (P11 check-in): the aim line stop and the crosses are right; the swarm's segments look odd, use three pips like the rest; a "set default" button in the editor; the indicators slightly translucent next to the reticle; and the aim line should stop at an obstruction.

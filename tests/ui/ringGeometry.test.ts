@@ -1,27 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CROSSHAIR, type CrosshairStyle } from '../../src/ui/crosshairStyle';
 import {
-  MIN_PIP_GAP,
-  PIP_OUTLINE,
   SLASH_HALF,
   along,
   arcPath,
-  pipLayout,
+  dashSpans,
   pointAt,
   ringLayout,
   sideSpan,
   slashes,
-  type PipSpot,
   type RingLayout,
 } from '../../src/ui/ringGeometry';
 
 const CENTER = { x: 0, y: 0 };
 /** How close two gaps must be to count as even (px). */
-const EVEN = 0.15;
+const EVEN = 0.05;
 
 type Point = { readonly x: number; readonly y: number };
 const at = (radius: number, angle: number): Point => pointAt(CENTER, radius, angle);
-const spot = (spots: PipSpot[], i: number): PipSpot => spots[i] ?? { angle: 0, radius: 0, size: 0 };
+const span = (spans: [number, number][], i: number): [number, number] => spans[i] ?? [0, 0];
 
 /** Distance from `p` to the segment a–b. */
 function toSegment(p: Point, a: Point, b: Point): number {
@@ -31,23 +28,33 @@ function toSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
-/** The visible gap between a round and the slash at `angle`. */
-function roundToSlash(layout: RingLayout, round: PipSpot, angle: number): number {
+/** The visible gap between a dash end (round, `thickness` wide) at `angle` and the tick at `slash`. */
+function endToSlash(layout: RingLayout, angle: number, slash: number): number {
+  const { distance, thickness } = layout.style.gauges;
   const { inner, outer } = slashes(layout);
-  const center = at(round.radius, round.angle);
-  const visible = round.size + PIP_OUTLINE / 2;
-  return toSegment(center, at(inner, angle), at(outer, angle)) - visible - SLASH_HALF;
+  const end = at(distance, angle);
+  return toSegment(end, at(inner, slash), at(outer, slash)) - thickness / 2 - SLASH_HALF;
 }
+
+/** The visible gap between two dash ends (both round, `thickness` wide). */
+function endToEnd(layout: RingLayout, a: number, b: number): number {
+  const { distance, thickness } = layout.style.gauges;
+  const p = at(distance, a);
+  const q = at(distance, b);
+  return Math.hypot(p.x - q.x, p.y - q.y) - thickness;
+}
+
+const withGauges = (gauges: Partial<CrosshairStyle['gauges']>): CrosshairStyle => ({
+  ...DEFAULT_CROSSHAIR,
+  gauges: { ...DEFAULT_CROSSHAIR.gauges, ...gauges },
+});
 
 /** The default and a few edited styles: even spacing must hold for each. */
 const STYLES: readonly [string, CrosshairStyle][] = [
   ['default', DEFAULT_CROSSHAIR],
-  ['far gauges', { ...DEFAULT_CROSSHAIR, gauges: { ...DEFAULT_CROSSHAIR.gauges, distance: 26 } }],
-  [
-    'big circles, short arcs',
-    { ...DEFAULT_CROSSHAIR, gauges: { ...DEFAULT_CROSSHAIR.gauges, pipRadius: 2.2, span: 90 } },
-  ],
-  ['long slashes', { ...DEFAULT_CROSSHAIR, marks: { ...DEFAULT_CROSSHAIR.marks, slashLength: 7 } }],
+  ['near gauges, longer arcs', withGauges({ distance: 19, span: 100, gap: 2 })],
+  ['thin, wide gap', withGauges({ thickness: 1, gap: 5 })],
+  ['short ticks', { ...DEFAULT_CROSSHAIR, marks: { ...DEFAULT_CROSSHAIR.marks, slashLength: 2 } }],
 ];
 
 describe('sideSpan', () => {
@@ -73,127 +80,81 @@ describe('paths', () => {
   });
 });
 
-describe.each(STYLES)('even spacing around the slashes (Brendan, P7d): %s', (_name, style) => {
+describe.each(STYLES)('every gap on the outer circle is the same (P13): %s', (_name, style) => {
   const layout = ringLayout(style);
   const { angles, inner, outer } = slashes(layout);
-  const mines = pipLayout(layout, 'bottom', 3);
+  const [leftEnd, rightEnd] = sideSpan(layout, 'bottom');
+  const mines = dashSpans(layout, 'bottom', 3);
 
-  it('arc end → slash is the gap, on both sides', () => {
-    const [left, right] = sideSpan(layout, 'bottom');
-    for (const [end, slash] of [
-      [left, angles[0]],
-      [right, angles[1]],
-    ] as const) {
-      const arcEnd = at(style.gauges.distance, end);
-      const clear =
-        toSegment(arcEnd, at(inner, slash), at(outer, slash)) -
-        style.gauges.thickness / 2 -
-        SLASH_HALF;
-      expect(Math.abs(clear - layout.gap)).toBeLessThan(EVEN);
+  it('arc end → tick is the gap, on both sides', () => {
+    expect(Math.abs(endToSlash(layout, leftEnd, angles[0]) - layout.gap)).toBeLessThan(EVEN);
+    expect(Math.abs(endToSlash(layout, rightEnd, angles[1]) - layout.gap)).toBeLessThan(EVEN);
+  });
+
+  it('tick → nearest utility dash is the gap, on both sides', () => {
+    const left = endToSlash(layout, span(mines, 0)[0], angles[0]);
+    const right = endToSlash(layout, span(mines, 2)[1], angles[1]);
+    expect(Math.abs(left - layout.gap)).toBeLessThan(EVEN);
+    expect(Math.abs(right - layout.gap)).toBeLessThan(EVEN);
+  });
+
+  it('dash → dash is the gap, at the bottom and up a side', () => {
+    const bottomGap = endToEnd(layout, span(mines, 0)[1], span(mines, 1)[0]);
+    expect(Math.abs(bottomGap - layout.gap)).toBeLessThan(EVEN);
+    const rounds = dashSpans(layout, 'right', 6);
+    for (let i = 1; i < rounds.length; i++) {
+      const gap = endToEnd(layout, span(rounds, i - 1)[1], span(rounds, i)[0]);
+      expect(Math.abs(gap - layout.gap)).toBeLessThan(EVEN);
     }
   });
 
-  it('the slashes and the utility’s rounds sit on the outer circle (P10)', () => {
+  it('ticks sit across the outer circle; a side’s dashes fill exactly its arc', () => {
     expect((inner + outer) / 2).toBeCloseTo(style.gauges.distance, 9);
-    for (const mine of mines) {
-      expect(mine.radius).toBe(style.gauges.distance);
-    }
-  });
-
-  it('slash → nearest circle is the gap, on both sides', () => {
-    expect(Math.abs(roundToSlash(layout, spot(mines, 0), angles[0]) - layout.gap)).toBeLessThan(
-      EVEN,
-    );
-    expect(Math.abs(roundToSlash(layout, spot(mines, 2), angles[1]) - layout.gap)).toBeLessThan(
-      EVEN,
-    );
-  });
-
-  it('circle → circle is the gap', () => {
-    const a = at(spot(mines, 0).radius, spot(mines, 0).angle);
-    const b = at(spot(mines, 1).radius, spot(mines, 1).angle);
-    const between = Math.hypot(a.x - b.x, a.y - b.y) - 2 * layout.pipVisible;
-    expect(Math.abs(between - layout.gap)).toBeLessThan(EVEN);
-  });
-
-  it('a magazine’s first round is at least the gap clear of its slash; none touch a slash', () => {
-    const right = pipLayout(layout, 'right', 6);
-    expect(roundToSlash(layout, spot(right, 0), angles[1])).toBeGreaterThan(layout.gap - EVEN);
-    for (const round of [...right, ...pipLayout(layout, 'left', 6)]) {
-      expect(roundToSlash(layout, round, angles[0])).toBeGreaterThan(layout.gap - EVEN);
-      expect(roundToSlash(layout, round, angles[1])).toBeGreaterThan(layout.gap - EVEN);
+    for (const side of ['left', 'right'] as const) {
+      const [bottom, top] = sideSpan(layout, side);
+      const dashes = dashSpans(layout, side, 3);
+      expect(span(dashes, 0)[0]).toBe(bottom);
+      expect(span(dashes, 2)[1]).toBeCloseTo(top, 9);
     }
   });
 });
 
-describe('magazines and salvos', () => {
+describe('dashes', () => {
   const layout = ringLayout(DEFAULT_CROSSHAIR);
 
-  /** A round's center angle measured from the side's bottom end, toward its top (degrees). */
-  const into = (round: PipSpot): number => {
+  it('the bottom’s dashes go left to right, the sides’ from the bottom up', () => {
+    const bottom = dashSpans(layout, 'bottom', 3);
+    expect(span(bottom, 0)[0]).toBeGreaterThan(span(bottom, 2)[1]);
+    const right = dashSpans(layout, 'right', 3);
+    expect(span(right, 0)[0]).toBeGreaterThan(span(right, 2)[1]);
+    const left = dashSpans(layout, 'left', 3);
+    expect(span(left, 0)[0]).toBeLessThan(span(left, 2)[1]);
+  });
+
+  it('one round is one dash filling the whole stretch', () => {
     const [bottom, top] = sideSpan(layout, 'right');
-    return (round.angle - bottom) * Math.sign(top - bottom);
-  };
-  /** The visible gap between two neighbouring rounds (px). */
-  const between = (a: PipSpot, b: PipSpot): number => {
-    const p = at(a.radius, a.angle);
-    const q = at(b.radius, b.angle);
-    return Math.hypot(p.x - q.x, p.y - q.y) - (a.size + b.size + 0.8);
-  };
-
-  it('six rounds fit along a side at their own spacing and size', () => {
-    const rounds = pipLayout(layout, 'right', 6);
-    const last = spot(rounds, 5);
-    expect(into(last) + (last.size / last.radius) * (180 / Math.PI)).toBeLessThanOrEqual(
-      DEFAULT_CROSSHAIR.gauges.span,
-    );
-    expect(spot(rounds, 0).size).toBe(DEFAULT_CROSSHAIR.gauges.pipRadius);
+    expect(dashSpans(layout, 'right', 1)).toEqual([[bottom, top]]);
   });
 
-  it('too many rounds pack tighter but stay inside the side’s sub-arc, not touching', () => {
-    const rounds = pipLayout(layout, 'right', 12);
-    const last = spot(rounds, 11);
-    expect(into(last)).toBeLessThanOrEqual(DEFAULT_CROSSHAIR.gauges.span);
-    for (let i = 1; i < rounds.length; i++) {
-      expect(between(spot(rounds, i - 1), spot(rounds, i))).toBeGreaterThanOrEqual(
-        MIN_PIP_GAP - 0.01,
-      );
+  it('too many rounds close the gaps and shrink to dots, never past the stretch', () => {
+    const [bottom, top] = sideSpan(layout, 'right');
+    const crowded = dashSpans(layout, 'right', 200);
+    expect(span(crowded, 0)[0]).toBe(bottom);
+    expect(span(crowded, 199)[1]).toBeCloseTo(top, 9);
+    for (const [from, to] of crowded) {
+      expect(from).toBeGreaterThanOrEqual(to);
     }
   });
 
-  it('rounds shrink only when even the tightest packing can’t fit them', () => {
-    const packed = pipLayout(layout, 'right', 8);
-    expect(spot(packed, 0).size).toBe(DEFAULT_CROSSHAIR.gauges.pipRadius);
-    expect(between(spot(packed, 0), spot(packed, 1))).toBeLessThan(
-      DEFAULT_CROSSHAIR.gauges.pipSpacing - 2 * DEFAULT_CROSSHAIR.gauges.pipRadius - PIP_OUTLINE,
-    );
-    const crowded = pipLayout(layout, 'right', 30);
-    expect(spot(crowded, 0).size).toBeLessThan(DEFAULT_CROSSHAIR.gauges.pipRadius);
-    expect(into(spot(crowded, 29))).toBeLessThanOrEqual(DEFAULT_CROSSHAIR.gauges.span);
-  });
-
-  it('extra utility rounds pack between the slashes without touching them', () => {
-    const { angles } = slashes(layout);
-    const rounds = pipLayout(layout, 'bottom', 6);
-    for (const round of rounds) {
-      expect(roundToSlash(layout, round, angles[0])).toBeGreaterThan(layout.gap - EVEN);
-      expect(roundToSlash(layout, round, angles[1])).toBeGreaterThan(layout.gap - EVEN);
-    }
-  });
-
-  it('rounds sit on the gauge layer, never touching each other', () => {
-    const rounds = pipLayout(layout, 'right', 6);
-    expect(spot(rounds, 0).radius).toBe(DEFAULT_CROSSHAIR.gauges.distance);
-    const a = at(spot(rounds, 0).radius, spot(rounds, 0).angle);
-    const b = at(spot(rounds, 1).radius, spot(rounds, 1).angle);
-    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(2 * layout.pipVisible + 1);
-  });
-
-  it('without slashes, the first round just sits inside the arc’s span', () => {
+  it('without ticks the utility’s dashes keep the gap from the arcs’ ends', () => {
     const style = { ...DEFAULT_CROSSHAIR, marks: { ...DEFAULT_CROSSHAIR.marks, slashes: false } };
     const free = ringLayout(style);
-    const [bottom] = sideSpan(free, 'right');
-    expect(spot(pipLayout(free, 'right', 1), 0).angle).toBeLessThan(bottom);
-    expect(spot(pipLayout(free, 'right', 1), 0).angle).toBeGreaterThan(bottom - 10);
+    const [, rightEnd] = sideSpan(free, 'bottom');
+    const mines = dashSpans(free, 'bottom', 3);
+    expect(Math.abs(endToEnd(free, span(mines, 2)[1], rightEnd) - free.gap)).toBeLessThan(EVEN);
+  });
+
+  it('no rounds, no dashes', () => {
+    expect(dashSpans(layout, 'bottom', 0)).toEqual([]);
   });
 });

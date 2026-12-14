@@ -15,7 +15,7 @@ const SIDE_OF: Readonly<Record<WeaponSlot, GaugeSide>> = {
 };
 
 /** How a gauge is drawn this frame: plain numbers, so it's tested without a DOM. */
-export type CrosshairGauge = ArcGauge | PipGauge;
+export type CrosshairGauge = ArcGauge | RoundsGauge;
 
 /** An arc that fills (heat, reload; charge and energy as a placeholder). */
 export interface ArcGauge {
@@ -42,19 +42,19 @@ export interface ArcGauge {
  * One small plain circle per round or charge (Brendan): magazines, deployables,
  * and the rocket pod's and swarm's rounds (P7b).
  */
-export interface PipGauge {
-  readonly kind: 'pips';
+export interface RoundsGauge {
+  readonly kind: 'rounds';
   readonly side: GaugeSide;
-  /** Per pip: loaded or not (Brendan, P7c: empty while reloading, filled once loaded). */
-  readonly pips: readonly boolean[];
-  /** Per pip: about to fire while the trigger is held (pod and swarm): drawn orange (Brendan). */
+  /** Per round: loaded or not (Brendan, P7c: empty while reloading, filled once loaded). Drawn as dashes (P13). */
+  readonly loaded: readonly boolean[];
+  /** Per round: about to fire while the trigger is held (pod and swarm): drawn orange (Brendan). */
   readonly armed: readonly boolean[];
 }
 
 /**
  * The crosshair's gauges for the player's weapons (P7): one per side, the
  * first weapon on each trigger. Heat and reload fill an arc; magazines,
- * deployables (stock) and the pod's and swarm's rounds are pips; the
+ * deployables (stock) and the pod's and swarm's rounds are rounds (dashes, P13); the
  * railgun's charge and energy weapons are a plain arc for now (T-160). Always
  * fully visible (Brendan, P7b: no fading when unused).
  */
@@ -91,12 +91,12 @@ function gaugeFor(weapon: WeaponGauge, side: GaugeSide): CrosshairGauge {
     case 'charge': {
       const loaded = weapon.rounds.map((round) => round >= LOADED);
       if (weapon.groupSize !== undefined && weapon.groupSize > 0) {
-        // One round per salvo (the swarm: 18 rounds, 3 pips; Brendan P12): full once its whole salvo is loaded, armed if any of it is.
-        const pips = groups(loaded, weapon.groupSize).map((salvo) => salvo.every(Boolean));
+        // One round per salvo (the swarm: 18 rounds, 3 dashes; Brendan P12): full once its whole salvo is loaded, armed if any of it is.
+        const salvos = groups(loaded, weapon.groupSize).map((salvo) => salvo.every(Boolean));
         const armed = groups(weapon.armed, weapon.groupSize).map((salvo) => salvo.some(Boolean));
-        return { kind: 'pips', side, pips, armed };
+        return { kind: 'rounds', side, loaded: salvos, armed };
       }
-      return { kind: 'pips', side, pips: loaded, armed: weapon.armed };
+      return { kind: 'rounds', side, loaded, armed: weapon.armed };
     }
     case 'energy':
       return placeholder(side, weapon.energy);

@@ -104,6 +104,6 @@ describe('crosshair style', () => {
       expect(style.reticle.center).toBe(preset.center);
       expect(presetOf(style)?.name).toBe(preset.name);
     }
-    expect(presetOf(DEFAULT_CROSSHAIR)?.name).toBe('Ring + dot');
+    expect(presetOf(DEFAULT_CROSSHAIR)?.name).toBe('Four arcs + gap cross');
   });
 });

@@ -29,14 +29,8 @@ export interface CrosshairStyle {
     readonly thickness: number;
     /** Each side's arc length (degrees), bounded to its sub-arc (`SPAN_LIMITS`). */
     readonly span: number;
-    /** A round's circle radius (its outline adds a little); shrunk only if rounds can't fit. */
-    readonly pipRadius: number;
-    /** Magazine circles, center to center (px); packed tighter if they can't fit. */
-    readonly pipSpacing: number;
-    /** The spacing around the slashes (px): arc end → slash, slash → mine, mine → mine. */
+    /** Every spacing on the outer circle (px): arc end → tick → dash, dash → dash (P13: even by construction). */
     readonly gap: number;
-    /** Solve `gap` so every spacing around the slashes comes out equal (Brendan, P7d). */
-    readonly evenSpacing: boolean;
     /** The indicators' opacity (0…1) next to the reticle's full strength (Brendan, P12: slightly faded). */
     readonly opacity: number;
   };
@@ -104,6 +98,7 @@ export const RETICLE_PRESETS: readonly ReticlePreset[] = [
   { name: 'T-cross', shape: 't-cross', center: 'none', centerSize: 3, length: 6 },
   { name: 'Four arcs', shape: 'arcs', center: 'none', centerSize: 3, length: 10 },
   { name: 'Four arcs + dot', shape: 'arcs', center: 'dot', centerSize: 3, length: 10 },
+  { name: 'Four arcs + gap cross', shape: 'arcs', center: 'gap-cross', centerSize: 11, length: 7 },
   { name: 'Brackets + dot', shape: 'brackets', center: 'dot', centerSize: 3, length: 5 },
   { name: 'Dot', shape: 'none', center: 'dot', centerSize: 4, length: 6 },
   { name: 'Large dot', shape: 'none', center: 'dot', centerSize: 8, length: 6 },
@@ -113,32 +108,29 @@ export const RETICLE_PRESETS: readonly ReticlePreset[] = [
   { name: 'Caret', shape: 'none', center: 'caret', centerSize: 8, length: 6 },
 ];
 
-/** The look Brendan picked (P9, P10): ring and center dot (the dot follows the barrel), gauges outside, slashes. */
+/** Brendan's look (P13, set in the editor): four arcs and a gap cross (it follows the barrel), dashed indicators outside. */
 export const DEFAULT_CROSSHAIR: CrosshairStyle = {
   reticle: {
-    shape: 'ring',
-    radius: 13,
-    thickness: 2.2,
-    length: 6,
-    center: 'dot',
-    centerSize: 3,
-    separation: 3,
+    shape: 'arcs',
+    radius: 10,
+    thickness: 2,
+    length: 7,
+    center: 'gap-cross',
+    centerSize: 11,
+    separation: 0,
   },
   gauges: {
-    distance: 19,
-    thickness: 2.2,
-    span: 110,
-    pipRadius: 1.5,
-    pipSpacing: 6.2,
-    gap: 2.76,
-    evenSpacing: true,
+    distance: 25,
+    thickness: 2.5,
+    span: 80,
+    gap: 3,
     opacity: 0.7,
   },
   marks: {
     barrel: 'follow',
     snap: 0,
     slashes: true,
-    slashLength: 4,
+    slashLength: 6,
   },
 };
 
@@ -181,8 +173,6 @@ export const NUMBER_SPECS: readonly NumberSpec[] = [
     max: SPAN_LIMITS.max,
     step: 1,
   },
-  { group: 'gauges', key: 'pipRadius', label: 'Circle size', min: 0.8, max: 4, step: 0.1 },
-  { group: 'gauges', key: 'pipSpacing', label: 'Circle spacing', min: 3, max: 14, step: 0.1 },
   { group: 'gauges', key: 'gap', label: 'Gap', min: 0.5, max: 10, step: 0.1 },
   { group: 'gauges', key: 'opacity', label: 'Opacity', min: 0.2, max: 1, step: 0.05 },
   { group: 'marks', key: 'snap', label: 'Barrel snap', min: -10, max: 15, step: 0.5 },
@@ -247,11 +237,8 @@ export function clampStyle(style: CrosshairStyle): CrosshairStyle {
     distance: Math.max(rawGauges.distance, minDistance(reticle, rawGauges)),
     thickness: rawGauges.thickness,
     span: rawGauges.span,
-    pipRadius: rawGauges.pipRadius,
-    pipSpacing: rawGauges.pipSpacing,
     gap: rawGauges.gap,
     opacity: rawGauges.opacity,
-    evenSpacing: typeof rawGauges.evenSpacing === 'boolean' ? rawGauges.evenSpacing : true,
   };
   const marks: CrosshairStyle['marks'] = {
     barrel: BARREL_MODES.includes(rawMarks.barrel)
@@ -267,12 +254,11 @@ export function clampStyle(style: CrosshairStyle): CrosshairStyle {
 /** The nearest the outer circle may be: past the reticle, the layer gap, half the widest indicator. */
 export function minDistance(
   reticle: CrosshairStyle['reticle'],
-  gauges: Pick<CrosshairStyle['gauges'], 'thickness' | 'pipRadius'>,
+  gauges: Pick<CrosshairStyle['gauges'], 'thickness'>,
 ): number {
   const reach = reticle.shape === 'none' ? 0 : reticle.radius + reticle.thickness / 2;
   const centerReach = reticle.center === 'none' ? 0 : reticle.centerSize / 2 + CENTER_STROKE / 2;
-  const indicator = Math.max(gauges.thickness / 2, gauges.pipRadius + 0.4);
-  return Math.max(reach, centerReach) + LAYER_GAP + indicator;
+  return Math.max(reach, centerReach) + LAYER_GAP + gauges.thickness / 2;
 }
 
 /** The preset `style` matches, if any (the editor shows "Custom" otherwise). */
@@ -355,13 +341,17 @@ function knownChoices(reticle: CrosshairStyle['reticle']): CrosshairStyle['retic
 }
 
 /**
- * Arms shorter than the radius; with a center mark, short enough to leave
+ * A cross's arms shorter than the radius; with a center mark, short enough to leave
  * room for the smallest one (a cross's arms are what reach in toward it).
  */
 function fitArms(reticle: CrosshairStyle['reticle']): CrosshairStyle['reticle'] {
-  let length = Math.min(reticle.length, maxArmLength(reticle));
   const crossed = reticle.shape === 'gap-cross' || reticle.shape === 't-cross';
-  if (crossed && reticle.center !== 'none') {
+  if (!crossed) {
+    // Arcs and bracket legs are measured along the edge; their geometry caps them.
+    return reticle;
+  }
+  let length = Math.min(reticle.length, maxArmLength(reticle));
+  if (reticle.center !== 'none') {
     const room = reticle.radius - reticle.thickness / 2 - sizeSpec().min / 2 - CENTER_STROKE / 2;
     length = Math.max(Math.min(length, roundDown(room)), Math.min(1, length));
   }

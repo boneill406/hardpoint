@@ -76,13 +76,13 @@ describe('reticle', () => {
     expect(shapeParts({ ...reticle, shape: 'gap-cross' })).toHaveLength(4);
   });
 
-  it('the default is a ring with a center dot', () => {
-    expect(shapeParts(DEFAULT_CROSSHAIR.reticle)).toEqual([
-      { kind: 'circle', radius: 13, filled: false },
-    ]);
-    expect(centerParts(DEFAULT_CROSSHAIR.reticle)).toEqual([
-      { kind: 'circle', radius: 1.5, filled: true },
-    ]);
+  it('the default is four arcs with a gap cross (Brendan, P13)', () => {
+    const shape = shapeParts(DEFAULT_CROSSHAIR.reticle);
+    expect(shape).toHaveLength(4);
+    expect(shape.every((part) => part.kind === 'arc')).toBe(true);
+    const center = centerParts(DEFAULT_CROSSHAIR.reticle);
+    expect(center).toHaveLength(4);
+    expect(partReach(center).near).toBeGreaterThan(0);
   });
 
   it('every preset survives clamping at the default sizes unchanged', () => {

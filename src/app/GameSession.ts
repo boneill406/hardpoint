@@ -88,6 +88,8 @@ export interface SessionDeps {
   readonly playerId: PlayerId;
   /** The player destroyed a tank: the app's hit-stop (M6-1b). */
   readonly onPlayerKill: () => void;
+  /** One of the player's hits on an enemy, by a weapon or a deployable: the crosshair's hit feedback (P13). */
+  readonly onPlayerHit: (source: 'weapon' | 'deployable', kill: boolean) => void;
   /** Called once when the sim reports `RunEnded`. */
   readonly onRunEnded: (outcome: RunOutcome) => void;
 }
@@ -595,6 +597,11 @@ export class GameSession {
       this.overlay?.noteHit(hit.target);
       this.stats.onHit(hit);
       this.feelHit(hit);
+      const source = this.stats.hitSource(hit);
+      // Afterburn is no shot: it only counts when it kills.
+      if (source !== undefined && (hit.burning !== true || hit.destroyed)) {
+        this.deps.onPlayerHit(source, hit.destroyed);
+      }
     });
     events.on('BreatherStarted', ({ repaired }) => hud.flashRepair(repaired));
     events.on('VehicleRefitted', ({ vehicle }) => {

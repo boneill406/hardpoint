@@ -246,6 +246,8 @@ async function start(): Promise<void> {
     playerId: PLAYER_ID,
     onRunEnded: (outcome: 'victory' | 'defeat') => flow.runEnded(outcome),
     onPlayerKill: () => hitStop.trigger(HIT_STOP_SECONDS),
+    onPlayerHit: (source: 'weapon' | 'deployable', kill: boolean) =>
+      crosshair.flashHit(source, kill),
   };
   // Physics loads asynchronously; the first session must exist before the first frame.
   let session = await GameSession.create(seedFor(debug), deps);

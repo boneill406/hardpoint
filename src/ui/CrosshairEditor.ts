@@ -64,8 +64,7 @@ export interface EditorFold {
  * the weapon picker (L, `?arsenal=on`). A reticle preset, or its shape and
  * center mark chosen apart; a slider per size (`NUMBER_SPECS`, off where the
  * choice doesn't use it); the barrel marker (the center mark follows the
- * barrel and snaps back, or none, P10), slashes and even spacing (which
- * solves the gap). Every change is reported at once; the app redraws the
+ * barrel and snaps back, or none, P10) and slashes. Every change is reported at once; the app redraws the
  * crosshair and saves it. "Set as default" keeps the current look as yours
  * for "Reset to default"; "Built-in look" goes back to `DEFAULT_CROSSHAIR`.
  * "Copy" puts the settings (JSON) on the clipboard, to
@@ -80,7 +79,6 @@ export class CrosshairEditor {
   private readonly center: HTMLSelectElement;
   private readonly barrel: HTMLSelectElement;
   private readonly slashes: HTMLInputElement;
-  private readonly even: HTMLInputElement;
   private userDefault: CrosshairStyle | undefined;
 
   constructor(
@@ -138,12 +136,6 @@ export class CrosshairEditor {
     this.slashes = checkbox(() => {
       this.change({ ...this.look, marks: { ...this.look.marks, slashes: this.slashes.checked } });
     });
-    this.even = checkbox(() => {
-      this.change({
-        ...this.look,
-        gauges: { ...this.look.gauges, evenSpacing: this.even.checked },
-      });
-    });
 
     for (const group of ['reticle', 'gauges', 'marks'] as const) {
       this.element.append(groupHeading(GROUP_LABELS[group]));
@@ -156,9 +148,6 @@ export class CrosshairEditor {
       }
       for (const spec of NUMBER_SPECS.filter((candidate) => candidate.group === group)) {
         this.element.append(this.slider(spec));
-      }
-      if (group === 'gauges') {
-        this.element.append(checkRow('Even spacing (solves the gap)', this.even));
       }
       if (group === 'marks') {
         this.element.append(selectRow('Barrel', this.barrel), checkRow('Slashes', this.slashes));
@@ -181,7 +170,7 @@ export class CrosshairEditor {
 
   /** Puts every control at the current look. */
   private refresh(): void {
-    const { reticle, gauges, marks } = this.look;
+    const { reticle, marks } = this.look;
     for (const row of this.sliders) {
       const value = numberOf(this.look, row.spec);
       row.input.value = String(value);
@@ -193,20 +182,17 @@ export class CrosshairEditor {
     this.center.value = reticle.center;
     this.barrel.value = marks.barrel;
     this.slashes.checked = marks.slashes;
-    this.even.checked = gauges.evenSpacing;
   }
 
   /** Whether a slider does anything with the current choices (it is grayed out if not). */
   private inUse(spec: NumberSpec): boolean {
-    const { reticle, gauges, marks } = this.look;
+    const { reticle, marks } = this.look;
     switch (spec.key) {
       case 'length':
         return spec.group === 'reticle' && !['none', 'ring'].includes(reticle.shape);
       case 'centerSize':
       case 'separation':
         return reticle.center !== 'none';
-      case 'gap':
-        return !gauges.evenSpacing;
       case 'slashLength':
         return marks.slashes;
       case 'snap':

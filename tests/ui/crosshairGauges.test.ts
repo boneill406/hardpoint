@@ -32,12 +32,12 @@ const pips = (source: ChargeGauge['source'], rounds: number[]): ChargeGauge => (
 });
 
 describe('crosshairGauges', () => {
-  it('the slice loadout: MG heat on the left, cannon reload on the right, mines as pips below', () => {
+  it('the slice loadout: MG heat on the left, cannon reload on the right, mines as rounds below', () => {
     const gauges = crosshairGauges([cannon(1), mg(0), pips('stock', [1, 1, 1])]);
     expect(gauges.map((gauge) => [gauge.side, gauge.kind])).toEqual([
       ['right', 'arc'],
       ['left', 'arc'],
-      ['bottom', 'pips'],
+      ['bottom', 'rounds'],
     ]);
   });
 
@@ -51,15 +51,15 @@ describe('crosshairGauges', () => {
     expect(gauge).toMatchObject({ tone: 'blocked', ready: false });
   });
 
-  it('magazines are pips too', () => {
+  it('magazines are rounds too', () => {
     const magazine = { ...pips('magazine', [1, 1, 0, 0]), slot: 'primary' as const };
     expect(crosshairGauges([magazine])[0]).toMatchObject({
-      kind: 'pips',
-      pips: [true, true, false, false],
+      kind: 'rounds',
+      loaded: [true, true, false, false],
     });
   });
 
-  it("the rocket pod's rounds are pips, the ones about to fire marked armed", () => {
+  it("the rocket pod's rounds are rounds, the ones about to fire marked armed", () => {
     const pod = {
       ...pips('charge', [1, 1, 1, 0.5]),
       slot: 'primary' as const,
@@ -67,17 +67,17 @@ describe('crosshairGauges', () => {
       armed: [true, true, false, false],
     };
     expect(crosshairGauges([pod])[0]).toMatchObject({
-      kind: 'pips',
+      kind: 'rounds',
       armed: [true, true, false, false],
     });
   });
 
   it('a round still reloading shows empty, not part-filled', () => {
     const gauge = crosshairGauges([pips('stock', [1, 0.6, 0])])[0];
-    expect(gauge).toMatchObject({ pips: [true, false, false] });
+    expect(gauge).toMatchObject({ loaded: [true, false, false] });
   });
 
-  it("the swarm's 18 rounds are three pips, one per salvo: full once a whole salvo is loaded", () => {
+  it("the swarm's 18 rounds are three rounds, one per salvo: full once a whole salvo is loaded", () => {
     // Salvo 1 loaded; salvo 2 one round short; salvo 3 empty.
     const rounds = Array.from({ length: 18 }, (_, i) => (i < 11 ? 1 : i === 11 ? 0.4 : 0));
     const armed = rounds.map((_, i) => i < 6);
@@ -88,8 +88,8 @@ describe('crosshairGauges', () => {
       armed,
     };
     expect(crosshairGauges([swarm])[0]).toMatchObject({
-      kind: 'pips',
-      pips: [true, false, false],
+      kind: 'rounds',
+      loaded: [true, false, false],
       armed: [true, false, false],
     });
   });
