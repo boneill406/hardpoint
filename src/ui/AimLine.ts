@@ -6,7 +6,7 @@ export interface AimPath {
   readonly clear: readonly ScreenXY[];
   /** Past an obstacle on to the crosshair (empty if nothing is in the way): drawn gray. */
   readonly blocked: readonly ScreenXY[];
-  /** The trigger buttons it's for ("RT", "RT LT"), shown when more than one path is drawn. */
+  /** The trigger buttons it's for ("RT LT", "LMB"), shown when more than one path is drawn. */
   readonly tag: string | undefined;
 }
 
@@ -37,10 +37,10 @@ interface PathNodes {
 }
 
 /**
- * The pad's aim lines (P6, P6b): per path, dotted from the gun to where the
+ * The aim lines (P6, P6b): per path, dotted from the gun to where the
  * shot would stop, then gray on to the crosshair if something is in the way;
  * lobbed weapons draw their arc. With more than one path each is tagged with
- * its trigger's button. Pad only (the mouse needs none). An SVG under the
+ * its trigger's button. Pad and mouse (Brendan, P6b). An SVG under the
  * crosshair (built first), redrawn every frame; plain strokes, no CSS filters
  * or opacity (Safari stale paint on moving overlays).
  */
@@ -65,7 +65,7 @@ export class AimLine {
     this.update(undefined);
   }
 
-  /** Draws `shape`, or hides the lines (mouse play, menus). */
+  /** Draws `shape`, or hides the lines (menus). */
   update(shape: AimLineShape | undefined): void {
     this.svg.style.display = shape === undefined ? 'none' : 'block';
     if (shape === undefined) {

@@ -81,6 +81,11 @@ const HUD_TANK_HEIGHT = 0.6;
 const OBSTACLE_SLACK = 0.6;
 /** Weapon def fields that mean it places something rather than shooting: no aim line. */
 const PLACES = ['deploy', 'sentry', 'barricade', 'smoke'] as const;
+/** Each trigger's key or button with the mouse (`KEYBOARD_BINDINGS`: left click, right click, E), for aim line tags. */
+const MOUSE_FIRE_TAG = { primary: 'LMB', secondary: 'RMB', utility: 'E' } as const satisfies Record<
+  WeaponSlot,
+  string
+>;
 /** Each trigger's button in a pad scheme. */
 const FIRE_BUTTON = {
   primary: 'firePrimary',
@@ -344,13 +349,18 @@ async function start(): Promise<void> {
       showStickCrosshair(padAim, drawn.position);
       return;
     }
-    aimLine.update(undefined);
     const aim = aimPoint ?? lastAim;
     lastAim = aim;
     const reach = aim === undefined ? STICK_AIM_REACH : aim.distanceTo(drawn.position);
-    crosshair.update(
-      aim === undefined ? undefined : renderer.groundToScreen(aim, 0),
-      renderer.groundToScreen(barrelPoint(drawn.position, reach), 0),
+    const reticle = aim === undefined ? undefined : renderer.groundToScreen(aim, 0);
+    crosshair.update(reticle, renderer.groundToScreen(barrelPoint(drawn.position, reach), 0));
+    // Mouse play gets the aim lines too (Brendan, P6b), to the cursor.
+    const toDrawn = drawn.position.sub(tank.transform.position);
+    const mouseAim = aim === undefined ? undefined : { point: aim, locked: undefined };
+    aimLine.update(
+      mouseAim === undefined || reticle === undefined
+        ? undefined
+        : aimLineShape(mouseAim, reticle, toDrawn, 'mouse'),
     );
   };
   /** Where the barrel points, `reach` u out from the drawn tank (interpolated turret heading). */
@@ -385,7 +395,7 @@ async function start(): Promise<void> {
       reticle,
       renderer.groundToScreen(barrelPoint(drawnPosition, reach), CROSSHAIR_HEIGHT),
     );
-    aimLine.update(reticle === undefined ? undefined : aimLineShape(pad, reticle, toDrawn));
+    aimLine.update(reticle === undefined ? undefined : aimLineShape(pad, reticle, toDrawn, 'pad'));
   };
   /**
    * The aim lines (P6, P6b): `aimLinePlan` picks them. A straight one runs
@@ -395,7 +405,12 @@ async function start(): Promise<void> {
    * (`Simulation.lobPreview`), gray on from where it comes down if that's
    * short of the crosshair. `toDrawn` shifts sim points onto the tank as drawn.
    */
-  const aimLineShape = (pad: PadAim, reticle: ScreenXY, toDrawn: Vec2): AimLineShape => {
+  const aimLineShape = (
+    pad: PadAim,
+    reticle: ScreenXY,
+    toDrawn: Vec2,
+    device: 'pad' | 'mouse',
+  ): AimLineShape => {
     const tank = session.playerTank;
     const plan = aimLinePlan(
       tank.mounts.map((mount) => {
@@ -414,7 +429,11 @@ async function start(): Promise<void> {
       if (path === undefined) {
         return [];
       }
-      const tag = line.slots.map((slot) => padButtonName(padScheme[FIRE_BUTTON[slot]])).join(' ');
+      const tag = line.slots
+        .map((slot) =>
+          device === 'pad' ? padButtonName(padScheme[FIRE_BUTTON[slot]]) : MOUSE_FIRE_TAG[slot],
+        )
+        .join(' ');
       return [{ ...path, tag }];
     });
     const rangeLabel =

@@ -53,6 +53,7 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 - **Arcs match the shell**: `Simulation.lobPreview(vehicle, mount, aimPoint)` runs the same landing as a fired shell (`planLob`, split out of `arcLaunch`: launch point and facing, range, walls, cover it can't clear) without the random scatter and without touching the `Rng`; `arcPoints` samples it with the sim's `arcHeight`. Before, the arc was drawn toward the aim point, while the shell flies along the turret and stops at cover.
 - **Lob lock** (T-158): with nothing visible to lock and a lobbed weapon fitted, enemies behind cover in the assist cone and within its range are locked too.
 - **Damage stages** start clearly visible: smoke 5 → 10/s below half, sparks 1.5 → 3.5/s and smolder 6 → 12/s below a quarter (were 1.2, 0.5, 2).
+- **Mouse play gets the aim lines too** (Brendan): to the cursor, tagged LMB / RMB / E; no lock or range on the mouse.
 - **Mortar HUD**: "Stop to fire" → "Can't fire: moving" (Brendan).
 - Tests: `lobPreview` lands where a real shell does, in the open and against a pillar's near face; `aimLinePlan`; `arcPoints`; `padButtonName`.
 
