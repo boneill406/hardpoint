@@ -23,7 +23,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Dotted cream on a dark edge where the shot goes; gray past an obstacle (Brendan, P6b). */
 const STROKE = {
   clear: 'rgba(242, 230, 184, 0.8)',
-  blocked: 'rgba(95, 95, 95, 0.7)',
+  blocked: 'rgba(125, 125, 125, 0.62)',
   edge: 'rgba(20, 20, 20, 0.45)',
 };
 const DASH = '2 6';

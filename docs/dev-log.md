@@ -46,6 +46,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-13 · P6d: damage stage and aim line tuning (branch `p6d-damage-tuning`)
+
+- Brendan (P6c check-in): black smoke reads well; the light-damage gray was too light, the sparks not visible enough, the aim line's gray now too dark.
+- Light-damage smoke mid-gray (0.36 → 0.52, alpha 0.5). Sparks get their own effect, `damageSparks`: the same small size as an impact's, but 9 per burst living 0.25–0.5 s (the impact sparks they reused lived 0.08–0.2 s, gone before you saw them); 6 → 12 bursts/s below a quarter. Aim line gray `rgba(125, 125, 125, 0.62)`, between the last two.
+
 ## 2026-12-13 · P6c: damage stages told apart, darker gray on the aim line (branch `p6c-damage-stages`)
 
 - Brendan (P6b check-in): the 50% and 25% stages still looked alike; make the smoke light gray vs thick black, and more sparks (not bigger ones) from more of the body, not just the rear. The aim line's gray past obstacles a little darker.

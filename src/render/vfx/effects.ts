@@ -89,6 +89,7 @@ export type EffectName =
   | 'laserCharge'
   | 'damageSmoke'
   | 'damageSmokeHeavy'
+  | 'damageSparks'
   | 'damageEmbers';
 
 export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
@@ -549,7 +550,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     spread: 0.35,
     gravity: -0.9,
     // Light gray while damaged (P6c), so the black of the next stage reads as worse.
-    color: { start: [0.58, 0.57, 0.55, 0.42], end: [0.72, 0.71, 0.69, 0] },
+    color: { start: [0.36, 0.35, 0.34, 0.5], end: [0.52, 0.51, 0.5, 0] },
     blend: 'alpha',
     stretched: false,
     fadeFrom: 0.35,
@@ -569,6 +570,22 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     blend: 'alpha',
     stretched: false,
     fadeFrom: 0.4,
+  },
+  // A badly damaged tank shorting out (P6d): small sparks like an impact's, but
+  // more of them and living long enough to see (Brendan: visible, not big).
+  damageSparks: {
+    texture: 'spark',
+    count: 9,
+    lifetime: [0.25, 0.5],
+    size: [0.06, 0.1],
+    growth: 0.3,
+    speed: [1.8, 4.5],
+    lift: 0.6,
+    spread: 1,
+    gravity: -7,
+    color: { start: [1, 0.92, 0.65, 1], end: [1, 0.45, 0.1, 0] },
+    blend: 'add',
+    stretched: true,
   },
   // A badly damaged tank smoldering (P5): a few small embers drifting up off the deck.
   damageEmbers: {

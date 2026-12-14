@@ -69,7 +69,7 @@ const SENTRY_EFFECTS = {
 } as const;
 
 /** Where a damaged tank smokes from: its engine deck, `back` of the hull's length behind center, `height` u up. */
-const DAMAGE_DECK = { back: 0.3, height: 0.75, sparks: 0.5 } as const;
+const DAMAGE_DECK = { back: 0.3, height: 0.75 } as const;
 
 /** Barricade effects: how high its sparks and smoke start (u) and their sizes. */
 const BARRICADE_EFFECTS = {
@@ -368,7 +368,7 @@ export class Renderer {
             ),
           );
       if (Math.random() < look.sparksPerSecond * frameSeconds) {
-        this.vfx.burst('sparksSmall', onHull(), DAMAGE_DECK.height, Vec2.ZERO, DAMAGE_DECK.sparks);
+        this.vfx.burst('damageSparks', onHull(), DAMAGE_DECK.height, Vec2.ZERO);
       }
       if (Math.random() < look.smolderPerSecond * frameSeconds) {
         this.vfx.burst('damageEmbers', onDeck(), DAMAGE_DECK.height, Vec2.ZERO);
