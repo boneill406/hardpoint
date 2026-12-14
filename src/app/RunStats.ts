@@ -12,13 +12,31 @@ export interface WeaponStats {
   readonly landed: number;
 }
 
+/**
+ * One deployable's use (P4, Brendan: accuracy made no sense for them): times
+ * used, and the damage and kills of what it placed (a mine's blast, a sentry's gun).
+ */
+export interface DeployableStats {
+  readonly weapon: string;
+  readonly used: number;
+  readonly damage: number;
+  readonly kills: number;
+}
+
 /** A finished (or running) run's numbers, for the summary screen (GDD §9). */
 export interface RunStatsSummary {
   readonly wavesCleared: number;
   readonly seconds: number;
   readonly kills: number;
   readonly weapons: readonly WeaponStats[];
+  readonly deployables: readonly DeployableStats[];
   readonly damageTaken: number;
+}
+
+interface DeployableCounts {
+  used: number;
+  damage: number;
+  kills: number;
 }
 
 interface Counts {
@@ -33,8 +51,12 @@ interface Counts {
  * damaging an enemy tank (barrel included), counted once per shot per tank (a
  * missile's direct hit and its splash on the same tank are one); crates and
  * walls don't count. A shot **landed** if it hit at least one tank.
- * A **kill** is a player hit that destroyed it. The player is the only tank on
- * its side, so any vehicle the player hits is an enemy.
+ * A **kill** is a player hit that destroyed it. The player's only allies are
+ * its own sentries; hits on them don't count.
+ *
+ * **Deployables** (the utility slot: mines, sentry, …) are counted apart: times
+ * used, plus the damage and kills of what they placed. A sentry's hits are its
+ * owner's (P4; was T-154).
  */
 export class RunStats {
   private wavesCleared = 0;
@@ -50,20 +72,42 @@ export class RunStats {
   /** Continuous weapons' bursts already counted as shots. */
   private readonly burstsFired = new Set<number>();
   private readonly shotTargets = new Set<string>();
+  private readonly deployables = new Map<string, DeployableCounts>();
+  /** The player's sentries, and the deployer each came from. */
+  private readonly sentries = new Map<EntityId, string>();
 
-  /** `weapons`: the player's loadout, so a weapon never fired still shows ("no shots"). */
+  /**
+   * `weapons`: the player's loadout, so a weapon never used still shows.
+   * `isDeployable`: whether a weapon (by name) is a deployable, counted apart.
+   */
   constructor(
     private readonly playerId: EntityId,
     weapons: readonly string[] = [],
+    private readonly isDeployable: (weapon: string) => boolean = () => false,
   ) {
     for (const weapon of weapons) {
-      this.weaponEntry(weapon);
+      if (isDeployable(weapon)) {
+        this.deployableEntry(weapon);
+      } else {
+        this.weaponEntry(weapon);
+      }
+    }
+  }
+
+  /** One of the player's sentries went down: its hits are the player's, under its deployer. */
+  onSentryDeployed({ sentry, owner, weapon }: SimEvents['SentryDeployed']): void {
+    if (owner === this.playerId) {
+      this.sentries.set(sentry, weapon);
     }
   }
 
   /** A continuous weapon (the flamethrower) fires every tick: one burst (trigger hold) is one shot. */
   onShotFired({ shooter, weapon, burst }: SimEvents['ShotFired']): void {
     if (shooter !== this.playerId) {
+      return;
+    }
+    if (this.isDeployable(weapon)) {
+      this.deployableEntry(weapon).used++;
       return;
     }
     if (burst !== undefined) {
@@ -81,7 +125,19 @@ export class RunStats {
       this.damageTaken += damage;
       return;
     }
+    if (this.sentries.has(target)) {
+      return;
+    }
+    const sentryDeployer = this.sentries.get(attacker);
+    if (sentryDeployer !== undefined) {
+      this.countDeployableHit(sentryDeployer, damage, destroyed);
+      return;
+    }
     if (attacker !== this.playerId) {
+      return;
+    }
+    if (this.isDeployable(weapon)) {
+      this.countDeployableHit(weapon, damage, destroyed);
       return;
     }
     if (destroyed) {
@@ -121,6 +177,7 @@ export class RunStats {
       seconds: this.ticks / TICK_RATE,
       kills: this.kills,
       weapons: [...this.weapons].map(([weapon, counts]) => ({ weapon, ...counts })),
+      deployables: [...this.deployables].map(([weapon, counts]) => ({ weapon, ...counts })),
       damageTaken: this.damageTaken,
     };
   }
@@ -136,6 +193,26 @@ export class RunStats {
       this.shotsLanded.add(shot);
       entry.landed++;
     }
+  }
+
+  /** A hit by something a deployable placed: its damage, and a kill if it destroyed. */
+  private countDeployableHit(weapon: string, damage: number, destroyed: boolean): void {
+    const entry = this.deployableEntry(weapon);
+    entry.damage += damage;
+    if (destroyed) {
+      entry.kills++;
+      this.kills++;
+    }
+  }
+
+  private deployableEntry(weapon: string): DeployableCounts {
+    const existing = this.deployables.get(weapon);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const entry = { used: 0, damage: 0, kills: 0 };
+    this.deployables.set(weapon, entry);
+    return entry;
   }
 
   private weaponEntry(weapon: string): Counts {
@@ -162,4 +239,19 @@ export function formatAccuracy({ fired, hit, landed }: WeaponStats): string {
   }
   const percent = Math.round((landed / fired) * 100);
   return `${hit} hits · ${landed} / ${fired} shots landed (${percent}%)`;
+}
+
+/** "3 used · 64 damage · 1 kill"; damage and kills only once it has done some; "not used" otherwise. */
+export function formatDeployable({ used, damage, kills }: DeployableStats): string {
+  if (used === 0) {
+    return 'not used';
+  }
+  const parts = [`${used} used`];
+  if (damage > 0) {
+    parts.push(`${Math.round(damage)} damage`);
+  }
+  if (kills > 0) {
+    parts.push(`${kills} ${kills === 1 ? 'kill' : 'kills'}`);
+  }
+  return parts.join(' · ');
 }

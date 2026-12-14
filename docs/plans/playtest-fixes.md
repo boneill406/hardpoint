@@ -18,7 +18,7 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P1 | Insurgent health 50, rear ×1.5 (D1) | Done |
 | P2 | Heat bar and smooth barrel heat glow (D2) | Done |
 | P3 | Crate planks (D3) | Done |
-| P4 | Deployable summary stats (D4) | |
+| P4 | Deployable summary stats (D4) | Done |
 | P5 | Damage stages and brief enemy health bar (D5) | |
 | P6 | Pad aim: crosshair, aim line, auto-range, D-pad range (D6) | |
 

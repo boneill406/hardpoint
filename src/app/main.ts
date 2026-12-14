@@ -43,7 +43,7 @@ import {
   type WeaponChoice,
 } from './weaponChoice';
 import { HitStop } from './HitStop';
-import { formatAccuracy, formatRunTime, type RunStatsSummary } from './RunStats';
+import { formatAccuracy, formatDeployable, formatRunTime, type RunStatsSummary } from './RunStats';
 
 /**
  * Application entry point. Wires input, simulation and rendering together and
@@ -124,6 +124,7 @@ function summaryRows(stats: RunStatsSummary): [string, string][] {
     ['Time', formatRunTime(stats.seconds)],
     ['Kills', String(stats.kills)],
     ...stats.weapons.map((weapon): [string, string] => [weapon.weapon, formatAccuracy(weapon)]),
+    ...stats.deployables.map((used): [string, string] => [used.weapon, formatDeployable(used)]),
     ['Damage taken', amountLabel(stats.damageTaken)],
   ];
 }

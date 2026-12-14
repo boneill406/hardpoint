@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAccuracy, formatRunTime, RunStats } from '../../src/app/RunStats';
+import { formatAccuracy, formatDeployable, formatRunTime, RunStats } from '../../src/app/RunStats';
 import type { SimEvents } from '../../src/sim/core/SimEvents';
 import { Vec2 } from '../../src/sim/core/Vec2';
 
@@ -142,5 +142,57 @@ describe('RunStats, flamethrower (walker spike)', () => {
     const stats = new RunStats(PLAYER);
     stats.onHit({ ...hit(PLAYER, 2, 'Burning', 0.13, true), continuous: true, burning: true });
     expect(stats.summary()).toMatchObject({ kills: 1, weapons: [] });
+  });
+});
+
+describe('RunStats: deployables (P4)', () => {
+  const isDeployable = (weapon: string): boolean =>
+    weapon === 'Mine layer' || weapon === 'Sentry turret';
+  const SENTRY = 9;
+
+  it('a mine counts as used, its blast as damage and a kill, with no accuracy', () => {
+    const stats = new RunStats(PLAYER, ['Light cannon', 'Mine layer'], isDeployable);
+    stats.onShotFired(shot(PLAYER, 'Mine layer'));
+    stats.onShotFired(shot(PLAYER, 'Mine layer'));
+    stats.onHit({ ...hit(PLAYER, ENEMY, 'Mine layer', 30), splash: true });
+    stats.onHit({ ...hit(PLAYER, 8, 'Mine layer', 40, true), splash: true });
+    const summary = stats.summary();
+    expect(summary.weapons.map((weapon) => weapon.weapon)).toEqual(['Light cannon']);
+    expect(summary.deployables).toEqual([{ weapon: 'Mine layer', used: 2, damage: 70, kills: 1 }]);
+    expect(summary.kills).toBe(1);
+  });
+
+  it("your sentry's hits are yours, under its deployer; hits on your own sentry don't count", () => {
+    const stats = new RunStats(PLAYER, ['Sentry turret'], isDeployable);
+    stats.onShotFired(shot(PLAYER, 'Sentry turret'));
+    stats.onSentryDeployed({
+      sentry: SENTRY,
+      owner: PLAYER,
+      point: Vec2.ZERO,
+      weapon: 'Sentry turret',
+    });
+    stats.onHit(hit(SENTRY, ENEMY, 'Light MG', 3));
+    stats.onHit(hit(SENTRY, ENEMY, 'Light MG', 3, true));
+    stats.onHit(hit(PLAYER, SENTRY, 'Light cannon', 25));
+    stats.onHit(hit(ENEMY, SENTRY, 'Insurgent cannon', 12));
+    const summary = stats.summary();
+    expect(summary.deployables).toEqual([
+      { weapon: 'Sentry turret', used: 1, damage: 6, kills: 1 },
+    ]);
+    expect(summary.kills).toBe(1);
+    expect(summary.damageTaken).toBe(0);
+  });
+
+  it('formats as used, then damage and kills once there are any', () => {
+    expect(formatDeployable({ weapon: 'Mine layer', used: 0, damage: 0, kills: 0 })).toBe(
+      'not used',
+    );
+    expect(formatDeployable({ weapon: 'Barricade', used: 2, damage: 0, kills: 0 })).toBe('2 used');
+    expect(formatDeployable({ weapon: 'Mine layer', used: 3, damage: 64.4, kills: 1 })).toBe(
+      '3 used · 64 damage · 1 kill',
+    );
+    expect(formatDeployable({ weapon: 'Mine layer', used: 3, damage: 120, kills: 2 })).toBe(
+      '3 used · 120 damage · 2 kills',
+    );
   });
 });

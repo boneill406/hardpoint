@@ -120,7 +120,13 @@ export interface SimEvents {
    */
   DeployBlocked: { readonly vehicle: EntityId; readonly weapon: string };
   /** A sentry was set down (walker spike) by `owner`, at `point`. */
-  SentryDeployed: { readonly sentry: EntityId; readonly owner: EntityId; readonly point: Vec2 };
+  SentryDeployed: {
+    readonly sentry: EntityId;
+    readonly owner: EntityId;
+    readonly point: Vec2;
+    /** The deployer that placed it (its def name), so stats can credit it. */
+    readonly weapon: string;
+  };
   /** A barricade was stood up (walker spike) by `owner`, centered at `point`, square to `heading`. */
   BarricadeDeployed: {
     readonly barricade: EntityId;

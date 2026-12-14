@@ -137,6 +137,7 @@ describe('Sentry turret', () => {
     expect(sentry.turret.heading).toBeCloseTo(0, 6);
     expect(run.deployed).toHaveLength(1);
     expect(run.deployed[0]?.sentry).toBe(sentry.id);
+    expect(run.deployed[0]?.weapon).toBe(SENTRY_DEPLOYER.name);
     run.simulation.dispose();
   });
 

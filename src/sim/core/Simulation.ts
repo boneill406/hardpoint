@@ -236,7 +236,7 @@ export class Simulation {
         }
         const sentry = shot.mount.weapon.def.sentry;
         if (sentry !== undefined) {
-          this.placeSentry(vehicle, sentry);
+          this.placeSentry(vehicle, sentry, shot.mount.weapon.def.name);
           continue;
         }
         const barricade = shot.mount.weapon.def.barricade;
@@ -1277,7 +1277,7 @@ export class Simulation {
    * each: the owner's older sentry shuts down. `roomToDeploy` has already made
    * sure there's room this tick.
    */
-  private placeSentry(vehicle: Vehicle, deploy: SentryDeployDef): void {
+  private placeSentry(vehicle: Vehicle, deploy: SentryDeployDef, deployerName: string): void {
     const spot = sentrySpot(vehicle, deploy, this.worldQueries);
     if (spot === undefined) {
       return;
@@ -1299,7 +1299,12 @@ export class Simulation {
         controller: new SentryController(vehicle.id, deploy.ai),
       }),
     );
-    this.events.emit('SentryDeployed', { sentry: sentry.id, owner: vehicle.id, point: spot });
+    this.events.emit('SentryDeployed', {
+      sentry: sentry.id,
+      owner: vehicle.id,
+      point: spot,
+      weapon: deployerName,
+    });
   }
 
   /**

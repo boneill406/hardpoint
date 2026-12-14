@@ -35,6 +35,7 @@ import { AiStateLabels } from '../ui/AiStateLabels';
 import { EdgeIndicators, type EdgeTarget } from '../ui/EdgeIndicators';
 import { HealthOverlay } from '../ui/HealthOverlay';
 import { BARRICADE_DEPLOYER } from '../sim/defs/weapons';
+import { isDeployableName } from './weaponChoice';
 import type { Hud } from '../ui/Hud';
 import { TelegraphSigns } from '../ui/TelegraphSigns';
 import type { DebugParams } from './debugParams';
@@ -187,6 +188,7 @@ export class GameSession {
     this.stats = new RunStats(
       this.playerTank.id,
       this.playerTank.mounts.map((mount) => mount.weapon.def.name),
+      isDeployableName,
     );
     this.telegraphs = new TelegraphSigns(document.body);
     this.overlay = debug.hp ? new HealthOverlay(document.body) : undefined;
@@ -531,7 +533,9 @@ export class GameSession {
         this.barricades.delete(barricade);
       }
     });
-    events.on('SentryDeployed', ({ sentry, point }) => {
+    events.on('SentryDeployed', (deployed) => {
+      const { sentry, point } = deployed;
+      this.stats.onSentryDeployed(deployed);
       this.sentries.add(sentry);
       renderer.sentryDeployed(point);
     });

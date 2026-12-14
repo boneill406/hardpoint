@@ -24,7 +24,6 @@ Debt taken on deliberately, each with the condition that clears it.
 | Burning tanks: the on-fire status is hard to read; needs a new look (Brendan, 2026-12-11) | — | The weapon cosmetics pass | Walker spike |
 | Smoke screen: flickering splotches while it fades are still there after the 2026-12-11 fix (Brendan) | T-150 | Next smoke pass | Walker spike |
 | Safari stale paint: swarm lock boxes and floating thin marks, fixed 2026-12-11 by removing CSS filters, opacity fades and blurred shadows from moving overlays; confirm in play | — | Brendan sees neither again | Walker spike |
-| Sentry: run stats don't credit its kills or hits to you (T-154) | T-154 | Deployables get stats of their own, or the summary counts owned entities | Walker spike |
 | Barricade destroyed effect: fine for now, Brendan wants to revisit it | — | A cosmetics pass on deployables | Walker spike |
 | Autocannon: shell casings eject at a different rate from its fire rate (Brendan, 2026-12-10) | — | The weapon cosmetics pass (with charge-up looks and sound) | Walker spike |
 
@@ -46,6 +45,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+## 2026-12-13 · P4: deployables in the run summary (branch `p4-deployable-stats`)
+
+- Brendan (playtest): the summary's sentry and mine layer stats were odd. A mine's blast had no shot behind it, so each blast hit counted as a landed shot too ("3 hits · 3 / 1 landed (300%)"); a sentry's hits weren't counted at all (T-154).
+- `RunStats` now counts deployables (a weapon that fits only the utility slot, `isDeployableName`) apart: **used**, **damage** and **kills** of what they placed (`DeployableStats`; summary row "3 used · 64 damage · 1 kill", damage and kills shown once there are any). A sentry's hits are credited to its owner under its deployer, kills included in the run's total; hits on your own sentry don't count. `SentryDeployed` carries the deployer's name (`weapon`). Guns keep the accuracy row.
+- Tests: a mine's uses, damage and kill with no accuracy; a sentry's hits credited, hits on it ignored; the format; the sim's `SentryDeployed` names its deployer.
 
 ## 2026-12-13 · P3: crates break into planks (branch `p3-crate-planks`)
 

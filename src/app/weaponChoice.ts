@@ -37,6 +37,12 @@ export function slotsFor(weapon: WeaponDef): readonly WeaponSlot[] {
   return deployable ? ['utility'] : ['primary', 'secondary'];
 }
 
+/** Whether the weapon with this def name is a deployable (utility only): run stats count those apart (P4). */
+export function isDeployableName(name: string): boolean {
+  const def = Object.values(WEAPONS).find((weapon) => weapon.name === name);
+  return def !== undefined && slotsFor(def).includes('utility');
+}
+
 /** Every refit a choice needs on a fresh vehicle (a restart keeps the picked weapons). */
 export function refitsForChoice(vehicle: Vehicle, choice: WeaponChoice): SimDebugAction[] {
   return (Object.entries(choice) as [WeaponSlot, string][]).flatMap(([slot, id]) =>
