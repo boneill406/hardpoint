@@ -87,7 +87,7 @@ export function stepPitchSpring(
 /**
  * How a hot barrel glows as heat rises (0..1), added to its emissive: stops
  * from no glow (the barrel's own color) through dull red, red-orange and
- * orange-yellow to white-hot at full heat (Brendan, 2026-12-13: gradual and
+ * orange-yellow to yellow-hot at full heat (Brendan, 2026-12-13: gradual and
  * smooth both ways, no abrupt color changes). Between stops the color blends
  * linearly, so it never jumps; cooling runs back down the same ramp.
  */
@@ -98,8 +98,9 @@ const HEAT_GLOW_STOPS: readonly {
   { heat: 0, rgb: [0, 0, 0] },
   { heat: 0.35, rgb: [0.42, 0.04, 0.02] },
   { heat: 0.6, rgb: [0.85, 0.22, 0.04] },
-  { heat: 0.85, rgb: [1, 0.58, 0.18] },
-  { heat: 1, rgb: [1, 0.95, 0.85] },
+  { heat: 0.85, rgb: [1, 0.5, 0.12] },
+  // Yellow-hot, not pure white (Brendan: white looked unreal).
+  { heat: 1, rgb: [1, 0.76, 0.38] },
 ];
 
 export function heatGlow(heat: number): readonly [number, number, number] {
@@ -117,5 +118,5 @@ export function heatGlow(heat: number): readonly [number, number, number] {
       below.rgb[2] + (above.rgb[2] - below.rgb[2]) * t,
     ];
   }
-  return [1, 0.95, 0.85];
+  return [1, 0.76, 0.38];
 }

@@ -5,10 +5,10 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 ## Decisions (Brendan's picks)
 | # | Decision |
 |---|---|
-| D1 | Insurgents 50 health (was 60); rear armor ×1.5 (was ×1.25), on the shared tank profile, so the player's rear too. Light cannon: front 4 hits, side 2, rear 2 (37.5 a hit) |
-| D2 | Heat bar warms sooner (yellow by 25%, orange by 50%, red by 75%). Heat-limited barrels glow smoothly from their own color through red and orange to white-hot and back; no abrupt steps |
+| D1 | Rear armor ×1.5 (was ×1.25), on the shared tank profile, so the player's rear too. Insurgents tried at 50 health, too weak (Brendan): back to 60. Light cannon: front 4 hits, side 3, rear 2 (37.5 a hit) |
+| D2 | Heat bar warms sooner (yellow by 25%, orange by 50%, red by 75%). Heat-limited barrels glow smoothly from their own color through red and orange to yellow-hot (pure white looked unreal) and back; no abrupt steps |
 | D3 | Crate breaks throw planks and slats, not small crates |
-| D4 | Summary: deployables show placed · damage · kills, not accuracy; a sentry's damage and kills count for its owner |
+| D4 | Summary: deployables show used · damage · kills (kills always, even 0), not accuracy; a sentry's damage and kills count for its owner |
 | D5 | Enemy health: damage stages on the tank (engine smoke below half, sparks and smolder below a quarter) and a thin bar for ~2 s after each hit, enemies only; no always-on bars |
 | D6 | Pad aim: crosshair on the aim-assist target, else at the set range (stopping at walls); aim line solid to the first obstacle, dotted beyond (lobbed weapons: a dotted arc to the landing point); lobbed shots land on the assist target; range starts at 8 u, 4–18 u, D-pad up/down in 2 u steps, kept across the run |
 

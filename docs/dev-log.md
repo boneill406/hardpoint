@@ -46,6 +46,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-13 · P1–P4 follow-ups (branch `p-followups-1`)
+
+- Brendan (check-in): insurgents at 50 felt too weak → **60 health**, rear stays ×1.5 (light cannon: front 4, side 3, rear 2 hits; MG 20 side hits). Barrel glow's top was **too white** → the last stop is yellow-hot (1, 0.76, 0.38). Planks look great but **too few** → 14 planks and 12 splinters (pool 156). Deployables in the summary **always show kills**, even 0 ("2 used · 0 kills").
+- Tests updated: MG hits to kill, the glow's top color, the deployable format.
+
 ## 2026-12-13 · P4: deployables in the run summary (branch `p4-deployable-stats`)
 
 - Brendan (playtest): the summary's sentry and mine layer stats were odd. A mine's blast had no shot behind it, so each blast hit counted as a landed shot too ("3 hits · 3 / 1 landed (300%)"); a sentry's hits weren't counted at all (T-154).

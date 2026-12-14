@@ -19,8 +19,8 @@ export const SENTRY_ARMOR: ArmorDef = {
 
 /**
  * front ×0.65, side ×1.0, rear ×1.5, ±45° arcs. With the light cannon's 25
- * damage an insurgent (50 health) takes 4 front, 2 side or 2 rear hits, the
- * rear one 37.5 (GDD §5; Brendan 2026-12-13: rear was ×1.25 with 60 health).
+ * damage an insurgent (60 health) takes 4 front, 3 side or 2 rear hits, the
+ * rear ones 37.5 (GDD §5; Brendan 2026-12-13: rear was ×1.25).
  */
 export const TANK_ARMOR: ArmorDef = {
   front: 0.65,

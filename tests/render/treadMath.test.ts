@@ -26,12 +26,14 @@ describe('markOpacity', () => {
 });
 
 describe('heatGlow', () => {
-  it('no glow cold; dull red, then orange, then white-hot at full heat', () => {
+  it('no glow cold; dull red, then orange, then yellow-hot (not white) at full heat', () => {
     expect(heatGlow(0)).toEqual([0, 0, 0]);
     const warm = heatGlow(0.35);
     expect(warm[0]).toBeGreaterThan(warm[1] * 5);
     const full = heatGlow(1);
-    expect(Math.min(...full)).toBeGreaterThan(0.8);
+    expect(full[0]).toBe(1);
+    expect(full[1]).toBeGreaterThan(0.6);
+    expect(full[2]).toBeLessThan(0.5);
   });
 
   it('changes smoothly: no jumps between nearby heats, and it only brightens as heat rises', () => {

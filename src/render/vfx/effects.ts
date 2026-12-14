@@ -1172,9 +1172,10 @@ export const CASINGS = {
 export const CRATE_CHUNKS = {
   // Brendan (2026-12-13): small cubes looked like tiny crates; a crate breaks into boards.
   /** Planks: long boards from the crate's sides. Sizes (u): length, width, thickness ranges. */
-  planks: { count: 7, length: [0.55, 1.0], width: [0.12, 0.2], thickness: [0.04, 0.06] },
+  // Brendan: more of them (was 7 and 6).
+  planks: { count: 14, length: [0.55, 1.0], width: [0.12, 0.2], thickness: [0.04, 0.06] },
   /** Splinters: short thin slats. */
-  splinters: { count: 6, length: [0.18, 0.38], width: [0.04, 0.08], thickness: [0.025, 0.04] },
+  splinters: { count: 12, length: [0.18, 0.38], width: [0.04, 0.08], thickness: [0.025, 0.04] },
   /** Outward and upward throw (u/s). */
   out: [1.5, 4],
   up: [2.5, 5],
@@ -1185,7 +1186,7 @@ export const CRATE_CHUNKS = {
     [0.68, 0.52, 0.31],
     [0.42, 0.3, 0.16],
   ],
-  pool: 78,
+  pool: 156,
   physics: { gravity: 12, restitution: 0.35, friction: 0.5, maxBounces: 1 },
   /** Seconds to ease from tumbling into lying flat once it stops (like casings). */
   settle: 0.2,

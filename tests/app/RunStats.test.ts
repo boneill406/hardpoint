@@ -183,11 +183,13 @@ describe('RunStats: deployables (P4)', () => {
     expect(summary.damageTaken).toBe(0);
   });
 
-  it('formats as used, then damage and kills once there are any', () => {
+  it('formats as used, damage once there is some, and always the kills', () => {
     expect(formatDeployable({ weapon: 'Mine layer', used: 0, damage: 0, kills: 0 })).toBe(
       'not used',
     );
-    expect(formatDeployable({ weapon: 'Barricade', used: 2, damage: 0, kills: 0 })).toBe('2 used');
+    expect(formatDeployable({ weapon: 'Barricade', used: 2, damage: 0, kills: 0 })).toBe(
+      '2 used · 0 kills',
+    );
     expect(formatDeployable({ weapon: 'Mine layer', used: 3, damage: 64.4, kills: 1 })).toBe(
       '3 used · 64 damage · 1 kill',
     );

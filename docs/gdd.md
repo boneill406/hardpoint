@@ -93,7 +93,7 @@ Weaker than the player by design, so numbers carry the threat.
 
 | Property | Starting value |
 |---|---|
-| Armor (health) | 50 (60 until 2026-12-13) |
+| Armor (health) | 60 (50 tried 2026-12-13, too weak) |
 | Directional armor | front ×0.65, side ×1.0, rear ×1.5; barrel ×0.65 (shared with the player) |
 | Drive speed / turn | 4.0 u/s / 1.4 rad/s; reverse 60%; 0.5 s to top speed, 0.15 s to stop, 0.2 s gear change; same footprint as the player |
 | Mass / track grip | 20 / 50 u/s² (lighter than the player, so it can be shoved; grip 50 means a full-speed ram knocks it ~1 u sideways rather than skating ~6 u) |
@@ -101,7 +101,7 @@ Weaker than the player by design, so numbers carry the threat.
 | Weapon | Cannon: 12 base damage, 2.4 s reload, 3° aim spread, 0.5 s windup (telegraph) before each shot |
 | Visual | Same primitive tank, insurgent colors, distinct silhouette detail |
 
-Kills to expect with the light cannon: front = 4 hits (16.25 each), side = 2 hits (25 each), rear = 2 hits (37.5 each). Rear is ×1.5 (Brendan, 2026-12-13; was ×1.25 with 60 health and the old cannon's one-shot rear kill): one rear hit takes three-quarters of a fresh insurgent, leaving it a short MG burst from dead. Machine gun alone needs 17 side hits, about half a heat bar. A mine at its center deals 40 (no armor faces).
+Kills to expect with the light cannon: front = 4 hits (16.25 each), side = 3 hits (25 each), rear = 2 hits (37.5 each). Rear is ×1.5 (Brendan, 2026-12-13; was ×1.25, which with the old 50-damage cannon gave a one-shot rear kill): flanking saves one or two hits. Machine gun alone needs 20 side hits, about two-thirds of a heat bar. A mine at its center deals 40 (no armor faces).
 
 ### AI behavior
 

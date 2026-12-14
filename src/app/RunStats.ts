@@ -241,7 +241,7 @@ export function formatAccuracy({ fired, hit, landed }: WeaponStats): string {
   return `${hit} hits · ${landed} / ${fired} shots landed (${percent}%)`;
 }
 
-/** "3 used · 64 damage · 1 kill"; damage and kills only once it has done some; "not used" otherwise. */
+/** "3 used · 64 damage · 1 kill"; damage once it has done some, kills always (Brendan); "not used" otherwise. */
 export function formatDeployable({ used, damage, kills }: DeployableStats): string {
   if (used === 0) {
     return 'not used';
@@ -250,8 +250,6 @@ export function formatDeployable({ used, damage, kills }: DeployableStats): stri
   if (damage > 0) {
     parts.push(`${Math.round(damage)} damage`);
   }
-  if (kills > 0) {
-    parts.push(`${kills} ${kills === 1 ? 'kill' : 'kills'}`);
-  }
+  parts.push(`${kills} ${kills === 1 ? 'kill' : 'kills'}`);
   return parts.join(' · ');
 }
