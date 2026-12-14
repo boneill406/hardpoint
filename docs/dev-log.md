@@ -46,6 +46,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P12: swarm pips, faded indicators, your own default, aim line stops at obstructions (branch `p12-swarm-pips`)
+
+- Brendan (P11 check-in): the aim line stop and the crosses are right; the swarm's segments look odd, use three pips like the rest; a "set default" button in the editor; the indicators slightly translucent next to the reticle; and the aim line should stop at an obstruction.
+- **Swarm**: one plain round per salvo (`crosshairGauges`; the `segment` shape, `segmentSpans` and `sectorPath` removed).
+- **Opacity**: `gauges.opacity` (default 0.7, slider 0.2–1) scales every indicator's alpha (arcs, tracks, re-arm tick, rounds, slashes, the overheat blink); the reticle stays full strength. Alpha in the colors, not CSS opacity (Safari).
+- **Defaults**: "Set as default" stores the current look (`hardpoint.crosshairDefault`); "Reset to default" goes back to it, or the built-in look if none is set; "Built-in look" always goes to `DEFAULT_CROSSHAIR`.
+- **Aim line**: ends at the first obstruction (the straight line) or where the shell lands (an arc); the gray continuation to the crosshair is gone (`AimPath.points`, was `clear` + `blocked`).
+
 ## 2026-12-14 · P11: aim line stops at the inner circle, crosses as one shape (branch `p11-aim-line-stop`)
 
 - Brendan (P10 check-in): the barrel snap and the bottom are good; ring, ring + dot, arcs and brackets look good; the crosses don't read as one shape (layers of straight lines show). Then: make the aim line stop at the inner circle.

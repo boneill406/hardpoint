@@ -34,7 +34,7 @@ export interface ChargeGauge {
   readonly kind: 'charge';
   /** Which limiter it shows: the crosshair draws magazines and stock as pips, charge and volley apart (P7). */
   readonly source: 'charge' | 'stock' | 'volley' | 'magazine';
-  /** Rounds per salvo (the swarm's rack, P7d): the crosshair shows one segment per salvo. */
+  /** Rounds per salvo (the swarm's rack, P7d): the crosshair shows one pip per salvo (P12). */
   readonly groupSize?: number;
   readonly name: string;
   readonly slot: WeaponSlot;

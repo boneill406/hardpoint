@@ -44,6 +44,15 @@ interface SliderRow {
   readonly value: HTMLSpanElement;
 }
 
+/**
+ * Your own default look (P12, Brendan): "Set as default" saves the current
+ * look as it; "Reset to default" goes back to it (the built-in look if none).
+ */
+export interface EditorDefaults {
+  readonly saved: CrosshairStyle | undefined;
+  readonly onSet: (look: CrosshairStyle) => void;
+}
+
 /** Whether the fold-out starts open, and who to tell when it opens or closes (the app remembers it). */
 export interface EditorFold {
   readonly open: boolean;
@@ -57,7 +66,9 @@ export interface EditorFold {
  * choice doesn't use it); the barrel marker (the center mark follows the
  * barrel and snaps back, or none, P10), slashes and even spacing (which
  * solves the gap). Every change is reported at once; the app redraws the
- * crosshair and saves it. "Copy" puts the settings (JSON) on the clipboard, to
+ * crosshair and saves it. "Set as default" keeps the current look as yours
+ * for "Reset to default"; "Built-in look" goes back to `DEFAULT_CROSSHAIR`.
+ * "Copy" puts the settings (JSON) on the clipboard, to
  * paste into a chat or `DEFAULT_CROSSHAIR`.
  */
 export class CrosshairEditor {
@@ -70,12 +81,15 @@ export class CrosshairEditor {
   private readonly barrel: HTMLSelectElement;
   private readonly slashes: HTMLInputElement;
   private readonly even: HTMLInputElement;
+  private userDefault: CrosshairStyle | undefined;
 
   constructor(
     private look: CrosshairStyle,
     private readonly onChange: (look: CrosshairStyle) => void,
     fold: EditorFold,
+    private readonly defaults: EditorDefaults,
   ) {
+    this.userDefault = defaults.saved;
     this.style = document.createElement('style');
     this.style.textContent = CSS;
     document.head.append(this.style);
@@ -226,26 +240,42 @@ export class CrosshairEditor {
   private buttons(): HTMLDivElement {
     const row = document.createElement('div');
     row.className = 'crosshair-editor-buttons';
-    const reset = document.createElement('button');
-    reset.type = 'button';
-    reset.textContent = 'Reset to default';
-    reset.addEventListener('click', () => {
-      this.change(DEFAULT_CROSSHAIR);
-      reset.blur();
+    const save = button('Set as default', () => {
+      this.userDefault = this.look;
+      this.defaults.onSet(this.look);
+      flash(save, 'Saved');
     });
-    const copy = document.createElement('button');
-    copy.type = 'button';
-    copy.textContent = 'Copy settings';
-    copy.addEventListener('click', () => {
+    const reset = button('Reset to default', () => {
+      this.change(this.userDefault ?? DEFAULT_CROSSHAIR);
+    });
+    const builtIn = button('Built-in look', () => {
+      this.change(DEFAULT_CROSSHAIR);
+    });
+    const copy = button('Copy settings', () => {
       void navigator.clipboard.writeText(serializeStyle(this.look)).then(
         () => flash(copy, 'Copied'),
         () => flash(copy, 'Copy failed'),
       );
-      copy.blur();
     });
-    row.append(reset, copy);
-    return row;
+    const second = document.createElement('div');
+    second.className = 'crosshair-editor-buttons';
+    row.append(save, reset);
+    second.append(builtIn, copy);
+    const both = document.createElement('div');
+    both.append(row, second);
+    return both;
   }
+}
+
+function button(text: string, onClick: () => void): HTMLButtonElement {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.textContent = text;
+  element.addEventListener('click', () => {
+    onClick();
+    element.blur();
+  });
+  return element;
 }
 
 function groupHeading(text: string): HTMLDivElement {

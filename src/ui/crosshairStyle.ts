@@ -37,6 +37,8 @@ export interface CrosshairStyle {
     readonly gap: number;
     /** Solve `gap` so every spacing around the slashes comes out equal (Brendan, P7d). */
     readonly evenSpacing: boolean;
+    /** The indicators' opacity (0…1) next to the reticle's full strength (Brendan, P12: slightly faded). */
+    readonly opacity: number;
   };
   readonly marks: {
     /**
@@ -130,6 +132,7 @@ export const DEFAULT_CROSSHAIR: CrosshairStyle = {
     pipSpacing: 6.2,
     gap: 2.76,
     evenSpacing: true,
+    opacity: 0.7,
   },
   marks: {
     barrel: 'follow',
@@ -181,6 +184,7 @@ export const NUMBER_SPECS: readonly NumberSpec[] = [
   { group: 'gauges', key: 'pipRadius', label: 'Circle size', min: 0.8, max: 4, step: 0.1 },
   { group: 'gauges', key: 'pipSpacing', label: 'Circle spacing', min: 3, max: 14, step: 0.1 },
   { group: 'gauges', key: 'gap', label: 'Gap', min: 0.5, max: 10, step: 0.1 },
+  { group: 'gauges', key: 'opacity', label: 'Opacity', min: 0.2, max: 1, step: 0.05 },
   { group: 'marks', key: 'snap', label: 'Barrel snap', min: -10, max: 15, step: 0.5 },
   { group: 'marks', key: 'slashLength', label: 'Slash length', min: 1, max: 12, step: 0.5 },
 ];
@@ -246,6 +250,7 @@ export function clampStyle(style: CrosshairStyle): CrosshairStyle {
     pipRadius: rawGauges.pipRadius,
     pipSpacing: rawGauges.pipSpacing,
     gap: rawGauges.gap,
+    opacity: rawGauges.opacity,
     evenSpacing: typeof rawGauges.evenSpacing === 'boolean' ? rawGauges.evenSpacing : true,
   };
   const marks: CrosshairStyle['marks'] = {

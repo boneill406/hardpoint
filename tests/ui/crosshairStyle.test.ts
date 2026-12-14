@@ -48,6 +48,8 @@ describe('crosshair style', () => {
     expect(style.marks.barrel).toBe('follow');
     expect(style.marks).not.toHaveProperty('center');
     expect(style.marks).not.toHaveProperty('barrelSize');
+    expect(style.gauges.opacity).toBe(DEFAULT_CROSSHAIR.gauges.opacity);
+    expect(style.gauges.opacity).toBeLessThan(1);
   });
 
   it('out-of-range numbers and unknown choices are put right', () => {

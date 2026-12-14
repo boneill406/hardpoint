@@ -84,29 +84,6 @@ export function arcPath(center: ScreenXY, radius: number, from: number, to: numb
   return `M ${fixed(start.x)} ${fixed(start.y)} A ${radius} ${radius} 0 ${large} ${sweep} ${fixed(end.x)} ${fixed(end.y)}`;
 }
 
-/** A closed band between two radii from `from` to `to` degrees: an enclosed salvo segment (P8). */
-export function sectorPath(
-  center: ScreenXY,
-  inner: number,
-  outer: number,
-  from: number,
-  to: number,
-): string {
-  const a = pointAt(center, outer, from);
-  const b = pointAt(center, outer, to);
-  const c = pointAt(center, inner, to);
-  const d = pointAt(center, inner, from);
-  const large = Math.abs(to - from) > 180 ? 1 : 0;
-  const sweep = to > from ? 1 : 0;
-  return [
-    `M ${fixed(a.x)} ${fixed(a.y)}`,
-    `A ${outer} ${outer} 0 ${large} ${sweep} ${fixed(b.x)} ${fixed(b.y)}`,
-    `L ${fixed(c.x)} ${fixed(c.y)}`,
-    `A ${inner} ${inner} 0 ${large} ${1 - sweep} ${fixed(d.x)} ${fixed(d.y)}`,
-    'Z',
-  ].join(' ');
-}
-
 /** The angle `fraction` (0 … 1) of the way along a span. */
 export function along(span: readonly [number, number], fraction: number): number {
   return span[0] + (span[1] - span[0]) * fraction;
@@ -221,28 +198,6 @@ function fitRow(
   }
   const step = count <= 1 ? 0 : Math.min(want(size), Math.max(0, room(size)) / (count - 1));
   return { visible: size, step };
-}
-
-/**
- * A side arc cut into `count` equal segments `gap` apart (the swarm: one per
- * salvo), as [from, to] spans from the bottom up.
- */
-export function segmentSpans(
-  layout: RingLayout,
-  side: GaugeSide,
-  count: number,
-): [number, number][] {
-  if (count <= 0) {
-    return [];
-  }
-  const [bottom, top] = sideSpan(layout, side);
-  const direction = Math.sign(top - bottom);
-  const gapDegrees = toDegrees((layout.gap + PIP_OUTLINE) / layout.style.gauges.distance);
-  const length = (Math.abs(top - bottom) - gapDegrees * (count - 1)) / count;
-  return Array.from({ length: count }, (_, i) => {
-    const from = bottom + direction * i * (length + gapDegrees);
-    return [from, from + direction * length];
-  });
 }
 
 /**

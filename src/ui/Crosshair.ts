@@ -10,8 +10,6 @@ import {
   pipLayout,
   pointAt,
   ringLayout,
-  sectorPath,
-  segmentSpans,
   sideSpan,
   slashes,
   type RingLayout,
@@ -164,9 +162,10 @@ export class Crosshair {
     const { distance, thickness } = this.layout.style.gauges;
     const span = sideSpan(this.layout, side);
     const whole = side === 'bottom' ? '' : arcPath(CENTER, distance, span[0], span[1]);
-    const edge = path(whole, rgba(DARK, ALPHA.edge), thickness + EDGE);
-    const track = path(whole, rgba(CREAM, ALPHA.track), thickness);
-    const fill = path('', rgba(HUD.ready, ALPHA.bright), thickness);
+    const fade = this.layout.style.gauges.opacity;
+    const edge = path(whole, rgba(DARK, ALPHA.edge * fade), thickness + EDGE);
+    const track = path(whole, rgba(CREAM, ALPHA.track * fade), thickness);
+    const fill = path('', rgba(HUD.ready, ALPHA.bright * fade), thickness);
     const marker = path('', 'none', 1.5);
     const rounds = document.createElementNS(SVG_NS, 'g');
     this.aimSvg.append(edge, track, fill, marker, rounds);
@@ -188,8 +187,9 @@ export class Crosshair {
       }
       return;
     }
-    nodes.edge.setAttribute('stroke', rgba(DARK, ALPHA.edge));
-    nodes.track.setAttribute('stroke', rgba(CREAM, ALPHA.track));
+    const fade = this.layout.style.gauges.opacity;
+    nodes.edge.setAttribute('stroke', rgba(DARK, ALPHA.edge * fade));
+    nodes.track.setAttribute('stroke', rgba(CREAM, ALPHA.track * fade));
     const end = along(span, gauge.fill);
     nodes.fill.setAttribute('d', gauge.fill > 0 ? arcPath(CENTER, distance, span[0], end) : '');
     nodes.fill.setAttribute('stroke', this.fillColor(gauge));
@@ -198,17 +198,18 @@ export class Crosshair {
       const inner = pointAt(CENTER, distance - 3, angle);
       const outer = pointAt(CENTER, distance + 3, angle);
       nodes.marker.setAttribute('d', line(inner, outer));
-      nodes.marker.setAttribute('stroke', rgba(CREAM, ALPHA.bright));
+      nodes.marker.setAttribute('stroke', rgba(CREAM, ALPHA.bright * fade));
     }
   }
 
   private fillColor(gauge: Extract<CrosshairGauge, { kind: 'arc' }>): string {
-    const alpha = ALPHA.bright;
+    const fade = this.layout.style.gauges.opacity;
+    const alpha = ALPHA.bright * fade;
     switch (gauge.tone) {
       case 'heat': {
         const blinkOn = Math.floor(this.seconds * BLINK_RATE * 2) % 2 === 0;
         if (gauge.alert) {
-          return rgba(ALERT, blinkOn ? 1 : 0.35);
+          return rgba(ALERT, (blinkOn ? 1 : 0.35) * fade);
         }
         return rgba(heatColor(gauge.fill), alpha);
       }
@@ -228,8 +229,8 @@ const CENTER: ScreenXY = { x: 0, y: 0 };
 
 /**
  * Rounds (Brendan): filled once loaded, an outline while not (P7c), orange
- * when armed (about to fire). Small plain circles, or (the swarm, P7d) the
- * side cut into one enclosed segment per salvo (P8: outlined like a circle).
+ * when armed (about to fire). Small plain circles; the swarm has one per
+ * salvo (P12, Brendan; was a curved segment each).
  */
 function drawRounds(
   group: SVGGElement,
@@ -237,28 +238,14 @@ function drawRounds(
   side: GaugeSide,
   gauge: Extract<CrosshairGauge, { kind: 'pips' }>,
 ): void {
+  const fade = layout.style.gauges.opacity;
   const colorOf = (i: number): string =>
-    rgba(gauge.armed[i] === true ? HUD.armed : HUD.ready, ALPHA.bright);
-  const { pipVisible } = layout;
-  if (gauge.shape === 'segment') {
-    const { distance } = layout.style.gauges;
-    const half = pipVisible - PIP_OUTLINE / 2;
-    segmentSpans(layout, side, gauge.pips.length).forEach(([from, to], i) => {
-      const d = sectorPath(CENTER, distance - half, distance + half, from, to);
-      const color = colorOf(i);
-      const loaded = gauge.pips[i] === true;
-      group.append(
-        path(d, rgba(DARK, ALPHA.edge), PIP_OUTLINE + EDGE),
-        path(d, color, PIP_OUTLINE, loaded ? color : 'none'),
-      );
-    });
-    return;
-  }
+    rgba(gauge.armed[i] === true ? HUD.armed : HUD.ready, ALPHA.bright * fade);
   pipLayout(layout, side, gauge.pips.length).forEach((spot, i) => {
     const at = pointAt(CENTER, spot.radius, spot.angle);
     const color = colorOf(i);
     group.append(
-      circle(at, spot.size + PIP_OUTLINE, rgba(DARK, ALPHA.edge)),
+      circle(at, spot.size + PIP_OUTLINE, rgba(DARK, ALPHA.edge * fade)),
       circle(at, spot.size, gauge.pips[i] === true ? color : 'none', color, PIP_OUTLINE),
     );
   });
@@ -267,11 +254,12 @@ function drawRounds(
 /** The slashes (P10): short ticks across the outer circle between the side arcs and the utility's rounds. */
 function slashStrokes(layout: RingLayout): SVGPathElement[] {
   const { angles, inner, outer } = slashes(layout);
+  const fade = layout.style.gauges.opacity;
   return angles.flatMap((angle) => {
     const d = line(pointAt(CENTER, inner, angle), pointAt(CENTER, outer, angle));
     return [
-      path(d, rgba(DARK, ALPHA.edge), SLASH_HALF * 2 + EDGE),
-      path(d, rgba(CREAM, ALPHA.bright), SLASH_HALF * 2),
+      path(d, rgba(DARK, ALPHA.edge * fade), SLASH_HALF * 2 + EDGE),
+      path(d, rgba(CREAM, ALPHA.bright * fade), SLASH_HALF * 2),
     ];
   });
 }

@@ -49,8 +49,6 @@ export interface PipGauge {
   readonly pips: readonly boolean[];
   /** Per pip: about to fire while the trigger is held (pod and swarm): drawn orange (Brendan). */
   readonly armed: readonly boolean[];
-  /** Circles, or curved segments of the arc, one per salvo (the swarm: 18 rounds in 3 salvos, Brendan P7d). */
-  readonly shape: 'circle' | 'segment';
 }
 
 /**
@@ -93,12 +91,12 @@ function gaugeFor(weapon: WeaponGauge, side: GaugeSide): CrosshairGauge {
     case 'charge': {
       const loaded = weapon.rounds.map((round) => round >= LOADED);
       if (weapon.groupSize !== undefined && weapon.groupSize > 0) {
-        // One segment per salvo: full once its whole salvo is loaded, armed if any of it is.
+        // One round per salvo (the swarm: 18 rounds, 3 pips; Brendan P12): full once its whole salvo is loaded, armed if any of it is.
         const pips = groups(loaded, weapon.groupSize).map((salvo) => salvo.every(Boolean));
         const armed = groups(weapon.armed, weapon.groupSize).map((salvo) => salvo.some(Boolean));
-        return { kind: 'pips', side, pips, armed, shape: 'segment' };
+        return { kind: 'pips', side, pips, armed };
       }
-      return { kind: 'pips', side, pips: loaded, armed: weapon.armed, shape: 'circle' };
+      return { kind: 'pips', side, pips: loaded, armed: weapon.armed };
     }
     case 'energy':
       return placeholder(side, weapon.energy);

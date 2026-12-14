@@ -3,10 +3,8 @@ import type { ScreenXY } from './edgeArrow';
 
 /** One aim path, in CSS pixels: a gun's straight line or a lobbed weapon's arc. */
 export interface AimPath {
-  /** From the muzzle to where the shot stops: the first obstacle, or the crosshair. */
-  readonly clear: readonly ScreenXY[];
-  /** Past an obstacle on to the crosshair (empty if nothing is in the way): drawn gray. */
-  readonly blocked: readonly ScreenXY[];
+  /** From the muzzle to where the shot stops: the first obstacle, the landing, or the crosshair. */
+  readonly points: readonly ScreenXY[];
   /** The trigger buttons it's for ("RT LT", "LMB"), shown when more than one path is drawn. */
   readonly tag: string | undefined;
 }
@@ -23,10 +21,9 @@ export interface AimLineShape {
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-/** Dotted cream on a dark edge where the shot goes; gray past an obstacle (Brendan, P6b). */
+/** Dotted cream on a dark edge where the shot goes (Brendan, P6b). */
 const STROKE = {
   clear: 'rgba(242, 230, 184, 0.8)',
-  blocked: 'rgba(125, 125, 125, 0.62)',
   edge: 'rgba(20, 20, 20, 0.45)',
 };
 const DASH = '2 6';
@@ -35,14 +32,13 @@ const DASH = '2 6';
 interface PathNodes {
   readonly edge: SVGPolylineElement;
   readonly clear: SVGPolylineElement;
-  readonly blocked: SVGPolylineElement;
   readonly tag: SVGTextElement;
 }
 
 /**
- * The aim lines (P6, P6b): per path, dotted from the gun to where the
- * shot would stop, then gray on to the crosshair if something is in the way;
- * lobbed weapons draw their arc. With more than one path each is tagged with
+ * The aim lines (P6, P6b, P12): per path, dotted from the gun to where the
+ * shot would stop: the first obstruction, or the crosshair's inner circle;
+ * lobbed weapons draw their arc to where it comes down. With more than one path each is tagged with
  * its trigger's button. Pad and mouse (Brendan, P6b). An SVG under the
  * crosshair (built first), redrawn every frame; plain strokes, no CSS filters
  * or opacity (Safari stale paint on moving overlays).
@@ -76,11 +72,7 @@ export class AimLine {
     }
     const tagged = shape.paths.length > 1;
     shape.paths.forEach((path, index) => {
-      const clipped = {
-        ...path,
-        clear: clipToCircle(path.clear, shape.to, shape.stopRadius),
-        blocked: clipToCircle(path.blocked, shape.to, shape.stopRadius),
-      };
+      const clipped = { ...path, points: clipToCircle(path.points, shape.to, shape.stopRadius) };
       this.drawPath(this.nodes(index), clipped, tagged);
     });
     for (let index = shape.paths.length; index < this.paths.length; index++) {
@@ -96,10 +88,9 @@ export class AimLine {
   }
 
   private drawPath(nodes: PathNodes, path: AimPath | undefined, tagged: boolean): void {
-    setPoints(nodes.edge, path?.clear ?? []);
-    setPoints(nodes.clear, path?.clear ?? []);
-    setPoints(nodes.blocked, path?.blocked ?? []);
-    const at = path === undefined ? undefined : middleOf(path.clear);
+    setPoints(nodes.edge, path?.points ?? []);
+    setPoints(nodes.clear, path?.points ?? []);
+    const at = path === undefined ? undefined : middleOf(path.points);
     nodes.tag.textContent = tagged && at !== undefined ? (path?.tag ?? '') : '';
     if (at !== undefined) {
       nodes.tag.setAttribute('x', String(at.x + 8));
@@ -116,10 +107,9 @@ export class AimLine {
     const nodes = {
       edge: this.line(STROKE.edge, 3.5),
       clear: this.line(STROKE.clear, 1.5),
-      blocked: this.line(STROKE.blocked, 1.5),
       tag: this.text(),
     };
-    for (const node of [nodes.edge, nodes.clear, nodes.blocked, nodes.tag]) {
+    for (const node of [nodes.edge, nodes.clear, nodes.tag]) {
       this.svg.insertBefore(node, this.label);
     }
     this.paths.push(nodes);

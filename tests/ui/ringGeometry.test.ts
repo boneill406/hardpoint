@@ -9,8 +9,6 @@ import {
   pipLayout,
   pointAt,
   ringLayout,
-  sectorPath,
-  segmentSpans,
   sideSpan,
   slashes,
   type PipSpot,
@@ -72,10 +70,6 @@ describe('paths', () => {
   it('arcs sweep clockwise when the angle grows, counterclockwise when it shrinks', () => {
     expect(arcPath(CENTER, 10, 0, 90)).toContain(' 0 0 1 ');
     expect(arcPath(CENTER, 10, 90, 0)).toContain(' 0 0 0 ');
-  });
-
-  it('a salvo segment is a closed band', () => {
-    expect(sectorPath(CENTER, 8, 12, 0, 30)).toMatch(/^M .* Z$/);
   });
 });
 
@@ -193,14 +187,6 @@ describe('magazines and salvos', () => {
     const a = at(spot(rounds, 0).radius, spot(rounds, 0).angle);
     const b = at(spot(rounds, 1).radius, spot(rounds, 1).angle);
     expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(2 * layout.pipVisible + 1);
-  });
-
-  it('the swarm’s arc splits into three salvo segments filling the span', () => {
-    const spans = segmentSpans(layout, 'left', 3);
-    const [bottom, top] = sideSpan(layout, 'left');
-    expect(spans).toHaveLength(3);
-    expect(spans[0]?.[0]).toBe(bottom);
-    expect(spans[2]?.[1]).toBeCloseTo(top, 9);
   });
 
   it('without slashes, the first round just sits inside the arc’s span', () => {

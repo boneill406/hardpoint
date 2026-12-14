@@ -26,5 +26,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P9 | Reticles and two circles (Brendan, 2026-12-14): the reticle (an outer shape and a center mark, kept apart) inside an inner circle, every indicator on one outer circle, each side's gauge bounded to a sub-arc (40–120°), rounds pack then shrink to fit; reticle presets; the editor folds away | Done |
 | P10 | Barrel marker merged into the center mark (Brendan, 2026-12-14): it moves to the barrel point while the turret catches up and snaps back inside the inner circle (plus a snap slider); or none. Utility rounds and the slashes (now ticks) on the outer circle | Done |
 | P11 | Aim line stops at the reticle's inner circle; crosses drawn as one shape (Brendan, 2026-12-14) | Done |
+| P12 | Swarm as three pips; indicators faded next to the reticle; "Set as default" in the editor; aim line stops at an obstruction (Brendan, 2026-12-14) | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

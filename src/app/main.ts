@@ -35,7 +35,7 @@ import { clipToView } from '../ui/clipToView';
 import { Crosshair } from '../ui/Crosshair';
 import { crosshairGauges } from '../ui/crosshairGauges';
 import { CrosshairEditor } from '../ui/CrosshairEditor';
-import { parseStyle, serializeStyle } from '../ui/crosshairStyle';
+import { parseStyle, serializeStyle, type CrosshairStyle } from '../ui/crosshairStyle';
 import { hudState } from '../ui/hudState';
 import { FpsCounter } from '../ui/FpsCounter';
 import { DevPanel } from '../ui/DevPanel';
@@ -78,6 +78,13 @@ const CROSSHAIR_HEIGHT = 0.87;
 const CROSSHAIR_KEY = 'hardpoint.crosshair';
 /** Whether the crosshair editor's fold-out was left open (P9). */
 const CROSSHAIR_EDITOR_OPEN_KEY = 'hardpoint.crosshairEditorOpen';
+/** Your own default crosshair ("Set as default", P12), if you have set one. */
+const CROSSHAIR_DEFAULT_KEY = 'hardpoint.crosshairDefault';
+
+function savedDefault(): CrosshairStyle | undefined {
+  const text = localStorage.getItem(CROSSHAIR_DEFAULT_KEY);
+  return text === null ? undefined : parseStyle(text);
+}
 /** Inset (px) from the screen edge where an off-screen controller crosshair stops. */
 const CROSSHAIR_EDGE_MARGIN = 24;
 /** Seconds the pad range ("10 u") shows beside the crosshair after the D-pad changes it (P6). */
@@ -352,6 +359,10 @@ async function start(): Promise<void> {
         open: localStorage.getItem(CROSSHAIR_EDITOR_OPEN_KEY) === 'true',
         onToggle: (open) => localStorage.setItem(CROSSHAIR_EDITOR_OPEN_KEY, String(open)),
       },
+      {
+        saved: savedDefault(),
+        onSet: (look) => localStorage.setItem(CROSSHAIR_DEFAULT_KEY, serializeStyle(look)),
+      },
     );
     weaponPicker.addSection(editor.element);
   }
@@ -422,12 +433,12 @@ async function start(): Promise<void> {
     aimLine.update(reticle === undefined ? undefined : aimLineShape(pad, reticle, toDrawn, 'pad'));
   };
   /**
-   * The aim lines (P6, P6b): `aimLinePlan` picks them. A straight one runs
-   * dotted from the first direct-fire gun's muzzle to the first thing a shot
-   * would hit (unless that's the locked target), then gray on to the
-   * crosshair; a lobbed weapon's arc is the sim's own preview of its flight
-   * (`Simulation.lobPreview`), gray on from where it comes down if that's
-   * short of the crosshair. `toDrawn` shifts sim points onto the tank as drawn.
+   * The aim lines (P6, P6b, P12): `aimLinePlan` picks them. A straight one
+   * runs dotted from the first direct-fire gun's muzzle to the first thing a
+   * shot would hit (unless that's the locked target), or to the crosshair; a
+   * lobbed weapon's arc is the sim's own preview of its flight
+   * (`Simulation.lobPreview`), to where it comes down. Nothing is drawn past
+   * either (Brendan, P12). `toDrawn` shifts sim points onto the tank as drawn.
    */
   const aimLineShape = (
     pad: PadAim,
@@ -481,13 +492,12 @@ async function start(): Promise<void> {
       if (preview === undefined) {
         return undefined;
       }
-      const clear = arcPoints(preview).flatMap((point) => {
+      // The arc ends where the shell comes down (Brendan, P12: nothing past an obstruction).
+      const points = arcPoints(preview).flatMap((point) => {
         const at = onScreen(point.point, point.height);
         return at === undefined ? [] : [at];
       });
-      const landing = clear.at(-1);
-      const short = preview.landing.distanceTo(pad.point) > OBSTACLE_SLACK;
-      return { clear, blocked: short && landing !== undefined ? [landing, reticle] : [] };
+      return { points };
     }
     const from = renderer.muzzleScreenPosition(tank, mount.hardpoint.id, CROSSHAIR_HEIGHT);
     if (from === undefined) {
@@ -505,9 +515,8 @@ async function start(): Promise<void> {
       hit.distanceTo(pad.point) > OBSTACLE_SLACK &&
       (pad.locked === undefined || struck?.id !== pad.locked);
     const obstacle = stopped ? onScreen(hit, CROSSHAIR_HEIGHT) : undefined;
-    return obstacle === undefined
-      ? { clear: [from, reticle], blocked: [] }
-      : { clear: [from, obstacle], blocked: [obstacle, reticle] };
+    // Stops at the obstruction (Brendan, P12; was gray on to the crosshair).
+    return { points: [from, obstacle ?? reticle] };
   };
   /** This frame's pad aim (P6): the point aimed at and the locked enemy, if any; undefined for the mouse. */
   interface PadAim {
