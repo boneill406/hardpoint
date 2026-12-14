@@ -8,6 +8,9 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 3. ~~**Mine layer recharge:**~~ 4 charges, 15 s each.
 4. ~~**American spelling sweep**~~ (approved): rename British spellings in code, comments and docs (`color` → `color`, "gray", "center", "behavior", "armor", …; ~81 files), one commit, behavior unchanged, all checks rerun.
 
+## Ask first next session (parked 2026-12-14, P8)
+- **P8 crosshair questionnaire:** the full-ring default look; gauges outside the ring, enclosed swarm salvos, mine and slash spacing; the crosshair editor in the weapon picker (L, `?arsenal=on`): easy to use, missing settings (colors?), panel too long? If he tunes it, use his "Copy settings" JSON as the new `DEFAULT_CROSSHAIR`.
+
 ## To fix (walker spike)
 - **Smoke screen fade flicker:** splotches still flicker while it fades, after the 2026-12-11 change (Brendan).
 - **Floating thin marks:** Brendan is watching for them (2026-12-11: probably Safari stale paint from moving overlays, like the swarm lock-box trail he saw; both fixed); get a screenshot if they come back.
