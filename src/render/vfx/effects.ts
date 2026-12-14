@@ -1168,18 +1168,27 @@ export const CASINGS = {
   fade: 1.5,
 } as const;
 
-/** A broken crate (M6-4, plan D14): a few tumbling chunks that bounce once, lie and fade. Not collidable. */
+/** A broken crate (M6-4, plan D14): planks and splinters that tumble, bounce once, settle flat, lie and fade. Not collidable. */
 export const CRATE_CHUNKS = {
-  count: 6,
-  /** Edge length range (u). */
-  size: [0.25, 0.45],
+  // Brendan (2026-12-13): small cubes looked like tiny crates; a crate breaks into boards.
+  /** Planks: long boards from the crate's sides. Sizes (u): length, width, thickness ranges. */
+  planks: { count: 7, length: [0.55, 1.0], width: [0.12, 0.2], thickness: [0.04, 0.06] },
+  /** Splinters: short thin slats. */
+  splinters: { count: 6, length: [0.18, 0.38], width: [0.04, 0.08], thickness: [0.025, 0.04] },
   /** Outward and upward throw (u/s). */
   out: [1.5, 4],
   up: [2.5, 5],
   spin: 10,
-  color: [0.55, 0.4, 0.22],
-  pool: 36,
+  /** Wood tones, picked at random per piece: the crate's color, a lighter fresh-cut one and a darker one. */
+  colors: [
+    [0.55, 0.4, 0.22],
+    [0.68, 0.52, 0.31],
+    [0.42, 0.3, 0.16],
+  ],
+  pool: 78,
   physics: { gravity: 12, restitution: 0.35, friction: 0.5, maxBounces: 1 },
+  /** Seconds to ease from tumbling into lying flat once it stops (like casings). */
+  settle: 0.2,
   lie: 2.5,
   fade: 1.2,
 } as const;

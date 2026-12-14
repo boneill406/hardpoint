@@ -47,6 +47,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-13 · P3: crates break into planks (branch `p3-crate-planks`)
+
+- Brendan (playtest): a broken crate threw small cubes that looked like tiny crates. `CrateChunks` now throws 7 planks (0.55–1 u long) and 6 splinters (short thin slats), each a unit box scaled to its size, in one of three wood tones (the crate's, a lighter fresh-cut and a darker one). They tumble and bounce once as before, then ease over 0.2 s into lying flat along the way they point (`lyingFlat`, the casings' settle with `settleEase`), so a long board never rests tilted into the floor; then they lie and fade. Pool 36 → 78. `CRATE_CHUNKS` data in `effects.ts`.
+- Render-only; check in play.
+
 ## 2026-12-13 · P2: heat bar warms sooner, smooth barrel heat glow (branch `p2-heat-readability`)
 
 - Brendan (`plans/playtest-fixes.md` D2): the heat bar should warm sooner, and heat-limited barrels should glow from their own color through red to white-hot and back, gradually, no abrupt changes.
