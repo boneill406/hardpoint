@@ -539,19 +539,20 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     stretched: true,
   },
   // A damaged tank (P5; billowing from the vents, P6e; higher and longer, P6f):
-  // each puff starts small just above the grille, pops up and out, slows
+  // one puff at a time on a steady beat, in a narrow cone, so they join into
+  // one plume (P6g); each starts small just above the grille, pops up, slows
   // (drag) but keeps rising on its lift while it swells about seven times, and
   // lingers up to 2.8 s, so the column reads (the one exception to plan D19's
   // 1.5 s, Brendan). Darker mid-gray (P6f).
   damageSmoke: {
     texture: 'smoke',
-    count: 2,
+    count: 1,
     lifetime: [2.1, 2.8],
-    size: [0.12, 0.18],
-    growth: 7,
-    speed: [1, 1.6],
+    size: [0.2, 0.26],
+    growth: 6,
+    speed: [1, 1.4],
     lift: 1,
-    spread: 0.75,
+    spread: 0.3,
     gravity: 0.8,
     speedCurve: [
       [0, 1],
@@ -566,13 +567,13 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
   // A badly damaged tank (P6c, below a quarter): the same billow, thick and black, bigger and denser.
   damageSmokeHeavy: {
     texture: 'smoke',
-    count: 3,
+    count: 2,
     lifetime: [2.3, 3],
-    size: [0.16, 0.24],
-    growth: 7.5,
-    speed: [1.2, 1.9],
+    size: [0.24, 0.32],
+    growth: 6.5,
+    speed: [1.2, 1.7],
     lift: 1,
-    spread: 0.8,
+    spread: 0.35,
     gravity: 0.9,
     speedCurve: [
       [0, 1],

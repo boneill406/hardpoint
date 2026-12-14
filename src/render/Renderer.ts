@@ -54,7 +54,7 @@ import { SentryView } from './views/SentryView';
 import { BarricadeView } from './views/BarricadeView';
 import { Prop } from '../sim/arena/Prop';
 import { BARRICADE_WEAR, wearStage } from './views/barricadeMotion';
-import { damageEffects } from './views/tank/damageLook';
+import { damageEffects, steadyPuffs } from './views/tank/damageLook';
 import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
 import { FLIGHT_HEIGHT } from './views/ProjectileView';
@@ -168,6 +168,8 @@ export class Renderer {
   private drawnTankIds = new Set<EntityId>();
   /** Each barricade's wear stage last frame, to mark each drop (`drawWornCover`). */
   private readonly coverStages = new Map<EntityId, number>();
+  /** Each damaged tank's fraction of a smoke puff owed (`steadyPuffs`); dropped when it's gone. */
+  private readonly smokeOwed = new Map<EntityId, number>();
   private readonly arenaView: ArenaView;
   private readonly vfx: Vfx;
   private readonly shaker = new CameraShake(SHAKE);
@@ -333,6 +335,12 @@ export class Renderer {
    * sentries are left out. Cosmetic randomness, so `Math.random`.
    */
   private drawDamagedTanks(entities: readonly Entity[], frameSeconds: number): void {
+    const present = new Set(entities.map((entity) => entity.id));
+    for (const id of this.smokeOwed.keys()) {
+      if (!present.has(id)) {
+        this.smokeOwed.delete(id);
+      }
+    }
     for (const entity of entities) {
       if (
         !(entity instanceof Vehicle) ||
@@ -361,8 +369,14 @@ export class Renderer {
               (Math.random() * 2 - 1) * DAMAGE_DECK.across,
             ),
           );
-      if (Math.random() < look.smokePerSecond * frameSeconds) {
-        const smoke = look.heavySmoke ? 'damageSmokeHeavy' : 'damageSmoke';
+      const puffs = steadyPuffs(
+        this.smokeOwed.get(entity.id) ?? 0,
+        look.smokePerSecond,
+        frameSeconds,
+      );
+      this.smokeOwed.set(entity.id, puffs.carry);
+      const smoke = look.heavySmoke ? 'damageSmokeHeavy' : 'damageSmoke';
+      for (let i = 0; i < puffs.count; i++) {
         this.vfx.burst(smoke, onDeck(), DAMAGE_DECK.height, Vec2.ZERO);
       }
       // Sparks from anywhere on the hull, not just the deck (Brendan, P6c).

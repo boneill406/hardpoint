@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAMAGE_LOOK, damageEffects } from '../../src/render/views/tank/damageLook';
+import { DAMAGE_LOOK, damageEffects, steadyPuffs } from '../../src/render/views/tank/damageLook';
 
 describe('damageEffects', () => {
   it('a healthy tank shows nothing; below half it smokes; below a quarter it also sparks and smolders', () => {
@@ -34,5 +34,26 @@ describe('damageEffects', () => {
       expect(now.smolderPerSecond).toBeGreaterThanOrEqual(last.smolderPerSecond);
       last = now;
     }
+  });
+});
+
+describe('steadyPuffs', () => {
+  it('spaces puffs evenly: 16 per second at 64 fps is one every fourth frame', () => {
+    let carry = 0;
+    const frames: number[] = [];
+    for (let frame = 0; frame < 64; frame++) {
+      const due = steadyPuffs(carry, 16, 1 / 64);
+      carry = due.carry;
+      if (due.count > 0) {
+        frames.push(frame);
+      }
+    }
+    expect(frames).toHaveLength(16);
+    const gaps = frames.slice(1).map((frame, i) => frame - (frames[i] ?? 0));
+    expect(new Set(gaps)).toEqual(new Set([4]));
+  });
+
+  it('a long frame owes several puffs at once', () => {
+    expect(steadyPuffs(0.5, 10, 0.25)).toEqual({ count: 3, carry: expect.closeTo(0, 9) as number });
   });
 });

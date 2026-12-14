@@ -46,6 +46,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-13 · P6g: damage smoke as one plume (branch `p6g-smoke-plumes`)
+
+- Brendan (P6f check-in): height and gray right, but the smoke came out in disparate patches; it should be a cohesive plume.
+- Cause: puffs fired by chance each frame (clumps and gaps), two or three at a time, in a wide cone.
+- Now one puff at a time (heavy: two) on a steady beat (`steadyPuffs`, pure: owed fractions carried per tank, `Renderer.smokeOwed`), 8 → 14 puffs/s, in a narrow cone (spread 0.3–0.35, was 0.75–0.8), starting a little bigger (0.2–0.32 u) and growing about 6×, so each overlaps the last and they join into one column.
+- Tests: puffs come evenly spaced; a long frame owes several.
+
 ## 2026-12-13 · P6f: damage smoke billows higher and lingers (branch `p6f-taller-smoke`)
 
 - Brendan (P6e check-in): vents right, mid-gray reads as light damage; the smoke should billow higher (it vanished soon after appearing) and the light gray be a little darker.

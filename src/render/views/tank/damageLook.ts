@@ -8,8 +8,8 @@
  */
 export const DAMAGE_LOOK = {
   // Each stage starts clearly visible (Brendan, P6b: the faint starts didn't read).
-  // Puffs live about twice as long since P6f, so fewer per second keep the same density.
-  smoke: { below: 0.5, from: 3, to: 6 },
+  // One puff at a time on a steady beat (`steadyPuffs`), so they join into one plume (P6g).
+  smoke: { below: 0.5, from: 8, to: 14 },
   // Below this the smoke turns thick and black (Brendan, P6c: 50% and 25% looked alike).
   heavySmokeBelow: 0.25,
   // Many small sparks from all over the hull, not bigger ones (Brendan, P6c).
@@ -46,4 +46,19 @@ function ramp(
   }
   const depth = (stage.below - health) / stage.below;
   return stage.from + (stage.to - stage.from) * depth;
+}
+
+/**
+ * How many puffs are due this frame at `perSecond`, on a steady beat rather
+ * than by chance, so a plume has no clumps or gaps (P6g, Brendan: "disparate
+ * patches"). `carry` is the fraction of a puff owed from earlier frames.
+ */
+export function steadyPuffs(
+  carry: number,
+  perSecond: number,
+  seconds: number,
+): { readonly count: number; readonly carry: number } {
+  const owed = carry + perSecond * seconds;
+  const count = Math.floor(owed);
+  return { count, carry: owed - count };
 }
