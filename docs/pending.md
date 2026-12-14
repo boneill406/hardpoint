@@ -13,6 +13,12 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 - **Floating thin marks:** Brendan is watching for them (2026-12-11: probably Safari stale paint from moving overlays, like the swarm lock-box trail he saw; both fixed); get a screenshot if they come back.
 - **Cosmetics pass:** burning tanks need a new, readable on-fire look (Brendan); autocannon casing rate; laser charge look and sound.
 
+## Playtest 2026-12-13 (Brendan, on the target Mac)
+- **Done:** gamepad run-through (title, pause, menus, a win and a loss on the pad; item 1). Aim assist right. Point-blank shots fine (6). Cannon trail right (10). Handling and camera **signed off** (11; pad driving and aiming harder but doable, as expected). No barrel bob (5). Tread marks fine for now, but clunky and unpolished (9).
+- **Frame rate (3):** 47 fps, worst frame 20 ms, in wave 5 (target 60).
+- **To fix:** MG heat bar should warm sooner (yellow → orange → red earlier) (4). Crate break chunks look like tiny crates, goofy. Summary stats for the sentry turret and mine layer are odd (end-of-run table).
+- **To discuss:** pad aiming (the crosshair sitting on the first thing along the aim line doesn't work well; ideas: snap to an enemy in sight, else a set distance; an aim line); lobbed weapons (launchers, swarm, flame projector) unplayable on the pad, no way to set range; how to show enemy health if not bars (7); MG barrel heat glow is clunky (8).
+
 ## Needs a quick playtest
 | # | Item | What to report | Blocks |
 |---|---|---|---|
