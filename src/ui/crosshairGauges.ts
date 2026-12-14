@@ -1,5 +1,6 @@
 import type { WeaponSlot } from '../sim/vehicles/VehicleDef';
 import type { WeaponGauge } from './hudState';
+import { pipsThatFit } from './ringGeometry';
 
 /**
  * Where a weapon's gauge sits on the crosshair (P7, Brendan): by trigger, so
@@ -24,7 +25,8 @@ export interface ArcGauge {
   /** 0 … 1 along the arc, from its bottom end up. */
   readonly fill: number;
   /**
-   * `heat`: colored by `fill` (the HUD's heat colors); `reload`: cream;
+   * `heat`: colored by `fill` (the HUD's heat colors); `reload`: the HUD's
+   * reload colors (darker tan filling, cream once `ready`);
    * `blocked`: gray (can't fire: the mortar moving); `placeholder`: a plain
    * dim arc (charge and energy, until Brendan decides their look).
    */
@@ -33,7 +35,7 @@ export interface ArcGauge {
   readonly marker: number | undefined;
   /** Overheated: blinks red until it cools to the marker. */
   readonly alert: boolean;
-  /** Ready to fire (a reload's flash when this turns true). */
+  /** Ready to fire (a reload turns cream). */
   readonly ready: boolean;
 }
 
@@ -44,10 +46,12 @@ export interface ArcGauge {
 export interface PipGauge {
   readonly kind: 'pips';
   readonly side: GaugeSide;
-  /** Per pip: 0 empty … 1 full; in between it's refilling (drawn as a clock wedge). */
-  readonly pips: readonly number[];
+  /** Per pip: loaded or not (Brendan, P7c: empty while reloading, filled once loaded). */
+  readonly pips: readonly boolean[];
   /** Per pip: about to fire while the trigger is held (pod and swarm): drawn orange (Brendan). */
   readonly armed: readonly boolean[];
+  /** Circles, or short ticks when there are more rounds than fit in a row (the swarm's 18, P7c). */
+  readonly shape: 'circle' | 'tick';
 }
 
 /**
@@ -87,8 +91,11 @@ function gaugeFor(weapon: WeaponGauge, side: GaugeSide): CrosshairGauge {
       const ready = weapon.ready && weapon.planted;
       return { kind: 'arc', side, fill, tone, marker: undefined, alert: false, ready };
     }
-    case 'charge':
-      return { kind: 'pips', side, pips: weapon.rounds.map(clamp01), armed: weapon.armed };
+    case 'charge': {
+      const pips = weapon.rounds.map((round) => round >= LOADED);
+      const shape = pips.length > pipsThatFit(side) ? 'tick' : 'circle';
+      return { kind: 'pips', side, pips, armed: weapon.armed, shape };
+    }
     case 'energy':
       return placeholder(side, weapon.energy);
   }
@@ -106,6 +113,9 @@ function placeholder(side: GaugeSide, fill: number): ArcGauge {
     ready: true,
   };
 }
+
+/** A round counts as loaded once its reload is done (float error aside). */
+const LOADED = 1 - 1e-6;
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));

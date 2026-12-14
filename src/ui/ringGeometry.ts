@@ -9,27 +9,43 @@ import type { GaugeSide } from './crosshairGauges';
 export const RING = {
   radius: 13,
   span: 110,
-  /** Pips sit on their own ring just outside the arcs, so they never cover them (P7b). */
+  /** Both side arcs are raised this much (degrees), widening the bottom gap for the utility pips (P7c). */
+  lift: 6,
+  /** A side's pips (magazines) sit on their own ring just outside its arc, so they never cover it (P7b). */
   pipRing: 19,
-  /** Further rows of pips (the swarm's 18 rounds), this much further out (px). */
-  rowGap: 5,
   pipRadius: 1.7,
   /** Pip centers at least this far apart along their ring (px), so they never touch (P7b). */
   pipSpacing: 6.5,
+  /**
+   * Utility pips sit just under the ring in its bottom gap, smaller and closer
+   * than a side's, so it isn't bottom-heavy (P7c). The gap is too narrow for
+   * them on the ring itself, once the arcs' rounded ends take their room.
+   */
+  bottomPipRing: 17,
+  bottomPipRadius: 1.5,
+  bottomPipSpacing: 5.6,
+  /**
+   * Separators (P7c): short diagonal strokes `inset`° inside the bottom gap's
+   * ends, from `inner` to `outer` px out, clear of the arcs' ends and the pips.
+   */
+  separator: { inset: 5, inner: 16, outer: 20 },
+  /** Ticks (the swarm's 18 rounds, P7c): short radial strokes from this radius to that. */
+  tick: { inner: 17, outer: 21 },
 } as const;
 
 /** A side's arc as [bottom end, top end] in screen degrees: gauges fill from the bottom up. */
 export function sideSpan(side: GaugeSide): readonly [number, number] {
   const half = RING.span / 2;
+  const { lift } = RING;
   switch (side) {
     case 'right':
-      return [half, -half];
+      return [half - lift, -half - lift];
     case 'left':
-      return [180 - half, 180 + half];
+      return [180 - half + lift, 180 + half + lift];
     case 'bottom': {
-      // The gap under the ring, left to right, inset so pips clear the side arcs.
+      // The gap under the ring, left to right: between the separators at its ends.
       const gap = 180 - RING.span;
-      return [90 + gap / 2 - 10, 90 - gap / 2 + 10];
+      return [90 + gap / 2 + lift, 90 - gap / 2 - lift];
     }
   }
 }
@@ -61,47 +77,52 @@ export interface PipSpot {
 }
 
 /**
- * Where `count` pips sit for a side (P7b): on the pip ring, `pipSpacing` px
- * apart and centered in the side's span; as many per row as fit, further rows
- * outward (the swarm's 18 rounds: three rows of six). In order from the
- * bottom end of the span (for the bottom, left to right).
+ * Where `count` pips sit for a side, in one row, centered in its span, in
+ * order from the span's bottom end (for the bottom, left to right). A side's
+ * pips sit on the pip ring outside its arc; the utility's just under the
+ * ring's bottom gap, smaller and closer (P7c). Callers keep counts that fit (a
+ * side's six; more become ticks).
  */
 export function pipLayout(side: GaugeSide, count: number): PipSpot[] {
   if (count <= 0) {
     return [];
   }
   const [from, to] = sideSpan(side);
-  const spanDegrees = Math.abs(to - from);
-  const stepDegrees = (RING.pipSpacing / RING.pipRing) * (180 / Math.PI);
-  const perRow = Math.max(1, Math.floor(spanDegrees / stepDegrees) + 1);
-  const direction = Math.sign(to - from);
+  const bottom = side === 'bottom';
+  const radius = bottom ? RING.bottomPipRing : RING.pipRing;
+  const spacing = bottom ? RING.bottomPipSpacing : RING.pipSpacing;
+  const step = Math.sign(to - from) * (spacing / radius) * (180 / Math.PI);
   const middle = (from + to) / 2;
-  const spots: PipSpot[] = [];
-  for (let row = 0; row * perRow < count; row++) {
-    const inRow = Math.min(perRow, count - row * perRow);
-    const radius = RING.pipRing + row * RING.rowGap;
-    // Same spacing in px on every row, so outer rows use a smaller angle step.
-    const step = direction * (RING.pipSpacing / radius) * (180 / Math.PI);
-    const first = middle - (step * (inRow - 1)) / 2;
-    for (let i = 0; i < inRow; i++) {
-      spots.push({ angle: first + step * i, radius });
-    }
-  }
-  return spots;
+  const first = middle - (step * (count - 1)) / 2;
+  return Array.from({ length: count }, (_, i) => ({ angle: first + step * i, radius }));
 }
 
-/**
- * A refilling pip's wedge (P7: "fills like a clock"): from 12 o'clock clockwise,
- * `fraction` (0 … 1) of a circle of `radius` around `center`. Undefined when
- * empty; a full one is drawn as a plain circle instead.
- */
-export function wedgePath(center: ScreenXY, radius: number, fraction: number): string | undefined {
-  if (fraction <= 0 || fraction >= 1) {
-    return undefined;
+/** How many pips fit in one row on a side (more rounds are drawn as ticks, P7c). */
+export function pipsThatFit(side: GaugeSide): number {
+  const [from, to] = sideSpan(side);
+  const bottom = side === 'bottom';
+  const radius = bottom ? RING.bottomPipRing : RING.pipRing;
+  const spacing = bottom ? RING.bottomPipSpacing : RING.pipSpacing;
+  const stepDegrees = (spacing / radius) * (180 / Math.PI);
+  return Math.floor(Math.abs(to - from) / stepDegrees) + 1;
+}
+
+/** `count` ticks evenly along a side's whole span, from its bottom end (the swarm, P7c). */
+export function tickAngles(side: GaugeSide, count: number): number[] {
+  if (count <= 0) {
+    return [];
   }
-  const end = pointAt(center, radius, -90 + 360 * fraction);
-  const large = fraction > 0.5 ? 1 : 0;
-  return `M ${fixed(center.x)} ${fixed(center.y)} L ${fixed(center.x)} ${fixed(center.y - radius)} A ${radius} ${radius} 0 ${large} 1 ${fixed(end.x)} ${fixed(end.y)} Z`;
+  const [from, to] = sideSpan(side);
+  if (count === 1) {
+    return [(from + to) / 2];
+  }
+  return Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1));
+}
+
+/** The separators' angles: just inside the two ends of the ring's bottom gap, left then right (P7c). */
+export function separatorAngles(): readonly [number, number] {
+  const [left, right] = sideSpan('bottom');
+  return [left - RING.separator.inset, right + RING.separator.inset];
 }
 
 function fixed(value: number): string {

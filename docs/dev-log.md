@@ -46,6 +46,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P7c: crosshair refinements (branch `p7c-crosshair-refine`)
+
+- Brendan (P7b check-in): keep the split ring and refine it. The center mark looked wrong, with a white circle under it; it looked bottom-heavy; separators wanted between the side gauges and the utility; reloading pips should be empty then filled, not a clock; cannon reload in the HUD's colors, no white; the swarm as 18 short ticks to start.
+- The white circle was the **barrel dot** sitting under the center whenever the turret was on target: it now hides within 5 px of the aim. **No center mark**: the split ring frames the aim point.
+- **Balance**: both side arcs are raised 6° (`RING.lift`), widening the bottom gap; the utility pips sit just under it (17 px out, radius 1.5 px, 5.6 px apart; were 19 px) between two **diagonal separators** (`separatorAngles`: 5° inside the gap's ends, 16–20 px out). The gap is too narrow for them on the ring itself once the arcs' rounded ends take their room; tests check the clearances.
+- **Pips**: loaded or not (`pips: boolean[]`): an outline until a round is loaded, then filled; HUD cream, orange while armed. The clock wedge is gone.
+- **Reload arcs**: the HUD reload bar's colors, tan (#c9b27a) while filling and cream (#e8d9a0) once ready; the white flash is gone; the mortar's still gray while moving.
+- **Swarm**: more rounds than fit as circles become short radial ticks along the whole arc (`tickAngles`; `shape: 'tick'`), one row.
+- Tests: geometry clearances (pips vs separators, separators vs arc ends), ticks, loaded/empty pips, the swarm's tick shape.
+
 ## 2026-12-14 · P7b: crosshair gauge fixes (branch `p7b-crosshair-fixes`)
 
 - Brendan (P7 check-in): heat arc reads well and the blink is good; but the pips overlapped (mines and magazines), the center looked wrong, the pod and swarm shouldn't be a plain bar, and no fading when unused.

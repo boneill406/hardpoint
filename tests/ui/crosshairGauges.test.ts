@@ -53,7 +53,11 @@ describe('crosshairGauges', () => {
 
   it('magazines are pips too', () => {
     const magazine = { ...pips('magazine', [1, 1, 0, 0]), slot: 'primary' as const };
-    expect(crosshairGauges([magazine])[0]).toMatchObject({ kind: 'pips', pips: [1, 1, 0, 0] });
+    expect(crosshairGauges([magazine])[0]).toMatchObject({
+      kind: 'pips',
+      pips: [true, true, false, false],
+      shape: 'circle',
+    });
   });
 
   it("the rocket pod's rounds are pips, the ones about to fire marked armed", () => {
@@ -67,6 +71,22 @@ describe('crosshairGauges', () => {
       kind: 'pips',
       armed: [true, true, false, false],
     });
+  });
+
+  it('a round still reloading shows empty, not part-filled', () => {
+    const gauge = crosshairGauges([pips('stock', [1, 0.6, 0])])[0];
+    expect(gauge).toMatchObject({ pips: [true, false, false] });
+  });
+
+  it("the swarm's 18 rounds are too many for circles, so they're ticks", () => {
+    const swarm = {
+      ...pips(
+        'volley',
+        Array.from({ length: 18 }, () => 1),
+      ),
+      slot: 'secondary' as const,
+    };
+    expect(crosshairGauges([swarm])[0]).toMatchObject({ kind: 'pips', shape: 'tick' });
   });
 
   it("the railgun's charge gets the plain placeholder arc", () => {
