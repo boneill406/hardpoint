@@ -3,10 +3,10 @@ import type { GaugeSide } from './crosshairGauges';
 import type { CrosshairStyle } from './crosshairStyle';
 
 /**
- * The crosshair's geometry (P7, P8, P9), from its `CrosshairStyle`: the
- * indicators on the outer circle (`gauges.distance`; the reticle inside is
- * `reticleGeometry`'s), slashes continuing the side
- * arcs' bottom ends, the utility's circles between them. Angles are in
+ * The crosshair's geometry (P7–P10), from its `CrosshairStyle`: every
+ * indicator on the outer circle (`gauges.distance`; the reticle inside is
+ * `reticleGeometry`'s): the side arcs, ticks past their bottom ends, the
+ * utility's circles between them. Angles are in
  * degrees on screen: 0 = right, 90 = down (y grows down), so they turn
  * clockwise. Distances in px. Pure, tested.
  */
@@ -43,16 +43,30 @@ export function sideSpan(layout: RingLayout, side: GaugeSide): readonly [number,
   }
 }
 
-/** The slashes: angles (left, right; the arcs' bottom ends) and their inner and outer radii. */
+/**
+ * The slashes (P10: ticks on the outer circle, Brendan): one past each side
+ * arc's bottom end, `gap` clear of the arc's rounded end, crossing the circle
+ * `slashLength` long. Their angles (left, right) and inner and outer radii.
+ */
 export function slashes(layout: RingLayout): {
   readonly angles: readonly [number, number];
   readonly inner: number;
   readonly outer: number;
 } {
   const { gauges, marks } = layout.style;
-  const inner = gauges.distance + gauges.thickness / 2 + layout.gap + SLASH_HALF;
+  const inner = gauges.distance - marks.slashLength / 2;
+  const outer = gauges.distance + marks.slashLength / 2;
+  const off = slashOffset(layout);
   const [left, right] = sideSpan(layout, 'bottom');
-  return { angles: [left, right], inner, outer: inner + marks.slashLength };
+  return { angles: [left - off, right + off], inner, outer };
+}
+
+/** How far (degrees) past its arc's end a slash sits: the arc's cap, the gap, half the stroke. */
+function slashOffset(layout: RingLayout, gap = layout.gap): number {
+  const { gauges, marks } = layout.style;
+  const wanted = gauges.thickness / 2 + gap + SLASH_HALF;
+  const half = marks.slashLength / 2;
+  return clearAngle(gauges.distance, wanted, gauges.distance - half, gauges.distance + half);
 }
 
 /** The point at `degrees` on a circle of `radius` around `center`. */
@@ -111,18 +125,12 @@ export const MIN_PIP_GAP = 0.6;
 /** The smallest a round's visible radius may shrink to (px). */
 const MIN_PIP_VISIBLE = 0.7;
 
-/** The ring the utility's circles sit on: level with the slashes' middles. */
-export function utilityRing(layout: RingLayout): number {
-  const { inner, outer } = slashes(layout);
-  return (inner + outer) / 2;
-}
-
 /**
  * Where `count` rounds sit, never past their stretch of the outer circle
  * (P9, Brendan): if they don't fit at their spacing they pack tighter (down
  * to `MIN_PIP_GAP` apart), and only then shrink. Utility: under the ring's
- * bottom gap on `utilityRing`, `gap` apart, centered, `gap` clear of the
- * slashes (with `evenSpacing`, three come out even). A side's (magazines): on
+ * bottom gap on the outer circle too (P10), `gap` apart, centered, `gap` clear
+ * of the slashes (with `evenSpacing`, three come out even). A side's (magazines): on
  * the outer circle in place of the arc, from its bottom end up, `pipSpacing`
  * apart, the first `gap` clear of the slash, the last inside the arc's span.
  * In order from the bottom end (for the bottom, left to right).
@@ -151,13 +159,11 @@ export function pipLayout(layout: RingLayout, side: GaugeSide, count: number): P
 }
 
 function bottomPips(layout: RingLayout, count: number): PipSpot[] {
-  const radius = utilityRing(layout);
+  const radius = layout.style.gauges.distance;
   const halfGap = 90 - layout.style.gauges.span / 2;
-  const room = (visible: number): number => {
-    const clear = Math.min(1, (SLASH_HALF + layout.gap + visible) / radius);
-    return 2 * (halfGap - toDegrees(Math.asin(clear)));
-  };
-  const want = (visible: number): number => toDegrees((2 * visible + layout.gap) / radius);
+  const room = (visible: number): number =>
+    2 * (halfGap - utilityClearance(layout, visible, layout.gap));
+  const want = (visible: number): number => chordAngle(2 * visible + layout.gap, radius);
   const { visible, step } = fitRow(count, layout.pipVisible, radius, want, room);
   const first = 90 + (step * (count - 1)) / 2;
   return Array.from({ length: count }, (_, i) => ({
@@ -165,6 +171,22 @@ function bottomPips(layout: RingLayout, count: number): PipSpot[] {
     radius,
     size: visible - PIP_OUTLINE / 2,
   }));
+}
+
+/**
+ * How far (degrees) from an arc's bottom end the nearest utility round's
+ * center must be: past the slash and `gap` clear of it, or (no slashes) `gap`
+ * clear of the arc's rounded end.
+ */
+function utilityClearance(layout: RingLayout, visible: number, gap: number): number {
+  const { gauges, marks } = layout.style;
+  const radius = gauges.distance;
+  if (!marks.slashes) {
+    return chordAngle(gauges.thickness / 2 + gap + visible, radius);
+  }
+  const half = marks.slashLength / 2;
+  const fromSlash = clearAngle(radius, SLASH_HALF + gap + visible, radius - half, radius + half);
+  return slashOffset(layout, gap) + fromSlash;
 }
 
 /**
@@ -226,25 +248,67 @@ export function segmentSpans(
 /**
  * How far (degrees) into its side the first magazine round sits: at least far
  * enough that it lies inside the arc's span, and (with slashes) `gap` clear of
- * the slash, measured to the nearest point of the slash stroke.
+ * the slash below the arc's end.
  */
 function firstPipOffset(layout: RingLayout, radius: number, pipVisible: number): number {
-  const { gap } = layout;
-  const inside = toDegrees(pipVisible / radius);
+  const inside = chordAngle(pipVisible, radius);
   if (!layout.style.marks.slashes) {
     return inside;
   }
-  const { inner, outer } = slashes(layout);
-  const wanted = SLASH_HALF + gap + pipVisible;
-  const clearance = (offset: number): number => {
-    const pip = pointAt({ x: 0, y: 0 }, radius, offset);
-    return toSegment(pip, { x: inner, y: 0 }, { x: outer, y: 0 });
+  const half = layout.style.marks.slashLength / 2;
+  const wanted = SLASH_HALF + layout.gap + pipVisible;
+  const fromSlash = clearAngle(radius, wanted, radius - half, radius + half);
+  return Math.max(inside, fromSlash - slashOffset(layout));
+}
+
+/**
+ * The gap that makes every spacing at the bottom equal (Brendan, P7d): arc
+ * end → slash, slash → nearest of three utility circles, circle → circle (or,
+ * without slashes, arc end → circle). Undefined when no gap in range does it
+ * (the style's own gap is used then).
+ */
+function evenGap(style: CrosshairStyle, pipVisible: number): number | undefined {
+  const halfGap = 90 - style.gauges.span / 2;
+  const radius = style.gauges.distance;
+  const mismatch = (gap: number): number => {
+    const layout: RingLayout = { style, gap, pipVisible };
+    const step = chordAngle(2 * pipVisible + gap, radius);
+    return utilityClearance(layout, pipVisible, gap) + step - halfGap;
   };
-  if (clearance(inside) >= wanted) {
-    return inside;
+  let low = 0.2;
+  let high = 12;
+  if (mismatch(low) > 0 || mismatch(high) < 0) {
+    return undefined;
   }
-  let low = inside;
+  for (let i = 0; i < 60; i++) {
+    const middle = (low + high) / 2;
+    if (mismatch(middle) > 0) {
+      high = middle;
+    } else {
+      low = middle;
+    }
+  }
+  return low;
+}
+
+/** The angle (degrees) between two points on a circle of `radius` that are `distance` apart. */
+function chordAngle(distance: number, radius: number): number {
+  return toDegrees(2 * Math.asin(Math.min(1, distance / (2 * radius))));
+}
+
+/**
+ * The least angle (degrees) round a circle of `radius` from a radial stroke
+ * (from `inner` to `outer` at angle 0) at which a point is `wanted` px clear
+ * of it. Bisection: the clearance grows with the angle.
+ */
+function clearAngle(radius: number, wanted: number, inner: number, outer: number): number {
+  const clearance = (degrees: number): number =>
+    toSegment(pointAt({ x: 0, y: 0 }, radius, degrees), { x: inner, y: 0 }, { x: outer, y: 0 });
+  let low = 0;
   let high = 180;
+  if (clearance(high) < wanted) {
+    return high;
+  }
   for (let i = 0; i < 50; i++) {
     const middle = (low + high) / 2;
     if (clearance(middle) < wanted) {
@@ -254,43 +318,6 @@ function firstPipOffset(layout: RingLayout, radius: number, pipVisible: number):
     }
   }
   return high;
-}
-
-/**
- * The gap that makes every spacing around the slashes equal (Brendan, P7d):
- * arc end → slash, slash → nearest of three utility circles, circle → circle.
- * Undefined when no gap in range does it (the style's own gap is used then).
- */
-function evenGap(style: CrosshairStyle, pipVisible: number): number | undefined {
-  const { distance, thickness, span } = style.gauges;
-  const mismatch = (gap: number): number | undefined => {
-    const inner = distance + thickness / 2 + gap + SLASH_HALF;
-    const ring = inner + style.marks.slashLength / 2;
-    const reach = (SLASH_HALF + gap + pipVisible) / ring;
-    if (reach >= 1) {
-      return undefined;
-    }
-    const first = span / 2 + toDegrees(Math.asin(reach));
-    const step = toDegrees((2 * pipVisible + gap) / ring);
-    return first + step - 90;
-  };
-  let low = 0.2;
-  let high = 12;
-  const atLow = mismatch(low);
-  const atHigh = mismatch(high);
-  if (atLow === undefined || atLow > 0 || (atHigh !== undefined && atHigh < 0)) {
-    return undefined;
-  }
-  for (let i = 0; i < 60; i++) {
-    const middle = (low + high) / 2;
-    const value = mismatch(middle);
-    if (value === undefined || value > 0) {
-      high = middle;
-    } else {
-      low = middle;
-    }
-  }
-  return low;
 }
 
 /** Distance from `p` to the segment a–b. */

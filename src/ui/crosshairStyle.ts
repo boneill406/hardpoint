@@ -39,14 +39,23 @@ export interface CrosshairStyle {
     readonly evenSpacing: boolean;
   };
   readonly marks: {
-    /** Where the barrel points right now. */
-    readonly barrel: 'cross' | 'dot';
-    readonly barrelSize: number;
-    /** Short diagonal strokes continuing the side arcs' bottom ends, fencing off the mines. */
+    /**
+     * Where the barrel points (P10, Brendan): `follow` = the center mark is
+     * the barrel marker, leaving the center for the barrel point while the
+     * turret catches up and snapping back within `snap`; `none` = no barrel
+     * marker, the center mark stays put.
+     */
+    readonly barrel: BarrelMode;
+    /** Snap distance (px) past the inner circle (negative: inside it). */
+    readonly snap: number;
+    /** Short ticks on the outer circle between the side arcs and the utility's rounds. */
     readonly slashes: boolean;
     readonly slashLength: number;
   };
 }
+
+/** How the barrel's aim is shown (P10). */
+export type BarrelMode = 'follow' | 'none';
 
 /** The reticle's outer shape, on the inner circle. */
 export type ReticleShape = 'none' | 'ring' | 'arcs' | 'brackets' | 'gap-cross' | 't-cross';
@@ -102,7 +111,7 @@ export const RETICLE_PRESETS: readonly ReticlePreset[] = [
   { name: 'Caret', shape: 'none', center: 'caret', centerSize: 8, length: 6 },
 ];
 
-/** The look Brendan picked (P9): ring and center dot, gauges outside, slashes, a barrel cross. */
+/** The look Brendan picked (P9, P10): ring and center dot (the dot follows the barrel), gauges outside, slashes. */
 export const DEFAULT_CROSSHAIR: CrosshairStyle = {
   reticle: {
     shape: 'ring',
@@ -123,8 +132,8 @@ export const DEFAULT_CROSSHAIR: CrosshairStyle = {
     evenSpacing: true,
   },
   marks: {
-    barrel: 'cross',
-    barrelSize: 9,
+    barrel: 'follow',
+    snap: 0,
     slashes: true,
     slashLength: 4,
   },
@@ -172,11 +181,11 @@ export const NUMBER_SPECS: readonly NumberSpec[] = [
   { group: 'gauges', key: 'pipRadius', label: 'Circle size', min: 0.8, max: 4, step: 0.1 },
   { group: 'gauges', key: 'pipSpacing', label: 'Circle spacing', min: 3, max: 14, step: 0.1 },
   { group: 'gauges', key: 'gap', label: 'Gap', min: 0.5, max: 10, step: 0.1 },
-  { group: 'marks', key: 'barrelSize', label: 'Barrel size', min: 4, max: 20, step: 0.5 },
+  { group: 'marks', key: 'snap', label: 'Barrel snap', min: -10, max: 15, step: 0.5 },
   { group: 'marks', key: 'slashLength', label: 'Slash length', min: 1, max: 12, step: 0.5 },
 ];
 
-const BARREL_MARKS = ['cross', 'dot'] as const;
+const BARREL_MODES = ['follow', 'none'] as const;
 
 /**
  * How far the outer shape reaches in toward the center (px from it, to the
@@ -240,10 +249,10 @@ export function clampStyle(style: CrosshairStyle): CrosshairStyle {
     evenSpacing: typeof rawGauges.evenSpacing === 'boolean' ? rawGauges.evenSpacing : true,
   };
   const marks: CrosshairStyle['marks'] = {
-    barrel: BARREL_MARKS.includes(rawMarks.barrel)
+    barrel: BARREL_MODES.includes(rawMarks.barrel)
       ? rawMarks.barrel
       : DEFAULT_CROSSHAIR.marks.barrel,
-    barrelSize: rawMarks.barrelSize,
+    snap: rawMarks.snap,
     slashes: typeof rawMarks.slashes === 'boolean' ? rawMarks.slashes : true,
     slashLength: rawMarks.slashLength,
   };

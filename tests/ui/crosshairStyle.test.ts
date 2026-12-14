@@ -44,8 +44,10 @@ describe('crosshair style', () => {
     expect(style.reticle.thickness).toBe(3);
     expect(style.reticle.shape).toBe(DEFAULT_CROSSHAIR.reticle.shape);
     expect(style.gauges.distance).toBe(24);
-    expect(style.marks.barrel).toBe('dot');
+    // P8's barrel cross or dot became the center mark following the barrel (P10).
+    expect(style.marks.barrel).toBe('follow');
     expect(style.marks).not.toHaveProperty('center');
+    expect(style.marks).not.toHaveProperty('barrelSize');
   });
 
   it('out-of-range numbers and unknown choices are put right', () => {

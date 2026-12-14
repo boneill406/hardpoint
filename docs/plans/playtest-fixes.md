@@ -24,5 +24,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P7 | Crosshair weapon gauges (Brendan, 2026-12-14): split ring, heat / reload / magazine / stock gauges by trigger; charge and energy undecided | Done |
 | P8 | Crosshair editor (Brendan, 2026-12-14): a full ring with every gauge on one layer outside it; the look as data (`CrosshairStyle`), edited live in the weapon picker (L), saved in the browser (T-161) | Done |
 | P9 | Reticles and two circles (Brendan, 2026-12-14): the reticle (an outer shape and a center mark, kept apart) inside an inner circle, every indicator on one outer circle, each side's gauge bounded to a sub-arc (40–120°), rounds pack then shrink to fit; reticle presets; the editor folds away | Done |
+| P10 | Barrel marker merged into the center mark (Brendan, 2026-12-14): it moves to the barrel point while the turret catches up and snaps back inside the inner circle (plus a snap slider); or none. Utility rounds and the slashes (now ticks) on the outer circle | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

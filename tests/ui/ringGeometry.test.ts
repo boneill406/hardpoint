@@ -81,12 +81,29 @@ describe('paths', () => {
 
 describe.each(STYLES)('even spacing around the slashes (Brendan, P7d): %s', (_name, style) => {
   const layout = ringLayout(style);
-  const { angles, inner } = slashes(layout);
+  const { angles, inner, outer } = slashes(layout);
   const mines = pipLayout(layout, 'bottom', 3);
 
-  it('arc end → slash is the gap', () => {
-    const arcOuterEdge = style.gauges.distance + style.gauges.thickness / 2;
-    expect(inner - SLASH_HALF - arcOuterEdge).toBeCloseTo(layout.gap, 9);
+  it('arc end → slash is the gap, on both sides', () => {
+    const [left, right] = sideSpan(layout, 'bottom');
+    for (const [end, slash] of [
+      [left, angles[0]],
+      [right, angles[1]],
+    ] as const) {
+      const arcEnd = at(style.gauges.distance, end);
+      const clear =
+        toSegment(arcEnd, at(inner, slash), at(outer, slash)) -
+        style.gauges.thickness / 2 -
+        SLASH_HALF;
+      expect(Math.abs(clear - layout.gap)).toBeLessThan(EVEN);
+    }
+  });
+
+  it('the slashes and the utility’s rounds sit on the outer circle (P10)', () => {
+    expect((inner + outer) / 2).toBeCloseTo(style.gauges.distance, 9);
+    for (const mine of mines) {
+      expect(mine.radius).toBe(style.gauges.distance);
+    }
   });
 
   it('slash → nearest circle is the gap, on both sides', () => {

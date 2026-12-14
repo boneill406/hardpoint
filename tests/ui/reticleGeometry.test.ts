@@ -8,7 +8,7 @@ import {
   clampStyle,
   type CrosshairStyle,
 } from '../../src/ui/crosshairStyle';
-import { centerParts, partReach, shapeParts } from '../../src/ui/reticleGeometry';
+import { centerParts, centerPlace, partReach, shapeParts } from '../../src/ui/reticleGeometry';
 
 /** Every shape with every center mark, at a few sizes, after clamping. */
 function everyReticle(): CrosshairStyle[] {
@@ -94,5 +94,40 @@ describe('reticle', () => {
       expect(style.reticle.centerSize).toBe(preset.centerSize);
       expect(style.reticle.length).toBe(preset.length);
     }
+  });
+});
+
+describe('center mark follows the barrel (P10)', () => {
+  const aim = { x: 100, y: 100 };
+  const radius = DEFAULT_CROSSHAIR.reticle.radius;
+  const withMarks = (marks: Partial<CrosshairStyle['marks']>): CrosshairStyle => ({
+    ...DEFAULT_CROSSHAIR,
+    marks: { ...DEFAULT_CROSSHAIR.marks, ...marks },
+  });
+
+  it('out at the barrel point while the turret catches up', () => {
+    const barrel = { x: 100 + radius + 5, y: 100 };
+    expect(centerPlace(aim, barrel, DEFAULT_CROSSHAIR)).toEqual({ at: barrel, away: true });
+  });
+
+  it('snaps to the center once the barrel point is inside the inner circle', () => {
+    const barrel = { x: 100 + radius - 1, y: 100 };
+    expect(centerPlace(aim, barrel, DEFAULT_CROSSHAIR)).toEqual({ at: aim, away: false });
+  });
+
+  it('the snap distance reaches past the inner circle, or inside it', () => {
+    const barrel = { x: 100, y: 100 + radius + 4 };
+    expect(centerPlace(aim, barrel, withMarks({ snap: 5 }))?.away).toBe(false);
+    const near = { x: 100, y: 100 + radius - 3 };
+    expect(centerPlace(aim, near, withMarks({ snap: -5 }))?.away).toBe(true);
+  });
+
+  it('with the barrel marker off it stays at the center; with no aim it isn’t drawn', () => {
+    const barrel = { x: 300, y: 100 };
+    expect(centerPlace(aim, barrel, withMarks({ barrel: 'none' }))).toEqual({
+      at: aim,
+      away: false,
+    });
+    expect(centerPlace(undefined, barrel, DEFAULT_CROSSHAIR)).toBeUndefined();
   });
 });

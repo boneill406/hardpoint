@@ -205,3 +205,32 @@ function polygon(points: readonly (readonly [number, number])[], filled: boolean
 function toDegrees(radians: number): number {
   return (radians * 180) / Math.PI;
 }
+
+/** Where the center mark is drawn this frame, and whether it has left the center (P10). */
+export interface CenterPlace {
+  readonly at: ScreenXY;
+  /** True while it is out at the barrel point (the turret catching up). */
+  readonly away: boolean;
+}
+
+/**
+ * The center mark doubles as the barrel marker (P10, Brendan): with
+ * `barrel: 'follow'` it sits where the barrel points, and snaps back to the
+ * center once that point is within the inner circle (plus `snap` px). With
+ * `none`, or no barrel point, it stays at the center. No aim: not drawn.
+ */
+export function centerPlace(
+  aim: ScreenXY | undefined,
+  barrel: ScreenXY | undefined,
+  style: CrosshairStyle,
+): CenterPlace | undefined {
+  if (aim === undefined) {
+    return undefined;
+  }
+  if (style.marks.barrel === 'none' || barrel === undefined) {
+    return { at: aim, away: false };
+  }
+  const reach = style.reticle.radius + style.marks.snap;
+  const off = Math.hypot(barrel.x - aim.x, barrel.y - aim.y);
+  return off <= reach ? { at: aim, away: false } : { at: barrel, away: true };
+}

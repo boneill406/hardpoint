@@ -1,7 +1,7 @@
 import type { ScreenXY } from './edgeArrow';
 import { heatColor, type CrosshairGauge, type GaugeSide } from './crosshairGauges';
 import { CENTER_STROKE, DEFAULT_CROSSHAIR, type CrosshairStyle } from './crosshairStyle';
-import { centerParts, shapeParts, type ReticlePart } from './reticleGeometry';
+import { centerParts, centerPlace, shapeParts, type ReticlePart } from './reticleGeometry';
 import {
   PIP_OUTLINE,
   SLASH_HALF,
@@ -43,6 +43,8 @@ const HUD = {
 const ALPHA = { bright: 0.95, track: 0.25, edge: 0.5 } as const;
 /** How much wider (px) each stroke's dark edge is than the stroke. */
 const EDGE = 2.2;
+/** The barrel dot's radius (px) when the reticle has no center mark (P10). */
+const BARREL_DOT = 1.5;
 /** Overheat blinks per second. */
 const BLINK_RATE = 4;
 
@@ -58,8 +60,8 @@ interface SideNodes {
 /**
  * The player's crosshair (M5-7; weapon gauges P7; customizable P8, Brendan):
  * a reticle where you are aiming (the mouse point, or the pad's aim point)
- * and a small mark where the barrel points right now, so you see the turret
- * catching up. Two circles (P9): the reticle (a shape and a center mark,
+ * whose center mark moves to where the barrel points while the turret is
+ * catching up, and snaps back once it is on target (P10). Two circles (P9): the reticle (a shape and a center mark,
  * `reticleGeometry`) inside the inner one; on the outer one, the weapon gauges by
  * trigger (`crosshairGauges`): heat and reload arcs left and right (magazine
  * rounds and the swarm's salvos in their place), the utility's rounds under
@@ -106,7 +108,12 @@ export class Crosshair {
   /** Once per frame: where the aim and the barrel are on screen (undefined hides each). */
   update(aim: ScreenXY | undefined, barrel: ScreenXY | undefined): void {
     place(this.aim, aim);
-    place(this.barrel, barrel);
+    // The center mark is the barrel marker (P10): it leaves the center while
+    // the turret catches up and snaps back (`centerPlace`). With no center
+    // mark, a small dot shows the barrel only while it is away.
+    const spot = centerPlace(aim, barrel, this.layout.style);
+    const hasMark = this.layout.style.reticle.center !== 'none';
+    place(this.barrel, spot !== undefined && (hasMark || spot.away) ? spot.at : undefined);
   }
 
   /** Once per frame: the player's weapon gauges (`crosshairGauges`), `seconds` since last frame. */
@@ -130,10 +137,7 @@ export class Crosshair {
     const { style } = this.layout;
     const svg = this.aimSvg;
     svg.replaceChildren();
-    svg.append(
-      ...strokeParts(shapeParts(style.reticle), style.reticle.thickness),
-      ...strokeParts(centerParts(style.reticle), CENTER_STROKE),
-    );
+    svg.append(...strokeParts(shapeParts(style.reticle), style.reticle.thickness));
     if (style.marks.slashes) {
       svg.append(...slashStrokes(this.layout));
     }
@@ -142,7 +146,11 @@ export class Crosshair {
       right: this.buildSide('right'),
       bottom: this.buildSide('bottom'),
     };
-    this.barrelSvg.replaceChildren(...barrelMark(style.marks.barrel, style.marks.barrelSize));
+    const mark =
+      style.reticle.center === 'none'
+        ? strokeParts([{ kind: 'circle', radius: BARREL_DOT, filled: true }], CENTER_STROKE)
+        : strokeParts(centerParts(style.reticle), CENTER_STROKE);
+    this.barrelSvg.replaceChildren(...mark);
     return sides;
   }
 
@@ -250,7 +258,7 @@ function drawRounds(
   });
 }
 
-/** The slashes (Brendan, P7d): each side arc's bottom end continued outward as a short diagonal stroke. */
+/** The slashes (P10): short ticks across the outer circle between the side arcs and the utility's rounds. */
 function slashStrokes(layout: RingLayout): SVGPathElement[] {
   const { angles, inner, outer } = slashes(layout);
   return angles.flatMap((angle) => {
@@ -300,24 +308,6 @@ function partPath(part: ReticlePart): string {
         .trim();
     }
   }
-}
-
-/** The barrel mark (P7d: a cross, always shown; P8: or a dot) of `size` px across. */
-function barrelMark(kind: CrosshairStyle['marks']['barrel'], size: number): SVGElement[] {
-  return kind === 'dot' ? dotPaths(size) : crossPaths(size);
-}
-
-function dotPaths(size: number): SVGCircleElement[] {
-  return [
-    circle(CENTER, size / 2 + PIP_OUTLINE, rgba(DARK, ALPHA.edge)),
-    circle(CENTER, size / 2, rgba(CREAM, ALPHA.bright)),
-  ];
-}
-
-function crossPaths(size: number): SVGPathElement[] {
-  const half = size / 2;
-  const d = `M ${-half} 0 H ${half} M 0 ${-half} V ${half}`;
-  return [path(d, rgba(DARK, ALPHA.edge), 1.3 + EDGE), path(d, rgba(CREAM, ALPHA.bright), 1.3)];
 }
 
 function line(from: ScreenXY, to: ScreenXY): string {

@@ -46,6 +46,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P10: center mark follows the barrel, utility on the outer circle (branch `p10-barrel-snap`)
+
+- Brendan (P9 check-in): the separate barrel marker got in the way of judging reticles; merge it with the center mark, keeping its job, snapping to the center when near; the utility rounds sat under the outer circle, not on it; and a "none" option for the barrel marker. Picked: snap inside the inner circle; nothing left at the center while it's away; a small dot shows the barrel when the reticle has no center mark.
+- **Barrel marker** (`reticleGeometry.centerPlace`, pure, tested): with `marks.barrel: 'follow'` (default) the center mark is drawn at the barrel point while that is more than the inner radius + `marks.snap` (slider, −10…15 px, default 0) from the aim, else at the center; `none` keeps it at the center. `Crosshair` draws the center mark in the moving layer; with no center mark a 1.5 px dot appears only while away. The barrel cross / dot and its size are gone (P8/P9 saves fall back to `follow`).
+- **Outer circle** (`ringGeometry`): the utility's rounds sit on `gauges.distance`; the slashes are short radial ticks across it, one past each arc's bottom end (`gap` clear of the arc's rounded end, solved by bisection, `clearAngle`); even spacing now solves arc end → tick → mine → mine along that circle. The bottom stretch is shared with the arcs now, so the default even gap is about 1.2 px (was 2.8); shorter gauges widen it (100°: 1.7 px). Tests: the arc end to tick gap on both sides, mines and ticks on the outer circle, the existing even-spacing checks.
+
 ## 2026-12-14 · P9: reticles and two circles (branch `p9-reticles`)
 
 - Brendan (P8 feedback): make the editor collapsible; think of two imaginary circles, the inner for the reticle (which may have a center mark and outer geometry, sometimes apart), the outer for every weapon indicator (LMB, RMB, utility; pips or gauges) on that one circle; bound each gauge to a sub-arc, with a min and max length; offer a variety of reticles. Picked: left / right / bottom, a track under gauges only, ring + center dot as the default, rounds pack tighter and shrink only if they still don't fit. Slashes left for later.

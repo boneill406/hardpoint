@@ -54,7 +54,8 @@ export interface EditorFold {
  * The crosshair's look, edited live (P8, P9, Brendan): a fold-out section of
  * the weapon picker (L, `?arsenal=on`). A reticle preset, or its shape and
  * center mark chosen apart; a slider per size (`NUMBER_SPECS`, off where the
- * choice doesn't use it); the barrel mark, slashes and even spacing (which
+ * choice doesn't use it); the barrel marker (the center mark follows the
+ * barrel and snaps back, or none, P10), slashes and even spacing (which
  * solves the gap). Every change is reported at once; the app redraws the
  * crosshair and saves it. "Copy" puts the settings (JSON) on the clipboard, to
  * paste into a chat or `DEFAULT_CROSSHAIR`.
@@ -112,11 +113,11 @@ export class CrosshairEditor {
     });
     this.barrel = select(
       [
-        { id: 'cross', label: 'Cross' },
-        { id: 'dot', label: 'Dot' },
+        { id: 'follow', label: 'Center follows barrel' },
+        { id: 'none', label: 'None' },
       ],
       () => {
-        const barrel = this.barrel.value === 'dot' ? 'dot' : 'cross';
+        const barrel = this.barrel.value === 'none' ? 'none' : 'follow';
         this.change({ ...this.look, marks: { ...this.look.marks, barrel } });
       },
     );
@@ -194,6 +195,8 @@ export class CrosshairEditor {
         return !gauges.evenSpacing;
       case 'slashLength':
         return marks.slashes;
+      case 'snap':
+        return marks.barrel === 'follow';
       default:
         return spec.key !== 'thickness' || spec.group !== 'reticle' || reticle.shape !== 'none';
     }
