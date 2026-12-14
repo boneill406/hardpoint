@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CROSSHAIR, type CrosshairStyle } from '../../src/ui/crosshairStyle';
 import {
+  MIN_PIP_GAP,
+  PIP_OUTLINE,
   SLASH_HALF,
   along,
   arcPath,
   pipLayout,
-  pipsThatFit,
   pointAt,
   ringLayout,
   sectorPath,
@@ -22,7 +23,7 @@ const EVEN = 0.15;
 
 type Point = { readonly x: number; readonly y: number };
 const at = (radius: number, angle: number): Point => pointAt(CENTER, radius, angle);
-const spot = (spots: PipSpot[], i: number): PipSpot => spots[i] ?? { angle: 0, radius: 0 };
+const spot = (spots: PipSpot[], i: number): PipSpot => spots[i] ?? { angle: 0, radius: 0, size: 0 };
 
 /** Distance from `p` to the segment a–b. */
 function toSegment(p: Point, a: Point, b: Point): number {
@@ -36,7 +37,8 @@ function toSegment(p: Point, a: Point, b: Point): number {
 function roundToSlash(layout: RingLayout, round: PipSpot, angle: number): number {
   const { inner, outer } = slashes(layout);
   const center = at(round.radius, round.angle);
-  return toSegment(center, at(inner, angle), at(outer, angle)) - layout.pipVisible - SLASH_HALF;
+  const visible = round.size + PIP_OUTLINE / 2;
+  return toSegment(center, at(inner, angle), at(outer, angle)) - visible - SLASH_HALF;
 }
 
 /** The default and a few edited styles: even spacing must hold for each. */
@@ -116,8 +118,56 @@ describe.each(STYLES)('even spacing around the slashes (Brendan, P7d): %s', (_na
 describe('magazines and salvos', () => {
   const layout = ringLayout(DEFAULT_CROSSHAIR);
 
-  it('six rounds fit along a side with the default style', () => {
-    expect(pipsThatFit(layout, 'right')).toBeGreaterThanOrEqual(6);
+  /** A round's center angle measured from the side's bottom end, toward its top (degrees). */
+  const into = (round: PipSpot): number => {
+    const [bottom, top] = sideSpan(layout, 'right');
+    return (round.angle - bottom) * Math.sign(top - bottom);
+  };
+  /** The visible gap between two neighbouring rounds (px). */
+  const between = (a: PipSpot, b: PipSpot): number => {
+    const p = at(a.radius, a.angle);
+    const q = at(b.radius, b.angle);
+    return Math.hypot(p.x - q.x, p.y - q.y) - (a.size + b.size + 0.8);
+  };
+
+  it('six rounds fit along a side at their own spacing and size', () => {
+    const rounds = pipLayout(layout, 'right', 6);
+    const last = spot(rounds, 5);
+    expect(into(last) + (last.size / last.radius) * (180 / Math.PI)).toBeLessThanOrEqual(
+      DEFAULT_CROSSHAIR.gauges.span,
+    );
+    expect(spot(rounds, 0).size).toBe(DEFAULT_CROSSHAIR.gauges.pipRadius);
+  });
+
+  it('too many rounds pack tighter but stay inside the side’s sub-arc, not touching', () => {
+    const rounds = pipLayout(layout, 'right', 12);
+    const last = spot(rounds, 11);
+    expect(into(last)).toBeLessThanOrEqual(DEFAULT_CROSSHAIR.gauges.span);
+    for (let i = 1; i < rounds.length; i++) {
+      expect(between(spot(rounds, i - 1), spot(rounds, i))).toBeGreaterThanOrEqual(
+        MIN_PIP_GAP - 0.01,
+      );
+    }
+  });
+
+  it('rounds shrink only when even the tightest packing can’t fit them', () => {
+    const packed = pipLayout(layout, 'right', 8);
+    expect(spot(packed, 0).size).toBe(DEFAULT_CROSSHAIR.gauges.pipRadius);
+    expect(between(spot(packed, 0), spot(packed, 1))).toBeLessThan(
+      DEFAULT_CROSSHAIR.gauges.pipSpacing - 2 * DEFAULT_CROSSHAIR.gauges.pipRadius - PIP_OUTLINE,
+    );
+    const crowded = pipLayout(layout, 'right', 30);
+    expect(spot(crowded, 0).size).toBeLessThan(DEFAULT_CROSSHAIR.gauges.pipRadius);
+    expect(into(spot(crowded, 29))).toBeLessThanOrEqual(DEFAULT_CROSSHAIR.gauges.span);
+  });
+
+  it('extra utility rounds pack between the slashes without touching them', () => {
+    const { angles } = slashes(layout);
+    const rounds = pipLayout(layout, 'bottom', 6);
+    for (const round of rounds) {
+      expect(roundToSlash(layout, round, angles[0])).toBeGreaterThan(layout.gap - EVEN);
+      expect(roundToSlash(layout, round, angles[1])).toBeGreaterThan(layout.gap - EVEN);
+    }
   });
 
   it('rounds sit on the gauge layer, never touching each other', () => {

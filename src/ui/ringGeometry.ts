@@ -3,8 +3,9 @@ import type { GaugeSide } from './crosshairGauges';
 import type { CrosshairStyle } from './crosshairStyle';
 
 /**
- * The crosshair's geometry (P7, P8), from its `CrosshairStyle`: a full ring at
- * the center, the gauges on a layer outside it, slashes continuing the side
+ * The crosshair's geometry (P7, P8, P9), from its `CrosshairStyle`: the
+ * indicators on the outer circle (`gauges.distance`; the reticle inside is
+ * `reticleGeometry`'s), slashes continuing the side
  * arcs' bottom ends, the utility's circles between them. Angles are in
  * degrees on screen: 0 = right, 90 = down (y grows down), so they turn
  * clockwise. Distances in px. Pure, tested.
@@ -97,11 +98,18 @@ export function along(span: readonly [number, number], fraction: number): number
   return span[0] + (span[1] - span[0]) * fraction;
 }
 
-/** Where one round sits: its angle (screen degrees) and distance from the center (px). */
+/** Where one round sits: its angle (screen degrees), distance from the center (px) and circle radius (px). */
 export interface PipSpot {
   readonly angle: number;
   readonly radius: number;
+  /** The circle's radius as drawn (the style's, unless rounds had to shrink to fit). */
+  readonly size: number;
 }
+
+/** The least visible space between two neighbouring rounds when packed (px). */
+export const MIN_PIP_GAP = 0.6;
+/** The smallest a round's visible radius may shrink to (px). */
+const MIN_PIP_VISIBLE = 0.7;
 
 /** The ring the utility's circles sit on: level with the slashes' middles. */
 export function utilityRing(layout: RingLayout): number {
@@ -110,44 +118,87 @@ export function utilityRing(layout: RingLayout): number {
 }
 
 /**
- * Where `count` rounds sit. Utility: under the ring's bottom gap on
- * `utilityRing`, `gap` apart, centered (with `evenSpacing`, the slash → circle
- * gap matches for three). A side's (magazines): on the gauge layer in place of
- * the arc, from its bottom end up, `pipSpacing` apart, the first `gap` clear
- * of the slash. In order from the bottom end (for the bottom, left to right).
+ * Where `count` rounds sit, never past their stretch of the outer circle
+ * (P9, Brendan): if they don't fit at their spacing they pack tighter (down
+ * to `MIN_PIP_GAP` apart), and only then shrink. Utility: under the ring's
+ * bottom gap on `utilityRing`, `gap` apart, centered, `gap` clear of the
+ * slashes (with `evenSpacing`, three come out even). A side's (magazines): on
+ * the outer circle in place of the arc, from its bottom end up, `pipSpacing`
+ * apart, the first `gap` clear of the slash, the last inside the arc's span.
+ * In order from the bottom end (for the bottom, left to right).
  */
 export function pipLayout(layout: RingLayout, side: GaugeSide, count: number): PipSpot[] {
   if (count <= 0) {
     return [];
   }
-  const { pipVisible, gap } = layout;
   if (side === 'bottom') {
-    const radius = utilityRing(layout);
-    const step = -toDegrees((2 * pipVisible + gap) / radius);
-    const first = 90 - (step * (count - 1)) / 2;
-    return Array.from({ length: count }, (_, i) => ({ angle: first + step * i, radius }));
+    return bottomPips(layout, count);
   }
   const radius = layout.style.gauges.distance;
+  const span = layout.style.gauges.span;
   const [bottom, top] = sideSpan(layout, side);
   const direction = Math.sign(top - bottom);
-  const offset = firstPipOffset(layout, radius);
-  const step = toDegrees(layout.style.gauges.pipSpacing / radius);
+  const room = (visible: number): number =>
+    span - firstPipOffset(layout, radius, visible) - toDegrees(visible / radius);
+  const want = toDegrees(layout.style.gauges.pipSpacing / radius);
+  const { visible, step } = fitRow(count, layout.pipVisible, radius, () => want, room);
+  const offset = firstPipOffset(layout, radius, visible);
   return Array.from({ length: count }, (_, i) => ({
     angle: bottom + direction * (offset + step * i),
     radius,
+    size: visible - PIP_OUTLINE / 2,
   }));
 }
 
-/** How many rounds fit along a side before running past its arc's top end (a degree of slack). */
-export function pipsThatFit(layout: RingLayout, side: GaugeSide): number {
-  if (side === 'bottom') {
-    return 3;
+function bottomPips(layout: RingLayout, count: number): PipSpot[] {
+  const radius = utilityRing(layout);
+  const halfGap = 90 - layout.style.gauges.span / 2;
+  const room = (visible: number): number => {
+    const clear = Math.min(1, (SLASH_HALF + layout.gap + visible) / radius);
+    return 2 * (halfGap - toDegrees(Math.asin(clear)));
+  };
+  const want = (visible: number): number => toDegrees((2 * visible + layout.gap) / radius);
+  const { visible, step } = fitRow(count, layout.pipVisible, radius, want, room);
+  const first = 90 + (step * (count - 1)) / 2;
+  return Array.from({ length: count }, (_, i) => ({
+    angle: first - step * i,
+    radius,
+    size: visible - PIP_OUTLINE / 2,
+  }));
+}
+
+/**
+ * The round size and step (degrees) for `count` rounds in `room(visible)`
+ * degrees of stretch (the span their centers may cover): the wanted step if
+ * it fits, else tighter, and only if even `MIN_PIP_GAP` doesn't fit, smaller
+ * rounds (the largest that fit, by bisection).
+ */
+function fitRow(
+  count: number,
+  visible: number,
+  radius: number,
+  want: (visible: number) => number,
+  room: (visible: number) => number,
+): { visible: number; step: number } {
+  const tightest = (v: number): number => toDegrees((2 * v + MIN_PIP_GAP) / radius);
+  const fits = (v: number): boolean =>
+    count <= 1 ? room(v) >= 0 : room(v) / (count - 1) >= tightest(v);
+  let size = visible;
+  if (!fits(size)) {
+    let low = MIN_PIP_VISIBLE;
+    let high = visible;
+    for (let i = 0; i < 40; i++) {
+      const middle = (low + high) / 2;
+      if (fits(middle)) {
+        low = middle;
+      } else {
+        high = middle;
+      }
+    }
+    size = low;
   }
-  const span = layout.style.gauges.span;
-  const radius = layout.style.gauges.distance;
-  const offset = firstPipOffset(layout, radius);
-  const step = toDegrees(layout.style.gauges.pipSpacing / radius);
-  return Math.max(1, Math.floor((span + 1 - offset) / step) + 1);
+  const step = count <= 1 ? 0 : Math.min(want(size), Math.max(0, room(size)) / (count - 1));
+  return { visible: size, step };
 }
 
 /**
@@ -177,8 +228,8 @@ export function segmentSpans(
  * enough that it lies inside the arc's span, and (with slashes) `gap` clear of
  * the slash, measured to the nearest point of the slash stroke.
  */
-function firstPipOffset(layout: RingLayout, radius: number): number {
-  const { pipVisible, gap } = layout;
+function firstPipOffset(layout: RingLayout, radius: number, pipVisible: number): number {
+  const { gap } = layout;
   const inside = toDegrees(pipVisible / radius);
   if (!layout.style.marks.slashes) {
     return inside;

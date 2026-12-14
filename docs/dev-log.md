@@ -46,6 +46,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P9: reticles and two circles (branch `p9-reticles`)
+
+- Brendan (P8 feedback): make the editor collapsible; think of two imaginary circles, the inner for the reticle (which may have a center mark and outer geometry, sometimes apart), the outer for every weapon indicator (LMB, RMB, utility; pips or gauges) on that one circle; bound each gauge to a sub-arc, with a min and max length; offer a variety of reticles. Picked: left / right / bottom, a track under gauges only, ring + center dot as the default, rounds pack tighter and shrink only if they still don't fit. Slashes left for later.
+- **Style** (`crosshairStyle`): a `reticle` group (shape, inner circle radius, width, arm length, center mark, center size, separation) replaces `ring` and the center mark under `marks`; P8 saves keep their ring size, and stale keys are dropped. `clampStyle` keeps the rules: arms shorter than the radius (and short enough for the smallest center mark), the center mark shrunk to stay `separation` clear of the shape, gauge spans 40–120° (`SPAN_LIMITS`: 60° always clear at top and bottom), the outer circle at least `LAYER_GAP` (3 px) outside the reticle, pushed out as it grows. Sixteen `RETICLE_PRESETS`.
+- **Reticles** (`reticleGeometry`, new, pure): outer shapes none, ring, four arcs, corner brackets, gap cross, T-cross; center marks none, dot, cross, gap cross, gap cross + square, caret, chevron, diamond; as lines, arcs, circles and polylines that `Crosshair` strokes. Tests: every shape and mark at four sizes stays in its circle and keeps the separation.
+- **Rounds** (`ringGeometry.pipLayout`): never past their stretch (a side's arc span; between the slashes at the bottom). Too many pack tighter, down to 0.6 px apart (`MIN_PIP_GAP`), then shrink by the least needed; each `PipSpot` carries its drawn size.
+- **Editor**: a fold-out (`<details>`), closed by default, open state remembered; a preset select (shows "Custom" once edited), shape and center selects, sliders grouped Reticle (inner circle) / Indicators (outer circle) / Marks, grayed out when the choice doesn't use them.
+
 ## 2026-12-14 · P8: full-ring crosshair and crosshair editor (branch `p8-crosshair-editor`)
 
 - Brendan (P7d check-in): the crosshair felt too integrated. Make it a full circle, put every weapon indicator outside it at the distance the magazine pips were, and make it customizable in the game; the swarm's segments should each be fully enclosed. Picked: the editor in the weapon picker (L); edit ring, gauges and marks (not colors); keep the slashes, on the outer layer.

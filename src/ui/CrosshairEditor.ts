@@ -1,17 +1,24 @@
 import {
+  CENTER_MARKS,
   DEFAULT_CROSSHAIR,
   NUMBER_SPECS,
+  RETICLE_PRESETS,
+  RETICLE_SHAPES,
+  clampStyle,
   numberOf,
+  presetOf,
   serializeStyle,
   withNumber,
+  withPreset,
   type CrosshairStyle,
   type NumberSpec,
 } from './crosshairStyle';
 
 const CSS = `
 .crosshair-editor { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.15); }
-.crosshair-editor-title { font-weight: 700; letter-spacing: 0.12em; color: #f2e6b8; margin-bottom: 4px; }
-.crosshair-editor-group { margin: 6px 0 2px; font-size: 10.5px; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.08em; }
+.crosshair-editor summary { cursor: pointer; font-weight: 700; letter-spacing: 0.12em; color: #f2e6b8; }
+.crosshair-editor summary:focus { outline: none; }
+.crosshair-editor-group { margin: 8px 0 2px; font-size: 10.5px; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.08em; }
 .crosshair-editor label.crosshair-editor-row { display: grid; grid-template-columns: 92px 1fr 34px; align-items: center; gap: 6px; padding: 1px 0; }
 .crosshair-editor input[type=range] { width: 100%; margin: 0; accent-color: #e8d9a0; }
 .crosshair-editor input[type=range]:disabled { opacity: 0.35; }
@@ -24,10 +31,11 @@ const CSS = `
 `;
 
 const GROUP_LABELS: Record<NumberSpec['group'], string> = {
-  ring: 'Ring',
-  gauges: 'Gauges',
+  reticle: 'Reticle (inner circle)',
+  gauges: 'Indicators (outer circle)',
   marks: 'Marks',
 };
+const CUSTOM = 'custom';
 
 /** One slider and the readout beside it. */
 interface SliderRow {
@@ -36,18 +44,27 @@ interface SliderRow {
   readonly value: HTMLSpanElement;
 }
 
+/** Whether the fold-out starts open, and who to tell when it opens or closes (the app remembers it). */
+export interface EditorFold {
+  readonly open: boolean;
+  readonly onToggle: (open: boolean) => void;
+}
+
 /**
- * The crosshair's look, edited live (P8, Brendan): a section of the weapon
- * picker (L, `?arsenal=on`) with a slider per size (`NUMBER_SPECS`), the
- * center and barrel marks, slashes on or off, and even spacing (which solves
- * the gap, so its slider is off while it's on). Every change is reported at
- * once; the app redraws the crosshair and saves it. "Copy" puts the settings
- * (JSON) on the clipboard, to paste into a chat or `DEFAULT_CROSSHAIR`.
+ * The crosshair's look, edited live (P8, P9, Brendan): a fold-out section of
+ * the weapon picker (L, `?arsenal=on`). A reticle preset, or its shape and
+ * center mark chosen apart; a slider per size (`NUMBER_SPECS`, off where the
+ * choice doesn't use it); the barrel mark, slashes and even spacing (which
+ * solves the gap). Every change is reported at once; the app redraws the
+ * crosshair and saves it. "Copy" puts the settings (JSON) on the clipboard, to
+ * paste into a chat or `DEFAULT_CROSSHAIR`.
  */
 export class CrosshairEditor {
-  readonly element: HTMLDivElement;
+  readonly element: HTMLDetailsElement;
   private readonly style: HTMLStyleElement;
   private readonly sliders: SliderRow[] = [];
+  private readonly preset: HTMLSelectElement;
+  private readonly shape: HTMLSelectElement;
   private readonly center: HTMLSelectElement;
   private readonly barrel: HTMLSelectElement;
   private readonly slashes: HTMLInputElement;
@@ -56,23 +73,53 @@ export class CrosshairEditor {
   constructor(
     private look: CrosshairStyle,
     private readonly onChange: (look: CrosshairStyle) => void,
+    fold: EditorFold,
   ) {
     this.style = document.createElement('style');
     this.style.textContent = CSS;
     document.head.append(this.style);
-    this.element = document.createElement('div');
+    this.element = document.createElement('details');
     this.element.className = 'crosshair-editor';
-    const title = document.createElement('div');
-    title.className = 'crosshair-editor-title';
-    title.textContent = 'CROSSHAIR';
-    this.element.append(title);
+    this.element.open = fold.open;
+    this.element.addEventListener('toggle', () => fold.onToggle(this.element.open));
+    const summary = document.createElement('summary');
+    summary.textContent = 'CROSSHAIR';
+    this.element.append(summary);
 
-    this.center = select(['none', 'dot', 'cross'], () => {
-      this.change({ ...this.look, marks: { ...this.look.marks, center: centerOf(this.center) } });
+    this.preset = select(
+      [
+        ...RETICLE_PRESETS.map((preset) => ({ id: preset.name, label: preset.name })),
+        { id: CUSTOM, label: 'Custom' },
+      ],
+      () => {
+        const chosen = RETICLE_PRESETS.find((preset) => preset.name === this.preset.value);
+        if (chosen !== undefined) {
+          this.change(withPreset(this.look, chosen));
+        }
+      },
+    );
+    this.shape = select(RETICLE_SHAPES, () => {
+      const shape = RETICLE_SHAPES.find((option) => option.id === this.shape.value)?.id;
+      if (shape !== undefined) {
+        this.change(clampStyle({ ...this.look, reticle: { ...this.look.reticle, shape } }));
+      }
     });
-    this.barrel = select(['cross', 'dot'], () => {
-      this.change({ ...this.look, marks: { ...this.look.marks, barrel: barrelOf(this.barrel) } });
+    this.center = select(CENTER_MARKS, () => {
+      const center = CENTER_MARKS.find((option) => option.id === this.center.value)?.id;
+      if (center !== undefined) {
+        this.change(clampStyle({ ...this.look, reticle: { ...this.look.reticle, center } }));
+      }
     });
+    this.barrel = select(
+      [
+        { id: 'cross', label: 'Cross' },
+        { id: 'dot', label: 'Dot' },
+      ],
+      () => {
+        const barrel = this.barrel.value === 'dot' ? 'dot' : 'cross';
+        this.change({ ...this.look, marks: { ...this.look.marks, barrel } });
+      },
+    );
     this.slashes = checkbox(() => {
       this.change({ ...this.look, marks: { ...this.look.marks, slashes: this.slashes.checked } });
     });
@@ -83,8 +130,15 @@ export class CrosshairEditor {
       });
     });
 
-    for (const group of ['ring', 'gauges', 'marks'] as const) {
+    for (const group of ['reticle', 'gauges', 'marks'] as const) {
       this.element.append(groupHeading(GROUP_LABELS[group]));
+      if (group === 'reticle') {
+        this.element.append(
+          selectRow('Preset', this.preset),
+          selectRow('Shape', this.shape),
+          selectRow('Center', this.center),
+        );
+      }
       for (const spec of NUMBER_SPECS.filter((candidate) => candidate.group === group)) {
         this.element.append(this.slider(spec));
       }
@@ -92,11 +146,7 @@ export class CrosshairEditor {
         this.element.append(checkRow('Even spacing (solves the gap)', this.even));
       }
       if (group === 'marks') {
-        this.element.append(
-          selectRow('Center', this.center),
-          selectRow('Barrel', this.barrel),
-          checkRow('Slashes', this.slashes),
-        );
+        this.element.append(selectRow('Barrel', this.barrel), checkRow('Slashes', this.slashes));
       }
     }
     this.element.append(this.buttons());
@@ -116,16 +166,37 @@ export class CrosshairEditor {
 
   /** Puts every control at the current look. */
   private refresh(): void {
+    const { reticle, gauges, marks } = this.look;
     for (const row of this.sliders) {
       const value = numberOf(this.look, row.spec);
       row.input.value = String(value);
       row.value.textContent = formatValue(value);
-      row.input.disabled = row.spec.key === 'gap' && this.look.gauges.evenSpacing;
+      row.input.disabled = !this.inUse(row.spec);
     }
-    this.center.value = this.look.marks.center;
-    this.barrel.value = this.look.marks.barrel;
-    this.slashes.checked = this.look.marks.slashes;
-    this.even.checked = this.look.gauges.evenSpacing;
+    this.preset.value = presetOf(this.look)?.name ?? CUSTOM;
+    this.shape.value = reticle.shape;
+    this.center.value = reticle.center;
+    this.barrel.value = marks.barrel;
+    this.slashes.checked = marks.slashes;
+    this.even.checked = gauges.evenSpacing;
+  }
+
+  /** Whether a slider does anything with the current choices (it is grayed out if not). */
+  private inUse(spec: NumberSpec): boolean {
+    const { reticle, gauges, marks } = this.look;
+    switch (spec.key) {
+      case 'length':
+        return spec.group === 'reticle' && !['none', 'ring'].includes(reticle.shape);
+      case 'centerSize':
+      case 'separation':
+        return reticle.center !== 'none';
+      case 'gap':
+        return !gauges.evenSpacing;
+      case 'slashLength':
+        return marks.slashes;
+      default:
+        return spec.key !== 'thickness' || spec.group !== 'reticle' || reticle.shape !== 'none';
+    }
   }
 
   private slider(spec: NumberSpec): HTMLLabelElement {
@@ -181,12 +252,15 @@ function groupHeading(text: string): HTMLDivElement {
   return heading;
 }
 
-function select(values: readonly string[], onChange: () => void): HTMLSelectElement {
+function select(
+  options: readonly { readonly id: string; readonly label: string }[],
+  onChange: () => void,
+): HTMLSelectElement {
   const element = document.createElement('select');
-  for (const value of values) {
+  for (const { id, label } of options) {
     const option = document.createElement('option');
-    option.value = value;
-    option.textContent = value;
+    option.value = id;
+    option.textContent = label;
     element.append(option);
   }
   element.addEventListener('change', () => {
@@ -221,15 +295,6 @@ function checkRow(text: string, control: HTMLInputElement): HTMLLabelElement {
   name.textContent = text;
   row.append(control, name);
   return row;
-}
-
-function centerOf(element: HTMLSelectElement): CrosshairStyle['marks']['center'] {
-  const value = element.value;
-  return value === 'dot' || value === 'cross' ? value : 'none';
-}
-
-function barrelOf(element: HTMLSelectElement): CrosshairStyle['marks']['barrel'] {
-  return element.value === 'dot' ? 'dot' : 'cross';
 }
 
 function formatValue(value: number): string {

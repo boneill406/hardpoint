@@ -76,6 +76,8 @@ const CROSSHAIR_RAY_RADIUS = 0.07;
 const CROSSHAIR_HEIGHT = 0.87;
 /** Where the crosshair's look (P8 editor) is saved in localStorage. */
 const CROSSHAIR_KEY = 'hardpoint.crosshair';
+/** Whether the crosshair editor's fold-out was left open (P9). */
+const CROSSHAIR_EDITOR_OPEN_KEY = 'hardpoint.crosshairEditorOpen';
 /** Inset (px) from the screen edge where an off-screen controller crosshair stops. */
 const CROSSHAIR_EDGE_MARGIN = 24;
 /** Seconds the pad range ("10 u") shows beside the crosshair after the D-pad changes it (P6). */
@@ -340,10 +342,17 @@ async function start(): Promise<void> {
   const crosshair = new Crosshair(document.body, savedLook);
   // The crosshair editor (P8) lives in the weapon picker, so only in the playground.
   if (weaponPicker !== undefined) {
-    const editor = new CrosshairEditor(savedLook, (look) => {
-      crosshair.setStyle(look);
-      localStorage.setItem(CROSSHAIR_KEY, serializeStyle(look));
-    });
+    const editor = new CrosshairEditor(
+      savedLook,
+      (look) => {
+        crosshair.setStyle(look);
+        localStorage.setItem(CROSSHAIR_KEY, serializeStyle(look));
+      },
+      {
+        open: localStorage.getItem(CROSSHAIR_EDITOR_OPEN_KEY) === 'true',
+        onToggle: (open) => localStorage.setItem(CROSSHAIR_EDITOR_OPEN_KEY, String(open)),
+      },
+    );
     weaponPicker.addSection(editor.element);
   }
   /**

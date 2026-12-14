@@ -1,6 +1,7 @@
 import type { ScreenXY } from './edgeArrow';
 import { heatColor, type CrosshairGauge, type GaugeSide } from './crosshairGauges';
-import { DEFAULT_CROSSHAIR, type CrosshairStyle } from './crosshairStyle';
+import { CENTER_STROKE, DEFAULT_CROSSHAIR, type CrosshairStyle } from './crosshairStyle';
+import { centerParts, shapeParts, type ReticlePart } from './reticleGeometry';
 import {
   PIP_OUTLINE,
   SLASH_HALF,
@@ -58,7 +59,8 @@ interface SideNodes {
  * The player's crosshair (M5-7; weapon gauges P7; customizable P8, Brendan):
  * a reticle where you are aiming (the mouse point, or the pad's aim point)
  * and a small mark where the barrel points right now, so you see the turret
- * catching up. The reticle is a full ring; outside it, the weapon gauges by
+ * catching up. Two circles (P9): the reticle (a shape and a center mark,
+ * `reticleGeometry`) inside the inner one; on the outer one, the weapon gauges by
  * trigger (`crosshairGauges`): heat and reload arcs left and right (magazine
  * rounds and the swarm's salvos in their place), the utility's rounds under
  * the ring between two slashes, all evenly spaced (`ringGeometry`). Every size
@@ -128,11 +130,9 @@ export class Crosshair {
     const { style } = this.layout;
     const svg = this.aimSvg;
     svg.replaceChildren();
-    const { radius, thickness } = style.ring;
     svg.append(
-      circle(CENTER, radius, 'none', rgba(DARK, ALPHA.edge), thickness + EDGE),
-      circle(CENTER, radius, 'none', rgba(CREAM, ALPHA.bright), thickness),
-      ...centerMark(style.marks.center, style.marks.centerSize),
+      ...strokeParts(shapeParts(style.reticle), style.reticle.thickness),
+      ...strokeParts(centerParts(style.reticle), CENTER_STROKE),
     );
     if (style.marks.slashes) {
       svg.append(...slashStrokes(this.layout));
@@ -240,13 +240,12 @@ function drawRounds(
     });
     return;
   }
-  const { pipRadius } = layout.style.gauges;
   pipLayout(layout, side, gauge.pips.length).forEach((spot, i) => {
     const at = pointAt(CENTER, spot.radius, spot.angle);
     const color = colorOf(i);
     group.append(
-      circle(at, pipRadius + PIP_OUTLINE, rgba(DARK, ALPHA.edge)),
-      circle(at, pipRadius, gauge.pips[i] === true ? color : 'none', color, PIP_OUTLINE),
+      circle(at, spot.size + PIP_OUTLINE, rgba(DARK, ALPHA.edge)),
+      circle(at, spot.size, gauge.pips[i] === true ? color : 'none', color, PIP_OUTLINE),
     );
   });
 }
@@ -263,12 +262,44 @@ function slashStrokes(layout: RingLayout): SVGPathElement[] {
   });
 }
 
-/** The center mark (P8: none, dot or cross) of `size` px across. */
-function centerMark(kind: CrosshairStyle['marks']['center'], size: number): SVGElement[] {
-  if (kind === 'none') {
-    return [];
+/**
+ * The reticle's parts (P9, `reticleGeometry`) as cream strokes over a dark
+ * edge, `width` wide; filled parts (a dot, the chevron) filled cream.
+ */
+function strokeParts(parts: readonly ReticlePart[], width: number): SVGElement[] {
+  return parts.flatMap((part) => {
+    const d = partPath(part);
+    const fill = 'filled' in part && part.filled ? rgba(CREAM, ALPHA.bright) : 'none';
+    const edgeFill = fill === 'none' ? 'none' : rgba(DARK, ALPHA.edge);
+    return [
+      path(d, rgba(DARK, ALPHA.edge), width + EDGE, edgeFill),
+      path(d, rgba(CREAM, ALPHA.bright), width, fill),
+    ];
+  });
+}
+
+function partPath(part: ReticlePart): string {
+  switch (part.kind) {
+    case 'line':
+      return line(part.from, part.to);
+    case 'arc':
+      return arcPath(CENTER, part.radius, part.from, part.to);
+    case 'circle': {
+      // Two half arcs: an SVG arc can't start and end at the same point.
+      const r = part.radius;
+      return `M ${-r} 0 A ${r} ${r} 0 1 1 ${r} 0 A ${r} ${r} 0 1 1 ${-r} 0 Z`;
+    }
+    case 'polyline': {
+      const [first, ...rest] = part.points;
+      if (first === undefined) {
+        return '';
+      }
+      const moves = rest.map((point) => `L ${point.x.toFixed(2)} ${point.y.toFixed(2)}`);
+      return [`M ${first.x.toFixed(2)} ${first.y.toFixed(2)}`, ...moves, part.closed ? 'Z' : '']
+        .join(' ')
+        .trim();
+    }
   }
-  return kind === 'dot' ? dotPaths(size) : crossPaths(size);
 }
 
 /** The barrel mark (P7d: a cross, always shown; P8: or a dot) of `size` px across. */
