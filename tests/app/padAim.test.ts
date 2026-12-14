@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { lobArc, rangedAimPoint } from '../../src/app/padAim';
+import { aimLinePlan, arcPoints, rangedAimPoint } from '../../src/app/padAim';
 import { Vec2 } from '../../src/sim/core/Vec2';
 
 const FLOOR = { halfWidth: 20, halfDepth: 15 };
-const ARC = { launchHeight: 1, apex: 4, minRange: 5, maxRange: 20 };
 
 describe('rangedAimPoint', () => {
   it('aims the range out along the stick when the walls are far', () => {
@@ -24,22 +23,46 @@ describe('rangedAimPoint', () => {
   });
 });
 
-describe('lobArc', () => {
-  it('starts at the launch height and comes down at the aim point', () => {
-    const arc = lobArc(Vec2.ZERO, new Vec2(0, 12), ARC, 8);
+describe('aimLinePlan', () => {
+  it('direct-fire weapons share one straight line; each lobbed weapon gets its own arc', () => {
+    const plan = aimLinePlan([
+      { slot: 'primary', places: false, lobbed: false },
+      { slot: 'secondary', places: false, lobbed: true },
+      { slot: 'utility', places: false, lobbed: true },
+    ]);
+    expect(plan).toEqual([
+      { lobbed: false, slots: ['primary'] },
+      { lobbed: true, slots: ['secondary'] },
+      { lobbed: true, slots: ['utility'] },
+    ]);
+  });
+
+  it('the slice loadout (cannon, MG, mines) is one straight line for both guns', () => {
+    const plan = aimLinePlan([
+      { slot: 'primary', places: false, lobbed: false },
+      { slot: 'secondary', places: false, lobbed: false },
+      { slot: 'utility', places: true, lobbed: false },
+    ]);
+    expect(plan).toEqual([{ lobbed: false, slots: ['primary', 'secondary'] }]);
+  });
+});
+
+describe('arcPoints', () => {
+  const preview = {
+    origin: Vec2.ZERO,
+    landing: new Vec2(0, 12),
+    shape: { launchHeight: 1, landHeight: 0.2, apex: 4 },
+  };
+
+  it('leaves the tube at launch height and comes down at the landing', () => {
+    const arc = arcPoints(preview, 8);
     expect(arc).toHaveLength(9);
     expect(arc[0]?.height).toBeCloseTo(1, 9);
     expect(arc[8]?.point.z).toBeCloseTo(12, 9);
-    expect(arc[8]?.height).toBeCloseTo(0, 9);
+    expect(arc[8]?.height).toBeCloseTo(0.2, 9);
   });
 
-  it('peaks near the apex midway', () => {
-    const arc = lobArc(Vec2.ZERO, new Vec2(0, 12), ARC, 8);
-    expect(arc[4]?.height).toBeCloseTo(4, 9);
-  });
-
-  it('holds the landing to the weapon range, as the sim does', () => {
-    expect(lobArc(Vec2.ZERO, new Vec2(0, 2), ARC).at(-1)?.point.z).toBeCloseTo(5, 9);
-    expect(lobArc(Vec2.ZERO, new Vec2(0, 40), ARC).at(-1)?.point.z).toBeCloseTo(20, 9);
+  it('rises by the apex midway', () => {
+    expect(arcPoints(preview, 8)[4]?.height).toBeCloseTo(0.6 + 4, 9);
   });
 });

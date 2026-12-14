@@ -2,13 +2,14 @@
  * How a damaged enemy tank shows its health (P5, Brendan: damage stages on
  * the tank, so health reads without always-on bars). Below half health its
  * engine deck smokes; below a quarter it also sparks and smolders. Each
- * effect starts gently at its threshold and builds as health falls, so a tank
- * never jumps from clean to smoking. Rates are per second.
+ * effect starts at a clearly visible rate at its threshold and builds as
+ * health falls. Rates are per second.
  */
 export const DAMAGE_LOOK = {
-  smoke: { below: 0.5, from: 1.2, to: 7 },
-  sparks: { below: 0.25, from: 0.5, to: 2.5 },
-  smolder: { below: 0.25, from: 2, to: 9 },
+  // Each stage starts clearly visible (Brendan, P6b: the faint starts didn't read).
+  smoke: { below: 0.5, from: 5, to: 10 },
+  sparks: { below: 0.25, from: 1.5, to: 3.5 },
+  smolder: { below: 0.25, from: 6, to: 12 },
 } as const;
 
 export interface DamageEffects {

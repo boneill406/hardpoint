@@ -1,4 +1,7 @@
-import { Vec2 } from '../sim/core/Vec2';
+import { arcHeight } from '../sim/combat/landing';
+import type { LobPreview } from '../sim/core/Simulation';
+import type { WeaponSlot } from '../sim/vehicles/VehicleDef';
+import type { Vec2 } from '../sim/core/Vec2';
 
 /** The floor's extent: ±halfWidth on x, ±halfDepth on z (the arena's walls' inner faces). */
 export interface FloorBounds {
@@ -39,12 +42,39 @@ function distanceToEdge(at: number, along: number, limit: number): number {
   return Number.POSITIVE_INFINITY;
 }
 
-/** A lobbed weapon's arc shape, from its `projectile.arc` def. */
-export interface ArcShape {
-  readonly launchHeight: number;
-  readonly apex: number;
-  readonly minRange: number;
-  readonly maxRange: number;
+/** What the aim line needs to know about one fitted weapon. */
+export interface AimWeapon {
+  readonly slot: WeaponSlot;
+  /** Places something rather than shooting (mines, sentries, barricades, smoke): no line. */
+  readonly places: boolean;
+  /** Lobbed (`projectile.arc`): drawn as its own arc. */
+  readonly lobbed: boolean;
+}
+
+/** One line to draw: a straight one shared by every direct-fire weapon, or one lobbed weapon's arc. */
+export interface AimLinePlan {
+  readonly lobbed: boolean;
+  /** The triggers it is for, in fitted order (their buttons tag the line). */
+  readonly slots: readonly WeaponSlot[];
+}
+
+/**
+ * Which aim lines the pad draws (P6b, Brendan): one per lobbed weapon (each
+ * flies its own arc), plus one straight line for all the direct-fire ones
+ * (their muzzles sit side by side, so separate lines would lie on top of each
+ * other). Placing weapons get none. At most one line per trigger, so never
+ * more than three, whatever is fitted.
+ */
+export function aimLinePlan(weapons: readonly AimWeapon[]): AimLinePlan[] {
+  const aiming = weapons.filter((weapon) => !weapon.places);
+  const direct = aiming.filter((weapon) => !weapon.lobbed).map((weapon) => weapon.slot);
+  const lines: AimLinePlan[] = direct.length > 0 ? [{ lobbed: false, slots: direct }] : [];
+  for (const weapon of aiming) {
+    if (weapon.lobbed) {
+      lines.push({ lobbed: true, slots: [weapon.slot] });
+    }
+  }
+  return lines;
 }
 
 /** One point of a drawn arc: where on the ground, and how high above it. */
@@ -54,23 +84,17 @@ export interface ArcPoint {
 }
 
 /**
- * The dotted arc a lobbed weapon's aim line draws (P6): from `from` (its
- * muzzle, at `launchHeight`) to where it would land, the aim point held to
- * the weapon's range as the sim holds it, rising to `apex` midway. `samples`
- * + 1 points. A sketch of the flight, not its exact path.
+ * A lobbed shot's drawn arc (P6b): `samples` + 1 points along the sim's own
+ * flight (`Simulation.lobPreview` and `arcHeight`), so it matches the shell.
  */
-export function lobArc(from: Vec2, aim: Vec2, shape: ArcShape, samples = 16): ArcPoint[] {
-  const offset = aim.sub(from);
-  const length = offset.length();
-  const reach = Math.min(shape.maxRange, Math.max(shape.minRange, length));
-  const direction = length > 1e-9 ? offset.scale(1 / length) : new Vec2(0, 1);
-  const landing = from.add(direction.scale(reach));
+export function arcPoints(preview: LobPreview, samples = 16): ArcPoint[] {
   const points: ArcPoint[] = [];
   for (let i = 0; i <= samples; i++) {
     const t = i / samples;
-    const height =
-      shape.launchHeight * (1 - t) + 4 * (shape.apex - shape.launchHeight / 2) * t * (1 - t);
-    points.push({ point: from.lerp(landing, t), height: Math.max(0, height) });
+    points.push({
+      point: preview.origin.lerp(preview.landing, t),
+      height: arcHeight(preview.shape, t),
+    });
   }
   return points;
 }

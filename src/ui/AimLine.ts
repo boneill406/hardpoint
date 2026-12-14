@@ -1,41 +1,52 @@
 import type { ScreenXY } from './edgeArrow';
 
-/** What the aim line draws this frame, in CSS pixels. */
+/** One aim path, in CSS pixels: a gun's straight line or a lobbed weapon's arc. */
+export interface AimPath {
+  /** From the muzzle to where the shot stops: the first obstacle, or the crosshair. */
+  readonly clear: readonly ScreenXY[];
+  /** Past an obstacle on to the crosshair (empty if nothing is in the way): drawn gray. */
+  readonly blocked: readonly ScreenXY[];
+  /** The trigger buttons it's for ("RT", "RT LT"), shown when more than one path is drawn. */
+  readonly tag: string | undefined;
+}
+
+/** What the aim line draws this frame. */
 export interface AimLineShape {
-  /** The gun's muzzle. */
-  readonly from: ScreenXY;
-  /** Where a shot along the aim would first hit, if short of the crosshair. */
-  readonly obstacle: ScreenXY | undefined;
-  /** The crosshair. */
+  readonly paths: readonly AimPath[];
+  /** The crosshair, for the range label. */
   readonly to: ScreenXY;
-  /** A lobbed weapon's flight to where it lands, if one is fitted. */
-  readonly arc: readonly ScreenXY[] | undefined;
   /** The pad range, shown briefly beside the crosshair after it changes ("10 u"). */
   readonly rangeLabel: string | undefined;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-/** Line colors: the crosshair's cream on a dark edge, solid then fainter dotted. */
+/** Dotted cream on a dark edge where the shot goes; gray past an obstacle (Brendan, P6b). */
 const STROKE = {
-  solid: 'rgba(242, 230, 184, 0.7)',
-  dotted: 'rgba(242, 230, 184, 0.45)',
+  clear: 'rgba(242, 230, 184, 0.8)',
+  blocked: 'rgba(150, 150, 150, 0.55)',
   edge: 'rgba(20, 20, 20, 0.45)',
 };
+const DASH = '2 6';
+
+/** One path's SVG pieces. */
+interface PathNodes {
+  readonly edge: SVGPolylineElement;
+  readonly clear: SVGPolylineElement;
+  readonly blocked: SVGPolylineElement;
+  readonly tag: SVGTextElement;
+}
 
 /**
- * The pad's aim line (P6, Brendan): from the gun to the crosshair, solid up
- * to the first thing a shot would hit and dotted beyond it, so you see where
- * the shot really goes; with a lobbed weapon fitted, a dotted arc to where it
- * would land. Pad only (the mouse needs none). An SVG over the canvas,
- * redrawn every frame; plain strokes, no CSS filters or opacity (Safari stale
- * paint on moving overlays).
+ * The pad's aim lines (P6, P6b): per path, dotted from the gun to where the
+ * shot would stop, then gray on to the crosshair if something is in the way;
+ * lobbed weapons draw their arc. With more than one path each is tagged with
+ * its trigger's button. Pad only (the mouse needs none). An SVG under the
+ * crosshair (built first), redrawn every frame; plain strokes, no CSS filters
+ * or opacity (Safari stale paint on moving overlays).
  */
 export class AimLine {
   private readonly svg: SVGSVGElement;
-  private readonly solidEdge: SVGPolylineElement;
-  private readonly solid: SVGPolylineElement;
-  private readonly dotted: SVGPolylineElement;
-  private readonly arc: SVGPolylineElement;
+  private readonly paths: PathNodes[] = [];
   private readonly label: SVGTextElement;
 
   constructor(parent: HTMLElement) {
@@ -48,32 +59,23 @@ export class AimLine {
       pointerEvents: 'none',
       overflow: 'visible',
     });
-    this.solidEdge = this.line(STROKE.edge, 3.5);
-    this.solid = this.line(STROKE.solid, 1.5);
-    this.dotted = this.line(STROKE.dotted, 1.5, '2 6');
-    this.arc = this.line(STROKE.dotted, 1.5, '3 5');
-    this.label = document.createElementNS(SVG_NS, 'text');
-    this.label.setAttribute('fill', STROKE.solid);
-    this.label.setAttribute('stroke', STROKE.edge);
-    this.label.setAttribute('stroke-width', '3');
-    this.label.setAttribute('paint-order', 'stroke');
-    this.label.style.font = 'bold 12px ui-monospace, Menlo, monospace';
-    this.svg.append(this.solidEdge, this.solid, this.dotted, this.arc, this.label);
+    this.label = this.text();
+    this.svg.append(this.label);
     parent.append(this.svg);
     this.update(undefined);
   }
 
-  /** Draws `shape`, or hides the line (mouse play, menus). */
+  /** Draws `shape`, or hides the lines (mouse play, menus). */
   update(shape: AimLineShape | undefined): void {
     this.svg.style.display = shape === undefined ? 'none' : 'block';
     if (shape === undefined) {
       return;
     }
-    const stop = shape.obstacle ?? shape.to;
-    setPoints(this.solidEdge, [shape.from, stop]);
-    setPoints(this.solid, [shape.from, stop]);
-    setPoints(this.dotted, shape.obstacle === undefined ? [] : [shape.obstacle, shape.to]);
-    setPoints(this.arc, shape.arc ?? []);
+    const tagged = shape.paths.length > 1;
+    shape.paths.forEach((path, index) => this.drawPath(this.nodes(index), path, tagged));
+    for (let index = shape.paths.length; index < this.paths.length; index++) {
+      this.drawPath(this.nodes(index), undefined, false);
+    }
     this.label.textContent = shape.rangeLabel ?? '';
     this.label.setAttribute('x', String(shape.to.x + 20));
     this.label.setAttribute('y', String(shape.to.y - 14));
@@ -83,19 +85,67 @@ export class AimLine {
     this.svg.remove();
   }
 
-  private line(stroke: string, width: number, dash?: string): SVGPolylineElement {
+  private drawPath(nodes: PathNodes, path: AimPath | undefined, tagged: boolean): void {
+    setPoints(nodes.edge, path?.clear ?? []);
+    setPoints(nodes.clear, path?.clear ?? []);
+    setPoints(nodes.blocked, path?.blocked ?? []);
+    const at = path === undefined ? undefined : middleOf(path.clear);
+    nodes.tag.textContent = tagged && at !== undefined ? (path?.tag ?? '') : '';
+    if (at !== undefined) {
+      nodes.tag.setAttribute('x', String(at.x + 8));
+      nodes.tag.setAttribute('y', String(at.y - 8));
+    }
+  }
+
+  /** The SVG pieces for path `index`, made on first use (inserted below the range label). */
+  private nodes(index: number): PathNodes {
+    const existing = this.paths[index];
+    if (existing !== undefined) {
+      return existing;
+    }
+    const nodes = {
+      edge: this.line(STROKE.edge, 3.5),
+      clear: this.line(STROKE.clear, 1.5),
+      blocked: this.line(STROKE.blocked, 1.5),
+      tag: this.text(),
+    };
+    for (const node of [nodes.edge, nodes.clear, nodes.blocked, nodes.tag]) {
+      this.svg.insertBefore(node, this.label);
+    }
+    this.paths.push(nodes);
+    return nodes;
+  }
+
+  private line(stroke: string, width: number): SVGPolylineElement {
     const line = document.createElementNS(SVG_NS, 'polyline');
     line.setAttribute('fill', 'none');
     line.setAttribute('stroke', stroke);
     line.setAttribute('stroke-width', String(width));
     line.setAttribute('stroke-linecap', 'round');
-    if (dash !== undefined) {
-      line.setAttribute('stroke-dasharray', dash);
-    }
+    line.setAttribute('stroke-dasharray', DASH);
     return line;
+  }
+
+  private text(): SVGTextElement {
+    const text = document.createElementNS(SVG_NS, 'text');
+    text.setAttribute('fill', STROKE.clear);
+    text.setAttribute('stroke', STROKE.edge);
+    text.setAttribute('stroke-width', '3');
+    text.setAttribute('paint-order', 'stroke');
+    text.style.font = 'bold 12px ui-monospace, Menlo, monospace';
+    return text;
   }
 }
 
 function setPoints(line: SVGPolylineElement, points: readonly ScreenXY[]): void {
   line.setAttribute('points', points.map((point) => `${point.x},${point.y}`).join(' '));
+}
+
+/** The middle of a polyline: an arc's top, a straight line's halfway point. */
+function middleOf(points: readonly ScreenXY[]): ScreenXY | undefined {
+  const [first, second] = points;
+  if (points.length === 2 && first !== undefined && second !== undefined) {
+    return { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+  }
+  return points[Math.floor(points.length / 2)];
 }

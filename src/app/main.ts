@@ -3,6 +3,7 @@ import { GamepadDevice } from '../input/GamepadDevice';
 import { AIM_ASSIST, PAD_RANGE, PAD_SCHEMES, WALKER_PAD_SCHEME } from '../input/bindings';
 import { aimAssistTurn, assistTarget } from '../input/aimAssist';
 import { PadRange } from '../input/PadRange';
+import { padButtonName } from '../input/padButtonName';
 import type { PlayerIntent } from '../input/PlayerIntent';
 import { InputGate } from '../input/InputGate';
 import { InputManager } from '../input/InputManager';
@@ -17,7 +18,9 @@ import { lerpAngle } from '../sim/core/angles';
 import { FixedClock } from '../sim/core/FixedClock';
 import { Vec2 } from '../sim/core/Vec2';
 import type { EntityId } from '../sim/core/Entity';
-import { lobArc, rangedAimPoint, type FloorBounds } from './padAim';
+import { aimLinePlan, arcPoints, rangedAimPoint, type FloorBounds } from './padAim';
+import type { WeaponMount } from '../sim/combat/WeaponMount';
+import type { WeaponSlot } from '../sim/vehicles/VehicleDef';
 import { SLICE_ARENA } from '../sim/defs/arenas';
 import { SLICE_WAVES } from '../sim/defs/waves';
 import { WEAPONS } from '../sim/defs/weapons';
@@ -26,7 +29,7 @@ import { Vehicle } from '../sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type PlayerId } from '../sim/vehicles/VehicleCommand';
 import { amountLabel } from '../ui/amountLabel';
 import { Banner } from '../ui/Banner';
-import { AimLine, type AimLineShape } from '../ui/AimLine';
+import { AimLine, type AimLineShape, type AimPath } from '../ui/AimLine';
 import type { ScreenXY } from '../ui/edgeArrow';
 import { clipToView } from '../ui/clipToView';
 import { Crosshair } from '../ui/Crosshair';
@@ -76,6 +79,14 @@ const HUD_TANK_REACH = 45;
 const HUD_TANK_HEIGHT = 0.6;
 /** How far short of the crosshair (u) a hit must be to count as an obstacle on the aim line. */
 const OBSTACLE_SLACK = 0.6;
+/** Weapon def fields that mean it places something rather than shooting: no aim line. */
+const PLACES = ['deploy', 'sentry', 'barricade', 'smoke'] as const;
+/** Each trigger's button in a pad scheme. */
+const FIRE_BUTTON = {
+  primary: 'firePrimary',
+  secondary: 'fireSecondary',
+  utility: 'fireUtility',
+} as const satisfies Record<WeaponSlot, string>;
 /** No arena (never in play): nothing clips the pad aim. */
 const UNBOUNDED_FLOOR: FloorBounds = { halfWidth: 1e6, halfDepth: 1e6 };
 
@@ -185,7 +196,8 @@ async function start(): Promise<void> {
 
   // Walker spike: twin-stick driving and its own pad layout, whatever `?pad=` says.
   const twinStick = debug.chassis === 'walker';
-  const gamepad = new GamepadDevice(twinStick ? WALKER_PAD_SCHEME : PAD_SCHEMES[debug.pad]);
+  const padScheme = twinStick ? WALKER_PAD_SCHEME : PAD_SCHEMES[debug.pad];
+  const gamepad = new GamepadDevice(padScheme);
   const input = new InputManager([
     new KeyboardMouseDevice(canvas, (x, y) => renderer.screenToGround(x, y)),
     gamepad,
@@ -311,6 +323,8 @@ async function start(): Promise<void> {
     }
   };
 
+  // The aim line first, so the crosshair draws over it (Brendan, P6b).
+  const aimLine = new AimLine(document.body);
   const crosshair = new Crosshair(document.body);
   /**
    * The crosshair (M5-7): a reticle at the aim point and a dot where the barrel
@@ -374,52 +388,83 @@ async function start(): Promise<void> {
     aimLine.update(reticle === undefined ? undefined : aimLineShape(pad, reticle, toDrawn));
   };
   /**
-   * The aim line (P6): solid from the primary gun's muzzle to the first thing a
-   * shot would hit (unless that's the locked target), dotted on to the
-   * crosshair; with a lobbed weapon fitted, a dotted arc to where it lands.
-   * `toDrawn` shifts sim points onto the tank as drawn this frame.
+   * The aim lines (P6, P6b): `aimLinePlan` picks them. A straight one runs
+   * dotted from the first direct-fire gun's muzzle to the first thing a shot
+   * would hit (unless that's the locked target), then gray on to the
+   * crosshair; a lobbed weapon's arc is the sim's own preview of its flight
+   * (`Simulation.lobPreview`), gray on from where it comes down if that's
+   * short of the crosshair. `toDrawn` shifts sim points onto the tank as drawn.
    */
-  const aimLineShape = (
+  const aimLineShape = (pad: PadAim, reticle: ScreenXY, toDrawn: Vec2): AimLineShape => {
+    const tank = session.playerTank;
+    const plan = aimLinePlan(
+      tank.mounts.map((mount) => {
+        const { def } = mount.weapon;
+        return {
+          slot: mount.hardpoint.trigger,
+          places: PLACES.some((key) => def[key] !== undefined),
+          lobbed: def.projectile.arc !== undefined,
+        };
+      }),
+    );
+    const paths = plan.flatMap((line): AimPath[] => {
+      const mount = tank.mounts.find((candidate) => candidate.hardpoint.trigger === line.slots[0]);
+      const path =
+        mount === undefined ? undefined : aimPath(mount, line.lobbed, pad, reticle, toDrawn);
+      if (path === undefined) {
+        return [];
+      }
+      const tag = line.slots.map((slot) => padButtonName(padScheme[FIRE_BUTTON[slot]])).join(' ');
+      return [{ ...path, tag }];
+    });
+    const rangeLabel =
+      pad.locked === undefined && rangeShownFor > 0 ? `${padRange.value} u` : undefined;
+    return { paths, to: reticle, rangeLabel };
+  };
+  /** One weapon's path on screen (untagged), or undefined if its muzzle is off the view. */
+  const aimPath = (
+    mount: WeaponMount,
+    lobbed: boolean,
     pad: PadAim,
     reticle: ScreenXY,
     toDrawn: Vec2,
-  ): AimLineShape | undefined => {
+  ): Omit<AimPath, 'tag'> | undefined => {
     const tank = session.playerTank;
-    const primary =
-      tank.mounts.find((mount) => mount.hardpoint.trigger === 'primary') ?? tank.mounts[0];
-    if (primary === undefined) {
-      return undefined;
+    const { simulation } = session;
+    const onScreen = (point: Vec2, height: number): ScreenXY | undefined =>
+      renderer.groundToScreen(point.add(toDrawn), height);
+    if (lobbed) {
+      const preview = simulation.lobPreview(tank, mount, pad.point);
+      if (preview === undefined) {
+        return undefined;
+      }
+      const clear = arcPoints(preview).flatMap((point) => {
+        const at = onScreen(point.point, point.height);
+        return at === undefined ? [] : [at];
+      });
+      const landing = clear.at(-1);
+      const short = preview.landing.distanceTo(pad.point) > OBSTACLE_SLACK;
+      return { clear, blocked: short && landing !== undefined ? [landing, reticle] : [] };
     }
-    const from = renderer.muzzleScreenPosition(tank, primary.hardpoint.id, CROSSHAIR_HEIGHT);
+    const from = renderer.muzzleScreenPosition(tank, mount.hardpoint.id, CROSSHAIR_HEIGHT);
     if (from === undefined) {
       return undefined;
     }
     const pivot = tank.turretPivot();
-    const { queries } = session.simulation;
+    const { queries } = simulation;
     const hit = queries.firstHitPoint(pivot, pad.point, CROSSHAIR_RAY_RADIUS, tank.id);
     const struck =
       hit === undefined
         ? undefined
         : queries.firstVehicleHit(pivot, pad.point, CROSSHAIR_RAY_RADIUS, tank.id);
-    const blocked =
+    const stopped =
       hit !== undefined &&
       hit.distanceTo(pad.point) > OBSTACLE_SLACK &&
       (pad.locked === undefined || struck?.id !== pad.locked);
-    const obstacle = blocked
-      ? renderer.groundToScreen(hit.add(toDrawn), CROSSHAIR_HEIGHT)
-      : undefined;
-    const lobber = tank.mounts.find((mount) => mount.weapon.def.projectile.arc !== undefined);
-    const arcDef = lobber?.weapon.def.projectile.arc;
-    const arc =
-      lobber === undefined || arcDef === undefined
-        ? undefined
-        : lobArc(tank.muzzlePosition(lobber), pad.point, arcDef).flatMap((point) => {
-            const onScreen = renderer.groundToScreen(point.point.add(toDrawn), point.height);
-            return onScreen === undefined ? [] : [onScreen];
-          });
-    const rangeLabel =
-      pad.locked === undefined && rangeShownFor > 0 ? `${padRange.value} u` : undefined;
-    return { from, obstacle, to: reticle, arc, rangeLabel };
+    const obstacle = stopped ? onScreen(hit, CROSSHAIR_HEIGHT) : undefined;
+    return obstacle === undefined
+      ? { clear: [from, reticle], blocked: [] }
+      : { clear: [from, obstacle], blocked: [obstacle, reticle] };
   };
   /** This frame's pad aim (P6): the point aimed at and the locked enemy, if any; undefined for the mouse. */
   interface PadAim {
@@ -430,7 +475,6 @@ async function start(): Promise<void> {
   const padRange = new PadRange(PAD_RANGE);
   /** Seconds the range label has left to show. */
   let rangeShownFor = 0;
-  const aimLine = new AimLine(document.body);
   /**
    * Controller aim (M5-8, P6): visible enemies near the stick's aim pull it
    * toward them (`aimAssistTurn`), and the nearest one in the assist cone is
@@ -467,6 +511,16 @@ async function start(): Promise<void> {
       const turn = aimAssistTurn(direction.heading(), from, targets, AIM_ASSIST, seconds);
       direction = (turn === 0 ? undefined : gamepad.nudgeAim(turn)) ?? direction;
       locked = assistTarget(direction.heading(), from, targets, AIM_ASSIST);
+      const lobRange = Math.max(
+        0,
+        ...tank.mounts.map((mount) => mount.weapon.def.projectile.arc?.maxRange ?? 0),
+      );
+      if (locked === undefined && lobRange > 0) {
+        // Lobbed weapons fire over cover, so they lock onto hidden enemies too, within their range (P6b).
+        const unseen = targets.map((target) => ({ ...target, visible: true }));
+        const def = { ...AIM_ASSIST, range: lobRange };
+        locked = assistTarget(direction.heading(), from, unseen, def);
+      }
     }
     if (locked !== undefined) {
       padAim = { point: locked.position, locked: locked.id };

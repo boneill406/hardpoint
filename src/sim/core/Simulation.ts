@@ -4,7 +4,7 @@ import { Prop } from '../arena/Prop';
 import type { FaceRule } from '../combat/ArmorDef';
 import { DamageResolver } from '../combat/DamageResolver';
 import { Projectile, type ArcLaunch } from '../combat/Projectile';
-import { firstBlockingBox, insideFloor, lobLanding } from '../combat/landing';
+import { firstBlockingBox, insideFloor, lobLanding, type ArcShape } from '../combat/landing';
 import { PROP_HEIGHT } from '../defs/arenas';
 import type { Shot, WeaponMount } from '../combat/WeaponMount';
 import { closestPointOnHull, splashDamage } from '../combat/splash';
@@ -92,6 +92,14 @@ export interface SimSnapshot {
   readonly tick: number;
   readonly rngState: number;
   readonly entities: readonly EntitySnapshot[];
+}
+
+/** Where a lobbed shot fired now would come down (`Simulation.lobPreview`, P6b). */
+export interface LobPreview {
+  readonly origin: Vec2;
+  readonly landing: Vec2;
+  /** Its arc's heights, for `arcHeight`. */
+  readonly shape: ArcShape;
 }
 
 /**
@@ -868,23 +876,53 @@ export class Simulation {
    * that aren't lobbed.
    */
   private arcLaunch(vehicle: Vehicle, shot: Shot): ArcLaunch | undefined {
-    const def = shot.mount.weapon.def;
+    return this.planLob(shot.mount, shot.origin, shot.heading, vehicle.command.aimPoint, true);
+  }
+
+  /**
+   * Where a lobbed shot from `mount` fired now would come down, by the same
+   * rules as a real one but without its random scatter (P6b): the pad's aim
+   * line draws this, so the arc matches the flight. Reads state only; draws
+   * nothing from the `Rng`. Undefined for weapons that aren't lobbed.
+   */
+  lobPreview(
+    vehicle: Vehicle,
+    mount: WeaponMount,
+    aimPoint: Vec2 | undefined,
+  ): LobPreview | undefined {
+    const arc = mount.weapon.def.projectile.arc;
+    const origin = vehicle.launchPoint(mount);
+    const plan = this.planLob(mount, origin, vehicle.launchFacing(mount), aimPoint, false);
+    if (arc === undefined || plan === undefined) {
+      return undefined;
+    }
+    const shape = {
+      launchHeight: arc.launchHeight,
+      landHeight: mount.weapon.def.projectile.radius,
+      apex: plan.apex,
+    };
+    return { origin, landing: plan.landing, shape };
+  }
+
+  /** A lobbed shot's landing and flight (`arcLaunch`); `scatter` draws its random spread from the `Rng`. */
+  private planLob(
+    mount: WeaponMount,
+    origin: Vec2,
+    heading: number,
+    aimPoint: Vec2 | undefined,
+    scatter: boolean,
+  ): ArcLaunch | undefined {
+    const def = mount.weapon.def;
     const arc = def.projectile.arc;
     if (arc === undefined) {
       return undefined;
     }
     const margin = def.projectile.radius + LANDING_CLEARANCE;
-    let landing = lobLanding(
-      shot.origin,
-      shot.heading,
-      vehicle.command.aimPoint,
-      arc.minRange,
-      arc.maxRange,
-    );
-    const range = landing.distanceTo(shot.origin);
+    let landing = lobLanding(origin, heading, aimPoint, arc.minRange, arc.maxRange);
+    const range = landing.distanceTo(origin);
     const reach =
       arc.maxRange > arc.minRange ? (range - arc.minRange) / (arc.maxRange - arc.minRange) : 0;
-    if (arc.scatterAtMax !== undefined) {
+    if (scatter && arc.scatterAtMax !== undefined) {
       // Uniform over a disc that grows with range (no draw for weapons without scatter).
       const radius = arc.scatterAtMax * (range / arc.maxRange) * Math.sqrt(this.rng.next());
       landing = landing.add(Vec2.fromHeading(this.rng.range(-Math.PI, Math.PI)).scale(radius));
@@ -907,13 +945,13 @@ export class Simulation {
       apex,
     };
     // Over cover its arc clears; down at the near face of the first it can't (or would land in).
-    const blocked = firstBlockingBox(shot.origin, landing, cover, shape, margin);
-    const trigger = shot.mount.hardpoint.trigger;
+    const blocked = firstBlockingBox(origin, landing, cover, shape, margin);
+    const trigger = mount.hardpoint.trigger;
     if (blocked === undefined) {
       return { landing, trigger, flightTime, apex };
     }
     return {
-      landing: shot.origin.lerp(landing, blocked.fraction),
+      landing: origin.lerp(landing, blocked.fraction),
       trigger,
       flightTime: flightTime * blocked.fraction,
       apex,

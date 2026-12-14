@@ -315,5 +315,5 @@ function reloadText(gauge: ReloadGauge): string {
   if (!gauge.ready) {
     return 'Reloading';
   }
-  return gauge.planted ? 'Ready' : 'Stop to fire';
+  return gauge.planted ? 'Ready' : "Can't fire: moving";
 }

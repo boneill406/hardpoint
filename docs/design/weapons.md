@@ -260,7 +260,7 @@ To build:
 - ~~**Arc projectile option**~~ Done: `projectile.arc { minRange, maxRange, flightTime, apex }`.
 - ~~**Grenade rolling phase**~~ Done.
 - ~~**Detonate on release**~~ Done: the grenade reads its trigger each tick; `SemiLimiter` makes it one per pull.
-- ~~**Stationary firing**~~ Done: `WeaponDef.stationary { maxSpeed, settleTime }`, tracked per mount (`WeaponMount.planted`); the HUD reads "Stop to fire".
+- ~~**Stationary firing**~~ Done: `WeaponDef.stationary { maxSpeed, settleTime }`, tracked per mount (`WeaponMount.planted`); the HUD reads "Can't fire: moving".
 - ~~**Mortar range, flight and scatter**~~ Done: `arc.flightTimeAtMax`, `arc.scatterAtMax` (sim `Rng`).
 - **Landing ring** at the target point; for enemy mortars it's the warning. *Parked (Brendan, 2026-12-10):* goes with the later indicators and crosshair pass, not weapon dev.
 - **Render:** arcing shells, ground shadow, mortar launch thump and smoke. On the walker, the feet plant when the mortar is planted.

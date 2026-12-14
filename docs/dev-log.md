@@ -46,6 +46,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-13 · P6b: aim line refinements, lob lock past cover, clearer damage stages (branch `p6b-aim-line`)
+
+- Brendan (P6 check-in): the whole line dotted, gray past an obstruction; the crosshair on top of the line; lob arcs sometimes didn't match the shell; two lines at once need telling apart, and more weapons later; the mortar couldn't lock on an enemy behind cover; damage stages not clear enough.
+- **Lines** (`aimLinePlan`, pure): one straight line shared by all direct-fire guns, plus one arc per lobbed weapon; placing weapons (mines, sentries, barricades, smoke) get none, so never more than one per trigger. With two or more, each is tagged mid-line with its trigger's button (`padButtonName`: "RT LT", "X"). All dotted cream on a dark edge; past the first obstacle (or past where a lob comes down short of the crosshair) gray. The aim line is built before the crosshair, so the crosshair draws on top.
+- **Arcs match the shell**: `Simulation.lobPreview(vehicle, mount, aimPoint)` runs the same landing as a fired shell (`planLob`, split out of `arcLaunch`: launch point and facing, range, walls, cover it can't clear) without the random scatter and without touching the `Rng`; `arcPoints` samples it with the sim's `arcHeight`. Before, the arc was drawn toward the aim point, while the shell flies along the turret and stops at cover.
+- **Lob lock** (T-158): with nothing visible to lock and a lobbed weapon fitted, enemies behind cover in the assist cone and within its range are locked too.
+- **Damage stages** start clearly visible: smoke 5 → 10/s below half, sparks 1.5 → 3.5/s and smolder 6 → 12/s below a quarter (were 1.2, 0.5, 2).
+- **Mortar HUD**: "Stop to fire" → "Can't fire: moving" (Brendan).
+- Tests: `lobPreview` lands where a real shell does, in the open and against a pillar's near face; `aimLinePlan`; `arcPoints`; `padButtonName`.
+
 ## 2026-12-13 · P6: pad aim (crosshair, aim line, range) and follow-ups (branch `p6-pad-aim`)
 
 - Brendan (`plans/playtest-fixes.md` D6): pad aim was hard, and launchers, the swarm and the flame projector had no way to set distance.
