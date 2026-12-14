@@ -1,19 +1,25 @@
 /**
  * How a damaged enemy tank shows its health (P5, Brendan: damage stages on
  * the tank, so health reads without always-on bars). Below half health its
- * engine deck smokes; below a quarter it also sparks and smolders. Each
+ * engine deck smokes light gray; below a quarter the smoke turns thick and
+ * black, and sparks fly from all over the hull while it smolders. Each
  * effect starts at a clearly visible rate at its threshold and builds as
  * health falls. Rates are per second.
  */
 export const DAMAGE_LOOK = {
   // Each stage starts clearly visible (Brendan, P6b: the faint starts didn't read).
   smoke: { below: 0.5, from: 5, to: 10 },
-  sparks: { below: 0.25, from: 1.5, to: 3.5 },
+  // Below this the smoke turns thick and black (Brendan, P6c: 50% and 25% looked alike).
+  heavySmokeBelow: 0.25,
+  // Many small sparks from all over the hull, not bigger ones (Brendan, P6c).
+  sparks: { below: 0.25, from: 5, to: 10 },
   smolder: { below: 0.25, from: 6, to: 12 },
 } as const;
 
 export interface DamageEffects {
   readonly smokePerSecond: number;
+  /** Light gray smoke while damaged; thick black once badly damaged. */
+  readonly heavySmoke: boolean;
   readonly sparksPerSecond: number;
   readonly smolderPerSecond: number;
 }
@@ -23,6 +29,7 @@ export function damageEffects(healthFraction: number): DamageEffects {
   const health = Math.min(1, Math.max(0, healthFraction));
   return {
     smokePerSecond: ramp(health, DAMAGE_LOOK.smoke),
+    heavySmoke: health < DAMAGE_LOOK.heavySmokeBelow,
     sparksPerSecond: ramp(health, DAMAGE_LOOK.sparks),
     smolderPerSecond: ramp(health, DAMAGE_LOOK.smolder),
   };

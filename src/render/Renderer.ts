@@ -355,10 +355,20 @@ export class Renderer {
             ),
           );
       if (Math.random() < look.smokePerSecond * frameSeconds) {
-        this.vfx.burst('damageSmoke', onDeck(), DAMAGE_DECK.height, Vec2.ZERO);
+        const smoke = look.heavySmoke ? 'damageSmokeHeavy' : 'damageSmoke';
+        this.vfx.burst(smoke, onDeck(), DAMAGE_DECK.height, Vec2.ZERO);
       }
+      // Sparks from anywhere on the hull, not just the deck (Brendan, P6c).
+      const onHull = (): Vec2 =>
+        drawn.position
+          .add(forward.scale((Math.random() - 0.5) * length * 0.9))
+          .add(
+            Vec2.fromHeading(drawn.heading + Math.PI / 2).scale(
+              (Math.random() - 0.5) * width * 0.9,
+            ),
+          );
       if (Math.random() < look.sparksPerSecond * frameSeconds) {
-        this.vfx.burst('sparksSmall', onDeck(), DAMAGE_DECK.height, Vec2.ZERO, DAMAGE_DECK.sparks);
+        this.vfx.burst('sparksSmall', onHull(), DAMAGE_DECK.height, Vec2.ZERO, DAMAGE_DECK.sparks);
       }
       if (Math.random() < look.smolderPerSecond * frameSeconds) {
         this.vfx.burst('damageEmbers', onDeck(), DAMAGE_DECK.height, Vec2.ZERO);

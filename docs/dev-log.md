@@ -46,6 +46,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-13 · P6c: damage stages told apart, darker gray on the aim line (branch `p6c-damage-stages`)
+
+- Brendan (P6b check-in): the 50% and 25% stages still looked alike; make the smoke light gray vs thick black, and more sparks (not bigger ones) from more of the body, not just the rear. The aim line's gray past obstacles a little darker.
+- **Smoke**: below half, light gray (`damageSmoke` recolored); below a quarter, thick black (`damageSmokeHeavy`: two bigger, denser puffs per burst; `DAMAGE_LOOK.heavySmokeBelow`, `DamageEffects.heavySmoke`).
+- **Sparks** below a quarter: 5 → 10/s (were 1.5 → 3.5), the same small size, from random points over 90% of the hull's footprint instead of the engine deck.
+- **Aim line** gray: `rgba(95, 95, 95, 0.7)` (was 150, 0.55).
+- Tests: the smoke turns heavy below a quarter.
+
 ## 2026-12-13 · P6b: aim line refinements, lob lock past cover, clearer damage stages (branch `p6b-aim-line`)
 
 - Brendan (P6 check-in): the whole line dotted, gray past an obstruction; the crosshair on top of the line; lob arcs sometimes didn't match the shell; two lines at once need telling apart, and more weapons later; the mortar couldn't lock on an enemy behind cover; damage stages not clear enough.

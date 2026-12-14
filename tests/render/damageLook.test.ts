@@ -5,6 +5,7 @@ describe('damageEffects', () => {
   it('a healthy tank shows nothing; below half it smokes; below a quarter it also sparks and smolders', () => {
     expect(damageEffects(1)).toEqual({
       smokePerSecond: 0,
+      heavySmoke: false,
       sparksPerSecond: 0,
       smolderPerSecond: 0,
     });
@@ -17,7 +18,13 @@ describe('damageEffects', () => {
     expect(wrecked.smolderPerSecond).toBeGreaterThan(0);
   });
 
-  it('builds as health falls: starts gently at each threshold, strongest at no health', () => {
+  it('the smoke is light while damaged and turns heavy below a quarter', () => {
+    expect(damageEffects(0.4).heavySmoke).toBe(false);
+    expect(damageEffects(0.25).heavySmoke).toBe(false);
+    expect(damageEffects(0.24).heavySmoke).toBe(true);
+  });
+
+  it('builds as health falls: starts visibly at each threshold, strongest at no health', () => {
     expect(damageEffects(0.4999).smokePerSecond).toBeCloseTo(DAMAGE_LOOK.smoke.from, 2);
     expect(damageEffects(0).smokePerSecond).toBe(DAMAGE_LOOK.smoke.to);
     let last = damageEffects(0.5);
