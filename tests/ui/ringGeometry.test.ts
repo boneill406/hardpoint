@@ -1,133 +1,129 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PIP_VISIBLE,
   RING,
   along,
   arcPath,
   pipLayout,
   pipsThatFit,
   pointAt,
-  separatorAngles,
+  segmentSpans,
   sideSpan,
-  tickAngles,
-  type PipSpot,
+  slashes,
 } from '../../src/ui/ringGeometry';
 
-const CENTER = { x: 22, y: 22 };
+const CENTER = { x: 0, y: 0 };
+/** How close two gaps must be to count as even (px). */
+const EVEN = 0.15;
 
-/** Straight-line distance between two spots (px). */
-function gap(a: PipSpot | undefined, b: PipSpot | undefined): number {
-  if (a === undefined || b === undefined) {
-    return 0;
-  }
-  const p = pointAt(CENTER, a.radius, a.angle);
-  const q = pointAt(CENTER, b.radius, b.angle);
-  return Math.hypot(p.x - q.x, p.y - q.y);
+type Point = { readonly x: number; readonly y: number };
+const at = (radius: number, angle: number): Point => pointAt(CENTER, radius, angle);
+
+/** Distance from `p` to the segment a–b. */
+function toSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** The visible gap between a pip and the slash at `angle`. */
+function pipToSlash(spot: { angle: number; radius: number }, angle: number): number {
+  const { inner, outer } = slashes();
+  const center = at(spot.radius, spot.angle);
+  return toSegment(center, at(inner, angle), at(outer, angle)) - PIP_VISIBLE - RING.slash.halfWidth;
 }
 
 describe('sideSpan', () => {
-  it('each side arc spans the ring setting, starting at its bottom end', () => {
+  it('each side arc spans the ring setting; the top and bottom gaps are equal', () => {
     const [rightFrom, rightTo] = sideSpan('right');
-    expect(rightFrom - rightTo).toBe(RING.span);
-    expect(rightFrom).toBeGreaterThan(0); // below the horizontal (y down)
     const [leftFrom, leftTo] = sideSpan('left');
+    expect(rightFrom - rightTo).toBe(RING.span);
     expect(leftTo - leftFrom).toBe(RING.span);
-    expect(leftFrom).toBeLessThan(180);
-  });
-
-  it('the bottom gap runs between the arcs’ bottom ends, wider than the top gap', () => {
-    const [from, to] = sideSpan('bottom');
-    expect(from).toBe(sideSpan('left')[0]);
-    expect(to).toBe(sideSpan('right')[0]);
-    const topGap = sideSpan('left')[1] - 360 - sideSpan('right')[1];
-    expect(Math.abs(from - to)).toBeGreaterThan(Math.abs(topGap));
+    const bottomGap = leftFrom - rightFrom;
+    const topGap = rightTo + 360 - leftTo;
+    expect(bottomGap).toBe(topGap);
   });
 });
 
-describe('pointAt', () => {
-  it('90° is straight down on screen', () => {
-    const point = pointAt(CENTER, 10, 90);
-    expect(point.x).toBeCloseTo(22, 9);
-    expect(point.y).toBeCloseTo(32, 9);
-  });
-});
-
-describe('arcPath', () => {
+describe('arcPath and along', () => {
   it('sweeps clockwise when the angle grows, counterclockwise when it shrinks', () => {
     expect(arcPath(CENTER, 10, 0, 90)).toContain(' 0 0 1 ');
     expect(arcPath(CENTER, 10, 90, 0)).toContain(' 0 0 0 ');
   });
-});
 
-describe('along', () => {
-  it('half way along the right arc is just above three o’clock (the arcs are raised)', () => {
-    expect(along(sideSpan('right'), 0.5)).toBeCloseTo(-RING.lift, 9);
+  it('half way along the right arc is three o’clock', () => {
+    expect(along(sideSpan('right'), 0.5)).toBeCloseTo(0, 9);
   });
 });
 
-describe('pipLayout', () => {
-  it('a side’s pips never touch and sit outside its arc', () => {
+describe('even spacing around the slashes (Brendan, P7d)', () => {
+  const { angles, inner } = slashes();
+  const mines = pipLayout('bottom', 3);
+
+  it('arc end → slash is the gap', () => {
+    // The slash starts straight out from the arc's end.
+    const arcOuterEdge = RING.radius + RING.arcHalfWidth;
+    const slashStart = inner - RING.slash.halfWidth;
+    expect(slashStart - arcOuterEdge).toBeCloseTo(RING.gap, 9);
+  });
+
+  it('slash → nearest mine is the gap, on both sides', () => {
+    expect(
+      Math.abs(pipToSlash(mines[0] ?? { angle: 0, radius: 0 }, angles[0]) - RING.gap),
+    ).toBeLessThan(EVEN);
+    expect(
+      Math.abs(pipToSlash(mines[2] ?? { angle: 0, radius: 0 }, angles[1]) - RING.gap),
+    ).toBeLessThan(EVEN);
+  });
+
+  it('mine → mine is the gap', () => {
+    const a = at(mines[0]?.radius ?? 0, mines[0]?.angle ?? 0);
+    const b = at(mines[1]?.radius ?? 0, mines[1]?.angle ?? 0);
+    expect(Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - 2 * PIP_VISIBLE - RING.gap)).toBeLessThan(
+      EVEN,
+    );
+  });
+
+  it('a magazine’s bottom pip is the gap clear of its slash, and none touch it', () => {
+    const right = pipLayout('right', 6);
+    expect(
+      Math.abs(pipToSlash(right[0] ?? { angle: 0, radius: 0 }, angles[1]) - RING.gap),
+    ).toBeLessThan(EVEN);
+    const left = pipLayout('left', 6);
+    expect(
+      Math.abs(pipToSlash(left[0] ?? { angle: 0, radius: 0 }, angles[0]) - RING.gap),
+    ).toBeLessThan(EVEN);
+    for (const spot of [...right, ...left]) {
+      expect(pipToSlash(spot, angles[0])).toBeGreaterThan(RING.gap - EVEN);
+      expect(pipToSlash(spot, angles[1])).toBeGreaterThan(RING.gap - EVEN);
+    }
+  });
+
+  it('magazine pips sit outside the arc and never touch each other', () => {
     const spots = pipLayout('right', 6);
-    expect(gap(spots[0], spots[1])).toBeGreaterThan(RING.pipRadius * 2 + 2);
     for (const spot of spots) {
-      expect(spot.radius - RING.pipRadius).toBeGreaterThan(RING.radius + 2);
+      expect(spot.radius - PIP_VISIBLE).toBeGreaterThan(RING.radius + RING.arcHalfWidth);
     }
+    const a = at(RING.sidePipRing, spots[0]?.angle ?? 0);
+    const b = at(RING.sidePipRing, spots[1]?.angle ?? 0);
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(2 * PIP_VISIBLE + 1.5);
   });
 
-  it('six magazine rounds fit in one row inside the span', () => {
+  it('six magazine rounds fit along a side', () => {
     expect(pipsThatFit('right')).toBeGreaterThanOrEqual(6);
-    const [from, to] = sideSpan('right');
-    for (const spot of pipLayout('right', 6)) {
-      expect(spot.angle).toBeLessThanOrEqual(from);
-      expect(spot.angle).toBeGreaterThanOrEqual(to);
-    }
-  });
-
-  it('three utility pips sit under the bottom gap, clear of the separators and the arcs’ ends', () => {
-    const spots = pipLayout('bottom', 3);
-    expect(spots[1]?.angle).toBeCloseTo(90, 9);
-    expect(spots[0]?.radius).toBe(RING.bottomPipRing);
-    expect(gap(spots[0], spots[1])).toBeGreaterThan(RING.bottomPipRadius * 2 + 1.5);
-    const pipEdge = RING.bottomPipRadius + 0.8;
-    const [left, right] = separatorAngles();
-    // Nearest point of each separator stroke to the outer pips, with the stroke's half-width.
-    for (const [pip, separator] of [
-      [spots[0], left],
-      [spots[2], right],
-    ] as const) {
-      const from = { angle: separator, radius: RING.separator.inner };
-      const to = { angle: separator, radius: RING.separator.outer };
-      const nearest = Math.min(
-        gap(pip, from),
-        gap(pip, to),
-        gap(pip, { angle: separator, radius: pip?.radius ?? 0 }),
-      );
-      expect(nearest).toBeGreaterThan(pipEdge + 0.75 + 0.5);
-    }
-  });
-
-  it('the separators clear the arcs’ rounded ends (with their dark edge)', () => {
-    const [left, right] = separatorAngles();
-    const [leftEnd, rightEnd] = sideSpan('bottom');
-    const arcCap = 4.5 / 2;
-    expect(
-      gap({ angle: left, radius: RING.separator.inner }, { angle: leftEnd, radius: RING.radius }),
-    ).toBeGreaterThan(arcCap + 0.75);
-    expect(
-      gap({ angle: right, radius: RING.separator.inner }, { angle: rightEnd, radius: RING.radius }),
-    ).toBeGreaterThan(arcCap + 0.75);
-  });
-
-  it('none for no rounds', () => {
-    expect(pipLayout('left', 0)).toEqual([]);
+    expect(pipsThatFit('left')).toBeGreaterThanOrEqual(6);
   });
 });
 
-describe('tickAngles', () => {
-  it('the swarm’s 18 ticks run the whole span, one row', () => {
-    const ticks = tickAngles('left', 18);
-    const [from, to] = sideSpan('left');
-    expect(ticks).toHaveLength(18);
-    expect(ticks[0]).toBe(from);
-    expect(ticks[17]).toBeCloseTo(to, 9);
+describe('segmentSpans', () => {
+  it('the swarm’s arc splits into three salvo segments, the gap apart, filling the span', () => {
+    const spans = segmentSpans('left', 3);
+    const [bottom, top] = sideSpan('left');
+    expect(spans).toHaveLength(3);
+    expect(spans[0]?.[0]).toBe(bottom);
+    expect(spans[2]?.[1]).toBeCloseTo(top, 9);
+    const gapDegrees = (spans[1]?.[0] ?? 0) - (spans[0]?.[1] ?? 0);
+    expect(((gapDegrees * Math.PI) / 180) * RING.radius).toBeCloseTo(RING.gap, 9);
   });
 });

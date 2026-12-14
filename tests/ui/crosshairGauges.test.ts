@@ -78,15 +78,22 @@ describe('crosshairGauges', () => {
     expect(gauge).toMatchObject({ pips: [true, false, false] });
   });
 
-  it("the swarm's 18 rounds are too many for circles, so they're ticks", () => {
+  it("the swarm's 18 rounds are three salvo segments: full once a whole salvo is loaded", () => {
+    // Salvo 1 loaded; salvo 2 one round short; salvo 3 empty.
+    const rounds = Array.from({ length: 18 }, (_, i) => (i < 11 ? 1 : i === 11 ? 0.4 : 0));
+    const armed = rounds.map((_, i) => i < 6);
     const swarm = {
-      ...pips(
-        'volley',
-        Array.from({ length: 18 }, () => 1),
-      ),
+      ...pips('volley', rounds),
       slot: 'secondary' as const,
+      groupSize: 6,
+      armed,
     };
-    expect(crosshairGauges([swarm])[0]).toMatchObject({ kind: 'pips', shape: 'tick' });
+    expect(crosshairGauges([swarm])[0]).toMatchObject({
+      kind: 'pips',
+      shape: 'segment',
+      pips: [true, false, false],
+      armed: [true, false, false],
+    });
   });
 
   it("the railgun's charge gets the plain placeholder arc", () => {

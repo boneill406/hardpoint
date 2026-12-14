@@ -1,6 +1,5 @@
 import type { WeaponSlot } from '../sim/vehicles/VehicleDef';
 import type { WeaponGauge } from './hudState';
-import { pipsThatFit } from './ringGeometry';
 
 /**
  * Where a weapon's gauge sits on the crosshair (P7, Brendan): by trigger, so
@@ -50,8 +49,8 @@ export interface PipGauge {
   readonly pips: readonly boolean[];
   /** Per pip: about to fire while the trigger is held (pod and swarm): drawn orange (Brendan). */
   readonly armed: readonly boolean[];
-  /** Circles, or short ticks when there are more rounds than fit in a row (the swarm's 18, P7c). */
-  readonly shape: 'circle' | 'tick';
+  /** Circles, or curved segments of the arc, one per salvo (the swarm: 18 rounds in 3 salvos, Brendan P7d). */
+  readonly shape: 'circle' | 'segment';
 }
 
 /**
@@ -92,9 +91,14 @@ function gaugeFor(weapon: WeaponGauge, side: GaugeSide): CrosshairGauge {
       return { kind: 'arc', side, fill, tone, marker: undefined, alert: false, ready };
     }
     case 'charge': {
-      const pips = weapon.rounds.map((round) => round >= LOADED);
-      const shape = pips.length > pipsThatFit(side) ? 'tick' : 'circle';
-      return { kind: 'pips', side, pips, armed: weapon.armed, shape };
+      const loaded = weapon.rounds.map((round) => round >= LOADED);
+      if (weapon.groupSize !== undefined && weapon.groupSize > 0) {
+        // One segment per salvo: full once its whole salvo is loaded, armed if any of it is.
+        const pips = groups(loaded, weapon.groupSize).map((salvo) => salvo.every(Boolean));
+        const armed = groups(weapon.armed, weapon.groupSize).map((salvo) => salvo.some(Boolean));
+        return { kind: 'pips', side, pips, armed, shape: 'segment' };
+      }
+      return { kind: 'pips', side, pips: loaded, armed: weapon.armed, shape: 'circle' };
     }
     case 'energy':
       return placeholder(side, weapon.energy);
@@ -112,6 +116,15 @@ function placeholder(side: GaugeSide, fill: number): ArcGauge {
     alert: false,
     ready: true,
   };
+}
+
+/** `values` in consecutive groups of `size`. */
+function groups<T>(values: readonly T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < values.length; i += size) {
+    out.push(values.slice(i, i + size));
+  }
+  return out;
 }
 
 /** A round counts as loaded once its reload is done (float error aside). */

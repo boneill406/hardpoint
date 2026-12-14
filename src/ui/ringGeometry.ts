@@ -2,52 +2,55 @@ import type { ScreenXY } from './edgeArrow';
 import type { GaugeSide } from './crosshairGauges';
 
 /**
- * The split ring's shape (P7): its radius (px), and how much of it each side's
- * arc spans (Brendan: start at 110°, adjust from there). Angles are in degrees
- * on screen: 0 = right, 90 = down (y grows down), so they turn clockwise.
+ * The split ring's shape (P7, P7d). Angles are in degrees on screen: 0 =
+ * right, 90 = down (y grows down), so they turn clockwise. Distances in px.
+ * Brendan (P7d): every gap around the slashes is the same `gap`: arc end →
+ * slash, slash → nearest mine, mine → mine; nothing touches a slash.
  */
 export const RING = {
   radius: 13,
+  /** Each side arc's span (Brendan: start at 110°, adjust from there); top and bottom gaps are equal. */
   span: 110,
-  /** Both side arcs are raised this much (degrees), widening the bottom gap for the utility pips (P7c). */
-  lift: 6,
-  /** A side's pips (magazines) sit on their own ring just outside its arc, so they never cover it (P7b). */
-  pipRing: 19,
-  pipRadius: 1.7,
-  /** Pip centers at least this far apart along their ring (px), so they never touch (P7b). */
-  pipSpacing: 6.5,
-  /**
-   * Utility pips sit just under the ring in its bottom gap, smaller and closer
-   * than a side's, so it isn't bottom-heavy (P7c). The gap is too narrow for
-   * them on the ring itself, once the arcs' rounded ends take their room.
-   */
-  bottomPipRing: 17,
-  bottomPipRadius: 1.5,
-  bottomPipSpacing: 5.6,
-  /**
-   * Separators (P7c): short diagonal strokes `inset`° inside the bottom gap's
-   * ends, from `inner` to `outer` px out, clear of the arcs' ends and the pips.
-   */
-  separator: { inset: 5, inner: 16, outer: 20 },
-  /** Ticks (the swarm's 18 rounds, P7c): short radial strokes from this radius to that. */
-  tick: { inner: 17, outer: 21 },
+  /** Half the arcs' visible stroke (2.2 px). */
+  arcHalfWidth: 1.1,
+  /** The one spacing between neighbouring pieces around the slashes (solved so mine → mine matches, P7d). */
+  gap: 2.76,
+  /** The slashes: each arc's bottom end continued outward as a short diagonal stroke (Brendan's pick). */
+  slash: { halfWidth: 0.6, length: 4 },
+  /** Every pip: fill radius and outline width, so its visible radius is `pipRadius + pipStroke / 2`. */
+  pipRadius: 1.5,
+  pipStroke: 0.8,
+  /** A side's pips (magazines) sit on this ring, this far apart (P7b spacing, a touch tighter so six fit). */
+  sidePipRing: 19,
+  sidePipSpacing: 6.2,
 } as const;
+
+/** A pip's visible radius: fill plus half its outline. */
+export const PIP_VISIBLE = RING.pipRadius + RING.pipStroke / 2;
 
 /** A side's arc as [bottom end, top end] in screen degrees: gauges fill from the bottom up. */
 export function sideSpan(side: GaugeSide): readonly [number, number] {
   const half = RING.span / 2;
-  const { lift } = RING;
   switch (side) {
     case 'right':
-      return [half - lift, -half - lift];
+      return [half, -half];
     case 'left':
-      return [180 - half + lift, 180 + half + lift];
-    case 'bottom': {
-      // The gap under the ring, left to right: between the separators at its ends.
-      const gap = 180 - RING.span;
-      return [90 + gap / 2 + lift, 90 - gap / 2 - lift];
-    }
+      return [180 - half, 180 + half];
+    case 'bottom':
+      // The gap under the ring, left to right, from one arc's bottom end to the other's.
+      return [180 - half, half];
   }
+}
+
+/** The slashes: angles (left, right; the arcs' bottom ends) and their inner and outer radii. */
+export function slashes(): {
+  readonly angles: readonly [number, number];
+  readonly inner: number;
+  readonly outer: number;
+} {
+  const inner = RING.radius + RING.arcHalfWidth + RING.gap + RING.slash.halfWidth;
+  const [left, right] = sideSpan('bottom');
+  return { angles: [left, right], inner, outer: inner + RING.slash.length };
 }
 
 /** The point at `degrees` on a circle of `radius` around `center`. */
@@ -77,52 +80,66 @@ export interface PipSpot {
 }
 
 /**
- * Where `count` pips sit for a side, in one row, centered in its span, in
- * order from the span's bottom end (for the bottom, left to right). A side's
- * pips sit on the pip ring outside its arc; the utility's just under the
- * ring's bottom gap, smaller and closer (P7c). Callers keep counts that fit (a
- * side's six; more become ticks).
+ * Where `count` pips sit (P7d). Utility pips: under the ring's bottom gap,
+ * level with the slashes' middles, `gap` apart and centered, so with three
+ * the slash → mine gap matches too. A side's pips (magazines): on the side
+ * pip ring, the bottom one `gap` clear of its slash, the rest going up the
+ * side. In order from the bottom end (for the bottom, left to right).
  */
 export function pipLayout(side: GaugeSide, count: number): PipSpot[] {
   if (count <= 0) {
     return [];
   }
-  const [from, to] = sideSpan(side);
-  const bottom = side === 'bottom';
-  const radius = bottom ? RING.bottomPipRing : RING.pipRing;
-  const spacing = bottom ? RING.bottomPipSpacing : RING.pipSpacing;
-  const step = Math.sign(to - from) * (spacing / radius) * (180 / Math.PI);
-  const middle = (from + to) / 2;
-  const first = middle - (step * (count - 1)) / 2;
-  return Array.from({ length: count }, (_, i) => ({ angle: first + step * i, radius }));
+  if (side === 'bottom') {
+    const { inner, outer } = slashes();
+    const radius = (inner + outer) / 2;
+    const step = -degrees((2 * PIP_VISIBLE + RING.gap) / radius);
+    const first = 90 - (step * (count - 1)) / 2;
+    return Array.from({ length: count }, (_, i) => ({ angle: first + step * i, radius }));
+  }
+  const radius = RING.sidePipRing;
+  const [bottom, top] = sideSpan(side);
+  const direction = Math.sign(top - bottom);
+  // Clear of the slash (radial at the arc's bottom end) by `gap`, measured square to it.
+  const clear = degrees(Math.asin((RING.slash.halfWidth + RING.gap + PIP_VISIBLE) / radius));
+  const step = degrees(RING.sidePipSpacing / radius);
+  const first = bottom + direction * clear;
+  return Array.from({ length: count }, (_, i) => ({ angle: first + direction * step * i, radius }));
 }
 
-/** How many pips fit in one row on a side (more rounds are drawn as ticks, P7c). */
+/** How many pips fit along a side before running past its arc's top end (a degree of slack). */
 export function pipsThatFit(side: GaugeSide): number {
-  const [from, to] = sideSpan(side);
-  const bottom = side === 'bottom';
-  const radius = bottom ? RING.bottomPipRing : RING.pipRing;
-  const spacing = bottom ? RING.bottomPipSpacing : RING.pipSpacing;
-  const stepDegrees = (spacing / radius) * (180 / Math.PI);
-  return Math.floor(Math.abs(to - from) / stepDegrees) + 1;
+  if (side === 'bottom') {
+    return 3;
+  }
+  const spots = pipLayout(side, 12);
+  const [, top] = sideSpan(side);
+  const past = (angle: number): boolean => (side === 'right' ? angle < top - 1 : angle > top + 1);
+  const firstPast = spots.findIndex((spot) => past(spot.angle));
+  return firstPast === -1 ? spots.length : firstPast;
 }
 
-/** `count` ticks evenly along a side's whole span, from its bottom end (the swarm, P7c). */
-export function tickAngles(side: GaugeSide, count: number): number[] {
+/**
+ * A side arc cut into `count` equal segments with `gap` px between them (the
+ * swarm: one per salvo, Brendan P7d), as [from, to] spans from the bottom up.
+ * Drawn with square ends, so the gap is what you see.
+ */
+export function segmentSpans(side: GaugeSide, count: number): [number, number][] {
   if (count <= 0) {
     return [];
   }
-  const [from, to] = sideSpan(side);
-  if (count === 1) {
-    return [(from + to) / 2];
-  }
-  return Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1));
+  const [bottom, top] = sideSpan(side);
+  const direction = Math.sign(top - bottom);
+  const gapDegrees = degrees(RING.gap / RING.radius);
+  const length = (Math.abs(top - bottom) - gapDegrees * (count - 1)) / count;
+  return Array.from({ length: count }, (_, i) => {
+    const from = bottom + direction * i * (length + gapDegrees);
+    return [from, from + direction * length];
+  });
 }
 
-/** The separators' angles: just inside the two ends of the ring's bottom gap, left then right (P7c). */
-export function separatorAngles(): readonly [number, number] {
-  const [left, right] = sideSpan('bottom');
-  return [left - RING.separator.inset, right + RING.separator.inset];
+function degrees(radians: number): number {
+  return (radians * 180) / Math.PI;
 }
 
 function fixed(value: number): string {

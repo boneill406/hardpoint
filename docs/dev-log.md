@@ -46,6 +46,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P7d: crosshair even spacing, salvo segments, barrel cross, one reloading color (branch `p7d-crosshair-even`)
+
+- Brendan (P7c check-in): the barrel marker a cross, always shown; the separators not right and the bottom gap bigger than the top; the swarm as three curved segments, one per salvo, empty until loaded; one reloading color everywhere (the HUD swarm's). Picked slashes that continue the arcs' bottom ends outward, and asked that nothing overlap a slash and every gap around them be even.
+- **Geometry** (`ringGeometry`, rewritten): level arcs (equal top and bottom gaps). One `RING.gap` (2.76 px) between every neighbour: arc end → slash, slash → nearest mine, mine → mine (solved so three mines come out even), and a magazine's bottom pip → its slash; magazine pips anchored there and going up the side, 6.2 px apart, so six still fit. All pips one size (radius 1.5, outline 0.8). Tests measure every gap (within 0.15 px).
+- **Swarm**: its arc cut into three segments (`segmentSpans`, square ends, the same gap between), full once a whole salvo is loaded, orange while armed (`ChargeGauge.groupSize`).
+- **Barrel**: a small cross, always shown (was a dot, hidden near the aim).
+- **Reloading color**: #8a7a55 (the pips') for the crosshair's reload arcs and the HUD's reload bar (was #c9b27a).
+
 ## 2026-12-14 · P7c: crosshair refinements (branch `p7c-crosshair-refine`)
 
 - Brendan (P7b check-in): keep the split ring and refine it. The center mark looked wrong, with a white circle under it; it looked bottom-heavy; separators wanted between the side gauges and the utility; reloading pips should be empty then filled, not a clock; cannon reload in the HUD's colors, no white; the swarm as 18 short ticks to start.

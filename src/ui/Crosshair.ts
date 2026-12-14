@@ -6,38 +6,40 @@ import {
   arcPath,
   pipLayout,
   pointAt,
-  separatorAngles,
+  segmentSpans,
   sideSpan,
-  tickAngles,
+  slashes,
 } from './ringGeometry';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** The reticle's box (px): room for the ring, its pips and their dark edges. */
 const SIZE = 44;
+/** The barrel cross's box (px). */
+const BARREL_SIZE = 9;
 const CENTER: ScreenXY = { x: SIZE / 2, y: SIZE / 2 };
 
 const CSS = `
 .crosshair { position: fixed; left: 0; top: 0; pointer-events: none; }
 .crosshair[hidden] { display: none; }
 .crosshair-aim { width: ${SIZE}px; height: ${SIZE}px; }
-.crosshair-barrel { width: 8px; height: 8px; border-radius: 50%; background: #f2e6b8;
-  box-shadow: 0 0 0 1px #141414; }
+.crosshair-barrel { width: ${BARREL_SIZE}px; height: ${BARREL_SIZE}px; }
 `;
 
 /** Cream (the crosshair's color) as r, g, b. */
 const CREAM = [242, 230, 184] as const;
 const BLOCKED = [140, 140, 140] as const;
 const ALERT = [235, 70, 50] as const;
-/** The HUD's colors (Brendan, P7c): reload filling (tan), ready / loaded (cream), armed (orange). */
+/**
+ * The HUD's colors (Brendan, P7c): ready / loaded (cream), armed (orange), and
+ * one reloading color everywhere, the swarm pips' (P7d: #8a7a55).
+ */
 const HUD = {
-  reloading: [201, 178, 122],
+  reloading: [138, 122, 85],
   ready: [232, 217, 160],
   armed: [255, 154, 60],
 } as const;
 /** Gauges are always fully visible (Brendan, P7b: no fading); the empty part of an arc is a faint track. */
 const ALPHA = { bright: 0.95, track: 0.25, edge: 0.5 } as const;
-/** The barrel dot hides within this many px of the aim (P7c), so it never sits under the center. */
-const BARREL_HIDE_PX = 5;
 /** Overheat blinks per second. */
 const BLINK_RATE = 4;
 
@@ -53,14 +55,15 @@ interface SideNodes {
 /**
  * The player's crosshair (M5-7; split ring with weapon gauges, P7, Brendan): a
  * reticle where you are aiming (the mouse point, or the pad's aim point) and a
- * small dot where the barrel points right now while the turret catches up
- * (hidden once it's on the aim). The reticle is a ring split into left and
- * right arcs, and those arcs are the gauges of the weapons on those triggers
- * (`crosshairGauges`): heat and reload fill them, magazines are small circles
- * just outside them (the swarm's rounds ticks), deployables small circles in
- * the ring's bottom gap between two diagonal separators. No center mark
- * (P7c). SVG over the canvas, read-only; colors by alpha, never CSS opacity
- * (Safari stale paint).
+ * small cross where the barrel points right now, so you see the turret
+ * catching up (P7d: a cross, always shown). The reticle is a ring split into
+ * left and right arcs, and those arcs are the gauges of the weapons on those
+ * triggers (`crosshairGauges`): heat and reload fill them, magazines are
+ * small circles just outside them, the swarm's salvos the arc cut into
+ * segments, deployables small circles under the ring between two slashes
+ * that continue the arcs' bottom ends, all evenly spaced (`ringGeometry`).
+ * SVG over the canvas, read-only; colors by alpha, never CSS opacity (Safari
+ * stale paint).
  */
 export class Crosshair {
   private readonly style: HTMLStyleElement;
@@ -86,10 +89,11 @@ export class Crosshair {
       right: this.buildSide(svg, 'right'),
       bottom: this.buildSide(svg, 'bottom'),
     };
-    svg.append(...separators());
+    svg.append(...slashStrokes());
     this.aim.append(svg);
     this.barrel = document.createElement('div');
     this.barrel.className = 'crosshair crosshair-barrel';
+    this.barrel.append(barrelCross());
     parent.append(this.barrel, this.aim);
     this.setGauges([], 0);
     this.update(undefined, undefined);
@@ -98,11 +102,7 @@ export class Crosshair {
   /** Once per frame: where the aim and the barrel are on screen (undefined hides each). */
   update(aim: ScreenXY | undefined, barrel: ScreenXY | undefined): void {
     place(this.aim, aim);
-    const onAim =
-      aim !== undefined &&
-      barrel !== undefined &&
-      Math.hypot(aim.x - barrel.x, aim.y - barrel.y) < BARREL_HIDE_PX;
-    place(this.barrel, onAim ? undefined : barrel);
+    place(this.barrel, barrel);
   }
 
   /** Once per frame: the player's weapon gauges (`crosshairGauges`), `seconds` since last frame. */
@@ -138,9 +138,13 @@ export class Crosshair {
     const span = sideSpan(side);
     nodes.pips.replaceChildren();
     nodes.marker.setAttribute('stroke', 'none');
+    const segmented = gauge?.kind === 'pips' && gauge.shape === 'segment';
+    // Segments replace the side's arc; otherwise the arc and its dark edge stay.
+    nodes.edge.setAttribute('stroke', segmented ? 'none' : rgba([20, 20, 20], ALPHA.edge));
     if (gauge === undefined || gauge.kind === 'pips') {
       // No weapon on this trigger, or one shown as pips (outside the ring): the side arc is plain crosshair.
-      nodes.track.setAttribute('stroke', rgba(CREAM, side === 'bottom' ? 0 : ALPHA.bright));
+      const plain = side === 'bottom' || segmented ? 0 : ALPHA.bright;
+      nodes.track.setAttribute('stroke', rgba(CREAM, plain));
       nodes.fill.setAttribute('d', '');
       if (gauge !== undefined) {
         drawPips(nodes.pips, side, gauge.pips, gauge.armed, gauge.shape);
@@ -174,7 +178,7 @@ export class Crosshair {
         return rgba(heatColor(gauge.fill), alpha);
       }
       case 'reload':
-        // The HUD's reload bar: tan while it fills, cream once ready (no white flash, P7c).
+        // The HUD's colors: the reloading color while it fills, cream once ready (no white flash, P7c).
         return rgba(gauge.ready ? HUD.ready : HUD.reloading, alpha);
       case 'blocked':
         return rgba(BLOCKED, ALPHA.bright);
@@ -185,48 +189,55 @@ export class Crosshair {
 }
 
 /**
- * Small plain circles (Brendan): filled once loaded, an outline while not
- * (P7c: no clock fill), orange when armed (about to fire). More rounds than
- * fit (the swarm) are short ticks along the side instead.
+ * Rounds (Brendan): filled once loaded, an outline while not (P7c: no clock
+ * fill), orange when armed (about to fire). Small plain circles, or (the
+ * swarm, P7d) the side's arc cut into one segment per salvo, empty ones a
+ * faint track.
  */
 function drawPips(
   group: SVGGElement,
   side: GaugeSide,
   pips: readonly boolean[],
   armed: readonly boolean[],
-  shape: 'circle' | 'tick',
+  shape: 'circle' | 'segment',
 ): void {
   const colorOf = (i: number): string =>
     armed[i] === true ? rgba(HUD.armed, ALPHA.bright) : rgba(HUD.ready, ALPHA.bright);
-  if (shape === 'tick') {
-    tickAngles(side, pips.length).forEach((angle, i) => {
-      const inner = pointAt(CENTER, RING.tick.inner, angle);
-      const outer = pointAt(CENTER, RING.tick.outer, angle);
-      const d = `M ${inner.x.toFixed(2)} ${inner.y.toFixed(2)} L ${outer.x.toFixed(2)} ${outer.y.toFixed(2)}`;
+  if (shape === 'segment') {
+    segmentSpans(side, pips.length).forEach(([from, to], i) => {
+      const d = arcPath(CENTER, RING.radius, from, to);
       const color = pips[i] === true ? colorOf(i) : rgba(CREAM, ALPHA.track);
-      group.append(path(d, rgba([20, 20, 20], ALPHA.edge), 2.4), path(d, color, 1.1));
+      group.append(
+        path(d, rgba([20, 20, 20], ALPHA.edge), 4.5, 'none', 'butt'),
+        path(d, color, 2.2, 'none', 'butt'),
+      );
     });
     return;
   }
-  const radius = side === 'bottom' ? RING.bottomPipRadius : RING.pipRadius;
   pipLayout(side, pips.length).forEach((spot, i) => {
     const at = pointAt(CENTER, spot.radius, spot.angle);
     const color = colorOf(i);
-    const edge = circle(at, radius + 0.8, rgba([20, 20, 20], ALPHA.edge));
-    const body = circle(at, radius, pips[i] === true ? color : 'none');
+    const edge = circle(at, RING.pipRadius + RING.pipStroke, rgba([20, 20, 20], ALPHA.edge));
+    const body = circle(at, RING.pipRadius, pips[i] === true ? color : 'none');
     body.setAttribute('stroke', color);
-    body.setAttribute('stroke-width', '0.8');
+    body.setAttribute('stroke-width', String(RING.pipStroke));
     group.append(edge, body);
   });
 }
 
-function path(d: string, stroke: string, width: number, fill = 'none'): SVGPathElement {
+function path(
+  d: string,
+  stroke: string,
+  width: number,
+  fill = 'none',
+  cap: 'round' | 'butt' = 'round',
+): SVGPathElement {
   const element = document.createElementNS(SVG_NS, 'path');
   element.setAttribute('d', d);
   element.setAttribute('fill', fill);
   element.setAttribute('stroke', stroke);
   element.setAttribute('stroke-width', String(width));
-  element.setAttribute('stroke-linecap', 'round');
+  element.setAttribute('stroke-linecap', cap);
   return element;
 }
 
@@ -239,14 +250,34 @@ function circle(at: ScreenXY, radius: number, fill: string): SVGCircleElement {
   return element;
 }
 
-/** Two short diagonal strokes at the ends of the ring's bottom gap, between the side arcs and the utility pips (Brendan, P7c). */
-function separators(): SVGPathElement[] {
-  return separatorAngles().flatMap((angle) => {
-    const inner = pointAt(CENTER, RING.separator.inner, angle);
-    const outer = pointAt(CENTER, RING.separator.outer, angle);
-    const d = `M ${inner.x.toFixed(2)} ${inner.y.toFixed(2)} L ${outer.x.toFixed(2)} ${outer.y.toFixed(2)}`;
-    return [path(d, rgba([20, 20, 20], ALPHA.edge), 3), path(d, rgba(CREAM, ALPHA.bright), 1.2)];
+/** The slashes (Brendan, P7d): each arc's bottom end continued outward as a short diagonal stroke, fencing off the utility pips. */
+function slashStrokes(): SVGPathElement[] {
+  const { angles, inner, outer } = slashes();
+  return angles.flatMap((angle) => {
+    const from = pointAt(CENTER, inner, angle);
+    const to = pointAt(CENTER, outer, angle);
+    const d = `M ${from.x.toFixed(2)} ${from.y.toFixed(2)} L ${to.x.toFixed(2)} ${to.y.toFixed(2)}`;
+    const width = RING.slash.halfWidth * 2;
+    return [
+      path(d, rgba([20, 20, 20], ALPHA.edge), width + 1.8),
+      path(d, rgba(CREAM, ALPHA.bright), width),
+    ];
   });
+}
+
+/** The barrel marker (P7d: a small cross, always shown), centered in its box. */
+function barrelCross(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${BARREL_SIZE} ${BARREL_SIZE}`);
+  svg.setAttribute('width', String(BARREL_SIZE));
+  svg.setAttribute('height', String(BARREL_SIZE));
+  svg.style.display = 'block';
+  svg.style.overflow = 'visible';
+  const middle = BARREL_SIZE / 2;
+  const half = BARREL_SIZE / 2 - 1;
+  const d = `M ${middle - half} ${middle} H ${middle + half} M ${middle} ${middle - half} V ${middle + half}`;
+  svg.append(path(d, rgba([20, 20, 20], ALPHA.edge), 3), path(d, rgba(CREAM, ALPHA.bright), 1.3));
+  return svg;
 }
 
 function rgba(rgb: readonly [number, number, number] | readonly number[], alpha: number): string {

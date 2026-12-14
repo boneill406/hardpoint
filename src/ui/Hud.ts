@@ -30,7 +30,8 @@ const CSS = `
    its own compositing layer, and Safari then leaves stale paint when the fill shrinks (M3-6 fix). */
 .hud-armor.critical .hud-fill { background: #e0533d; animation: hud-critical 0.7s ease-in-out infinite alternate; }
 @keyframes hud-critical { from { background-color: #e0533d; } to { background-color: #7a2a20; } }
-.hud-reload .hud-fill { background: #c9b27a; }
+/* One reloading color everywhere, the pips' (Brendan, P7d). */
+.hud-reload .hud-fill { background: #8a7a55; }
 .hud-pips { display: flex; gap: 4px; height: 8px; }
 .hud-pip { position: relative; flex: 1; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .hud-pip-fill { height: 100%; width: 0; background: #8a7a55; }
