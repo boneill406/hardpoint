@@ -15,7 +15,6 @@ Debt taken on deliberately, each with the condition that clears it.
 | `SliceCamera` angle/distance are first guesses | T-19 | M2-5: tune with a real tank on screen, then record values in the GDD | M0-3 |
 | Bundle ~9.7 MB (2.7 MB gzip) | T-17, T-23 | Only if load time matters: Babylon per-module imports, non-compat Rapier | M0-3, M0-4 |
 | Placeholder `index.ts` files in empty `src/` folders | T-12 | Delete each when its folder gets a real module | M0-2 |
-| MG heat bar colors don't feel quite right yet (gradient now `#c2cc4b` → yellow → orange → red, fixed across the bar) | — | Brendan revisits; at the latest in the M6 polish pass | M3-6 |
 | Idea, undecided: barrel bob (elevation only, render-only) when the turret starts and stops traversing; maybe a tiny yaw settle | — | Brendan decides, at the latest in M6 | M3-1 |
 | Point-blank shots are on screen for at most one frame (flight shorter than a tick); reassess once M6 adds muzzle flash and recoil, and if still odd add a render-only minimum visible flight (~3 frames, impact flash delayed to match) | — | M6 | M3-7 |
 | Playtest: drive with keyboard and Xbox pad; pick a `?pad=` scheme; judge reverse steering (T-53) and handling values | T-53 | Brendan's feedback; values go to `defs/vehicles.ts` and GDD §3 | M2-2 |
@@ -47,6 +46,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+## 2026-12-13 · P2: heat bar warms sooner, smooth barrel heat glow (branch `p2-heat-readability`)
+
+- Brendan (`plans/playtest-fixes.md` D2): the heat bar should warm sooner, and heat-limited barrels should glow from their own color through red to white-hot and back, gradually, no abrupt changes.
+- **Heat bar:** the gradient (revealed from the left as heat rises) is yellow by 25%, orange by 50% and red from 75% (was 40%, 70%, 100%).
+- **Barrel glow:** `heatGlow` had a step: nothing below a quarter heat, then dull red at once. Now a ramp of color stops (none → dull red at 35% → red-orange at 60% → orange-yellow at 85% → white-hot at full), blended linearly, so it starts glowing as soon as the gun heats and cools back down the same ramp. Every heat-limited gun (MG, heavy MG, chain gun, flamethrower nozzle, sentry gun) uses it.
+- Tests: none cold, red when warm, near-white at full; across 1000 steps no channel jumps more than 0.01 and none ever dims as heat rises.
 
 ## 2026-12-13 · P1: insurgents 50 health, rear armor ×1.5 (branch `p1-insurgent-health`)
 

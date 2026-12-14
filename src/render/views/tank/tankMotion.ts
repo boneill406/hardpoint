@@ -85,15 +85,37 @@ export function stepPitchSpring(
 }
 
 /**
- * The color a hot barrel glows (M6-4, from the prototype): nothing below a
- * quarter heat, then red rising to bright orange at full heat (strong: the
- * coax barrel is thin from the game camera). RGB 0..1,
- * added to the barrel's emissive.
+ * How a hot barrel glows as heat rises (0..1), added to its emissive: stops
+ * from no glow (the barrel's own color) through dull red, red-orange and
+ * orange-yellow to white-hot at full heat (Brendan, 2026-12-13: gradual and
+ * smooth both ways, no abrupt color changes). Between stops the color blends
+ * linearly, so it never jumps; cooling runs back down the same ramp.
  */
+const HEAT_GLOW_STOPS: readonly {
+  readonly heat: number;
+  readonly rgb: readonly [number, number, number];
+}[] = [
+  { heat: 0, rgb: [0, 0, 0] },
+  { heat: 0.35, rgb: [0.42, 0.04, 0.02] },
+  { heat: 0.6, rgb: [0.85, 0.22, 0.04] },
+  { heat: 0.85, rgb: [1, 0.58, 0.18] },
+  { heat: 1, rgb: [1, 0.95, 0.85] },
+];
+
 export function heatGlow(heat: number): readonly [number, number, number] {
-  const t = Math.min(1, Math.max(0, (heat - 0.25) / 0.75));
-  if (t === 0) {
-    return [0, 0, 0];
+  const h = Math.min(1, Math.max(0, heat));
+  for (let i = 1; i < HEAT_GLOW_STOPS.length; i++) {
+    const below = HEAT_GLOW_STOPS[i - 1];
+    const above = HEAT_GLOW_STOPS[i];
+    if (below === undefined || above === undefined || h > above.heat) {
+      continue;
+    }
+    const t = (h - below.heat) / (above.heat - below.heat);
+    return [
+      below.rgb[0] + (above.rgb[0] - below.rgb[0]) * t,
+      below.rgb[1] + (above.rgb[1] - below.rgb[1]) * t,
+      below.rgb[2] + (above.rgb[2] - below.rgb[2]) * t,
+    ];
   }
-  return [0.5 + 0.5 * t, 0.06 + 0.5 * t * t, 0.04 * t];
+  return [1, 0.95, 0.85];
 }

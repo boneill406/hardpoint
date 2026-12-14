@@ -26,12 +26,23 @@ describe('markOpacity', () => {
 });
 
 describe('heatGlow', () => {
-  it('no glow at low heat; dull red rising to orange at full heat', () => {
-    expect(heatGlow(0.2)).toEqual([0, 0, 0]);
-    const half = heatGlow(0.625);
+  it('no glow cold; dull red, then orange, then white-hot at full heat', () => {
+    expect(heatGlow(0)).toEqual([0, 0, 0]);
+    const warm = heatGlow(0.35);
+    expect(warm[0]).toBeGreaterThan(warm[1] * 5);
     const full = heatGlow(1);
-    expect(half[0]).toBeGreaterThan(half[1]);
-    expect(full[0]).toBeCloseTo(1, 9);
-    expect(full[1]).toBeGreaterThan(half[1]);
+    expect(Math.min(...full)).toBeGreaterThan(0.8);
+  });
+
+  it('changes smoothly: no jumps between nearby heats, and it only brightens as heat rises', () => {
+    let last = heatGlow(0);
+    for (let step = 1; step <= 1000; step++) {
+      const now = heatGlow(step / 1000);
+      for (let channel = 0; channel < 3; channel++) {
+        expect(Math.abs((now[channel] ?? 0) - (last[channel] ?? 0))).toBeLessThan(0.01);
+        expect(now[channel] ?? 0).toBeGreaterThanOrEqual((last[channel] ?? 0) - 1e-12);
+      }
+      last = now;
+    }
   });
 });

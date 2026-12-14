@@ -35,7 +35,7 @@ const CSS = `
 .hud-pip.armed .hud-pip-fill { background: #ff9a3c; }
 .hud-reload.ready .hud-fill { background: #e8d9a0; }
 .hud-heat .hud-fill { width: 100%;
-  background: linear-gradient(90deg, #c2cc4b 0%, #e3d04a 40%, #e8913a 70%, #e0533d 100%); }
+  background: linear-gradient(90deg, #c2cc4b 0%, #e3d04a 25%, #e8913a 50%, #e0533d 75%, #e0533d 100%); }
 .hud-energy .hud-fill { background: #ff6a5a; }
 .hud-energy.locked .hud-fill { background: #7a3a34; }
 .hud-energy.locked .hud-value { color: #ff6a50; animation: hud-pulse 0.35s ease-in-out infinite alternate; }
