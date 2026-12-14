@@ -2,6 +2,7 @@ import type { EntityId } from '../sim/core/Entity';
 import type { Vec2 } from '../sim/core/Vec2';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
 import { amountLabel } from './amountLabel';
+import { briefBarAlpha } from './briefBar';
 
 /** Screen positions in CSS pixels (from `Renderer`), so this file needs no Babylon import. */
 export interface OverlayProjector {
@@ -17,6 +18,7 @@ const FLOAT = { seconds: 0.9, rise: 36, height: 1.0 };
 
 interface Tag {
   readonly root: HTMLDivElement;
+  readonly bar: HTMLDivElement;
   readonly fill: HTMLDivElement;
   readonly label: HTMLDivElement;
 }
@@ -30,15 +32,18 @@ interface Floater {
 }
 
 /**
- * Debug overlay (`?hp=on`, M3 plan D9): a health bar over every damaged
- * vehicle, and each hit's damage as a number that floats up from where it hit
- * and fades. HTML over the canvas, read-only: it reads vehicle health and
- * `Hit` events and never writes simulation state.
+ * Health readout (`?hp=off` hides it; M3 plan D9): each hit's damage as a
+ * number that floats up from where it hit and fades, and a thin health bar
+ * over a vehicle for ~2 s after it is hit (P5: was always on while damaged;
+ * `briefBarAlpha`). HTML over the canvas, read-only: it reads vehicle health
+ * and `Hit` events and never writes simulation state.
  */
 export class HealthOverlay {
   private readonly layer: HTMLDivElement;
   private readonly tags = new Map<EntityId, Tag>();
   private readonly floaters: Floater[] = [];
+  /** Seconds since each vehicle was last hit, while its bar shows. */
+  private readonly sinceHit = new Map<EntityId, number>();
 
   constructor(parent: HTMLElement) {
     this.layer = document.createElement('div');
@@ -71,8 +76,16 @@ export class HealthOverlay {
     this.floaters.push({ element, point, drift: (Math.random() - 0.5) * 20, age: 0 });
   }
 
-  /** Once per frame, after rendering. */
+  /** A vehicle was hit (any `Hit`, flames included): its bar shows, or stays up, from now. */
+  noteHit(target: EntityId): void {
+    this.sinceHit.set(target, 0);
+  }
+
+  /** Once per frame, after rendering. `vehicles`: those that may show a bar (enemies). */
   update(vehicles: readonly Vehicle[], project: OverlayProjector, frameSeconds: number): void {
+    for (const [id, seconds] of this.sinceHit) {
+      this.sinceHit.set(id, seconds + frameSeconds);
+    }
     this.updateBars(vehicles, project);
     this.updateFloaters(project, frameSeconds);
   }
@@ -81,26 +94,33 @@ export class HealthOverlay {
     this.layer.remove();
   }
 
-  /** A bar over each damaged vehicle; tags for vehicles gone or undamaged are dropped. */
+  /** A bar over each vehicle hit in the last ~2 s; tags for the rest are dropped. */
   private updateBars(vehicles: readonly Vehicle[], project: OverlayProjector): void {
     const shown = new Set<EntityId>();
     for (const vehicle of vehicles) {
-      const { current, max } = vehicle.health;
-      const point = current < max ? project.vehicle(vehicle.id) : undefined;
+      const seconds = this.sinceHit.get(vehicle.id);
+      const alpha = seconds === undefined ? 0 : briefBarAlpha(seconds);
+      const point = alpha > 0 ? project.vehicle(vehicle.id) : undefined;
       if (point === undefined) {
         continue;
       }
       shown.add(vehicle.id);
+      const { current, max } = vehicle.health;
       const tag = this.tagFor(vehicle.id);
       tag.root.style.transform = `translate(${point.x - BAR_WIDTH / 2}px, ${point.y}px)`;
       tag.fill.style.width = `${(current / max) * 100}%`;
-      tag.fill.style.background = current / max > 0.3 ? '#6fcf5b' : '#e0533d';
       tag.label.textContent = `${amountLabel(current)}/${max}`;
+      fadeBar(tag, alpha, current / max > 0.3);
     }
     for (const [id, tag] of this.tags) {
       if (!shown.has(id)) {
         tag.root.remove();
         this.tags.delete(id);
+      }
+    }
+    for (const [id, seconds] of this.sinceHit) {
+      if (briefBarAlpha(seconds) === 0) {
+        this.sinceHit.delete(id);
       }
     }
   }
@@ -147,7 +167,7 @@ export class HealthOverlay {
     Object.assign(label.style, { marginTop: '2px', whiteSpace: 'nowrap' });
     root.append(bar, label);
     this.layer.append(root);
-    const tag = { root, fill, label };
+    const tag = { root, bar, fill, label };
     this.tags.set(id, tag);
     return tag;
   }
@@ -163,4 +183,14 @@ function fadeFloater(element: HTMLElement, alpha: number): void {
   const a = alpha.toFixed(3);
   element.style.color = `rgba(255, 227, 163, ${a})`;
   element.style.textShadow = `0 1px 0 rgba(0, 0, 0, ${a}), 1px 0 0 rgba(0, 0, 0, ${a}), -1px 0 0 rgba(0, 0, 0, ${a}), 0 -1px 0 rgba(0, 0, 0, ${a})`;
+}
+
+/** A bar faded by its colors' alpha (not `opacity`: it moves every frame; see `fadeFloater`). */
+function fadeBar(tag: Tag, alpha: number, healthy: boolean): void {
+  const a = alpha.toFixed(3);
+  tag.bar.style.background = `rgba(0, 0, 0, ${(alpha * 0.67).toFixed(3)})`;
+  tag.bar.style.borderColor = `rgba(0, 0, 0, ${a})`;
+  tag.fill.style.background = healthy ? `rgba(111, 207, 91, ${a})` : `rgba(224, 83, 61, ${a})`;
+  tag.label.style.color = `rgba(242, 242, 242, ${a})`;
+  tag.label.style.textShadow = `0 1px 0 rgba(0, 0, 0, ${a})`;
 }

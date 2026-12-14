@@ -21,8 +21,8 @@ export interface DebugParams {
    */
   readonly armor: FaceRule | undefined;
   /**
-   * Health bars and floating damage numbers over damaged vehicles (M3-5). On by
-   * default since M3 close (Brendan); `?hp=off` hides them.
+   * Floating damage numbers, and an enemy's health bar for ~2 s after each hit
+   * (M3-5; brief since P5). On by default (Brendan); `?hp=off` hides them.
    */
   readonly hp: boolean;
   /**
@@ -258,7 +258,7 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     group: 'Debug views',
     kind: 'toggle',
     default: 'on',
-    help: 'Over damaged tanks',
+    help: 'Damage numbers; an enemy health bar for 2 s after each hit',
   },
   {
     name: 'ai',

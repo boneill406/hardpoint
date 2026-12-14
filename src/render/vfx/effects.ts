@@ -86,7 +86,9 @@ export type EffectName =
   | 'flameEmbers'
   | 'burning'
   | 'laserBurn'
-  | 'laserCharge';
+  | 'laserCharge'
+  | 'damageSmoke'
+  | 'damageEmbers';
 
 export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
   // A missile going off (walker spike): a punchy ball of fire, about the splash's size.
@@ -533,6 +535,37 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     ],
     blend: 'add',
     stretched: true,
+  },
+  // A damaged tank (P5): a dark wisp rising off its engine deck, from the missile smoke's look.
+  damageSmoke: {
+    texture: 'smoke',
+    count: 1,
+    lifetime: [0.9, 1.4],
+    size: [0.35, 0.5],
+    growth: 2.4,
+    speed: [0.2, 0.5],
+    lift: 1,
+    spread: 0.35,
+    gravity: -0.9,
+    color: { start: [0.2, 0.19, 0.18, 0.5], end: [0.42, 0.41, 0.4, 0] },
+    blend: 'alpha',
+    stretched: false,
+    fadeFrom: 0.35,
+  },
+  // A badly damaged tank smoldering (P5): a few small embers drifting up off the deck.
+  damageEmbers: {
+    texture: 'spark',
+    count: 1,
+    lifetime: [0.5, 0.9],
+    size: [0.04, 0.07],
+    growth: 0.3,
+    speed: [0.4, 1.1],
+    lift: 1,
+    spread: 0.6,
+    gravity: -1.5,
+    color: { start: [1, 0.62, 0.22, 1], end: [0.85, 0.22, 0.04, 0] },
+    blend: 'add',
+    stretched: false,
   },
   // Flames licking up off a burning tank.
   burning: {

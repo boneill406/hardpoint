@@ -128,7 +128,7 @@ Kills to expect with the light cannon: front = 4 hits (16.25 each), side = 3 hit
 - **HUD:** armor bar, cannon reload bar, MG heat bar, mine charges (one pip each), `WAVE n / 5`, enemies remaining, breather countdown.
 - **Off-screen indicators:** edge-of-screen arrows for enemies outside the view (the arena is larger than one screen).
 - **Spawn warnings:** gate glow plus an edge arrow if the gate is off-screen.
-- **Damage feedback:** hit flash on any damaged vehicle; the player's armor bar pulses when critical (≤30%).
+- **Damage feedback:** hit flash on any damaged vehicle; the player's armor bar pulses when critical (≤30%). **Enemy health** (P5, 2026-12-13): damage stages on the tank (engine smoke below half health, sparks and a smolder of embers below a quarter, building as health falls) and a thin health bar over it for ~2 s after each hit, with the damage numbers.
 - **Occlusion silhouettes** (built in M6-7b; Brendan picked the `flat` see-through color over the `outline` rim): when a pillar, crate or wall hides a tank from the camera, its silhouette (flat color or outline) shows through. The **player's tank always**; **enemy tanks only while the player's tank has line of sight to them**, so cover still hides enemies from the player (no wallhack) and flanking keeps its value. Line of sight comes from the sim (the M3/M4 ray casts); the render layer only reads it.
 - **Shadows:** one directional light (the sun); tanks and props cast, the floor receives. Grounds objects and makes heights readable (crate vs. pillar). Behind `?shadows=off` for the M7-3 performance check.
 

@@ -258,7 +258,9 @@ export class GameSession {
     for (const { point, damage } of this.tally.update(frameSeconds)) {
       this.overlay?.recordHit(point, damage);
     }
-    this.overlay?.update(vehicles, projector, frameSeconds);
+    // Brief bars over enemies only: your own health is on the HUD (P5).
+    const enemies = vehicles.filter((vehicle) => vehicle.faction !== this.playerTank.faction);
+    this.overlay?.update(enemies, projector, frameSeconds);
     this.aiLabels?.update(vehicles, projector.vehicle);
     this.paintMarkers.update(
       this.playerTank.mounts.flatMap((mount) => mount.painter?.targets ?? []),
@@ -590,6 +592,7 @@ export class GameSession {
       } else {
         this.overlay?.recordHit(hit.point, hit.damage);
       }
+      this.overlay?.noteHit(hit.target);
       this.stats.onHit(hit);
       this.feelHit(hit);
     });

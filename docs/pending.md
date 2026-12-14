@@ -36,7 +36,7 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 | 4 | MG heat bar colors "don't feel quite right" | Gradient `#c2cc4b` → yellow → orange → red, fixed across the bar |
 | 5 | Barrel bob when the turret starts / stops turning | Yes / no (render-only) |
 | 6 | Point-blank shots show for only one frame | Recheck now muzzle flash and recoil exist; fix would be a ~3-frame minimum visible flight |
-| 7 | Enemy health bars in the finished game | Keep or drop (now a debug overlay, on by default) |
+| 7 | ~~Enemy health bars in the finished game~~ | Decided 2026-12-13, built in P5: damage stages on the tank and a bar for ~2 s after each hit |
 | 8 | MG barrel heat glow is subtle (a glint at the coax tip) | Fine / want more (would need a shimmer or halo, not just color) |
 | 9 | Tread marks may be too bold | `TREAD_MARKS.opacity` (0.32) |
 | 10 | Cannon smoke trail thickness | `SHELL_TRAIL.size` |

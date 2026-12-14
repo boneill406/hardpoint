@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { DAMAGE_LOOK, damageEffects } from '../../src/render/views/tank/damageLook';
+
+describe('damageEffects', () => {
+  it('a healthy tank shows nothing; below half it smokes; below a quarter it also sparks and smolders', () => {
+    expect(damageEffects(1)).toEqual({
+      smokePerSecond: 0,
+      sparksPerSecond: 0,
+      smolderPerSecond: 0,
+    });
+    expect(damageEffects(0.5).smokePerSecond).toBe(0);
+    const hurt = damageEffects(0.4);
+    expect(hurt.smokePerSecond).toBeGreaterThan(0);
+    expect(hurt.sparksPerSecond).toBe(0);
+    const wrecked = damageEffects(0.2);
+    expect(wrecked.sparksPerSecond).toBeGreaterThan(0);
+    expect(wrecked.smolderPerSecond).toBeGreaterThan(0);
+  });
+
+  it('builds as health falls: starts gently at each threshold, strongest at no health', () => {
+    expect(damageEffects(0.4999).smokePerSecond).toBeCloseTo(DAMAGE_LOOK.smoke.from, 2);
+    expect(damageEffects(0).smokePerSecond).toBe(DAMAGE_LOOK.smoke.to);
+    let last = damageEffects(0.5);
+    for (let health = 0.49; health >= 0; health -= 0.01) {
+      const now = damageEffects(health);
+      expect(now.smokePerSecond).toBeGreaterThanOrEqual(last.smokePerSecond);
+      expect(now.smolderPerSecond).toBeGreaterThanOrEqual(last.smolderPerSecond);
+      last = now;
+    }
+  });
+});

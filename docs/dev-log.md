@@ -46,6 +46,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-13 · P5: enemy damage stages and a brief health bar (branch `p5-damage-stages`)
+
+- Brendan (`plans/playtest-fixes.md` D5): show enemy health on the tank, plus a thin bar for ~2 s after each hit, enemies only; no always-on bars.
+- **Damage stages** (`damageEffects`, pure, `render/views/tank/damageLook.ts`): below half health an enemy's engine deck (0.3 of its length behind center) puffs dark smoke, from 1.2 to 7 puffs/s as health falls; below a quarter it also spits small sparks (0.5 → 2.5/s) and smolders with drifting embers (2 → 9/s). Each starts gently at its threshold, so a tank never jumps from clean to smoking. `Renderer.drawDamagedTanks`, every non-player tank except sentries; cosmetic `Math.random` (T-150). New effects `damageSmoke` (from the missile smoke's look, under the 1.5 s life rule) and `damageEmbers`.
+- **Brief bar** (`briefBarAlpha`, `ui/briefBar.ts`): every `Hit` restarts a vehicle's timer (`HealthOverlay.noteHit`); the bar shows fully for 1.6 s, then fades over 0.4 s by its colors' alpha (no `opacity`: Safari stale paint). Only enemies are passed in; damage numbers unchanged. `?hp=off` still hides both.
+- Tests: thresholds and ramps of the stages; the bar's hold and fade.
+
 ## 2026-12-13 · P1–P4 follow-ups (branch `p-followups-1`)
 
 - Brendan (check-in): insurgents at 50 felt too weak → **60 health**, rear stays ×1.5 (light cannon: front 4, side 3, rear 2 hits; MG 20 side hits). Barrel glow's top was **too white** → the last stop is yellow-hot (1, 0.76, 0.38). Planks look great but **too few** → 14 planks and 12 splinters (pool 156). Deployables in the summary **always show kills**, even 0 ("2 used · 0 kills").

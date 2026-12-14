@@ -54,6 +54,7 @@ import { SentryView } from './views/SentryView';
 import { BarricadeView } from './views/BarricadeView';
 import { Prop } from '../sim/arena/Prop';
 import { BARRICADE_WEAR, wearStage } from './views/barricadeMotion';
+import { damageEffects } from './views/tank/damageLook';
 import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
 import { FLIGHT_HEIGHT } from './views/ProjectileView';
@@ -66,6 +67,9 @@ const SENTRY_EFFECTS = {
   sparks: 0.5,
   smoke: 0.7,
 } as const;
+
+/** Where a damaged tank smokes from: its engine deck, `back` of the hull's length behind center, `height` u up. */
+const DAMAGE_DECK = { back: 0.3, height: 0.75, sparks: 0.5 } as const;
 
 /** Barricade effects: how high its sparks and smoke start (u) and their sizes. */
 const BARRICADE_EFFECTS = {
@@ -235,6 +239,7 @@ export class Renderer {
     this.drawNapalm(entities);
     this.drawDisabled(entities, frameSeconds);
     this.drawWornCover(entities, frameSeconds);
+    this.drawDamagedTanks(entities, frameSeconds);
     this.drawSmoke(entities, frameSeconds);
     this.drawnTankIds = new Set(
       entities.filter((entity) => entity instanceof Vehicle).map((entity) => entity.id),
@@ -314,6 +319,53 @@ export class Renderer {
    * The flame projector (walker spike): each droplet in the air where it is
    * drawn, at its height on the arc, and each napalm patch.
    */
+  /**
+   * Damaged enemy tanks show it (P5, Brendan): engine smoke below half
+   * health, sparks and a smolder of embers below a quarter, building as health
+   * falls (`damageEffects`). Enemies only (your own health is on the HUD);
+   * sentries are left out. Cosmetic randomness, so `Math.random`.
+   */
+  private drawDamagedTanks(entities: readonly Entity[], frameSeconds: number): void {
+    for (const entity of entities) {
+      if (
+        !(entity instanceof Vehicle) ||
+        entity.faction === 'player' ||
+        entity.def.locomotion.kind === 'static'
+      ) {
+        continue;
+      }
+      const { current, max } = entity.health;
+      const look = damageEffects(current / max);
+      if (look.smokePerSecond === 0) {
+        continue;
+      }
+      const drawn = this.bridge.drawnTransform(entity.id);
+      if (drawn === undefined) {
+        continue;
+      }
+      const { length, width } = entity.def.hull;
+      const forward = Vec2.fromHeading(drawn.heading);
+      const deck = drawn.position.sub(forward.scale(length * DAMAGE_DECK.back));
+      const onDeck = (): Vec2 =>
+        deck
+          .add(forward.scale((Math.random() - 0.5) * length * 0.25))
+          .add(
+            Vec2.fromHeading(drawn.heading + Math.PI / 2).scale(
+              (Math.random() - 0.5) * width * 0.6,
+            ),
+          );
+      if (Math.random() < look.smokePerSecond * frameSeconds) {
+        this.vfx.burst('damageSmoke', onDeck(), DAMAGE_DECK.height, Vec2.ZERO);
+      }
+      if (Math.random() < look.sparksPerSecond * frameSeconds) {
+        this.vfx.burst('sparksSmall', onDeck(), DAMAGE_DECK.height, Vec2.ZERO, DAMAGE_DECK.sparks);
+      }
+      if (Math.random() < look.smolderPerSecond * frameSeconds) {
+        this.vfx.burst('damageEmbers', onDeck(), DAMAGE_DECK.height, Vec2.ZERO);
+      }
+    }
+  }
+
   /**
    * Barricades show their wear (walker spike; Brendan: a gradual darkening
    * didn't read): each drop to a worse stage (`wearStage`) bursts sparks and
