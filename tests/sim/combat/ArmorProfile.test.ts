@@ -42,9 +42,9 @@ describe('ArmorProfile, rule "direction"', () => {
     expect(armor.faceOf({ ...goingPlusZ, hullHeading: 0 }, 'direction')).toBe('rear');
   });
 
-  it('multipliers follow the GDD: front 0.65, side 1.0, rear 1.25', () => {
+  it('multipliers follow the GDD: front 0.65, side 1.0, rear 1.5', () => {
     expect([armor.multiplier('front'), armor.multiplier('side'), armor.multiplier('rear')]).toEqual(
-      [0.65, 1.0, 1.25],
+      [0.65, 1.0, 1.5],
     );
   });
 });

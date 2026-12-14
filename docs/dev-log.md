@@ -48,6 +48,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-13 · P1: insurgents 50 health, rear armor ×1.5 (branch `p1-insurgent-health`)
+
+- Brendan (`plans/playtest-fixes.md` D1): insurgents 50 health (was 60) and rear ×1.5 (was ×1.25). The armor profile is shared (GDD §3, §5), so the player's rear is ×1.5 too: an insurgent shell there now deals 18 (was 15). With the light cannon: front 4 hits, side 2, rear 2 (37.5 each, three-quarters of a fresh insurgent); the MG alone needs 17 side hits. GDD §3, §5 updated.
+- Tests: mechanics tests that shot at the real insurgent (damage, projectile hit, point-blank clearance) now shoot at a pinned target, so retuning can't change what they check; the GDD tuning tests (multipliers, MG hits to kill) updated to the new numbers.
+
 ## 2026-12-13 · Walker spike wrap-up: playground switch, slice gets the light cannon and mines (branch `spike/walker`, merged to `main`)
 
 - Brendan's picks (`plans/spike-wrapup.md`): merge the whole spike behind a switch; the light cannon becomes the slice's main gun; mines join the slice; the walker is finished later on its own branch.

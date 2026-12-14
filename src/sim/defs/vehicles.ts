@@ -81,7 +81,8 @@ export const INSURGENT_TANK: VehicleDef = {
   name: 'Insurgent tank',
   mass: 20,
   hull: { length: 2.4, width: 1.6 },
-  health: 60,
+  // Brendan 2026-12-13: 50 (was 60), with the light cannon (GDD §5).
+  health: 50,
   armor: TANK_ARMOR,
   locomotion: {
     kind: 'tracked',

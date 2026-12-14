@@ -17,6 +17,13 @@ import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { seconds } from '../physics/overlap';
 import { CANNON_TANK, TEST_CANNON } from '../vehicles/testVehicles';
 
+/**
+ * The target these mechanics tests shoot at: an insurgent pinned to the
+ * numbers the tests were written for (60 health, rear ×1.25), so retuning
+ * the real one (GDD §5) doesn't change what they check.
+ */
+const TARGET = { ...INSURGENT_TANK, health: 60, armor: { ...TANK_ARMOR, rear: 1.25 } };
+
 // M3-4, against real Rapier: hits deal armor-scaled damage (barrels at their own
 // multiplier since M4-5), and a vehicle at 0 health is removed.
 
@@ -65,7 +72,7 @@ async function shootAt(setup: Setup, duration: number): Promise<Result> {
         }),
       );
       sim.world.add(
-        createVehicle(INSURGENT_TANK, {
+        createVehicle(TARGET, {
           transform: { position: new Vec2(0, 8), heading: setup.targetHeading },
           faction: 'insurgent',
           controller: new ScriptedController(() => IDLE_COMMAND),
@@ -147,7 +154,7 @@ describe('damage (real Rapier)', () => {
     expect(hits).toHaveLength(1);
     expect(hits[0]).toMatchObject({ face: 'barrel' });
     expect(hits[0]?.damage).toBeCloseTo(50 * TANK_ARMOR.barrel, 9);
-    expect(target.health.current).toBeCloseTo(INSURGENT_TANK.health - 32.5, 9);
+    expect(target.health.current).toBeCloseTo(TARGET.health - 32.5, 9);
     simulation.dispose();
   });
 
@@ -200,8 +207,8 @@ describe('DamageResolver', () => {
     expect(resolver.resolve(fromBehind)).toBeUndefined();
   });
 
-  it('the MG alone needs 20 side hits to destroy an insurgent (GDD §5)', () => {
+  it('the MG alone needs 17 side hits to destroy an insurgent (GDD §5)', () => {
     const hitsToKill = Math.ceil(INSURGENT_TANK.health / (MACHINE_GUN.damage * TANK_ARMOR.side));
-    expect(hitsToKill).toBe(20);
+    expect(hitsToKill).toBe(17);
   });
 });

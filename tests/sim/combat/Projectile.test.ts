@@ -127,7 +127,8 @@ describe('Projectile', () => {
 
   it('hits another tank and names it as the target; the shot is removed', async () => {
     const target: TankSpec = {
-      def: INSURGENT_TANK,
+      // Sturdy enough to survive the shot: this checks the hit, not the kill.
+      def: { ...INSURGENT_TANK, health: 1000 },
       transform: { position: new Vec2(0, 12), heading: Math.PI / 2 },
       command: IDLE_COMMAND,
     };

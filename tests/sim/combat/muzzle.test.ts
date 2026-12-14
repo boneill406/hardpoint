@@ -143,7 +143,8 @@ describe('muzzle clearance', () => {
     // Enemy side-on with its near face 1 u ahead of the shooter's pivot: inside the barrel's reach.
     const shooterAt: Transform = { position: Vec2.ZERO, heading: 0 };
     const enemy: Tank = {
-      def: nonCollidingBarrels(INSURGENT_TANK),
+      // Sturdy enough to survive the shot, so it still blocks the barrel next tick.
+      def: nonCollidingBarrels({ ...INSURGENT_TANK, health: 1000 }),
       transform: { position: new Vec2(0, 1.75), heading: Math.PI / 2 },
       command: IDLE_COMMAND,
     };

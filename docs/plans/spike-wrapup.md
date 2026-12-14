@@ -27,7 +27,7 @@ _Approved by Brendan 2026-12-13. Branch `spike/walker` (88 commits, 2026-12-09 t
 | 1 | This plan; ADR-0007 (post-slice content on `main` behind the playground switch) | Done |
 | 2 | `?arsenal=on` debug param (dev panel); picker, `?chassis=walker` and non-slice utility picks need it; tests for the gating | Done (the picker is built only with it on; the parser falls back to the tank for the walker, with a warning) |
 | 3 | GDD: light cannon (§ weapons, tuning table), utility trigger with mines (controls, HUD pips); architecture and README up to date; `spike-walker.md` closed out | Done (the light cannon loses the one-shot rear kill: flagged in GDD §5 for M7 balance) |
-| 4 | All checks; push; green CI; fast-forward `main`; tag `spike/walker` at the tip, delete the branch (local and GitHub) | |
-| 5 | On `main`: playtest fixes from 2026-12-13 (`pending.md`): heat bar warms sooner, crate planks, deployable summary stats, pad aim (crosshair, aim line, range), damage stages + brief bar, smooth heat glow | |
+| 4 | All checks; push; green CI; fast-forward `main`; tag `spike/walker` at the tip, delete the branch (local and GitHub) | Done 2026-12-13 (`d86ddc5`) |
+| 5 | On `main`: playtest fixes from 2026-12-13 (`plans/playtest-fixes.md`) (`pending.md`): heat bar warms sooner, crate planks, deployable summary stats, pad aim (crosshair, aim line, range), damage stages + brief bar, smooth heat glow | |
 | 6 | `spike/walker-legs`: mech model, procedural legs, playtest, keep or drop (D4) | |
 | 7 | Back to the slice: sound (needs the Kenney download), M6 readability pass, M7 | |
