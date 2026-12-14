@@ -46,6 +46,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-13 · P6e: damage smoke billows from the vents (branch `p6e-billowing-smoke`)
+
+- Brendan: the smoke didn't billow, and seemed to come up through the metal rather than the engine vents.
+- Cause: puffs 0.35–0.5 u across were born at vent height (0.75 u) anywhere over the rear deck, so half of each started inside the hull; they grew only 2.4× and rose at a steady speed.
+- Now they come from the vent block (`DAMAGE_DECK`: 0.38 × hull length behind center, ±0.26 u across, ±0.1 u fore and aft, at 0.82 u, just above the grille), start small (0.12–0.24 u), pop out at 0.9–1.8 u/s in a wide cone, then drag down to 30% of that speed by a third of their life (`speedCurve`) while growing about 6× and rising on gentle lift. Light smoke 2 puffs per burst, heavy 3. Embers stay just above the deck.
+
 ## 2026-12-13 · P6d: damage stage and aim line tuning (branch `p6d-damage-tuning`)
 
 - Brendan (P6c check-in): black smoke reads well; the light-damage gray was too light, the sparks not visible enough, the aim line's gray now too dark.

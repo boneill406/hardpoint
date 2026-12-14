@@ -69,7 +69,14 @@ const SENTRY_EFFECTS = {
 } as const;
 
 /** Where a damaged tank smokes from: its engine deck, `back` of the hull's length behind center, `height` u up. */
-const DAMAGE_DECK = { back: 0.3, height: 0.75 } as const;
+/**
+ * Where a damaged tank's smoke comes out (P6e): the engine vents, `back` × hull
+ * length behind center (as `PrimitiveTankModel` places them), within `across`
+ * u of the middle and `along` u fore and aft, just above their tops (`height`).
+ */
+const DAMAGE_DECK = { back: 0.38, across: 0.26, along: 0.1, height: 0.82 } as const;
+/** Embers rise off the deck at the same spot, a little lower. */
+const EMBER_HEIGHT = 0.75;
 
 /** Barricade effects: how high its sparks and smoke start (u) and their sizes. */
 const BARRICADE_EFFECTS = {
@@ -348,10 +355,10 @@ export class Renderer {
       const deck = drawn.position.sub(forward.scale(length * DAMAGE_DECK.back));
       const onDeck = (): Vec2 =>
         deck
-          .add(forward.scale((Math.random() - 0.5) * length * 0.25))
+          .add(forward.scale((Math.random() * 2 - 1) * DAMAGE_DECK.along))
           .add(
             Vec2.fromHeading(drawn.heading + Math.PI / 2).scale(
-              (Math.random() - 0.5) * width * 0.6,
+              (Math.random() * 2 - 1) * DAMAGE_DECK.across,
             ),
           );
       if (Math.random() < look.smokePerSecond * frameSeconds) {
@@ -371,7 +378,7 @@ export class Renderer {
         this.vfx.burst('damageSparks', onHull(), DAMAGE_DECK.height, Vec2.ZERO);
       }
       if (Math.random() < look.smolderPerSecond * frameSeconds) {
-        this.vfx.burst('damageEmbers', onDeck(), DAMAGE_DECK.height, Vec2.ZERO);
+        this.vfx.burst('damageEmbers', onDeck(), EMBER_HEIGHT, Vec2.ZERO);
       }
     }
   }
