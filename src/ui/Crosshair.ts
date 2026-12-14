@@ -105,6 +105,12 @@ export class Crosshair {
     this.setGauges(this.gauges, 0);
   }
 
+  /** How far out (px) the reticle's inner circle reaches, to its stroke's outer edge: where the aim line stops (P11). */
+  innerReach(): number {
+    const { reticle } = this.layout.style;
+    return reticle.radius + (reticle.shape === 'none' ? 0 : reticle.thickness / 2);
+  }
+
   /** Once per frame: where the aim and the barrel are on screen (undefined hides each). */
   update(aim: ScreenXY | undefined, barrel: ScreenXY | undefined): void {
     place(this.aim, aim);
@@ -272,18 +278,30 @@ function slashStrokes(layout: RingLayout): SVGPathElement[] {
 
 /**
  * The reticle's parts (P9, `reticleGeometry`) as cream strokes over a dark
- * edge, `width` wide; filled parts (a dot, the chevron) filled cream.
+ * edge (all edges under all strokes, so the parts merge into one shape), `width` wide; filled parts (a dot, the chevron) filled cream.
  */
 function strokeParts(parts: readonly ReticlePart[], width: number): SVGElement[] {
-  return parts.flatMap((part) => {
-    const d = partPath(part);
-    const fill = 'filled' in part && part.filled ? rgba(CREAM, ALPHA.bright) : 'none';
-    const edgeFill = fill === 'none' ? 'none' : rgba(DARK, ALPHA.edge);
-    return [
-      path(d, rgba(DARK, ALPHA.edge), width + EDGE, edgeFill),
-      path(d, rgba(CREAM, ALPHA.bright), width, fill),
-    ];
-  });
+  // Every dark edge first, then every cream stroke (P11): drawn part by part,
+  // one arm's edge would cut across the arm before it, so a cross showed its
+  // layers instead of reading as one shape.
+  const filled = (part: ReticlePart): boolean => 'filled' in part && part.filled;
+  const edges = parts.map((part) =>
+    path(
+      partPath(part),
+      rgba(DARK, ALPHA.edge),
+      width + EDGE,
+      filled(part) ? rgba(DARK, ALPHA.edge) : 'none',
+    ),
+  );
+  const creams = parts.map((part) =>
+    path(
+      partPath(part),
+      rgba(CREAM, ALPHA.bright),
+      width,
+      filled(part) ? rgba(CREAM, ALPHA.bright) : 'none',
+    ),
+  );
+  return [...edges, ...creams];
 }
 
 function partPath(part: ReticlePart): string {

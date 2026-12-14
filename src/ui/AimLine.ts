@@ -1,3 +1,4 @@
+import { clipToCircle } from './aimLineClip';
 import type { ScreenXY } from './edgeArrow';
 
 /** One aim path, in CSS pixels: a gun's straight line or a lobbed weapon's arc. */
@@ -13,8 +14,10 @@ export interface AimPath {
 /** What the aim line draws this frame. */
 export interface AimLineShape {
   readonly paths: readonly AimPath[];
-  /** The crosshair, for the range label. */
+  /** The crosshair, for the range label; the paths stop at its inner circle. */
   readonly to: ScreenXY;
+  /** The reticle's inner circle (px, to its outer edge): every path is cut where it enters it (P11). */
+  readonly stopRadius: number;
   /** The pad range, shown briefly beside the crosshair after it changes ("10 u"). */
   readonly rangeLabel: string | undefined;
 }
@@ -72,7 +75,14 @@ export class AimLine {
       return;
     }
     const tagged = shape.paths.length > 1;
-    shape.paths.forEach((path, index) => this.drawPath(this.nodes(index), path, tagged));
+    shape.paths.forEach((path, index) => {
+      const clipped = {
+        ...path,
+        clear: clipToCircle(path.clear, shape.to, shape.stopRadius),
+        blocked: clipToCircle(path.blocked, shape.to, shape.stopRadius),
+      };
+      this.drawPath(this.nodes(index), clipped, tagged);
+    });
     for (let index = shape.paths.length; index < this.paths.length; index++) {
       this.drawPath(this.nodes(index), undefined, false);
     }

@@ -46,6 +46,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P11: aim line stops at the inner circle, crosses as one shape (branch `p11-aim-line-stop`)
+
+- Brendan (P10 check-in): the barrel snap and the bottom are good; ring, ring + dot, arcs and brackets look good; the crosses don't read as one shape (layers of straight lines show). Then: make the aim line stop at the inner circle.
+- **Aim line**: `clipToCircle` (`ui/aimLineClip`, pure, tested) cuts each path (the dotted part and the gray part, lines and lob arcs) where it first enters the reticle's inner circle, measured to the ring's outer edge (`Crosshair.innerReach`); a part starting inside is dropped.
+- **Crosses**: `Crosshair` drew each part's dark edge and cream stroke in turn, so each arm's edge cut across the arms before it. Now every edge is drawn first, then every cream stroke, so the parts merge into one outlined shape (all reticles and center marks).
+
 ## 2026-12-14 · P10: center mark follows the barrel, utility on the outer circle (branch `p10-barrel-snap`)
 
 - Brendan (P9 check-in): the separate barrel marker got in the way of judging reticles; merge it with the center mark, keeping its job, snapping to the center when near; the utility rounds sat under the outer circle, not on it; and a "none" option for the barrel marker. Picked: snap inside the inner circle; nothing left at the center while it's away; a small dot shows the barrel when the reticle has no center mark.

@@ -462,7 +462,7 @@ async function start(): Promise<void> {
     });
     const rangeLabel =
       pad.locked === undefined && rangeShownFor > 0 ? `${padRange.value} u` : undefined;
-    return { paths, to: reticle, rangeLabel };
+    return { paths, to: reticle, stopRadius: crosshair.innerReach(), rangeLabel };
   };
   /** One weapon's path on screen (untagged), or undefined if its muzzle is off the view. */
   const aimPath = (
