@@ -49,6 +49,8 @@ export interface CrosshairStyle {
     /** Short ticks on the outer circle between the side arcs and the utility's rounds. */
     readonly slashes: boolean;
     readonly slashLength: number;
+    /** Each indicator's weapon icon (P17): on by default. */
+    readonly icons: boolean;
   };
 }
 
@@ -134,6 +136,7 @@ export const DEFAULT_CROSSHAIR: CrosshairStyle = {
     snap: 0,
     slashes: true,
     slashLength: 6,
+    icons: true,
   },
 };
 
@@ -252,6 +255,7 @@ export function clampStyle(style: CrosshairStyle): CrosshairStyle {
     snap: rawMarks.snap,
     slashes: typeof rawMarks.slashes === 'boolean' ? rawMarks.slashes : true,
     slashLength: rawMarks.slashLength,
+    icons: typeof rawMarks.icons === 'boolean' ? rawMarks.icons : true,
   };
   return { reticle, gauges, marks };
 }

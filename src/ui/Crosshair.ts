@@ -6,6 +6,7 @@ import {
   shapeInnerEdge,
   type CrosshairStyle,
 } from './crosshairStyle';
+import { iconGroup } from './iconSvg';
 import { advanceFlash, flashStrength, markerSize, startFlash, type HitFlash } from './hitMarker';
 import { centerParts, centerPlace, shapeParts, type ReticlePart } from './reticleGeometry';
 import {
@@ -14,6 +15,7 @@ import {
   arcPath,
   dashSpans,
   heatGradient,
+  iconPlace,
   pointAt,
   ringLayout,
   sideSpan,
@@ -59,6 +61,8 @@ interface SideNodes {
   readonly fill: SVGPathElement;
   readonly marker: SVGPathElement;
   readonly rounds: SVGGElement;
+  /** The weapon's icon (P17), placed by `iconPlace`; rebuilt only when the weapon changes. */
+  readonly icon: SVGGElement;
   /** The heat gradient fixed along the arc (P16), as `url(#…)`; none for the bottom. */
   readonly heat: string | undefined;
 }
@@ -190,9 +194,12 @@ export class Crosshair {
     const fill = path('', rgba(HUD.ready, ALPHA.bright * fade), thickness);
     const marker = path('', 'none', 1.5);
     const rounds = document.createElementNS(SVG_NS, 'g');
+    const icon = document.createElementNS(SVG_NS, 'g');
+    const at = iconPlace(this.layout, side);
+    icon.setAttribute('transform', `translate(${at.x.toFixed(2)} ${at.y.toFixed(2)})`);
     const heat = side === 'bottom' ? undefined : this.heatGradient(side, ALPHA.bright * fade);
-    this.aimSvg.append(edge, track, fill, marker, rounds);
-    return { edge, track, fill, marker, rounds, heat };
+    this.aimSvg.append(edge, track, fill, marker, rounds, icon);
+    return { edge, track, fill, marker, rounds, icon, heat };
   }
 
   /** A side's heat gradient (`heatGradient`) in the SVG's defs; its `url(#…)` paint. */
@@ -224,6 +231,7 @@ export class Crosshair {
     const span = sideSpan(this.layout, side);
     nodes.rounds.replaceChildren();
     nodes.marker.setAttribute('stroke', 'none');
+    this.drawIcon(nodes.icon, gauge);
     if (gauge === undefined || gauge.kind === 'rounds') {
       // No weapon, or one shown as rounds (in the arc's place): no arc on this side.
       nodes.edge.setAttribute('stroke', 'none');
@@ -247,6 +255,23 @@ export class Crosshair {
       nodes.marker.setAttribute('d', line(inner, outer));
       nodes.marker.setAttribute('stroke', rgba(CREAM, ALPHA.bright * fade));
     }
+  }
+
+  /** A side's weapon icon (P17), at the indicators' opacity; none with no weapon or icons off. */
+  private drawIcon(group: SVGGElement, gauge: CrosshairGauge | undefined): void {
+    const name = this.layout.style.marks.icons && gauge !== undefined ? gauge.name : '';
+    if (group.dataset.weapon === name) {
+      return;
+    }
+    group.dataset.weapon = name;
+    if (name === '') {
+      group.replaceChildren();
+      return;
+    }
+    const fade = this.layout.style.gauges.opacity;
+    group.replaceChildren(
+      iconGroup(name, rgba(CREAM, ALPHA.bright * fade), rgba(DARK, ALPHA.edge * fade)),
+    );
   }
 
   /** The hitmarker (P13): four diagonal ticks round the center, cream for a hit, red and larger for a kill. */

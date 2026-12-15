@@ -41,6 +41,15 @@ describe('crosshairGauges', () => {
     ]);
   });
 
+  it('each gauge carries its weapon name, for its icon', () => {
+    const gauges = crosshairGauges([cannon(1), mg(0), pips('stock', [1, 1, 1])]);
+    expect(gauges.map((gauge) => gauge.name)).toEqual([
+      'Light cannon',
+      'Machine gun',
+      'Mine layer',
+    ]);
+  });
+
   it('a heat arc fills with heat, has the re-arm tick, and alerts when overheated', () => {
     const [gauge] = crosshairGauges([mg(1, true)]);
     expect(gauge).toMatchObject({ kind: 'arc', tone: 'heat', fill: 1, marker: 0.3, alert: true });

@@ -46,6 +46,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P17: weapon icons on the crosshair and HUD (branch `p17-weapon-icons`)
+
+- Brendan (indicator walkthrough): nothing shows which indicator belongs to which gun; he wants a small side view of each weapon's projectile next to its indicator, like Halo Reach's Sabre HUD, the same icons on the HUD rows, and an editor toggle (on by default). Every gun needs its own icon, similar weapons included (MG / heavy MG / chain gun, light / heavy cannon, the rocket types).
+- **Icons** (`ui/weaponIcons`, pure data, tested): shapes, dots and lines in a 14 × 7 px box, nose to the right, keyed by `WeaponDef.name`. A family keeps its shape and varies it: a bullet with a tracer tail, a bigger one, three in a row; a shell, a big shell and its case, two small shells, the enemy's hollow; one rocket, a bigger one, three stacked; and so on for the lobbed, beam, flame and deployable weapons. Tests: every weapon in `WEAPONS` has its own icon, no two are the same, all fit the box.
+- **Drawing** (`ui/iconSvg`): dark edges first, then cream, like the reticle. On the crosshair (`Crosshair.drawIcon`, rebuilt only when the weapon changes) at the indicators' opacity, placed by `ringGeometry.iconPlace` (tested): beside the middle of each side arc, under the utility's dashes, `ICON_GAP` (2.5 px) outside the gauge strokes. The gauges now carry their weapon's name (`crosshairGauges`).
+- **HUD**: each weapon row leads with its icon, before the name.
+- **Editor**: "Weapon icons" checkbox in the marks group (`marks.icons`, default on; older saves get it on). The HUD icons always show.
+- Trade-off T-162: icons are hand-drawn vector shapes keyed by weapon name.
+- Process: while trying to preview the icon set I ran Vitest with its root at `/`, which made it scan the whole disk (macOS asked for network volume access; Brendan denied it and I stopped the command). Helper scripts now stay inside the project.
+
 ## 2026-12-14 · P16: heat gradient, mine order, sound moved out of the slice (branch `p16-heat-gradient-mines`)
 
 - Brendan: next is an indicator walkthrough (weapon groups, crosshair against HUD), then M7; sound moves to the post-slice backlog (milestones, M6 plan, GDD §8 updated; M6 plan D4, D5 kept for then). Slice group feedback: the MG's crosshair arc turned one color as it heated while the HUD bar shows a fixed gradient revealed from the cold end; keep the overheat blink. Mines emptied right to left; he wants left to right.
