@@ -53,7 +53,7 @@ const withGauges = (gauges: Partial<CrosshairStyle['gauges']>): CrosshairStyle =
 const STYLES: readonly [string, CrosshairStyle][] = [
   ['default', DEFAULT_CROSSHAIR],
   ['near gauges, longer arcs', withGauges({ distance: 19, span: 100, gap: 2 })],
-  ['thin, wide gap', withGauges({ thickness: 1, gap: 5 })],
+  ['thin, wide gaps', withGauges({ thickness: 1, gap: 5, roundGap: 3 })],
   ['short ticks', { ...DEFAULT_CROSSHAIR, marks: { ...DEFAULT_CROSSHAIR.marks, slashLength: 2 } }],
 ];
 
@@ -80,7 +80,7 @@ describe('paths', () => {
   });
 });
 
-describe.each(STYLES)('every gap on the outer circle is the same (P13): %s', (_name, style) => {
+describe.each(STYLES)('even spacing on the outer circle (P13, P14): %s', (_name, style) => {
   const layout = ringLayout(style);
   const { angles, inner, outer } = slashes(layout);
   const [leftEnd, rightEnd] = sideSpan(layout, 'bottom');
@@ -98,13 +98,14 @@ describe.each(STYLES)('every gap on the outer circle is the same (P13): %s', (_n
     expect(Math.abs(right - layout.gap)).toBeLessThan(EVEN);
   });
 
-  it('dash → dash is the gap, at the bottom and up a side', () => {
+  it('dash → dash is the round gap, at the bottom and up a side', () => {
+    const { roundGap } = style.gauges;
     const bottomGap = endToEnd(layout, span(mines, 0)[1], span(mines, 1)[0]);
-    expect(Math.abs(bottomGap - layout.gap)).toBeLessThan(EVEN);
+    expect(Math.abs(bottomGap - roundGap)).toBeLessThan(EVEN);
     const rounds = dashSpans(layout, 'right', 6);
     for (let i = 1; i < rounds.length; i++) {
       const gap = endToEnd(layout, span(rounds, i - 1)[1], span(rounds, i)[0]);
-      expect(Math.abs(gap - layout.gap)).toBeLessThan(EVEN);
+      expect(Math.abs(gap - roundGap)).toBeLessThan(EVEN);
     }
   });
 

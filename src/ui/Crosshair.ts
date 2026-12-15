@@ -6,14 +6,7 @@ import {
   shapeInnerEdge,
   type CrosshairStyle,
 } from './crosshairStyle';
-import {
-  advanceFlash,
-  flashStrength,
-  markerSize,
-  startFlash,
-  type HitFlash,
-  type HitSource,
-} from './hitMarker';
+import { advanceFlash, flashStrength, markerSize, startFlash, type HitFlash } from './hitMarker';
 import { centerParts, centerPlace, shapeParts, type ReticlePart } from './reticleGeometry';
 import {
   SLASH_HALF,
@@ -146,9 +139,9 @@ export class Crosshair {
     }
   }
 
-  /** One of your hits on an enemy (P13): flashes the hitmarker, or the utility's dashes for a deployable's. */
-  flashHit(source: HitSource, kill: boolean): void {
-    this.flash = startFlash(this.flash, source, kill);
+  /** One of your weapons' hits on an enemy (P13): flashes the hitmarker, red for a kill. */
+  flashHit(kill: boolean): void {
+    this.flash = startFlash(this.flash, kill);
   }
 
   dispose(): void {
@@ -206,9 +199,7 @@ export class Crosshair {
       nodes.track.setAttribute('stroke', 'none');
       nodes.fill.setAttribute('d', '');
       if (gauge !== undefined) {
-        const flash =
-          side === 'bottom' && this.flash?.source === 'deployable' ? this.flash : undefined;
-        drawRounds(nodes.rounds, this.layout, side, gauge, flash);
+        drawRounds(nodes.rounds, this.layout, side, gauge);
       }
       return;
     }
@@ -230,7 +221,7 @@ export class Crosshair {
   /** The hitmarker (P13): four diagonal ticks round the center, cream for a hit, red and larger for a kill. */
   private drawHitMarker(): void {
     const flash = this.flash;
-    if (flash === undefined || flash.source !== 'weapon') {
+    if (flash === undefined) {
       this.hitMarker.replaceChildren();
       return;
     }
@@ -278,24 +269,17 @@ const CENTER: ScreenXY = { x: 0, y: 0 };
  * into one dash per round (the swarm: per salvo), as wide as the arcs. A
  * loaded round is cream, orange while armed (about to fire); an empty one is
  * the faint track (P7c: empty while reloading, filled once loaded).
- * `flash`: the bottom's dashes light up for a deployable's hit (red for a
- * kill), at full strength over the indicators' fade.
  */
 function drawRounds(
   group: SVGGElement,
   layout: RingLayout,
   side: GaugeSide,
   gauge: Extract<CrosshairGauge, { kind: 'rounds' }>,
-  flash: HitFlash | undefined,
 ): void {
   const { distance, thickness, opacity: fade } = layout.style.gauges;
   const spans = dashSpans(layout, side, gauge.loaded.length);
   const paths = spans.map(([from, to]) => arcPath(CENTER, distance, from, to));
-  const lit = flash === undefined ? 0 : flashStrength(flash);
   const colorOf = (i: number): string => {
-    if (lit > 0 && flash !== undefined) {
-      return rgba(flash.kill ? ALERT : CREAM, Math.max(ALPHA.bright * fade, lit));
-    }
     if (gauge.loaded[i] !== true) {
       return rgba(CREAM, ALPHA.track * fade);
     }

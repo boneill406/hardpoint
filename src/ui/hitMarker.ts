@@ -1,17 +1,12 @@
 /**
  * Hit feedback at the crosshair (P13, Brendan). Your own weapons' hits flash
  * a hitmarker (four short diagonal ticks round the center): cream for a hit,
- * larger and red for a kill. Your deployables' hits (sentry, mines, napalm)
- * flash the utility's dashes at the bottom instead: cream, red for a kill.
- * Times and sizes here; `Crosshair` draws them. Pure, tested.
+ * larger and red for a kill. Your deployables' hits show nothing (P14,
+ * Brendan). Times and sizes here; `Crosshair` draws them. Pure, tested.
  */
-
-/** Whose hit it was: one of your weapons, or something your utility placed. */
-export type HitSource = 'weapon' | 'deployable';
 
 /** One flash in progress. */
 export interface HitFlash {
-  readonly source: HitSource;
   readonly kill: boolean;
   /** Seconds since it started. */
   readonly age: number;
@@ -33,15 +28,11 @@ const POP_SECONDS = 0.08;
  * short by a plain hit; anything else restarts. So flames, hitting every
  * tick, keep the marker lit while they last.
  */
-export function startFlash(
-  current: HitFlash | undefined,
-  source: HitSource,
-  kill: boolean,
-): HitFlash {
+export function startFlash(current: HitFlash | undefined, kill: boolean): HitFlash {
   if (current !== undefined && current.kill && !kill && isShowing(current)) {
     return current;
   }
-  return { source, kill, age: 0 };
+  return { kill, age: 0 };
 }
 
 /** The flash `seconds` later, or undefined once it's over. */

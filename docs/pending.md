@@ -9,6 +9,7 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 4. ~~**American spelling sweep**~~ (approved): rename British spellings in code, comments and docs (`color` → `color`, "gray", "center", "behavior", "armor", …; ~81 files), one commit, behavior unchanged, all checks rerun.
 
 ## To fix (walker spike)
+- **Projectile explosions (Brendan, 2026-12-14):** missile and autocannon impact blasts look smokier, slowed and more like a fire than an explosion (tank explosions look normal). No explosion effect changed since before P5 (2026-12-13); possibly the damage-stage smoke and sparks mixing in on damaged tanks, or a long-standing look he's noticing now. Revisit later.
 - **Smoke screen fade flicker:** splotches still flicker while it fades, after the 2026-12-11 change (Brendan).
 - **Floating thin marks:** Brendan is watching for them (2026-12-11: probably Safari stale paint from moving overlays, like the swarm lock-box trail he saw; both fixed); get a screenshot if they come back.
 - **Cosmetics pass:** burning tanks need a new, readable on-fire look (Brendan); autocannon casing rate; laser charge look and sound.

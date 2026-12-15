@@ -46,6 +46,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P14: round gap, no deployable hit feedback (branch `p14-round-gap`)
+
+- Brendan (P13 check-in): swarm and mine dashes good, a 6-round magazine's a bit small; hitmarker and kill marker good; the deployable flash on the utility's rounds didn't sit right, and on reflection no feedback for deployable hits at all. Also: missile and autocannon impact explosions look smokier, slowed and more like fire than a blast (tank explosions normal). Checked: no explosion effect changed since before P5 (only the damage-stage effects were added, in their own pools); parked in `pending.md` to revisit.
+- **Round gap** (`gauges.roundGap`, default 1.5 px, "Round gap" slider): the space between one weapon's dashes, mines included; the gaps round the ticks keep `gap` ("Tick gap"). Default 6-round dashes about twice as long.
+- **Deployable hits**: no feedback; `onPlayerHit(kill)` only for the player's weapons (`RunStats.hitSource === 'weapon'`), `HitFlash` has no source.
+
 ## 2026-12-14 · P13: dashes for rounds, hitmarker, Brendan's default (branch `p13-dashes-hitmarker`)
 
 - Brendan (P12 check-in): faded indicators, default buttons and the aim line stop work; the pips look awkward on their own, the swarm's especially; wanted a hit indicator near the reticle. Picked: a dashed arc for rounds, a hitmarker X with kills distinct, the utility dashes flashing for deployable hits. Sent his settings (four arcs, gap cross, gauges at 25 px, 80°): now `DEFAULT_CROSSHAIR` and a preset.

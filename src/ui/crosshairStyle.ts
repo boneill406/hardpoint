@@ -29,8 +29,10 @@ export interface CrosshairStyle {
     readonly thickness: number;
     /** Each side's arc length (degrees), bounded to its sub-arc (`SPAN_LIMITS`). */
     readonly span: number;
-    /** Every spacing on the outer circle (px): arc end → tick → dash, dash → dash (P13: even by construction). */
+    /** The spacing round the ticks (px): arc end → tick → the utility's first dash. */
     readonly gap: number;
+    /** The spacing between one weapon's dashes (px; P14, Brendan: tighter, so 6 rounds stay readable). */
+    readonly roundGap: number;
     /** The indicators' opacity (0…1) next to the reticle's full strength (Brendan, P12: slightly faded). */
     readonly opacity: number;
   };
@@ -124,6 +126,7 @@ export const DEFAULT_CROSSHAIR: CrosshairStyle = {
     thickness: 2.5,
     span: 80,
     gap: 3,
+    roundGap: 1.5,
     opacity: 0.7,
   },
   marks: {
@@ -173,7 +176,8 @@ export const NUMBER_SPECS: readonly NumberSpec[] = [
     max: SPAN_LIMITS.max,
     step: 1,
   },
-  { group: 'gauges', key: 'gap', label: 'Gap', min: 0.5, max: 10, step: 0.1 },
+  { group: 'gauges', key: 'gap', label: 'Tick gap', min: 0.5, max: 10, step: 0.1 },
+  { group: 'gauges', key: 'roundGap', label: 'Round gap', min: 0.3, max: 8, step: 0.1 },
   { group: 'gauges', key: 'opacity', label: 'Opacity', min: 0.2, max: 1, step: 0.05 },
   { group: 'marks', key: 'snap', label: 'Barrel snap', min: -10, max: 15, step: 0.5 },
   { group: 'marks', key: 'slashLength', label: 'Slash length', min: 1, max: 12, step: 0.5 },
@@ -238,6 +242,7 @@ export function clampStyle(style: CrosshairStyle): CrosshairStyle {
     thickness: rawGauges.thickness,
     span: rawGauges.span,
     gap: rawGauges.gap,
+    roundGap: rawGauges.roundGap,
     opacity: rawGauges.opacity,
   };
   const marks: CrosshairStyle['marks'] = {
