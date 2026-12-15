@@ -5,6 +5,7 @@ import {
   along,
   arcPath,
   dashSpans,
+  heatGradient,
   pointAt,
   ringLayout,
   sideSpan,
@@ -158,5 +159,29 @@ describe('dashes', () => {
 
   it('no rounds, no dashes', () => {
     expect(dashSpans(layout, 'bottom', 0)).toEqual([]);
+  });
+});
+
+describe('heat gradient fixed along the arc (P16)', () => {
+  const layout = ringLayout(DEFAULT_CROSSHAIR);
+
+  it('runs from the arc’s bottom end (cold) to its top end (full), on a vertical chord', () => {
+    for (const side of ['left', 'right'] as const) {
+      const { from, to, stops } = heatGradient(layout, side);
+      const [bottom, top] = sideSpan(layout, side);
+      expect(from.x).toBeCloseTo(to.x, 9);
+      expect(from.y).toBeCloseTo(at(DEFAULT_CROSSHAIR.gauges.distance, bottom).y, 9);
+      expect(to.y).toBeCloseTo(at(DEFAULT_CROSSHAIR.gauges.distance, top).y, 9);
+      expect(stops[0]?.offset).toBeCloseTo(0, 9);
+      expect(stops.at(-1)?.offset).toBeCloseTo(1, 9);
+    }
+  });
+
+  it('each HUD color stop lands where its share of the arc does, in order', () => {
+    const { stops } = heatGradient(layout, 'right');
+    const offsets = stops.map((stop) => stop.offset);
+    expect([...offsets].sort((a, b) => a - b)).toEqual(offsets);
+    // Half way along the arc is level with the center: half way along the chord.
+    expect(stops[2]?.offset).toBeCloseTo(0.5, 9);
   });
 });

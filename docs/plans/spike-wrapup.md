@@ -30,4 +30,4 @@ _Approved by Brendan 2026-12-13. Branch `spike/walker` (88 commits, 2026-12-09 t
 | 4 | All checks; push; green CI; fast-forward `main`; tag `spike/walker` at the tip, delete the branch (local and GitHub) | Done 2026-12-13 (`d86ddc5`) |
 | 5 | On `main`: playtest fixes from 2026-12-13 (`plans/playtest-fixes.md`) (`pending.md`): heat bar warms sooner, crate planks, deployable summary stats, pad aim (crosshair, aim line, range), damage stages + brief bar, smooth heat glow | |
 | 6 | `spike/walker-legs`: mech model, procedural legs, playtest, keep or drop (D4) | |
-| 7 | Back to the slice: sound (needs the Kenney download), M6 readability pass, M7 | |
+| 7 | Back to the slice: ~~sound~~ (moved post-slice, 2026-12-14), M6 readability pass, M7 | |

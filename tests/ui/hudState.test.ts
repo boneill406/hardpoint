@@ -142,6 +142,22 @@ describe('hudState, missile pod (walker spike)', () => {
       false,
     ]);
   });
+  it('mines empty left to right (Brendan, P16): the spent ones on the left', () => {
+    const tank = playerTank();
+    const layer = tank.mounts.find((mount) => mount.hardpoint.trigger === 'utility');
+    if (layer === undefined) throw new Error('setup');
+    const mines = (): readonly number[] => {
+      const gauge = hudState(tank).weapons.find((weapon) => weapon.slot === 'utility');
+      return gauge?.kind === 'charge' ? gauge.rounds.map((r) => (r >= 1 ? 1 : 0)) : [];
+    };
+    for (let used = 0; used < 1;) {
+      layer.weapon.update(TICK, false);
+      layer.weapon.update(TICK, true);
+      if (layer.weapon.tryFire()) used++;
+    }
+    expect(mines()).toEqual([0, 1, 1]);
+  });
+
   it('autocannon pips: loaded from the left, then refilled one by one left to right over the reload', () => {
     const tank = createVehicle(
       { ...PLAYER_TANK, loadout: { main: AUTOCANNON } },

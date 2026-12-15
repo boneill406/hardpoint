@@ -133,7 +133,7 @@ function clamp01(value: number): number {
 }
 
 /** The HUD heat bar's colors (`Hud.ts`), as [at, r, g, b], so the arc warms the same way. */
-const HEAT_STOPS: readonly (readonly [number, number, number, number])[] = [
+export const HEAT_STOPS: readonly (readonly [number, number, number, number])[] = [
   [0, 194, 204, 75],
   [0.25, 227, 208, 74],
   [0.5, 232, 145, 58],

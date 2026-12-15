@@ -30,5 +30,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P13 | Rounds as dashes on the outer circle; hitmarker (kills red) and deployable-hit flash; Brendan's look as the default (2026-12-14) | Done |
 | P14 | Round gap (tighter dashes for one weapon's rounds); no feedback for deployable hits (Brendan, 2026-12-14) | Done |
 | P15 | Mines back to the tick gap; spent cases scale gently with gun size (Brendan, 2026-12-14) | Done |
+| P16 | Indicator walkthrough, slice group: MG heat arc with the HUD's fixed gradient; mines empty left to right (Brendan, 2026-12-14) | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

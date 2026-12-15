@@ -13,6 +13,7 @@ import {
   along,
   arcPath,
   dashSpans,
+  heatGradient,
   pointAt,
   ringLayout,
   sideSpan,
@@ -58,7 +59,12 @@ interface SideNodes {
   readonly fill: SVGPathElement;
   readonly marker: SVGPathElement;
   readonly rounds: SVGGElement;
+  /** The heat gradient fixed along the arc (P16), as `url(#…)`; none for the bottom. */
+  readonly heat: string | undefined;
 }
+
+/** Numbers each crosshair's gradients, so their SVG ids never clash. */
+let gradientIds = 0;
 
 /**
  * The player's crosshair (M5-7; weapon gauges P7; customizable P8, Brendan):
@@ -184,8 +190,33 @@ export class Crosshair {
     const fill = path('', rgba(HUD.ready, ALPHA.bright * fade), thickness);
     const marker = path('', 'none', 1.5);
     const rounds = document.createElementNS(SVG_NS, 'g');
+    const heat = side === 'bottom' ? undefined : this.heatGradient(side, ALPHA.bright * fade);
     this.aimSvg.append(edge, track, fill, marker, rounds);
-    return { edge, track, fill, marker, rounds };
+    return { edge, track, fill, marker, rounds, heat };
+  }
+
+  /** A side's heat gradient (`heatGradient`) in the SVG's defs; its `url(#…)` paint. */
+  private heatGradient(side: 'left' | 'right', alpha: number): string {
+    const { from, to, stops } = heatGradient(this.layout, side);
+    const id = `crosshair-heat-${++gradientIds}`;
+    const gradient = document.createElementNS(SVG_NS, 'linearGradient');
+    gradient.setAttribute('id', id);
+    gradient.setAttribute('gradientUnits', 'userSpaceOnUse');
+    gradient.setAttribute('x1', from.x.toFixed(2));
+    gradient.setAttribute('y1', from.y.toFixed(2));
+    gradient.setAttribute('x2', to.x.toFixed(2));
+    gradient.setAttribute('y2', to.y.toFixed(2));
+    for (const { offset, rgb } of stops) {
+      const stop = document.createElementNS(SVG_NS, 'stop');
+      stop.setAttribute('offset', offset.toFixed(4));
+      stop.setAttribute('stop-color', rgba(rgb, 1));
+      stop.setAttribute('stop-opacity', String(alpha));
+      gradient.append(stop);
+    }
+    const defs = document.createElementNS(SVG_NS, 'defs');
+    defs.append(gradient);
+    this.aimSvg.append(defs);
+    return `url(#${id})`;
   }
 
   private drawSide(nodes: SideNodes, side: GaugeSide, gauge: CrosshairGauge | undefined): void {
@@ -208,7 +239,7 @@ export class Crosshair {
     nodes.track.setAttribute('stroke', rgba(CREAM, ALPHA.track * fade));
     const end = along(span, gauge.fill);
     nodes.fill.setAttribute('d', gauge.fill > 0 ? arcPath(CENTER, distance, span[0], end) : '');
-    nodes.fill.setAttribute('stroke', this.fillColor(gauge));
+    nodes.fill.setAttribute('stroke', this.fillColor(gauge, nodes.heat));
     if (gauge.marker !== undefined) {
       const angle = along(span, gauge.marker);
       const inner = pointAt(CENTER, distance - 3, angle);
@@ -239,7 +270,10 @@ export class Crosshair {
     );
   }
 
-  private fillColor(gauge: Extract<CrosshairGauge, { kind: 'arc' }>): string {
+  private fillColor(
+    gauge: Extract<CrosshairGauge, { kind: 'arc' }>,
+    heat: string | undefined,
+  ): string {
     const fade = this.layout.style.gauges.opacity;
     const alpha = ALPHA.bright * fade;
     switch (gauge.tone) {
@@ -248,7 +282,8 @@ export class Crosshair {
         if (gauge.alert) {
           return rgba(ALERT, (blinkOn ? 1 : 0.35) * fade);
         }
-        return rgba(heatColor(gauge.fill), alpha);
+        // The HUD bar's gradient, fixed along the arc (P16).
+        return heat ?? rgba(heatColor(gauge.fill), alpha);
       }
       case 'reload':
         // The HUD's colors: the reloading color while it fills, cream once ready (P7c).

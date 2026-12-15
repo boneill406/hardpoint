@@ -125,8 +125,11 @@ function gaugeFor(mount: WeaponMount): WeaponGauge {
       };
     }
     if (status.kind === 'stock') {
-      // Mines (walker spike): the pod's pips, full ones first, the one coming back next.
-      const { rounds, count } = status;
+      // Mines (walker spike): the pod's pips. Spent ones on the left, so they
+      // empty left to right (Brendan, P16); the one coming back next to the
+      // loaded ones.
+      const rounds = [...status.rounds].reverse();
+      const { count } = status;
       return {
         kind: 'charge',
         source: 'stock',

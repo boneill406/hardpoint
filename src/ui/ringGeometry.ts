@@ -1,5 +1,5 @@
 import type { ScreenXY } from './edgeArrow';
-import type { GaugeSide } from './crosshairGauges';
+import { HEAT_STOPS, type GaugeSide } from './crosshairGauges';
 import type { CrosshairStyle } from './crosshairStyle';
 
 /**
@@ -137,6 +137,33 @@ function utilityClearance(layout: RingLayout): number {
   const half = marks.slashLength / 2;
   const fromSlash = clearAngle(radius, SLASH_HALF + layout.gap + cap, radius - half, radius + half);
   return slashOffset(layout) + fromSlash;
+}
+
+/**
+ * A side's heat gradient fixed along its arc (P16, Brendan: like the HUD bar,
+ * green at the cold end to red at the full end, revealed as heat fills it,
+ * instead of the whole arc changing color). An SVG linear gradient runs along
+ * a straight line, so it goes from the arc's bottom end to its top end (a
+ * vertical chord: the side arcs are symmetric about the horizontal) and each
+ * HUD color stop is placed where its share of the arc lands on that line.
+ */
+export function heatGradient(
+  layout: RingLayout,
+  side: 'left' | 'right',
+): {
+  readonly from: ScreenXY;
+  readonly to: ScreenXY;
+  readonly stops: readonly { readonly offset: number; readonly rgb: readonly number[] }[];
+} {
+  const span = sideSpan(layout, side);
+  const radius = layout.style.gauges.distance;
+  const from = pointAt({ x: 0, y: 0 }, radius, span[0]);
+  const to = pointAt({ x: 0, y: 0 }, radius, span[1]);
+  const stops = HEAT_STOPS.map(([at, r, g, b]) => {
+    const y = pointAt({ x: 0, y: 0 }, radius, along(span, at)).y;
+    return { offset: (y - from.y) / (to.y - from.y), rgb: [r, g, b] };
+  });
+  return { from, to, stops };
 }
 
 /** The angle (degrees) between two points on a circle of `radius` that are `distance` apart. */

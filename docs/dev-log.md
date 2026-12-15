@@ -46,6 +46,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P16: heat gradient, mine order, sound moved out of the slice (branch `p16-heat-gradient-mines`)
+
+- Brendan: next is an indicator walkthrough (weapon groups, crosshair against HUD), then M7; sound moves to the post-slice backlog (milestones, M6 plan, GDD §8 updated; M6 plan D4, D5 kept for then). Slice group feedback: the MG's crosshair arc turned one color as it heated while the HUD bar shows a fixed gradient revealed from the cold end; keep the overheat blink. Mines emptied right to left; he wants left to right.
+- **Heat arc** (`ringGeometry.heatGradient`, tested): an SVG linear gradient on a vertical chord from the arc's bottom end to its top, each HUD color stop placed where its share of the arc lands on it; the fill reveals it. Overheated: the solid red blink as before.
+- **Mines** (`hudState`, tested): a stock's rounds reversed, spent ones on the left, so the HUD pips and the crosshair dashes empty left to right; the one recharging sits next to the loaded ones.
+- Light cannon reload was marked as off in the walkthrough; what's off is to be asked.
+
 ## 2026-12-14 · P15: mine spacing, heavy cannon casing (branch `p15-mines-casing`)
 
 - Brendan (P14 check-in): the round gap made the mine dashes too packed; the heavy cannon's spent case looked unrealistically large.

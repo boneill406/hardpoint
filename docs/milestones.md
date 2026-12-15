@@ -114,7 +114,7 @@ _Hardpoint (working title). Created 2026-11-18._
 | M6-3 | Explosions and smoke via Babylon particle presets / Node Particle Editor assets |
 | M6-4 | Crate break-apart chunks; tread marks; MG heat glow |
 | M6-5 | Bloom and basic post-processing |
-| M6-6 | Placeholder sound effects (cannon, MG, impact, explosion, wave start/clear) |
+| ~~M6-6~~ | ~~Placeholder sound effects~~: **moved to the post-slice backlog** (Brendan, 2026-12-14) |
 | M6-7 | Readability: occlusion silhouettes (player always; enemies while in the player's line of sight) and shadows (GDD §7) |
 
 **Done when:** every GDD §8 item and the §7 silhouettes and shadows are in; effects never hide projectiles or enemies.
@@ -135,6 +135,7 @@ _Hardpoint (working title). Created 2026-11-18._
 ---
 
 ## Post-slice backlog (unordered, not committed)
+- Sound (was M6-6; moved out of the slice by Brendan, 2026-12-14): placeholder effects for cannon, MG, mine, impact, explosion, wave start/clear; source and playback already decided (M6 plan D4, D5)
 - ADR: asset pipeline (Blender → glTF) and Blender-authored arenas
 - Walker chassis: `LeggedLocomotion` + procedural `LegRig` (2-bone IK, foot planting)
 - Garage / meta loop, credits, upgrades, weapon tiers
