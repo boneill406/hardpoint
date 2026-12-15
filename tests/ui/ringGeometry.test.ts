@@ -98,10 +98,11 @@ describe.each(STYLES)('even spacing on the outer circle (P13, P14): %s', (_name,
     expect(Math.abs(right - layout.gap)).toBeLessThan(EVEN);
   });
 
-  it('dash → dash is the round gap, at the bottom and up a side', () => {
+  it('dash → dash: the tick gap at the bottom, the round gap up a side', () => {
     const { roundGap } = style.gauges;
+    // The utility's dashes keep the tick gap (P15); a side's use the round gap.
     const bottomGap = endToEnd(layout, span(mines, 0)[1], span(mines, 1)[0]);
-    expect(Math.abs(bottomGap - roundGap)).toBeLessThan(EVEN);
+    expect(Math.abs(bottomGap - layout.gap)).toBeLessThan(EVEN);
     const rounds = dashSpans(layout, 'right', 6);
     for (let i = 1; i < rounds.length; i++) {
       const gap = endToEnd(layout, span(rounds, i - 1)[1], span(rounds, i)[0]);

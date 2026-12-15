@@ -89,8 +89,8 @@ export function along(span: readonly [number, number], fraction: number): number
  * Where `count` rounds' dashes go (P13, Brendan), as [from, to] centerline
  * angles in order (a side's from its bottom end up; the bottom's left to
  * right). Each is stroked `gauges.thickness` wide with round ends, so the
- * visible space between neighbours is `roundGap` (P14: tighter than `gap`,
- * so a 6-round magazine's dashes stay readable). A side's dashes fill its arc's
+ * visible space between a side's dashes is `roundGap` (P14: tighter than
+ * `gap`, so a 6-round magazine's dashes stay readable), the utility's `gap`. A side's dashes fill its arc's
  * span; the bottom's fill the stretch between the ticks, `gap` clear of them
  * (no ticks: `gap` clear of the arcs' ends). Too many to fit: the gaps close
  * up and the dashes become dots, never spilling past their stretch.
@@ -103,7 +103,10 @@ export function dashSpans(layout: RingLayout, side: GaugeSide, count: number): [
   const direction = Math.sign(end - start) || 1;
   const total = Math.abs(end - start);
   const { distance, thickness } = layout.style.gauges;
-  const wantedGap = chordAngle(layout.style.gauges.roundGap + thickness, distance);
+  // A side's rounds sit `roundGap` apart (P14); the utility's keep the wider
+  // tick `gap` (P15, Brendan: packed tighter they looked crowded).
+  const between = side === 'bottom' ? layout.gap : layout.style.gauges.roundGap;
+  const wantedGap = chordAngle(between + thickness, distance);
   const gap = count > 1 ? Math.min(wantedGap, total / (count - 1)) : 0;
   const length = Math.max(0, (total - gap * (count - 1)) / count);
   return Array.from({ length: count }, (_, i) => {

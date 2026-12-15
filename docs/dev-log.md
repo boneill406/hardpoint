@@ -46,6 +46,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P15: mine spacing, heavy cannon casing (branch `p15-mines-casing`)
+
+- Brendan (P14 check-in): the round gap made the mine dashes too packed; the heavy cannon's spent case looked unrealistically large.
+- **Mines**: the utility's dashes keep the tick `gap` again; only a side's rounds use `roundGap` (`dashSpans`).
+- **Casings**: `casingScaleOf` (`render/vfx/effects`, tested) takes a quarter of a gun's extra visual scale, so the heavy cannon's case (visual scale 1.3) is ×1.075 instead of ×1.3; its effects and recoil keep the full scale.
+
 ## 2026-12-14 · P14: round gap, no deployable hit feedback (branch `p14-round-gap`)
 
 - Brendan (P13 check-in): swarm and mine dashes good, a 6-round magazine's a bit small; hitmarker and kill marker good; the deployable flash on the utility's rounds didn't sit right, and on reflection no feedback for deployable hits at all. Also: missile and autocannon impact explosions look smokier, slowed and more like fire than a blast (tank explosions normal). Checked: no explosion effect changed since before P5 (only the damage-stage effects were added, in their own pools); parked in `pending.md` to revisit.

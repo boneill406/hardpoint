@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { flameStretch, gunRecoil, RECOIL, visualScaleOf } from '../../src/render/vfx/effects';
+import {
+  casingScaleOf,
+  flameStretch,
+  gunRecoil,
+  RECOIL,
+  visualScaleOf,
+} from '../../src/render/vfx/effects';
 import { degToRad } from '../../src/sim/core/angles';
 import { HEAVY_CANNON, LIGHT_CANNON, MACHINE_GUN } from '../../src/sim/defs/weapons';
 
@@ -14,6 +20,16 @@ describe('weapon visual scale', () => {
     const heavy = gunRecoil(HEAVY_CANNON);
     expect(heavy.kick).toBeGreaterThan(light.kick);
     expect(heavy.returnTime).toBeGreaterThan(light.returnTime);
+  });
+
+  it('a heavy gun’s spent case is only a little bigger than its kind’s (P15)', () => {
+    expect(casingScaleOf(MACHINE_GUN)).toBe(1);
+    const heavy = casingScaleOf(HEAVY_CANNON);
+    expect(heavy).toBeGreaterThan(casingScaleOf(LIGHT_CANNON));
+    expect(heavy).toBeLessThan(1.1);
+    expect(heavy / casingScaleOf(LIGHT_CANNON)).toBeLessThan(
+      visualScaleOf(HEAVY_CANNON) / visualScaleOf(LIGHT_CANNON),
+    );
   });
 });
 

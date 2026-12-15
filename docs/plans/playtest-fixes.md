@@ -29,5 +29,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P12 | Swarm as three pips; indicators faded next to the reticle; "Set as default" in the editor; aim line stops at an obstruction (Brendan, 2026-12-14) | Done |
 | P13 | Rounds as dashes on the outer circle; hitmarker (kills red) and deployable-hit flash; Brendan's look as the default (2026-12-14) | Done |
 | P14 | Round gap (tighter dashes for one weapon's rounds); no feedback for deployable hits (Brendan, 2026-12-14) | Done |
+| P15 | Mines back to the tick gap; spent cases scale gently with gun size (Brendan, 2026-12-14) | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

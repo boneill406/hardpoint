@@ -31,7 +31,7 @@ export interface CrosshairStyle {
     readonly span: number;
     /** The spacing round the ticks (px): arc end → tick → the utility's first dash. */
     readonly gap: number;
-    /** The spacing between one weapon's dashes (px; P14, Brendan: tighter, so 6 rounds stay readable). */
+    /** The spacing between a side weapon's dashes (px; P14, Brendan: tighter, so 6 rounds stay readable). The utility's keep `gap`. */
     readonly roundGap: number;
     /** The indicators' opacity (0…1) next to the reticle's full strength (Brendan, P12: slightly faded). */
     readonly opacity: number;

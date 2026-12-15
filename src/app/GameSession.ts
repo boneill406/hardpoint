@@ -3,6 +3,7 @@ import type { CasingKind } from '../render/vfx/Casings';
 import {
   blastScale,
   CASINGS,
+  casingScaleOf,
   SHAKE_TRAUMA,
   visualScaleOf,
   flameStretch,
@@ -452,7 +453,7 @@ export class GameSession {
           due.kind,
           breech,
           found.vehicle.mountFacing(found.mount),
-          visualScaleOf(found.mount.weapon.def),
+          casingScaleOf(found.mount.weapon.def),
         );
       }
     }

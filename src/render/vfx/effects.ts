@@ -863,6 +863,17 @@ export function visualScaleOf(weapon: WeaponDef): number {
   return weapon.visualScale ?? 1;
 }
 
+/**
+ * How much bigger than its kind's a weapon's spent case is (P15, Brendan:
+ * the heavy cannon's looked unrealistically large at its full visual scale):
+ * a quarter of the gun's extra size, so a heavy gun's case is only a little
+ * bigger.
+ */
+export function casingScaleOf(weapon: WeaponDef): number {
+  return 1 + (visualScaleOf(weapon) - 1) * CASING_SCALE_SHARE;
+}
+const CASING_SCALE_SHARE = 0.25;
+
 /** `weapon`'s barrel recoil: its look's, scaled (a heavy gun kicks further and returns slower). */
 export function gunRecoil(weapon: WeaponDef): {
   readonly kick: number;
