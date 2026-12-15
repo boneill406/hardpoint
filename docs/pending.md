@@ -27,21 +27,21 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 ## Needs a quick playtest
 | # | Item | What to report | Blocks |
 |---|---|---|---|
-| 1 | **Gamepad run-through**: start from the title with A, pause / resume with Start, menus with D-pad / stick, A and B, one full **win** and one full **loss** on the pad | Anything that didn't work | Slice sign-off (GDD §11) |
+| 1 | ~~**Gamepad run-through**~~ | Done 2026-12-13: a win and a loss on the pad | — |
 | 2 | **Pad aim settings**: stick aim speed (`STICK_AIM`: follows past half push, 3 rad/s) and aim assist (`AIM_ASSIST`: 8° cone, 22 u, 1 rad/s pull) | Too slow / fast, too sticky / weak | — |
-| 3 | **Frame rate**: last reading 50 fps, cpu ~11 ms, ~290 draws (target 60 fps on an M1 MacBook Air). Brendan's Mac (2026-12-13): **MacBook Air M1 (2020), 16 GB, macOS Tahoe 26.6.2**, the target machine itself. A Safari profile would pin down the remaining fixed cost: Timelines → record ~5 s of wave 5 → JavaScript & Events → Call Trees → Bottom Up → screenshot the top ~15 rows | Mac model + profile screenshot | M7-3 |
+| 3 | **Frame rate**: 47 fps, worst frame 20 ms, in wave 5 (2026-12-13; target 60) on Brendan's M1 MacBook Air (2020, 16 GB, macOS Tahoe 26.6.2) | Readings with each switch and a Safari profile (`plans/m7-signoff.md`, M7-3a): Timelines → record ~5 s of wave 5 → JavaScript & Events → Call Trees → Bottom Up → screenshot the top ~15 rows | M7-3 |
 
 ## Needs a decision or a look in play
 | # | Item | Options / current state |
 |---|---|---|
 | 4 | MG heat bar colors "don't feel quite right" | Gradient `#c2cc4b` → yellow → orange → red, fixed across the bar |
-| 5 | Barrel bob when the turret starts / stops turning | Yes / no (render-only) |
-| 6 | Point-blank shots show for only one frame | Recheck now muzzle flash and recoil exist; fix would be a ~3-frame minimum visible flight |
+| 5 | ~~Barrel bob~~ | No (2026-12-13) |
+| 6 | ~~Point-blank shots show for only one frame~~ | Fine as is (2026-12-13) |
 | 7 | ~~Enemy health bars in the finished game~~ | Decided 2026-12-13, built in P5: damage stages on the tank and a bar for ~2 s after each hit |
 | 8 | MG barrel heat glow is subtle (a glint at the coax tip) | Fine / want more (would need a shimmer or halo, not just color) |
 | 9 | Tread marks may be too bold | `TREAD_MARKS.opacity` (0.32) |
-| 10 | Cannon smoke trail thickness | `SHELL_TRAIL.size` |
-| 11 | Older: handling values, reverse steering (T-53), camera framing never formally signed off | Feel in play |
+| 10 | ~~Cannon smoke trail thickness~~ | Right as is (2026-12-13) |
+| 11 | ~~Handling, reverse steering, camera framing~~ | Signed off 2026-12-13 |
 
 ## Ready to build when Brendan says
 | # | Item | Notes |
@@ -54,9 +54,9 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 - **P18 check:** magazine dashes (reloading color until the whole magazine is back) good; mines in fixed pips good.
 - **Reload group** (heavy cannon, heavy rocket, mortar): crosshair arcs and HUD rows all fine.
 - ~~**16 · Mortar reload**~~ Built in P19: 5 s.
-- **Placeholders:** laser and plasma arcs good; the railgun's charge made blue (P20), blinking twice before it fires, recharge 2.5 s (P21); needs a look.
+- **Placeholders:** laser and plasma arcs good; the railgun's charge made blue (P20), blinking twice before it fires, both good; recharge now 3.5 s (P22), needs a feel check.
 - **Deployables:** all four fine. **Walkthrough done**; next is M7.
-- Mortar at 5 s (P19): no verdict yet.
+- Mortar at 5 s (P19): no complaint when asked about both reloads.
 
 ## Needs a download
 | # | Item | Notes |
@@ -65,4 +65,4 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 
 ## Still to do after those
 - M6 follow-up and readability pass (plan D18–D19), then M6 done-when.
-- M7: playtests (`docs/playtests.md`), balance pass, bug bash, GDD §11 checklist, slice retro.
+- M7: plan proposed in `plans/m7-signoff.md` (2026-12-15), waiting on Brendan's approval.

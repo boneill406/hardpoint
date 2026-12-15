@@ -438,7 +438,7 @@ export const GAUSS_GUN: WeaponDef = {
 /**
  * Penetrator family, top end (weapons design §10): hold 1.2 s to charge and it
  * fires by itself once charged (Brendan; let go early and nothing fires), then
- * 2.5 s to recharge (was 2; Brendan, P21). Hitscan: an instant line through every tank and crate in
+ * 3.5 s to recharge (was 2; Brendan, P21–P22: it's powerful). Hitscan: an instant line through every tank and crate in
  * it (100% → 70% → 49% …), stopped by pillars and walls. The turret turns at
  * half speed while charging. Starting numbers.
  */
@@ -459,7 +459,7 @@ export const RAILGUN: WeaponDef = {
       kind: 'release',
       chargeSeconds: 1.2,
       maxHold: 0,
-      rechargeSeconds: 2.5,
+      rechargeSeconds: 3.5,
       traverseWhileCharging: 0.5,
     },
   ],

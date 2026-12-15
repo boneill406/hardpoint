@@ -18,7 +18,6 @@ Debt taken on deliberately, each with the condition that clears it.
 | Idea, undecided: barrel bob (elevation only, render-only) when the turret starts and stops traversing; maybe a tiny yaw settle | — | Brendan decides, at the latest in M6 | M3-1 |
 | Point-blank shots are on screen for at most one frame (flight shorter than a tick); reassess once M6 adds muzzle flash and recoil, and if still odd add a render-only minimum visible flight (~3 frames, impact flash delayed to match) | — | M6 | M3-7 |
 | Playtest: drive with keyboard and Xbox pad; pick a `?pad=` scheme; judge reverse steering (T-53) and handling values | T-53 | Brendan's feedback; values go to `defs/vehicles.ts` and GDD §3 | M2-2 |
-| Gamepad run-through of the full loop (2026-11-29: Brendan played with the Xbox pad; right-stick aim was too twitchy, fixed in M5-7; a full win and loss still to confirm): start from the title with A, pause / resume with Start, menus with D-pad / stick, A and B, one win and one loss (GDD §11: both input methods play the full run) | — | Brendan plays it; required before slice sign-off (M7) | M5 |
 | No `CHANGELOG.md` | T-28 | First shareable build (slice sign-off, M7) | M0 |
 | EMP thrown from the turret: "not quite right" (Brendan, 2026-12-10), to adjust later | T-149 | A pass on deployables' launch feel | Walker spike |
 | Burning tanks: the on-fire status is hard to read; needs a new look (Brendan, 2026-12-11) | — | The weapon cosmetics pass | Walker spike |
@@ -45,6 +44,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+## 2026-12-15 · P22: railgun recharge 3.5 s (branch `p22-railgun-recharge`)
+
+- Brendan (P21 check-in): blue charge and blinks good; the railgun is powerful, so recharge slower, 3 or 4 s. Set to 3.5 s (was 2.5); a full cycle is 4.7 s.
+- M7 plan proposed: [`plans/m7-signoff.md`](plans/m7-signoff.md). Follow-up closed: the gamepad run-through (a win and a loss on the pad) was done on 2026-12-13, but this list and `pending.md` still showed it open.
 
 ## 2026-12-15 · P21: railgun blink and recharge (branch `p21-railgun-blink`)
 
