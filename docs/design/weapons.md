@@ -283,7 +283,7 @@ Shared: kinetic slugs that **pierce**, damaging each thing they pass through. **
 | Identity | Fast, precise slugs that punch through one thing | Charge, then an instant line through everything in it |
 | Delivery | Very fast projectile (~160 u/s) | **Hitscan**: resolved in the tick it fires |
 | Trigger | Semi-auto | Hold to charge ~1.2 s; **fires by itself once charged** (changed 2026-12-10). **Released early: nothing fires** (decided); the charge is lost |
-| Rate | Magazine of 4, 0.35 s between, reload ~2.5 s | One shot, then ~2 s to recharge |
+| Rate | Magazine of 4, 0.35 s between, reload ~2.5 s | One shot, then 2.5 s to recharge (was 2; Brendan, 2026-12-15) |
 | Damage | 22; pierces **1** crate or tank, continuing at 60% | 70; through every crate and tank in the line (100% → 70% → 50%…) |
 | Extras | Small knockback | Turret turns slower while charging; bright beam that lingers ~0.4 s, big flash, strong shake |
 | Telegraph | | A **visible aim line** while charging, yours and enemies'. **For readability only** (decided): the AI doesn't react to it |

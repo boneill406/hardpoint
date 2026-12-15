@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { chargeColor, crosshairGauges, heatColor } from '../../src/ui/crosshairGauges';
+import {
+  chargeBrightness,
+  chargeColor,
+  crosshairGauges,
+  heatColor,
+} from '../../src/ui/crosshairGauges';
 import type { ChargeGauge, EnergyGauge, HeatGauge, ReloadGauge } from '../../src/ui/hudState';
 
 const cannon = (progress: number, planted = true): ReloadGauge => ({
@@ -160,6 +165,18 @@ describe('chargeColor', () => {
   it('stays in range past either end', () => {
     expect(chargeColor(-1)).toEqual(chargeColor(0));
     expect(chargeColor(2)).toEqual(chargeColor(1));
+  });
+});
+
+describe('chargeBrightness', () => {
+  it('blinks exactly twice late in the charge, and is lit as it fires (P21)', () => {
+    // The railgun's 1.2 s charge, tick by tick.
+    const ticks = 72;
+    const lit = Array.from({ length: ticks + 1 }, (_, i) => chargeBrightness(i / ticks) === 1);
+    const dips = lit.filter((on, i) => !on && lit[i - 1] === true).length;
+    expect(dips).toBe(2);
+    expect(lit.slice(0, ticks / 2)).not.toContain(false);
+    expect(lit.slice(-3)).toEqual([true, true, true]);
   });
 });
 

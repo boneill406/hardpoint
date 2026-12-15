@@ -161,6 +161,23 @@ export function chargeColor(charge: number): readonly [number, number, number] {
   ];
 }
 
+/** The charge (0 … 1) from which the railgun's gauge blinks, how often, and how faint it gets. */
+const CHARGE_BLINK = { from: 2 / 3, times: 2, dim: 0.2 } as const;
+
+/**
+ * The railgun gauge's brightness (× its opacity) at `charge` (P21, Brendan):
+ * it blinks twice over the last third, so you see the shot coming, and is lit
+ * as it fires. From the charge itself, so crosshair and HUD blink together.
+ */
+export function chargeBrightness(charge: number): number {
+  const { from, times, dim } = CHARGE_BLINK;
+  if (charge < from || charge >= 1) {
+    return 1;
+  }
+  const blinks = ((charge - from) / (1 - from)) * times;
+  return blinks % 1 < 0.5 ? dim : 1;
+}
+
 /** A heat gauge's color at `heat` (0 … 1): yellow-green through orange to red, like the HUD bar. */
 export function heatColor(heat: number): readonly [number, number, number] {
   const h = clamp01(heat);

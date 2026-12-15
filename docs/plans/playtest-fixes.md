@@ -35,5 +35,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P18 | Indicator walkthrough, magazines and rounds: a reloading magazine's rounds stay the reloading color until all are back; mines keep fixed pips (first spent refills first, new mines from the leftmost loaded) (Brendan, 2026-12-14) | Done |
 | P19 | Crosshair arcs for the energy weapons (the HUD's reactor bar, re-arm tick blinking red while locked) and the railgun (orange while charging); mortar reload 3 → 5 s (Brendan, 2026-12-15) | Done |
 | P20 | The railgun's charge in its beam's blue, dull to bright as it fills, on the crosshair and the HUD (Brendan, 2026-12-15) | Done |
+| P21 | The railgun's gauge (crosshair and HUD) blinks twice just before it fires; recharge 2 → 2.5 s (Brendan, 2026-12-15) | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

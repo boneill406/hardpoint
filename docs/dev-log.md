@@ -46,6 +46,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-15 · P21: railgun blink and recharge (branch `p21-railgun-blink`)
+
+- Brendan: the railgun's crosshair arc and HUD bar should blink twice just before it fires, for readability; a slightly slower reload.
+- **Blink** (`crosshairGauges.chargeBrightness`, tested): two dips over the last third of the charge (0.4 s of 1.2 s), lit again as it fires. Worked out from the charge, not a timer, so the crosshair and HUD stay in step.
+- **Recharge** 2 → 2.5 s (`RAILGUN`); charge time unchanged, so a full cycle is 3.7 s.
+
 ## 2026-12-15 · P20: railgun charge in blue (branch `p20-railgun-charge-blue`)
 
 - Brendan (P19 check-in): laser and plasma arcs good, deployables fine, so the indicator walkthrough is done. The railgun's charge should be a blue like its trail, on the crosshair and the HUD, maybe dull at first and brighter as it charges.

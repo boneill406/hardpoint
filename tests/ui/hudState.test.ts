@@ -219,7 +219,8 @@ describe('hudState, railgun (walker spike)', () => {
       gun.weapon.update(TICK, true);
       fired = gun.weapon.tryFire();
     }
-    for (let i = 0; i < 60; i++) gun.weapon.update(TICK, false);
+    // Half the 2.5 s recharge.
+    for (let i = 0; i < 75; i++) gun.weapon.update(TICK, false);
     expect(gauge()).toMatchObject({ ready: false, charging: false });
     const { progress } = gauge() as { progress: number };
     expect(progress).toBeCloseTo(0.5, 1);
