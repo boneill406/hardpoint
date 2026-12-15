@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crosshairGauges, heatColor } from '../../src/ui/crosshairGauges';
+import { chargeColor, crosshairGauges, heatColor } from '../../src/ui/crosshairGauges';
 import type { ChargeGauge, EnergyGauge, HeatGauge, ReloadGauge } from '../../src/ui/hudState';
 
 const cannon = (progress: number, planted = true): ReloadGauge => ({
@@ -139,6 +139,27 @@ describe('crosshairGauges', () => {
 
   it('only the first weapon on each trigger gets a gauge', () => {
     expect(crosshairGauges([cannon(1), cannon(0.5)])).toHaveLength(1);
+  });
+});
+
+describe('chargeColor', () => {
+  it('starts a dull blue and brightens all the way to full charge (P20)', () => {
+    expect(chargeColor(0)).toEqual([62, 88, 140]);
+    expect(chargeColor(1)).toEqual([120, 210, 255]);
+    const steps = [0, 0.25, 0.5, 0.75, 1].map((charge) => chargeColor(charge));
+    for (const [i, [r, g, b]] of steps.entries()) {
+      expect(b).toBeGreaterThan(g);
+      expect(g).toBeGreaterThan(r);
+      const before = steps[i - 1];
+      if (before !== undefined) {
+        expect(r + g + b).toBeGreaterThan(before[0] + before[1] + before[2]);
+      }
+    }
+  });
+
+  it('stays in range past either end', () => {
+    expect(chargeColor(-1)).toEqual(chargeColor(0));
+    expect(chargeColor(2)).toEqual(chargeColor(1));
   });
 });
 

@@ -1,6 +1,7 @@
 import type { WaveStatus } from '../sim/modes/WaveSurvivalMode';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
 import { amountLabel } from './amountLabel';
+import { chargeColor } from './crosshairGauges';
 import {
   hudState,
   type ChargeGauge,
@@ -209,6 +210,9 @@ export class Hud {
       row.fill.style.width = percent(gauge.progress);
       row.value.textContent = reloadText(gauge);
       row.root.classList.toggle('ready', gauge.ready);
+      // The railgun charging: its beam's blue, brighter as it fills (P20); otherwise the row's CSS color.
+      row.fill.style.backgroundColor =
+        gauge.charging === true ? `rgb(${chargeColor(gauge.progress).join(', ')})` : '';
       return;
     }
     if (gauge.kind === 'energy') {

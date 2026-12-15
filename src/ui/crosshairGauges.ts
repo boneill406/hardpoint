@@ -27,7 +27,7 @@ export interface ArcGauge {
    * `heat`: colored by `fill` (the HUD's heat colors); `reload`: the HUD's
    * reload colors (darker tan filling, cream once `ready`);
    * `blocked`: gray (can't fire: the mortar moving); `charge`: the railgun
-   * charging, orange (about to fire); `energy`: the HUD's reactor colors (P19).
+   * charging, its beam's blue (`chargeColor`, P20); `energy`: the HUD's reactor colors (P19).
    */
   readonly tone: 'heat' | 'reload' | 'blocked' | 'charge' | 'energy';
   /** Where an overheated gun or a locked reactor fires again, 0 … 1 along the arc: a small tick. */
@@ -146,6 +146,20 @@ export const HEAT_STOPS: readonly (readonly [number, number, number, number])[] 
   [0.75, 224, 83, 61],
   [1, 224, 83, 61],
 ];
+
+/** The railgun's charge, after its beam's blues (`RAIL_BEAM`): dull as it starts, bright cyan when full. */
+const CHARGE_FROM = [62, 88, 140] as const;
+const CHARGE_TO = [120, 210, 255] as const;
+
+/** The railgun's charge color at `charge` (0 … 1), on the crosshair and the HUD alike (P20, Brendan). */
+export function chargeColor(charge: number): readonly [number, number, number] {
+  const t = clamp01(charge);
+  return [
+    Math.round(CHARGE_FROM[0] + (CHARGE_TO[0] - CHARGE_FROM[0]) * t),
+    Math.round(CHARGE_FROM[1] + (CHARGE_TO[1] - CHARGE_FROM[1]) * t),
+    Math.round(CHARGE_FROM[2] + (CHARGE_TO[2] - CHARGE_FROM[2]) * t),
+  ];
+}
 
 /** A heat gauge's color at `heat` (0 … 1): yellow-green through orange to red, like the HUD bar. */
 export function heatColor(heat: number): readonly [number, number, number] {

@@ -1,5 +1,5 @@
 import type { ScreenXY } from './edgeArrow';
-import { heatColor, type CrosshairGauge, type GaugeSide } from './crosshairGauges';
+import { chargeColor, heatColor, type CrosshairGauge, type GaugeSide } from './crosshairGauges';
 import {
   CENTER_STROKE,
   DEFAULT_CROSSHAIR,
@@ -297,7 +297,7 @@ export class Crosshair {
       case 'blocked':
         return rgba(BLOCKED, alpha);
       case 'charge':
-        return rgba(HUD.armed, alpha);
+        return rgba(chargeColor(gauge.fill), alpha);
       case 'energy':
         return rgba(gauge.alert ? HUD.locked : HUD.energy, alpha);
     }

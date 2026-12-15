@@ -54,8 +54,9 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 - **P18 check:** magazine dashes (reloading color until the whole magazine is back) good; mines in fixed pips good.
 - **Reload group** (heavy cannon, heavy rocket, mortar): crosshair arcs and HUD rows all fine.
 - ~~**16 · Mortar reload**~~ Built in P19: 5 s.
-- **Placeholders** (railgun, laser, plasma): designed arcs built in P19; need a look in play.
-- **Still to walk through:** deployables (EMP, smoke, sentry, barricade). Then M7.
+- **Placeholders:** laser and plasma arcs good; the railgun's charge made blue (P20), needs a look.
+- **Deployables:** all four fine. **Walkthrough done**; next is M7.
+- Mortar at 5 s (P19): no verdict yet.
 
 ## Needs a download
 | # | Item | Notes |

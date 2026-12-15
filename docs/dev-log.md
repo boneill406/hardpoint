@@ -46,6 +46,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-15 · P20: railgun charge in blue (branch `p20-railgun-charge-blue`)
+
+- Brendan (P19 check-in): laser and plasma arcs good, deployables fine, so the indicator walkthrough is done. The railgun's charge should be a blue like its trail, on the crosshair and the HUD, maybe dull at first and brighter as it charges.
+- `crosshairGauges.chargeColor` (tested): from a dull blue to the bright cyan of `RAIL_BEAM`; the whole fill changes color with the charge. The crosshair arc and the HUD bar (cream while charging until now) both use it. Recharging and ready keep the reload colors.
+
 ## 2026-12-15 · P19: energy and railgun arcs, mortar reload (branch `p19-energy-arcs-mortar`)
 
 - Brendan (indicator walkthrough) approved designed arcs for the placeholder weapons (T-160, now retired) and a longer mortar reload, akin to the heavy rocket's.
