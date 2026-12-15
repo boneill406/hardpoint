@@ -302,8 +302,9 @@ const CENTER: ScreenXY = { x: 0, y: 0 };
 /**
  * Rounds as dashes (P13, Brendan): the side's arc (or the bottom stretch) cut
  * into one dash per round (the swarm: per salvo), as wide as the arcs. A
- * loaded round is cream, orange while armed (about to fire); an empty one is
- * the faint track (P7c: empty while reloading, filled once loaded).
+ * loaded round is cream, orange while armed (about to fire), the reloading
+ * color while its magazine is still reloading (P18); an empty one is the faint
+ * track (P7c: empty while reloading, filled once loaded).
  */
 function drawRounds(
   group: SVGGElement,
@@ -317,6 +318,10 @@ function drawRounds(
   const colorOf = (i: number): string => {
     if (gauge.loaded[i] !== true) {
       return rgba(CREAM, ALPHA.track * fade);
+    }
+    if (gauge.reloading) {
+      // A magazine mid-reload (P18): rounds back in stay the reloading color until all are.
+      return rgba(HUD.reloading, ALPHA.bright * fade);
     }
     return rgba(gauge.armed[i] === true ? HUD.armed : HUD.ready, ALPHA.bright * fade);
   };

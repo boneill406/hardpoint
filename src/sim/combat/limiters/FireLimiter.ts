@@ -17,7 +17,7 @@ export type LimiterStatus =
 export interface StockStatus {
   readonly kind: 'stock';
   readonly count: number;
-  /** One entry per charge, in fixed places: 1 ready, the one coming back 0 … 1, the rest 0. */
+  /** One entry per charge, in fixed places (P18): 1 ready, the one coming back 0 … 1, the rest 0. */
   readonly rounds: readonly number[];
 }
 

@@ -46,6 +46,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P18: magazine reload color, mines in fixed places (branch `p18-magazine-mines`)
+
+- Brendan (walkthrough, magazines and rounds): on the crosshair, a magazine's rounds (autocannon, grenade launcher, gauss gun) turned cream one by one as they reloaded; he wants them to stay the reloading color, as the HUD pips do, until the whole magazine is back, then all turn cream. HUD fine; pod and swarm fine. Mines: the recharging pip slid over each time another mine was laid; he wants it fixed in place like the pod's rounds (first spent refills first; a new mine comes from the leftmost loaded pip; his picks).
+- **Magazines** (`crosshairGauges`, tested): rounds gauges carry `reloading`; the crosshair draws loaded rounds of a reloading magazine in the reloading color (#8a7a55).
+- **Mines** (`StockLimiter`, tested): each charge has a place. A shot takes the leftmost loaded one, and places come back in the order they were spent, so a pip refills where it emptied and never moves. Display only: the rules (count, one-at-a-time recharge) are unchanged; the spent order is in the snapshot. `hudState` no longer reverses the stock (P16's left-to-right order now comes from the limiter). Recharge progress is clamped to 0–1 (float error showed −0.000… at the start of a recharge).
+
 ## 2026-12-14 · P17b: weapon icons scrapped for now (branch `p17b-scrap-icons`)
 
 - Brendan (P17 check-in): the icons were too small and placed wrong, he didn't like them all; MG and rocket icons too alike, the flamers' don't suggest their weapon. The HUD row icons were fine but should follow the toggle. Scrap them for now, revisit post-slice; carry on with the indicator walkthrough.

@@ -51,6 +51,20 @@ describe('crosshairGauges', () => {
     expect(gauge).toMatchObject({ tone: 'blocked', ready: false });
   });
 
+  it('a reloading magazine says so, so its loaded rounds keep the reloading color (P18)', () => {
+    const magazine = {
+      ...pips('magazine', [1, 1, 0.4, 0]),
+      slot: 'primary' as const,
+      reloading: true,
+    };
+    expect(crosshairGauges([magazine])[0]).toMatchObject({
+      loaded: [true, true, false, false],
+      reloading: true,
+    });
+    const full = { ...magazine, rounds: [1, 1, 1, 1], reloading: false };
+    expect(crosshairGauges([full])[0]).toMatchObject({ reloading: false });
+  });
+
   it('magazines are rounds too', () => {
     const magazine = { ...pips('magazine', [1, 1, 0, 0]), slot: 'primary' as const };
     expect(crosshairGauges([magazine])[0]).toMatchObject({

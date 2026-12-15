@@ -49,6 +49,11 @@ export interface RoundsGauge {
   readonly loaded: readonly boolean[];
   /** Per round: about to fire while the trigger is held (pod and swarm): drawn orange (Brendan). */
   readonly armed: readonly boolean[];
+  /**
+   * A magazine reloading (P18, Brendan): its loaded rounds stay the reloading
+   * color, as on the HUD, until the whole magazine is back, then turn cream together.
+   */
+  readonly reloading: boolean;
 }
 
 /**
@@ -94,9 +99,9 @@ function gaugeFor(weapon: WeaponGauge, side: GaugeSide): CrosshairGauge {
         // One round per salvo (the swarm: 18 rounds, 3 dashes; Brendan P12): full once its whole salvo is loaded, armed if any of it is.
         const salvos = groups(loaded, weapon.groupSize).map((salvo) => salvo.every(Boolean));
         const armed = groups(weapon.armed, weapon.groupSize).map((salvo) => salvo.some(Boolean));
-        return { kind: 'rounds', side, loaded: salvos, armed };
+        return { kind: 'rounds', side, loaded: salvos, armed, reloading: weapon.reloading };
       }
-      return { kind: 'rounds', side, loaded, armed: weapon.armed };
+      return { kind: 'rounds', side, loaded, armed: weapon.armed, reloading: weapon.reloading };
     }
     case 'energy':
       return placeholder(side, weapon.energy);
