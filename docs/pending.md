@@ -50,6 +50,13 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 | 14 | ~~**Sentry turret** (walker spike)~~ Built 2026-12-11 | Needs a playtest: placement, how much fire it draws, 20 s / 60 s, the look. Details in `design/weapons.md` (Deployables) |
 | 15 | **Barricade / shield / overshield** (Brendan, 2026-12-11: "not sure how I want this to exist") | **Barricade built 2026-12-11**, playtested 2026-12-12 (placement, health, raise, wear stages good). Blast damage and the smoke-free wear confirmed 2026-12-13. Done. Still undecided: a held **front shield** as an energy utility; **overshield** (extra health layer, no armor faces, decays) as an upgrade or pickup with the ammo pickups |
 
+## Indicator walkthrough (Brendan, 2026-12-14): answers so far
+- **P18 check:** magazine dashes (reloading color until the whole magazine is back) good; mines in fixed pips good.
+- **Reload group** (heavy cannon, heavy rocket, mortar): crosshair arcs and HUD rows all fine.
+- **16 · Mortar reload, ready to build when Brendan says:** he thinks it needs a longer reload, close to the heavy rocket's. Now 3 s (`MORTAR` in `defs/weapons.ts`); heavy rocket 5 s. A tuning change only; confirm the number (e.g. 5 s) before building.
+- **Still to walk through:** placeholders (railgun, laser, plasma; T-160), then deployables (EMP, smoke, sentry, barricade). Then M7.
+- Small docs fix for the next change: GDD §7's crosshair line still cites "P8–P16"; it should be "P8–P18" (the P17 revert reset it).
+
 ## Needs a download
 | # | Item | Notes |
 |---|---|---|
