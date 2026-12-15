@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { crosshairGauges, heatColor } from '../../src/ui/crosshairGauges';
-import type { ChargeGauge, HeatGauge, ReloadGauge } from '../../src/ui/hudState';
+import type { ChargeGauge, EnergyGauge, HeatGauge, ReloadGauge } from '../../src/ui/hudState';
 
 const cannon = (progress: number, planted = true): ReloadGauge => ({
   kind: 'reload',
@@ -108,9 +108,33 @@ describe('crosshairGauges', () => {
     });
   });
 
-  it("the railgun's charge gets the plain placeholder arc", () => {
-    const railgun = { ...cannon(0.5), charging: true };
-    expect(crosshairGauges([railgun])[0]).toMatchObject({ kind: 'arc', tone: 'placeholder' });
+  it('the railgun recharges as a reload, then fills again in its own color as it charges (P19)', () => {
+    expect(crosshairGauges([cannon(0.5)])[0]).toMatchObject({ tone: 'reload', ready: false });
+    const charging = { ...cannon(0.5), ready: true, charging: true };
+    expect(crosshairGauges([charging])[0]).toMatchObject({ tone: 'charge', fill: 0.5 });
+  });
+
+  it('an energy weapon shows the reactor: its energy, the re-arm tick, an alert while locked (P19)', () => {
+    const laser = (energy: number, locked: boolean): EnergyGauge => ({
+      kind: 'energy',
+      name: 'Laser',
+      slot: 'primary',
+      energy,
+      locked,
+      rearmAt: 0.25,
+      charging: false,
+    });
+    const arc = { kind: 'arc', tone: 'energy', marker: 0.25 };
+    expect(crosshairGauges([laser(0.6, false)])[0]).toMatchObject({
+      ...arc,
+      fill: 0.6,
+      alert: false,
+    });
+    expect(crosshairGauges([laser(0.1, true)])[0]).toMatchObject({
+      ...arc,
+      fill: 0.1,
+      alert: true,
+    });
   });
 
   it('only the first weapon on each trigger gets a gauge', () => {

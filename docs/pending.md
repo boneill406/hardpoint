@@ -53,9 +53,9 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 ## Indicator walkthrough (Brendan, 2026-12-14): answers so far
 - **P18 check:** magazine dashes (reloading color until the whole magazine is back) good; mines in fixed pips good.
 - **Reload group** (heavy cannon, heavy rocket, mortar): crosshair arcs and HUD rows all fine.
-- **16 · Mortar reload, ready to build when Brendan says:** he thinks it needs a longer reload, close to the heavy rocket's. Now 3 s (`MORTAR` in `defs/weapons.ts`); heavy rocket 5 s. A tuning change only; confirm the number (e.g. 5 s) before building.
-- **Still to walk through:** placeholders (railgun, laser, plasma; T-160), then deployables (EMP, smoke, sentry, barricade). Then M7.
-- Small docs fix for the next change: GDD §7's crosshair line still cites "P8–P16"; it should be "P8–P18" (the P17 revert reset it).
+- ~~**16 · Mortar reload**~~ Built in P19: 5 s.
+- **Placeholders** (railgun, laser, plasma): designed arcs built in P19; need a look in play.
+- **Still to walk through:** deployables (EMP, smoke, sentry, barricade). Then M7.
 
 ## Needs a download
 | # | Item | Notes |

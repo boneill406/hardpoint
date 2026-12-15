@@ -46,6 +46,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-15 · P19: energy and railgun arcs, mortar reload (branch `p19-energy-arcs-mortar`)
+
+- Brendan (indicator walkthrough) approved designed arcs for the placeholder weapons (T-160, now retired) and a longer mortar reload, akin to the heavy rocket's.
+- **Laser, plasma** (`crosshairGauges`, tone `energy`, tested): the shared reactor, as on the HUD: its color (#ff6a5a), a tick at `rearmAt`, the HUD's dark red while locked. A locked reactor is nearly empty, so recoloring the fill alone would hardly show: the tick blinks red instead.
+- **Railgun** (tone `charge`, tested): recharges in the reload colors, cream when ready, then fills again in orange (the "about to fire" color) while charging. The HUD bar stays cream while charging, as before.
+- **Mortar**: reload 3 → 5 s (`MORTAR`); its timing test follows.
+- GDD §7's crosshair line had gone back to "P8–P16" with the P17 revert; fixed.
+
 ## 2026-12-14 · P18: magazine reload color, mines in fixed places (branch `p18-magazine-mines`)
 
 - Brendan (walkthrough, magazines and rounds): on the crosshair, a magazine's rounds (autocannon, grenade launcher, gauss gun) turned cream one by one as they reloaded; he wants them to stay the reloading color, as the HUD pips do, until the whole magazine is back, then all turn cream. HUD fine; pod and swarm fine. Mines: the recharging pip slid over each time another mine was laid; he wants it fixed in place like the pod's rounds (first spent refills first; a new mine comes from the leftmost loaded pip; his picks).

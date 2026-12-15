@@ -86,9 +86,9 @@ async function shell(setup: Setup, seconds = 4): Promise<Result> {
 }
 
 describe('mortar (real Rapier)', () => {
-  it('planted, it fires at once and then every 3 s', async () => {
-    const { firedAt } = await shell({ aim: new Vec2(0, 20) }, 7);
-    expect(firedAt).toEqual([29, 209, 389]); // settles for 0.5 s first (30 ticks)
+  it('planted, it fires at once and then every 5 s', async () => {
+    const { firedAt } = await shell({ aim: new Vec2(0, 20) }, 11);
+    expect(firedAt).toEqual([29, 329, 629]); // settles for 0.5 s first (30 ticks)
   });
 
   it('while moving it holds fire, then fires 0.5 s after the tank has stopped', async () => {

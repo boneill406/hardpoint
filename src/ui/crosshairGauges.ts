@@ -17,7 +17,7 @@ const SIDE_OF: Readonly<Record<WeaponSlot, GaugeSide>> = {
 /** How a gauge is drawn this frame: plain numbers, so it's tested without a DOM. */
 export type CrosshairGauge = ArcGauge | RoundsGauge;
 
-/** An arc that fills (heat, reload; charge and energy as a placeholder). */
+/** An arc that fills (heat, reload, the railgun's charge, the reactor's energy). */
 export interface ArcGauge {
   readonly kind: 'arc';
   readonly side: GaugeSide;
@@ -26,13 +26,13 @@ export interface ArcGauge {
   /**
    * `heat`: colored by `fill` (the HUD's heat colors); `reload`: the HUD's
    * reload colors (darker tan filling, cream once `ready`);
-   * `blocked`: gray (can't fire: the mortar moving); `placeholder`: a plain
-   * dim arc (charge and energy, until Brendan decides their look).
+   * `blocked`: gray (can't fire: the mortar moving); `charge`: the railgun
+   * charging, orange (about to fire); `energy`: the HUD's reactor colors (P19).
    */
-  readonly tone: 'heat' | 'reload' | 'blocked' | 'placeholder';
-  /** A heat gun's re-arm point, 0 … 1 along the arc: a small tick. */
+  readonly tone: 'heat' | 'reload' | 'blocked' | 'charge' | 'energy';
+  /** Where an overheated gun or a locked reactor fires again, 0 … 1 along the arc: a small tick. */
   readonly marker: number | undefined;
-  /** Overheated: blinks red until it cools to the marker. */
+  /** Overheated (the arc blinks red) or reactor locked (the tick does) until it reaches the marker. */
   readonly alert: boolean;
   /** Ready to fire (a reload turns cream). */
   readonly ready: boolean;
@@ -60,7 +60,7 @@ export interface RoundsGauge {
  * The crosshair's gauges for the player's weapons (P7): one per side, the
  * first weapon on each trigger. Heat and reload fill an arc; magazines,
  * deployables (stock) and the pod's and swarm's rounds are rounds (dashes, P13); the
- * railgun's charge and energy weapons are a plain arc for now (T-160). Always
+ * railgun's charge and the reactor's energy are arcs (P19). Always
  * fully visible (Brendan, P7b: no fading when unused).
  */
 export function crosshairGauges(weapons: readonly WeaponGauge[]): CrosshairGauge[] {
@@ -86,7 +86,17 @@ function gaugeFor(weapon: WeaponGauge, side: GaugeSide): CrosshairGauge {
     }
     case 'reload': {
       if (weapon.charging === true) {
-        return placeholder(side, weapon.progress);
+        // The railgun (P19): its arc refills with the recharge, then again with the charge.
+        const fill = clamp01(weapon.progress);
+        return {
+          kind: 'arc',
+          side,
+          fill,
+          tone: 'charge',
+          marker: undefined,
+          alert: false,
+          ready: true,
+        };
       }
       const fill = clamp01(weapon.progress);
       const tone = weapon.planted ? 'reload' : 'blocked';
@@ -103,22 +113,13 @@ function gaugeFor(weapon: WeaponGauge, side: GaugeSide): CrosshairGauge {
       }
       return { kind: 'rounds', side, loaded, armed: weapon.armed, reloading: weapon.reloading };
     }
-    case 'energy':
-      return placeholder(side, weapon.energy);
+    case 'energy': {
+      // The shared reactor, as the HUD's bar (P19): the tick is where a locked one frees up.
+      const fill = clamp01(weapon.energy);
+      const base = { kind: 'arc', side, fill, tone: 'energy', marker: weapon.rearmAt } as const;
+      return { ...base, alert: weapon.locked, ready: !weapon.locked };
+    }
   }
-}
-
-/** The railgun's charge and energy weapons, until their look is decided (T-160): a plain arc. */
-function placeholder(side: GaugeSide, fill: number): ArcGauge {
-  return {
-    kind: 'arc',
-    side,
-    fill: clamp01(fill),
-    tone: 'placeholder',
-    marker: undefined,
-    alert: false,
-    ready: true,
-  };
 }
 
 /** `values` in consecutive groups of `size`. */

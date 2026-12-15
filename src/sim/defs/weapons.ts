@@ -368,7 +368,7 @@ export const GRENADE_LAUNCHER: WeaponDef = {
  * Launcher family, mortar (weapons design §10): long-range artillery that
  * shells what's behind cover. 8–35 u (a real dead zone up close), a high arc
  * (8 u) taking 1.5–2.2 s by range, landing within ±1.5 u at full range. 42
- * splash over 2.5 u. One shell per 3 s, and only when planted: slower than
+ * splash over 2.5 u. One shell per 5 s (was 3; Brendan, P19: akin to the heavy rocket), and only when planted: slower than
  * 0.3 u/s for 0.5 s. Starting numbers.
  */
 export const MORTAR: WeaponDef = {
@@ -399,7 +399,7 @@ export const MORTAR: WeaponDef = {
   spread: 0,
   // Chips crates once they have health (weapons design §10); splash never breaks them yet.
   breaksCover: false,
-  limiters: [{ kind: 'reload', seconds: 3 }],
+  limiters: [{ kind: 'reload', seconds: 5 }],
   stationary: { maxSpeed: 0.3, settleTime: 0.5 },
   visualScale: 1.6,
 };

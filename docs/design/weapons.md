@@ -242,7 +242,7 @@ Shared: shells are lobbed, so they fly **over cover** and land at the point you 
 | Identity | Lob grenades over nearby cover; bank them, or hold them and detonate on your timing | Long-range artillery: plant, then shell what's behind cover |
 | Range | 4–14 u | 8–35 u (a real dead zone up close) |
 | Flight | ~0.6 s, low arc (~2 u high) | 1.5–2.2 s, high arc (~8 u high), a shadow under the shell |
-| Rate | Semi-auto, 2/s, 6 rounds, reload ~2.5 s | **Single shell** (decided), reload ~3 s |
+| Rate | Semi-auto, 2/s, 6 rounds, reload ~2.5 s | **Single shell** (decided), reload 5 s (was 3; Brendan, 2026-12-15) |
 | Damage | ~18 splash, 1.8 u | **42 splash** (raised; decided), 2.5 u, damages crates (with crate health) |
 | Accuracy | Lands at the aim point, then bounces | Scatter grows with range (up to ±1.5 u at max) |
 | Restriction | | **Only fires when stopped** (decided): below ~0.3 u/s for ~0.5 s ("planted") |

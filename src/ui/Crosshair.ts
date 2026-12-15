@@ -42,6 +42,8 @@ const HUD = {
   reloading: [138, 122, 85],
   ready: [232, 217, 160],
   armed: [255, 154, 60],
+  energy: [255, 106, 90],
+  locked: [122, 58, 52],
 } as const;
 /** Gauges are always fully visible (Brendan, P7b: no fading); the empty part of an arc is a faint track. */
 const ALPHA = { bright: 0.95, track: 0.25, edge: 0.5 } as const;
@@ -245,7 +247,12 @@ export class Crosshair {
       const inner = pointAt(CENTER, distance - 3, angle);
       const outer = pointAt(CENTER, distance + 3, angle);
       nodes.marker.setAttribute('d', line(inner, outer));
-      nodes.marker.setAttribute('stroke', rgba(CREAM, ALPHA.bright * fade));
+      // A locked reactor is empty, so its tick blinks rather than the fill (P19).
+      const locked = gauge.tone === 'energy' && gauge.alert;
+      const color = locked
+        ? rgba(ALERT, this.blinkAlpha() * fade)
+        : rgba(CREAM, ALPHA.bright * fade);
+      nodes.marker.setAttribute('stroke', color);
     }
   }
 
@@ -278,9 +285,8 @@ export class Crosshair {
     const alpha = ALPHA.bright * fade;
     switch (gauge.tone) {
       case 'heat': {
-        const blinkOn = Math.floor(this.seconds * BLINK_RATE * 2) % 2 === 0;
         if (gauge.alert) {
-          return rgba(ALERT, (blinkOn ? 1 : 0.35) * fade);
+          return rgba(ALERT, this.blinkAlpha() * fade);
         }
         // The HUD bar's gradient, fixed along the arc (P16).
         return heat ?? rgba(heatColor(gauge.fill), alpha);
@@ -290,9 +296,16 @@ export class Crosshair {
         return rgba(gauge.ready ? HUD.ready : HUD.reloading, alpha);
       case 'blocked':
         return rgba(BLOCKED, alpha);
-      case 'placeholder':
-        return rgba(CREAM, alpha);
+      case 'charge':
+        return rgba(HUD.armed, alpha);
+      case 'energy':
+        return rgba(gauge.alert ? HUD.locked : HUD.energy, alpha);
     }
+  }
+
+  /** The alert blink's opacity now (overheated, reactor locked). */
+  private blinkAlpha(): number {
+    return Math.floor(this.seconds * BLINK_RATE * 2) % 2 === 0 ? 1 : 0.35;
   }
 }
 
