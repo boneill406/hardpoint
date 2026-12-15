@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CROSSHAIR, type CrosshairStyle } from '../../src/ui/crosshairStyle';
-import { ICON_BOX } from '../../src/ui/weaponIcons';
 import {
   SLASH_HALF,
   along,
   arcPath,
   dashSpans,
   heatGradient,
-  ICON_GAP,
-  iconPlace,
   pointAt,
   ringLayout,
   sideSpan,
@@ -186,42 +183,5 @@ describe('heat gradient fixed along the arc (P16)', () => {
     expect([...offsets].sort((a, b) => a - b)).toEqual(offsets);
     // Half way along the arc is level with the center: half way along the chord.
     expect(stops[2]?.offset).toBeCloseTo(0.5, 9);
-  });
-});
-
-describe('iconPlace', () => {
-  const styles: [string, CrosshairStyle][] = [
-    ['default', DEFAULT_CROSSHAIR],
-    [
-      'near, thick',
-      { ...DEFAULT_CROSSHAIR, gauges: { ...DEFAULT_CROSSHAIR.gauges, distance: 16, thickness: 4 } },
-    ],
-    ['far', { ...DEFAULT_CROSSHAIR, gauges: { ...DEFAULT_CROSSHAIR.gauges, distance: 40 } }],
-  ];
-
-  it.each(styles)(
-    'each icon sits outside the outer circle, clear of the gauges (%s)',
-    (_, style) => {
-      const layout = ringLayout(style);
-      const { distance, thickness } = style.gauges;
-      for (const side of ['left', 'right', 'bottom'] as const) {
-        const center = iconPlace(layout, side);
-        // The icon box's nearest point to the reticle's center.
-        const nearX = Math.max(0, Math.abs(center.x) - ICON_BOX.halfWidth);
-        const nearY = Math.max(0, Math.abs(center.y) - ICON_BOX.halfHeight);
-        expect(Math.hypot(nearX, nearY)).toBeGreaterThanOrEqual(
-          distance + thickness / 2 + ICON_GAP - 1e-9,
-        );
-      }
-    },
-  );
-
-  it('left and right icons mirror each other beside the arcs; the utility icon is below', () => {
-    const layout = ringLayout(DEFAULT_CROSSHAIR);
-    const right = iconPlace(layout, 'right');
-    expect(iconPlace(layout, 'left')).toEqual({ x: -right.x, y: 0 });
-    expect(right.y).toBe(0);
-    expect(iconPlace(layout, 'bottom').x).toBe(0);
-    expect(iconPlace(layout, 'bottom').y).toBeGreaterThan(DEFAULT_CROSSHAIR.gauges.distance);
   });
 });

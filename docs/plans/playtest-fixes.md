@@ -31,6 +31,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P14 | Round gap (tighter dashes for one weapon's rounds); no feedback for deployable hits (Brendan, 2026-12-14) | Done |
 | P15 | Mines back to the tick gap; spent cases scale gently with gun size (Brendan, 2026-12-14) | Done |
 | P16 | Indicator walkthrough, slice group: MG heat arc with the HUD's fixed gradient; mines empty left to right (Brendan, 2026-12-14) | Done |
-| P17 | Weapon icons: a projectile side view beside each crosshair indicator and on each HUD weapon row, distinct per weapon; editor toggle, on by default (Brendan, 2026-12-14) | Done |
+| P17 | Weapon icons: a projectile side view beside each crosshair indicator and on each HUD weapon row, distinct per weapon; editor toggle, on by default (Brendan, 2026-12-14) | Scrapped (P17b): reverted, kept at tag `spike/weapon-icons`, post-slice |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

@@ -63,18 +63,6 @@ describe('crosshair style', () => {
     expect(style.marks.slashes).toBe(true);
   });
 
-  it('weapon icons are on by default, for saves from before them too, and can be turned off', () => {
-    expect(DEFAULT_CROSSHAIR.marks.icons).toBe(true);
-    const old = { ...DEFAULT_CROSSHAIR, marks: { ...DEFAULT_CROSSHAIR.marks } } as Record<
-      string,
-      unknown
-    >;
-    delete (old.marks as Record<string, unknown>).icons;
-    expect(parseStyle(JSON.stringify(old)).marks.icons).toBe(true);
-    const off = { ...DEFAULT_CROSSHAIR, marks: { ...DEFAULT_CROSSHAIR.marks, icons: false } };
-    expect(parseStyle(JSON.stringify(off)).marks.icons).toBe(false);
-  });
-
   it('one slider changes one value, clamped', () => {
     const style = withNumber(DEFAULT_CROSSHAIR, spec('distance'), 30);
     expect(numberOf(style, spec('distance'))).toBe(30);

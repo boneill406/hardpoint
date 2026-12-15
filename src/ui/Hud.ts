@@ -1,4 +1,3 @@
-import { iconSvg } from './iconSvg';
 import type { WaveStatus } from '../sim/modes/WaveSurvivalMode';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
 import { amountLabel } from './amountLabel';
@@ -23,8 +22,6 @@ const CSS = `
 .hud-row + .hud-row { margin-top: 8px; }
 .hud-head { display: flex; justify-content: space-between; margin-bottom: 3px; text-transform: uppercase; }
 .hud-value { opacity: 0.8; }
-.hud-name { display: inline-flex; align-items: center; gap: 5px; }
-.hud-name svg { flex: none; }
 .hud-bar { position: relative; height: 8px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .hud-fill { height: 100%; width: 0; }
 .hud-marker { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, 0.55); }
@@ -198,7 +195,6 @@ export class Hud {
       label,
       gauge.kind === 'heat' ? 'hud-heat' : gauge.kind === 'energy' ? 'hud-energy' : 'hud-reload',
       gauge.kind === 'charge' ? gauge.rounds.length : 0,
-      gauge.name,
     );
     this.weapons.push(row);
     return row;
@@ -256,18 +252,13 @@ export class Hud {
     }
   }
 
-  /** A row; a weapon's row leads with its icon (`icon`: the weapon's name, P17), as on the crosshair. */
-  private addRow(label: string, kind: string, pipCount = 0, icon?: string): Row {
+  private addRow(label: string, kind: string, pipCount = 0): Row {
     const root = document.createElement('div');
     root.className = `hud-row ${kind}`;
     const head = document.createElement('div');
     head.className = 'hud-head';
     const name = document.createElement('span');
-    name.className = 'hud-name';
-    if (icon !== undefined) {
-      name.append(iconSvg(icon, 1, '#e6e6dc', 'rgba(0, 0, 0, 0.6)'));
-    }
-    name.append(label);
+    name.textContent = label;
     const value = document.createElement('span');
     value.className = 'hud-value';
     head.append(name, value);

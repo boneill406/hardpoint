@@ -79,7 +79,6 @@ export class CrosshairEditor {
   private readonly center: HTMLSelectElement;
   private readonly barrel: HTMLSelectElement;
   private readonly slashes: HTMLInputElement;
-  private readonly icons: HTMLInputElement;
   private userDefault: CrosshairStyle | undefined;
 
   constructor(
@@ -134,9 +133,6 @@ export class CrosshairEditor {
         this.change({ ...this.look, marks: { ...this.look.marks, barrel } });
       },
     );
-    this.icons = checkbox(() => {
-      this.change({ ...this.look, marks: { ...this.look.marks, icons: this.icons.checked } });
-    });
     this.slashes = checkbox(() => {
       this.change({ ...this.look, marks: { ...this.look.marks, slashes: this.slashes.checked } });
     });
@@ -154,11 +150,7 @@ export class CrosshairEditor {
         this.element.append(this.slider(spec));
       }
       if (group === 'marks') {
-        this.element.append(
-          selectRow('Barrel', this.barrel),
-          checkRow('Slashes', this.slashes),
-          checkRow('Weapon icons', this.icons),
-        );
+        this.element.append(selectRow('Barrel', this.barrel), checkRow('Slashes', this.slashes));
       }
     }
     this.element.append(this.buttons());
@@ -190,7 +182,6 @@ export class CrosshairEditor {
     this.center.value = reticle.center;
     this.barrel.value = marks.barrel;
     this.slashes.checked = marks.slashes;
-    this.icons.checked = marks.icons;
   }
 
   /** Whether a slider does anything with the current choices (it is grayed out if not). */

@@ -46,6 +46,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-14 · P17b: weapon icons scrapped for now (branch `p17b-scrap-icons`)
+
+- Brendan (P17 check-in): the icons were too small and placed wrong, he didn't like them all; MG and rocket icons too alike, the flamers' don't suggest their weapon. The HUD row icons were fine but should follow the toggle. Scrap them for now, revisit post-slice; carry on with the indicator walkthrough.
+- P17 reverted (code, tests, GDD and architecture text); the work is kept at tag `spike/weapon-icons` (3a0dc5c), with the feedback in the post-slice backlog. T-162 retired.
+
 ## 2026-12-14 · P17: weapon icons on the crosshair and HUD (branch `p17-weapon-icons`)
 
 - Brendan (indicator walkthrough): nothing shows which indicator belongs to which gun; he wants a small side view of each weapon's projectile next to its indicator, like Halo Reach's Sabre HUD, the same icons on the HUD rows, and an editor toggle (on by default). Every gun needs its own icon, similar weapons included (MG / heavy MG / chain gun, light / heavy cannon, the rocket types).

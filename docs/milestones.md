@@ -136,6 +136,7 @@ _Hardpoint (working title). Created 2026-11-18._
 
 ## Post-slice backlog (unordered, not committed)
 - Sound (was M6-6; moved out of the slice by Brendan, 2026-12-14): placeholder effects for cannon, MG, mine, impact, explosion, wave start/clear; source and playback already decided (M6 plan D4, D5)
+- Weapon icons on the crosshair and HUD (P17, scrapped 2026-12-14; code at tag `spike/weapon-icons`). Brendan's notes: icons too small, placement off, not all liked; MG and rocket icons too alike; flamers' don't suggest their weapon; HUD row icons were fine but should follow the editor toggle
 - ADR: asset pipeline (Blender → glTF) and Blender-authored arenas
 - Walker chassis: `LeggedLocomotion` + procedural `LegRig` (2-bone IK, foot planting)
 - Garage / meta loop, credits, upgrades, weapon tiers

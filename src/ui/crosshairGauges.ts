@@ -21,8 +21,6 @@ export type CrosshairGauge = ArcGauge | RoundsGauge;
 export interface ArcGauge {
   readonly kind: 'arc';
   readonly side: GaugeSide;
-  /** The weapon's def name, for its icon (P17). */
-  readonly name: string;
   /** 0 … 1 along the arc, from its bottom end up. */
   readonly fill: number;
   /**
@@ -47,8 +45,6 @@ export interface ArcGauge {
 export interface RoundsGauge {
   readonly kind: 'rounds';
   readonly side: GaugeSide;
-  /** The weapon's def name, for its icon (P17). */
-  readonly name: string;
   /** Per round: loaded or not (Brendan, P7c: empty while reloading, filled once loaded). Drawn as dashes (P13). */
   readonly loaded: readonly boolean[];
   /** Per round: about to fire while the trigger is held (pod and swarm): drawn orange (Brendan). */
@@ -71,15 +67,12 @@ export function crosshairGauges(weapons: readonly WeaponGauge[]): CrosshairGauge
       continue;
     }
     taken.add(side);
-    gauges.push({ ...gaugeFor(weapon, side), name: weapon.name });
+    gauges.push(gaugeFor(weapon, side));
   }
   return gauges;
 }
 
-/** A gauge before its weapon's name is added. */
-type Unnamed<T> = T extends CrosshairGauge ? Omit<T, 'name'> : never;
-
-function gaugeFor(weapon: WeaponGauge, side: GaugeSide): Unnamed<CrosshairGauge> {
+function gaugeFor(weapon: WeaponGauge, side: GaugeSide): CrosshairGauge {
   switch (weapon.kind) {
     case 'heat': {
       const fill = clamp01(weapon.heat);
@@ -111,7 +104,7 @@ function gaugeFor(weapon: WeaponGauge, side: GaugeSide): Unnamed<CrosshairGauge>
 }
 
 /** The railgun's charge and energy weapons, until their look is decided (T-160): a plain arc. */
-function placeholder(side: GaugeSide, fill: number): Omit<ArcGauge, 'name'> {
+function placeholder(side: GaugeSide, fill: number): ArcGauge {
   return {
     kind: 'arc',
     side,

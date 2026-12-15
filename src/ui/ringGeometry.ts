@@ -1,7 +1,6 @@
 import type { ScreenXY } from './edgeArrow';
 import { HEAT_STOPS, type GaugeSide } from './crosshairGauges';
 import type { CrosshairStyle } from './crosshairStyle';
-import { ICON_BOX } from './weaponIcons';
 
 /**
  * The crosshair's geometry (P7–P13), from its `CrosshairStyle`: every
@@ -37,27 +36,6 @@ export function sideSpan(layout: RingLayout, side: GaugeSide): readonly [number,
     case 'bottom':
       // The gap under the ring, left to right, from one arc's bottom end to the other's.
       return [180 - half, half];
-  }
-}
-
-/** Space (px) between a gauge's stroke and its weapon icon. */
-export const ICON_GAP = 2.5;
-
-/**
- * Where a side's weapon icon (P17) is centered: just outside the outer
- * circle, beside the arc's middle (left and right) or below the utility's
- * dashes (bottom), `ICON_GAP` clear of the stroke.
- */
-export function iconPlace(layout: RingLayout, side: GaugeSide): ScreenXY {
-  const { distance, thickness } = layout.style.gauges;
-  const clear = distance + thickness / 2 + ICON_GAP;
-  switch (side) {
-    case 'right':
-      return { x: clear + ICON_BOX.halfWidth, y: 0 };
-    case 'left':
-      return { x: -(clear + ICON_BOX.halfWidth), y: 0 };
-    case 'bottom':
-      return { x: 0, y: clear + ICON_BOX.halfHeight };
   }
 }
 
