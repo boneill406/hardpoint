@@ -236,10 +236,16 @@ describe('WaveSurvivalMode: lineups (M7-2b)', () => {
 
   it('runs differ, each fielding one whole lineup; the same seed repeats it', async () => {
     const seen = new Set<string>();
-    for (let seed = 1; seed <= 12; seed++) {
+    for (let seed = 1; seed <= 20; seed++) {
       seen.add(await fightOf(seed));
     }
-    expect(seen).toEqual(new Set(['Light tank, Light tank, Light tank', 'Heavy tank, Light tank']));
+    expect(seen).toEqual(
+      new Set([
+        'Light tank, Light tank, Light tank',
+        'Scout, Scout, Light tank, Light tank',
+        'Heavy tank, Light tank',
+      ]),
+    );
     expect(await fightOf(5)).toBe(await fightOf(5));
   });
 });

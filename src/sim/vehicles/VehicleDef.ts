@@ -1,6 +1,7 @@
 import type { ReactorDef } from './Reactor';
 import type { ArmorDef } from '../combat/ArmorDef';
 import type { WeaponDef } from '../combat/WeaponDef';
+import type { DrivetrainDef } from './locomotion/Drivetrain';
 
 /**
  * Design cap on any vehicle's top speed (u/s), including future chassis and
@@ -41,8 +42,8 @@ export interface VehicleDef {
   readonly lifetime?: number;
 }
 
-/** The player's medium tank, or the insurgents' light and heavy ones. */
-export type TankLook = 'medium' | 'light' | 'heavy';
+/** The player's medium tank, the insurgents' light and heavy ones, or their Humvee scout. */
+export type TankLook = 'medium' | 'light' | 'heavy' | 'scout';
 
 /**
  * Which trigger fires a weapon: primary (cannon) or secondary (machine gun),
@@ -104,7 +105,20 @@ export interface HullDef {
 }
 
 /** One entry per `Locomotion` implementation; `kind` picks the class. Hover comes later. */
-export type LocomotionDef = TrackedLocomotionDef | LeggedLocomotionDef | StaticLocomotionDef;
+export type LocomotionDef =
+  TrackedLocomotionDef | WheeledLocomotionDef | LeggedLocomotionDef | StaticLocomotionDef;
+
+/** Wheels (M7-2b3, the scout): turns only while rolling. */
+export interface WheeledLocomotionDef extends DrivetrainDef {
+  readonly kind: 'wheeled';
+  /** Fastest the hull turns at any speed, rad/s. */
+  readonly turnRate: number;
+  readonly turnAccelTime: number;
+  /** Tightest circle it can drive (u); at low speed this, not `turnRate`, is the limit. */
+  readonly turnRadius: number;
+  /** As on tracks: most sideways velocity the tires can cancel per second, u/s². */
+  readonly grip: number;
+}
 
 /**
  * Doesn't move at all (walker spike: a deployed sentry). Its body is anchored
@@ -132,18 +146,8 @@ export interface LeggedLocomotionDef {
   readonly turnAccelTime: number;
 }
 
-export interface TrackedLocomotionDef {
+export interface TrackedLocomotionDef extends DrivetrainDef {
   readonly kind: 'tracked';
-  /** Forward top speed, u/s. */
-  readonly topSpeed: number;
-  /** Reverse top speed as a fraction of `topSpeed`. */
-  readonly reverseFactor: number;
-  /** Seconds from rest to top speed at full throttle. Sets engine force: mass × topSpeed / accelTime. */
-  readonly accelTime: number;
-  /** Seconds from top speed to rest with no throttle. */
-  readonly stopTime: number;
-  /** Seconds the tank sits stopped when changing between forward and reverse (gear change). 0 = none. */
-  readonly shiftTime: number;
   /** Hull turn rate at full turn input, rad/s. */
   readonly turnRate: number;
   /** Seconds from no turn to full turn rate. */

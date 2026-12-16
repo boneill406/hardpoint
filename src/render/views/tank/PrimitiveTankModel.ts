@@ -17,10 +17,12 @@ import type { HardpointDef, HullDef, TankLook, VehicleDef } from '../../../sim/v
 import { HEAVY_BODY } from './bodies/heavyBody';
 import { LIGHT_BODY } from './bodies/lightBody';
 import { MEDIUM_BODY } from './bodies/mediumBody';
+import { SCOUT_BODY } from './bodies/scoutBody';
 import { HULL, type TankBody } from './bodies/TankBody';
 import { PALETTES, type Palette } from './palettes';
 import type { TankModel, TreadSurface } from './TankModel';
 import { TankParts } from './TankParts';
+import { WheelSet } from './WheelSet';
 
 // Proportions follow the prototype's tank (mantis_breach v0.1.0, tank.js), slimmed
 // so everything, tracks included, fits the hull footprint from the def: the
@@ -39,6 +41,7 @@ const BODIES: Readonly<Record<TankLook, TankBody>> = {
   medium: MEDIUM_BODY,
   light: LIGHT_BODY,
   heavy: HEAVY_BODY,
+  scout: SCOUT_BODY,
 };
 /** `thin-tube` barrels (the coax MG): tube diameter and a small round brake (u). */
 const THIN_TUBE = { diameter: 0.07, brake: { diameter: 0.1, depth: 0.07 } };
@@ -59,6 +62,7 @@ export class PrimitiveTankModel implements TankModel {
   readonly treadPeriod = TREAD_PERIOD;
   private readonly parts: TankParts;
   private readonly body: TankBody;
+  private readonly wheels: WheelSet | undefined;
   /** Each gun's own barrel material, so one barrel can glow with heat (M6-4). */
   private readonly gunMaterials = new Map<string, StandardMaterial>();
   private readonly gunHeat = new Map<string, number>();
@@ -85,8 +89,15 @@ export class PrimitiveTankModel implements TankModel {
     this.root = new TransformNode(name, scene);
     this.halfTrackSpacing = (footprint.width - this.body.trackWidth) / 2;
 
-    this.leftTread = this.buildTrack(-1, footprint, palette);
-    this.rightTread = this.buildTrack(1, footprint, palette);
+    if (this.body.wheels === undefined) {
+      this.leftTread = this.buildTrack(-1, footprint, palette);
+      this.rightTread = this.buildTrack(1, footprint, palette);
+    } else {
+      const { parts, root, halfTrackSpacing } = this;
+      this.wheels = new WheelSet(parts, root, this.body.wheels, halfTrackSpacing, palette);
+      this.leftTread = this.wheels.left;
+      this.rightTread = this.wheels.right;
+    }
 
     // Pivot at the hull's middle so pitching tilts the hull over the tracks.
     this.hull = new TransformNode(`${name}-hull`, scene);
@@ -113,7 +124,14 @@ export class PrimitiveTankModel implements TankModel {
     // Fewer, bigger meshes: one per (moving part, material) instead of ~40 small ones (M7
     // performance: draw calls were most of the frame's CPU, and shadows and silhouettes
     // draw every mesh again). Each part keeps moving on its own node.
-    for (const node of [this.root, this.hull, this.turret, ...Object.values(this.guns)]) {
+    const wheels = this.wheels?.nodes ?? [];
+    for (const node of [
+      this.root,
+      this.hull,
+      this.turret,
+      ...Object.values(this.guns),
+      ...wheels,
+    ]) {
       this.mergeByMaterial(node);
     }
     for (const mesh of this.root.getChildMeshes()) {
@@ -154,6 +172,10 @@ export class PrimitiveTankModel implements TankModel {
       merged.parent = node;
       merged.material = material;
     }
+  }
+
+  steer(curvature: number): void {
+    this.wheels?.steer(curvature);
   }
 
   setFlash(amount: number): void {

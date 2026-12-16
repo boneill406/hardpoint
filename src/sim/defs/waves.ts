@@ -1,5 +1,5 @@
 import type { WaveSurvivalDef } from '../modes/WaveDef';
-import { HEAVY, LIGHT } from './enemies';
+import { HEAVY, LIGHT, SCOUT_CAR } from './enemies';
 import { PLAYER_TANK } from './vehicles';
 
 // GDD §2, M5 plan D2 and M7-2b: five waves, escalating by count, kind, timing
@@ -15,7 +15,11 @@ export const SLICE_WAVES: WaveSurvivalDef = {
   waves: [
     {
       // Basics.
-      lineups: [[{ at: 0, enemies: [LIGHT], from: 'one-gate' }]],
+      lineups: [
+        [{ at: 0, enemies: [LIGHT], from: 'one-gate' }],
+        // Two scouts: learn to lead a target.
+        [{ at: 0, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' }],
+      ],
       repair: 0.2,
     },
     {
@@ -24,6 +28,10 @@ export const SLICE_WAVES: WaveSurvivalDef = {
         [
           { at: 0, enemies: [LIGHT], from: 'one-gate' },
           { at: 4, enemies: [LIGHT], from: 'one-gate' },
+        ],
+        [
+          { at: 0, enemies: [LIGHT], from: 'one-gate' },
+          { at: 4, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
         ],
       ],
       repair: 0.2,
@@ -34,6 +42,11 @@ export const SLICE_WAVES: WaveSurvivalDef = {
         [
           { at: 0, enemies: [LIGHT, LIGHT], from: 'one-gate' },
           { at: 5, enemies: [LIGHT], from: 'one-gate' },
+        ],
+        // Scouts to turn you round, then a pair of tanks.
+        [
+          { at: 0, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
+          { at: 5, enemies: [LIGHT, LIGHT], from: 'one-gate' },
         ],
         // The first heavy, alone to learn on, then company.
         [
@@ -50,10 +63,16 @@ export const SLICE_WAVES: WaveSurvivalDef = {
           { at: 0, enemies: [LIGHT, LIGHT, LIGHT], from: 'spread' },
           { at: 6, enemies: [LIGHT], from: 'one-gate' },
         ],
-        // A heavy to hold you in place while two come round.
+        // A heavy to hold you in place while scouts come round.
         [
           { at: 0, enemies: [HEAVY], from: 'one-gate' },
-          { at: 4, enemies: [LIGHT, LIGHT], from: 'one-gate' },
+          { at: 4, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
+        ],
+        // A swarm of scouts, then a tank.
+        [
+          { at: 0, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
+          { at: 3, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
+          { at: 7, enemies: [LIGHT], from: 'one-gate' },
         ],
       ],
       repair: 0.2,
@@ -66,10 +85,16 @@ export const SLICE_WAVES: WaveSurvivalDef = {
           { at: 3, enemies: [LIGHT, LIGHT], from: 'one-gate' },
           { at: 7, enemies: [HEAVY], from: 'one-gate' },
         ],
-        // Two heavies from different sides, then a pair.
+        // One of everything.
+        [
+          { at: 0, enemies: [HEAVY], from: 'one-gate' },
+          { at: 3, enemies: [LIGHT, LIGHT], from: 'one-gate' },
+          { at: 7, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
+        ],
+        // Two heavies from different sides, then scouts.
         [
           { at: 0, enemies: [HEAVY, HEAVY], from: 'spread' },
-          { at: 7, enemies: [LIGHT, LIGHT], from: 'one-gate' },
+          { at: 7, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
         ],
       ],
       repair: 0,

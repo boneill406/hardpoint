@@ -42,6 +42,8 @@ export class PathFollower {
   private next = 0;
   private attempts = 0;
   private reversing = 0;
+  /** On wheels, backing off swings the nose the way it needs to go: a three-point turn. */
+  private backOffTurn: 1 | -1 = 1;
   /** Which way this back-off goes: -1 back, 1 forward. */
   private backOffThrottle: 1 | -1 = -1;
   private windowTicks = 0;
@@ -99,10 +101,13 @@ export class PathFollower {
       this.attempts++;
       if (this.attempts > this.def.stuck.maxAttempts) {
         this.path = [];
+        // Counted afresh next time: a scout never stops setting paths "to the same goal" (M7-2b3).
+        this.attempts = 0;
         this.stop();
         return { throttle: 0, turn: 0, status: 'gave-up' };
       }
       this.backOffThrottle = onlyAheadClear() ? 1 : -1;
+      this.backOffTurn = this.towardGoal(pose);
       this.reversing = Math.round(this.def.stuck.reverseTime / this.tickSeconds);
       return this.backOff();
     }
@@ -115,7 +120,8 @@ export class PathFollower {
     const error = angleDelta(pose.heading, target.sub(pose.position).heading());
     const turn = clamp(error / this.def.fullTurnAngle, -1, 1);
     if (Math.abs(error) > this.def.turnInPlaceAngle) {
-      return { throttle: 0, turn, status: 'driving', toward: target };
+      const throttle = this.def.arcThrottle ?? 0;
+      return { throttle, turn, status: 'driving', toward: target };
     }
     // Ease off as the error grows, and near the end of the path.
     const aligned = 1 - Math.abs(error) / this.def.turnInPlaceAngle;
@@ -128,11 +134,17 @@ export class PathFollower {
   private backOff(): FollowStep {
     this.reversing--;
     if (this.reversing > 0) {
-      const turn = this.attempts % 2 === 1 ? 1 : -1;
+      const alternate = this.attempts % 2 === 1 ? 1 : -1;
+      const turn = this.def.arcThrottle === undefined ? alternate : this.backOffTurn;
       return { throttle: this.backOffThrottle, turn, status: 'unsticking' };
     }
     this.stop();
     return { throttle: 0, turn: 0, status: 'replan' };
+  }
+
+  private towardGoal(pose: Transform): 1 | -1 {
+    const target = this.lookAheadPoint(pose.position);
+    return angleDelta(pose.heading, target.sub(pose.position).heading()) < 0 ? -1 : 1;
   }
 
   /**

@@ -2,6 +2,7 @@ import type { AiDef } from '../../ai/AiDef';
 import { chooseCoverSpot } from '../../ai/CoverSpots';
 import { chooseFiringSpot } from '../../ai/FiringSpots';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
+import { allyInLineOfFire, canSee, leadPoint, nearestHostile, onlyClear } from '../../ai/gunnery';
 import { pinnedFrom } from '../../ai/pinnedFrom';
 import { angleDelta, wrapAngle } from '../../core/angles';
 import { clamp } from '../../core/scalar';
@@ -10,31 +11,17 @@ import { TICK_SECONDS } from '../../core/time';
 import { Vec2 } from '../../core/Vec2';
 import { IDLE_COMMAND, type VehicleCommand } from '../VehicleCommand';
 import type { VehicleView } from '../VehicleView';
-import type { Controller, ControllerContext } from './Controller';
+import type { AiDebug, AiState, EnemyController } from './AiDebug';
+import type { ControllerContext } from './Controller';
 
 /** How far ahead of the hull the gun aims while driving (u): past any turret's `minAimDistance`. */
 const STOW_DISTANCE = 10;
-
-/** Stuck, it needs this much room beyond an end of its hull to move off that way (u). */
-const END_ROOM = 0.3;
 
 /** A turret that turned less than this in a tick (rad) isn't turning. */
 const STILL = 1e-4;
 
 /** Ready to fire, allowing for float error in the reload's progress. */
 const LOADED = 1 - 1e-6;
-
-/** GDD §5 behavior states, plus `idle` when there is nobody to fight. */
-export type AiState = 'advance' | 'engage' | 'cover' | 'reposition' | 'idle';
-
-/** What the `?ai=on` view draws. Read-only; nothing in the sim reads it. */
-export interface AiDebug {
-  readonly state: AiState;
-  readonly spot: Vec2 | undefined;
-  readonly path: readonly Vec2[];
-  /** Engaging and on target, but holding fire because an ally is in the line of fire (M4-6). */
-  readonly allyInLine: boolean;
-}
 
 /**
  * Drives an enemy tank (architecture.md §4, M4 plan): Advance to a firing
@@ -46,7 +33,7 @@ export interface AiDebug {
  * Deterministic: decisions depend only on the tick, the world and its own
  * state, never on wall-clock time or `Math.random()`.
  */
-export class AiController implements Controller {
+export class AiController implements EnemyController {
   private mode: AiState = 'advance';
   private spot: Vec2 | undefined;
   private readonly follower: PathFollower;
@@ -120,7 +107,7 @@ export class AiController implements Controller {
   ): VehicleCommand {
     const { standWithin } = this.def.engage;
     const distance = self.transform.position.distanceTo(target.transform.position);
-    if (distance <= standWithin && this.canSee(self, target, world)) {
+    if (distance <= standWithin && canSee(world, self, target)) {
       this.startEngage();
       return this.engage(self, target, world, tick);
     }
@@ -143,7 +130,7 @@ export class AiController implements Controller {
       this.startReposition();
     }
     if (step.status === 'arrived' || (this.spot === undefined && this.inRange(self, target))) {
-      if (this.canSee(self, target, world)) {
+      if (canSee(world, self, target)) {
         this.startEngage();
       } else {
         this.startReposition();
@@ -213,7 +200,7 @@ export class AiController implements Controller {
     const there = step.status === 'arrived' || step.status === 'idle';
     this.hiddenTicks = there ? this.hiddenTicks + 1 : 0;
     const waited = this.hiddenTicks * TICK_SECONDS >= hide.lingerTime && this.wasLoaded;
-    const found = there && this.canSee(self, target, world);
+    const found = there && canSee(world, self, target);
     const failed = step.status === 'gave-up' || step.status === 'replan';
     if (waited || found || failed || this.coverTicks * TICK_SECONDS >= hide.maxTime) {
       this.mode = 'advance';
@@ -248,7 +235,7 @@ export class AiController implements Controller {
   ): Partial<VehicleCommand> {
     const { fireOnMove, maxRange } = this.def.engage;
     const distance = self.transform.position.distanceTo(target.transform.position);
-    if (!fireOnMove || distance > maxRange || !this.canSee(self, target, world)) {
+    if (!fireOnMove || distance > maxRange || !canSee(world, self, target)) {
       this.holding = false;
       this.allyInLine = false;
       return {};
@@ -269,7 +256,7 @@ export class AiController implements Controller {
     due: boolean,
   ): void {
     const distance = self.transform.position.distanceTo(target.transform.position);
-    if (distance <= this.def.engage.maxRange && this.canSee(self, target, world)) {
+    if (distance <= this.def.engage.maxRange && canSee(world, self, target)) {
       this.startEngage();
     } else if (due) {
       this.startReposition();
@@ -288,7 +275,7 @@ export class AiController implements Controller {
     tick: number,
   ): VehicleCommand {
     const { engage } = this.def;
-    const seen = this.canSee(self, target, world);
+    const seen = canSee(world, self, target);
     this.updateBlindFire(self, target, world, seen, tick);
     if (this.blindTicks > 0) {
       return this.fireBlind(self, world, tick);
@@ -323,7 +310,9 @@ export class AiController implements Controller {
       this.lastTurretHeading !== undefined &&
       Math.abs(angleDelta(this.lastTurretHeading, heading)) < STILL;
     this.lastTurretHeading = heading;
-    const toAim = this.aimPoint(self, target).sub(self.turretPivot()).heading();
+    const toAim = leadPoint(self, target, this.def.engage.aimLead)
+      .sub(self.turretPivot())
+      .heading();
     const offTarget =
       Math.abs(angleDelta(heading, toAim)) >
       this.def.engage.turretTolerance * this.def.engage.holdSlack;
@@ -359,14 +348,14 @@ export class AiController implements Controller {
     seen: boolean,
   ): Pick<VehicleCommand, 'aimPoint' | 'firePrimary' | 'fireSecondary'> {
     const { engage } = this.def;
-    const aimPoint = this.aimPoint(self, target);
+    const aimPoint = leadPoint(self, target, this.def.engage.aimLead);
     const pivot = self.turretPivot();
     const aimError = angleDelta(self.turret.heading, aimPoint.sub(pivot).heading());
     // Once holding (winding up), small aim drift while tracking doesn't cancel the shot.
     const tolerance = engage.turretTolerance * (this.holding ? engage.holdSlack : 1);
     const onTarget = seen && Math.abs(aimError) <= tolerance;
     // Checked every tick, so an ally driving into the line mid-windup cancels the shot (D13).
-    this.allyInLine = onTarget && this.allyInLineOfFire(self, target, world);
+    this.allyInLine = onTarget && allyInLineOfFire(world, self, target, engage.allyCheckRadius);
     const fire = onTarget && !this.allyInLine;
     this.holding = fire;
     if (seen) {
@@ -427,19 +416,6 @@ export class AiController implements Controller {
     return { ...IDLE_COMMAND, aimPoint, firePrimary: fire };
   }
 
-  /**
-   * True if the first vehicle a shot along the turret would hit, before reaching
-   * the target's distance, is on our side. Friendly fire stays on: an ally that
-   * moves in after the shot is fired still gets hit (GDD §5).
-   */
-  private allyInLineOfFire(self: VehicleView, target: VehicleView, world: SimQueries): boolean {
-    const pivot = self.turretPivot();
-    const reach = pivot.distanceTo(target.transform.position);
-    const end = pivot.add(Vec2.fromHeading(self.turret.heading).scale(reach));
-    const hit = world.firstVehicleHit(pivot, end, this.def.engage.allyCheckRadius, self.id);
-    return hit !== undefined && hit.id !== target.id && hit.faction === self.faction;
-  }
-
   /** The same check toward a point: any ally a shot along the turret would hit before it. */
   private allyInLineAt(self: VehicleView, point: Vec2, world: SimQueries): boolean {
     const pivot = self.turretPivot();
@@ -457,19 +433,6 @@ export class AiController implements Controller {
     this.pickSpot(self, target, world, true);
     this.mode = 'advance';
     return this.advance(self, target, world, tick);
-  }
-
-  /** Where to aim: the target, led by `aimLead` × its travel during the shell's flight. */
-  private aimPoint(self: VehicleView, target: VehicleView): Vec2 {
-    const { aimLead } = this.def.engage;
-    const position = target.transform.position;
-    if (aimLead === 0) {
-      return position;
-    }
-    const weapon = Object.values(self.def.loadout)[0];
-    const speed = weapon?.projectile.speed ?? Number.POSITIVE_INFINITY;
-    const flight = position.distanceTo(self.turretPivot()) / speed;
-    return position.add(target.linearVelocity.scale(flight * aimLead));
   }
 
   private pickSpot(
@@ -520,11 +483,6 @@ export class AiController implements Controller {
     return distance <= Math.max(...this.def.engage.rings);
   }
 
-  private canSee(self: VehicleView, target: VehicleView, world: SimQueries): boolean {
-    const sight = { viewer: self.id, target: target.id };
-    return world.lineOfSight(self.turretPivot(), target.transform.position, sight);
-  }
-
   private startEngage(): void {
     this.mode = 'engage';
     this.flanking = false;
@@ -565,36 +523,4 @@ function roll(id: number, tick: number): number {
   h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
   h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
-}
-
-/** Is there room to move off at this end (1 = front, -1 = back), and something in the way at the other? */
-function onlyClear(world: SimQueries, self: VehicleView, end: 1 | -1): boolean {
-  const { position, heading } = self.transform;
-  const { length, width } = self.def.hull;
-  // Narrower than the hull, so brushing along a wall doesn't count as blocked.
-  const radius = width * 0.4;
-  const blocked = (way: number): boolean => {
-    const edge = position.add(
-      Vec2.fromHeading(heading).scale(way * (length / 2 + END_ROOM - radius)),
-    );
-    return world.firstHitPoint(position, edge, radius, self.id) !== undefined;
-  };
-  return blocked(-end) && !blocked(end);
-}
-
-/** The closest living vehicle of another faction. */
-function nearestHostile(world: SimQueries, self: VehicleView): VehicleView | undefined {
-  let best: VehicleView | undefined;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  for (const vehicle of world.vehicles()) {
-    if (vehicle.faction === self.faction || vehicle.health.depleted) {
-      continue;
-    }
-    const distance = vehicle.transform.position.distanceTo(self.transform.position);
-    if (distance < bestDistance) {
-      best = vehicle;
-      bestDistance = distance;
-    }
-  }
-  return best;
 }

@@ -177,7 +177,7 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     group: 'Game',
     kind: 'toggle',
     default: 'off',
-    help: 'Sandbox only: three still targets',
+    help: 'Sandbox only: every kind of enemy, standing still, seen from the front, side and rear',
   },
   {
     name: 'respawn',

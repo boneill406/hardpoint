@@ -42,21 +42,21 @@ describe('ReactorLimiter', () => {
     });
   });
 
-  it('a plasma caster takes 20 a bolt: 5 bolts empty a full reactor, then it locks', () => {
+  it('a plasma caster takes 30 a bolt: 3 from a full reactor, then it waits for a refill', () => {
     const reactor = new Reactor(DEFAULT_REACTOR);
     const caster = new Weapon(PLASMA_CASTER, reactor);
     const fired: number[] = [];
-    // 2 s held: bolts 0.4 s apart until the reactor is dry.
+    // 2 s held: bolts 0.5 s apart until there isn't a whole one left.
     for (let tick = 0; tick < 120; tick++) {
       reactor.update(TICK_SECONDS);
       caster.update(TICK_SECONDS, true);
       if (caster.tryFire()) fired.push(tick);
     }
-    expect(fired).toEqual([0, 24, 48, 72, 96]);
-    expect(reactor.locked).toBe(true);
+    expect(fired).toEqual([0, 30, 60]);
+    expect(reactor.locked).toBe(false);
   });
 
-  it('a plasma bolt needs its whole 20 there: at 15 it waits, and the reactor does not lock', () => {
+  it('a plasma bolt needs its whole 30 there: at 15 it waits, and the reactor does not lock', () => {
     const reactor = new Reactor(DEFAULT_REACTOR);
     reactor.draw(85);
     const caster = new Weapon(PLASMA_CASTER, reactor);
@@ -74,7 +74,7 @@ describe('ReactorLimiter', () => {
       weapon.update(TICK_SECONDS, true);
       expect(weapon.tryFire()).toBe(true);
     }
-    expect(reactor.energy).toBeCloseTo(100 - 25 * TICK_SECONDS - 20, 9);
+    expect(reactor.energy).toBeCloseTo(100 - 25 * TICK_SECONDS - 30, 9);
   });
 
   it('an energy weapon needs a reactor', () => {

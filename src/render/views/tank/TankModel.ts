@@ -34,6 +34,8 @@ export interface TankModel {
   readonly rightTread: TreadSurface;
   /** Half the distance between the track centerlines (u), for tread speeds. */
   readonly halfTrackSpacing: number;
+  /** Turns the front wheels, on a model that has them: rad of turn per u driven. */
+  steer(curvature: number): void;
   /** Length (u) of one repeat of the tread pattern. */
   readonly treadPeriod: number;
   /** 0 = normal, 1 = glowing white-hot: the hit flash (M6-1b). */

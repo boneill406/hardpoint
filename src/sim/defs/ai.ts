@@ -1,5 +1,6 @@
 import type { AiDef } from '../ai/AiDef';
 import type { NavGridOptions } from '../ai/NavGrid';
+import type { ScoutAiDef } from '../ai/ScoutAiDef';
 import type { SentryAiDef } from '../ai/SentryAiDef';
 import { degToRad } from '../core/angles';
 
@@ -39,6 +40,7 @@ export const MINE_AVOIDANCE = { margin: 1.2, cost: 30 };
 
 /** The slice's insurgent (M4 plan starting values). */
 export const INSURGENT_AI: AiDef = {
+  kind: 'tank',
   driving: {
     lookAhead: 2,
     fullTurnAngle: degToRad(25),
@@ -117,6 +119,44 @@ export const HEAVY_AI: AiDef = {
     hide: { ...INSURGENT_AI.engage.hide, chance: 0 },
     flank: { ...INSURGENT_AI.engage.flank, penalty: 0 },
     push: { closeTo: 4.5, clearAhead: 1 },
+  },
+};
+
+/**
+ * The scout (M7-2b3): circles you at about 6.5 u and never stops. Two shorter
+ * strides when the first leads into cover; turns back when the road round is
+ * half as long again as the straight line.
+ */
+export const SCOUT_AI: ScoutAiDef = {
+  kind: 'scout',
+  driving: {
+    lookAhead: 2,
+    fullTurnAngle: degToRad(20),
+    turnInPlaceAngle: degToRad(70),
+    arcThrottle: 0.5,
+    slowRadius: 0.5, // barely slows: the next point is picked as it gets there
+    minThrottle: 0.5,
+    arriveRadius: 1.2,
+    stuck: {
+      window: 0.5,
+      minDistance: 0.3,
+      minTurn: degToRad(10),
+      reverseTime: 0.8,
+      maxAttempts: 3,
+    },
+  },
+  circle: {
+    radii: [6.5, 5.2, 8],
+    strides: [degToRad(55), degToRad(35), degToRad(80)],
+    maxDetour: 1.5,
+    replanInterval: 0.5,
+  },
+  gun: {
+    range: 11,
+    tolerance: degToRad(4),
+    holdSlack: 3,
+    aimLead: 0.5,
+    allyCheckRadius: 0.25,
   },
 };
 

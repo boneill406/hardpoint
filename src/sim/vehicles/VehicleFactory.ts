@@ -5,6 +5,7 @@ import type { Locomotion } from './locomotion/Locomotion';
 import { LeggedLocomotion } from './locomotion/LeggedLocomotion';
 import { StaticLocomotion } from './locomotion/StaticLocomotion';
 import { TrackedLocomotion } from './locomotion/TrackedLocomotion';
+import { WheeledLocomotion } from './locomotion/WheeledLocomotion';
 import { Vehicle } from './Vehicle';
 import type { LocomotionDef, VehicleDef } from './VehicleDef';
 
@@ -35,6 +36,8 @@ function createLocomotion(def: LocomotionDef): Locomotion {
   switch (def.kind) {
     case 'tracked':
       return new TrackedLocomotion(def);
+    case 'wheeled':
+      return new WheeledLocomotion(def);
     case 'legged':
       return new LeggedLocomotion(def);
     case 'static':

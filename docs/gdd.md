@@ -27,15 +27,17 @@ Summary → Restart (instant, same arena) | Title
 
 ### Waves
 
-L = light tank, H = heavy tank; times are seconds after the banner. Each run picks one lineup per wave (M7-2b). Scouts join when they are built.
+S = scout, L = light tank, H = heavy tank; times are seconds after the banner. Each run picks one lineup per wave (M7-2b).
 
-| Wave | Lineup A | Lineup B | Notes |
+| Wave | Lineup A | Lineup B | Lineup C |
 |---|---|---|---|
-| 1 | L at 0 | — | Teaches the basics |
-| 2 | L at 0 · L at 4, other gate | — | First flanking pressure |
-| 3 | L L from one gate at 0 · L at 5 | H at 0 · L at 8 | A pair then a flank, or the first heavy |
-| 4 | L L L at 0, one per gate · L at 6 | H at 0 · L L from one gate at 4 | Many angles at once, or a heavy that holds you while two come round |
-| 5 | L L at 0 · L L at 3 · H at 7 | H H at 0, different gates · L L at 7 | Final test |
+| 1 | L at 0 | S S at 0 | — |
+| 2 | L at 0 · L at 4 | L at 0 · S S at 4 | — |
+| 3 | L L at 0 · L at 5 | S S at 0 · L L at 5 | H at 0 · L at 8 |
+| 4 | L L L at 0, one per gate · L at 6 | H at 0 · S S at 4 | S S at 0 · S S at 3 · L at 7 |
+| 5 | L L at 0 · L L at 3 · H at 7 | H at 0 · L L at 3 · S S at 7 | H H at 0, different gates · S S at 7 |
+
+Pairs come from one gate.
 
 Escalation uses **count, enemy type, timing (staggered or together), clustering (one gate or spread) and repair**, all set per wave in `defs/waves.ts` (M5 plan D2; was count only).
 
@@ -91,7 +93,7 @@ Front = within ±45° of hull forward; rear = within ±45° of hull back; otherw
 **Between-wave repair:** +20% of max armor (+20), capped at max.
 
 ## 5. Enemies: the insurgents
-Three types (M7-2b, 2026-12-15; one before that): the **light tank** below, the **heavy tank** after it, and a **scout** still to come ([plan](plans/m7-2b-variety.md)).
+Three types (M7-2b, 2026-12-15; one before that): the **light tank** below, the **heavy tank** after it, and the **scout** ([plan](plans/m7-2b-variety.md)).
 
 ### Light tank
 Weaker than the player by design, so numbers carry the threat.
@@ -120,7 +122,18 @@ Slow and tough in front: go round it, or lure it over mines. First appears in wa
 | Machine gun | 1 damage, 12 rounds in 1 s, then 1.5 s; no warning sign. On the turret's roof, so it points where the cannon does |
 | Behavior | With you in sight within 12 u it turns to face you and **keeps coming** until 4.5 u away, firing. It never hides or flanks, and never drives off because you got behind it |
 
+### Scout (M7-2b)
+A Humvee: fast, fragile, and never still. It circles you with its gun on you; lead it, or catch it as it turns. First appears in wave 1.
+
+| Property | Starting value |
+|---|---|
+| Armor (health) | 30: front and side ×1.0, rear ×1.25. Light cannon: 2 hits, or 1 from behind |
+| Drive speed / turn | 6.5 u/s. Wheels: it turns only while rolling, in a circle no tighter than 1.8 u; 1.9 × 1.1 u; mass 8, so you can shove it |
+| Machine gun | 1 damage, 12 rounds in 1 s, then 1.5 s; a 0.5 s warning sign before each **burst**, not each round |
+| Behavior | Circles at about 6.5 u (5.2 or 8 u where cover is in the way), firing within 11 u. Turns back when the way round is blocked. Holds fire when an ally is in its line of fire |
+
 ### AI behavior
+The light and heavy tanks; the scout only circles.
 
 | State | Behavior | Exits to |
 |---|---|---|

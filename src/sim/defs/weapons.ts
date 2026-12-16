@@ -85,6 +85,26 @@ export const HEAVY_TANK_MG: WeaponDef = {
 };
 
 /**
+ * The scout's gun (M7-2b3): 1 s bursts of 12 weak rounds, then 1.5 s off, one
+ * warning sign per burst. About 4 damage a second if every round hits, like a
+ * light tank's cannon; the threat is that it comes from every side.
+ */
+export const SCOUT_MG: WeaponDef = {
+  name: 'Scout machine gun',
+  size: 'small',
+  barrel: { length: 0.5, radius: 0.05, look: 'thin-tube', collides: true },
+  muzzles: [{ right: 0 }],
+  damage: 1,
+  projectile: { speed: 90, radius: 0.04, lifetime: 2, look: 'tracer' },
+  spread: degToRad(2.5),
+  breaksCover: false,
+  limiters: [
+    { kind: 'magazine', rounds: 12, interval: 5 / 60, reloadSeconds: 1.5 },
+    { kind: 'windup', seconds: 0.5, burstGap: 0.2 },
+  ],
+};
+
+/**
  * Machine gun family, heavy (.50 cal; weapons design §10): slower and punchier
  * than the light MG, drawn bigger, with a slight shake on firing. The design's
  * 8/s isn't a whole number of ticks (7.5), so 8 ticks: 7.5/s, 30 damage/s.
@@ -305,8 +325,8 @@ export const PLASMA_CASTER: WeaponDef = {
   breaksCover: true,
   ignoresFaces: true,
   limiters: [
-    { kind: 'reload', seconds: 0.4 },
-    { kind: 'reactor', drawPerShot: 20 },
+    { kind: 'reload', seconds: 0.5 },
+    { kind: 'reactor', drawPerShot: 30 },
   ],
 };
 

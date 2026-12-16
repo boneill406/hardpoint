@@ -33,6 +33,15 @@ export const TANK_ARMOR: ArmorDef = {
   faceRule: 'struck',
 };
 
+/** The scout (M7-2b3): thin all round; 2 light cannon hits, or 1 from behind (30 health). */
+export const SCOUT_ARMOR: ArmorDef = {
+  ...TANK_ARMOR,
+  front: 1,
+  side: 1,
+  rear: 1.25,
+  barrel: 1,
+};
+
 /**
  * The heavy tank (M7-2b): thick in front, fair sides, weak behind. With
  * the light cannon (25) and 120 health: 10 front hits, 6 side, 4 rear, so

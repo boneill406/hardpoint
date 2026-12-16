@@ -3,7 +3,7 @@ import { Vec2 } from '../sim/core/Vec2';
 import type { DummySpot } from '../sim/debug/DummyRange';
 import { INSURGENT_AI } from '../sim/defs/ai';
 import { SLICE_ARENA } from '../sim/defs/arenas';
-import { HEAVY_TANK, INSURGENT_TANK } from '../sim/defs/vehicles';
+import { HEAVY_TANK, INSURGENT_TANK, SCOUT } from '../sim/defs/vehicles';
 import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import { AiController } from '../sim/vehicles/controllers/AiController';
 import { PlayerController } from '../sim/vehicles/controllers/PlayerController';
@@ -24,16 +24,13 @@ const GATE_ORDER = ['top', 'left', 'right'];
 const SPAWN_INSET = 2.5;
 
 /**
- * Armor test dummies (M3 plan D8): idle light and heavy tanks in open ground ahead of the
+ * Armor test dummies (M3 plan D8): one of every enemy, idle, in open ground ahead of the
  * player start, showing it their front, side and rear.
  */
 const DUMMIES = [
-  { def: INSURGENT_TANK, position: new Vec2(-6, -9), shows: 0 },
-  { def: INSURGENT_TANK, position: new Vec2(0, -9.5), shows: Math.PI / 2 },
-  { def: INSURGENT_TANK, position: new Vec2(6, -9), shows: Math.PI },
-  { def: HEAVY_TANK, position: new Vec2(-8, -14.5), shows: 0 },
-  { def: HEAVY_TANK, position: new Vec2(0, -14), shows: Math.PI / 2 },
-  { def: HEAVY_TANK, position: new Vec2(8, -14.5), shows: Math.PI },
+  ...faces(SCOUT, [new Vec2(-12.5, -12.5), new Vec2(-3.5, -5.5), new Vec2(12.5, -12.5)]),
+  ...faces(HEAVY_TANK, [new Vec2(-8, -14.5), new Vec2(0, -14), new Vec2(8, -14.5)]),
+  ...faces(INSURGENT_TANK, [new Vec2(-6, -9), new Vec2(0, -9.5), new Vec2(6, -9)]),
 ];
 
 /** Seconds before a destroyed dummy comes back (Brendan), once its spot is clear. */
@@ -83,4 +80,12 @@ export function dummySpots(): DummySpot[] {
       transform: { position: dummy.position, heading: towardStart + dummy.shows },
     };
   });
+}
+
+/** The same vehicle three times, showing its front, its side and its rear. */
+function faces(
+  def: VehicleDef,
+  spots: readonly [Vec2, Vec2, Vec2],
+): { def: VehicleDef; position: Vec2; shows: number }[] {
+  return spots.map((position, i) => ({ def, position, shows: (i * Math.PI) / 2 }));
 }

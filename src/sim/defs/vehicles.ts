@@ -1,6 +1,6 @@
 import { degToRad } from '../core/angles';
 import type { HardpointDef, VehicleDef } from '../vehicles/VehicleDef';
-import { HEAVY_ARMOR, TANK_ARMOR } from './armor';
+import { HEAVY_ARMOR, SCOUT_ARMOR, TANK_ARMOR } from './armor';
 import {
   LIGHT_CANNON,
   HEAVY_MG,
@@ -10,6 +10,7 @@ import {
   MACHINE_GUN,
   MINE_LAYER,
   MISSILE_POD,
+  SCOUT_MG,
 } from './weapons';
 
 // Vehicle tuning (GDD §3, §5; M2 plan D3, D4). Starting values: edit and save,
@@ -152,6 +153,49 @@ export const HEAVY_TANK: VehicleDef = {
     { ...COAX, at: { forward: 0.3, right: 0.3 }, height: 0.46 },
   ],
   loadout: { main: HEAVY_TANK_CANNON, coax: HEAVY_TANK_MG },
+};
+
+/**
+ * The scout (M7-2b3): a Humvee with a machine gun on the roof. Fast, fragile,
+ * and on wheels: it can't turn on the spot, so it keeps moving.
+ */
+export const SCOUT: VehicleDef = {
+  name: 'Scout',
+  look: 'scout',
+  mass: 8,
+  hull: { length: 1.9, width: 1.1 },
+  health: 30,
+  armor: SCOUT_ARMOR,
+  locomotion: {
+    kind: 'wheeled',
+    topSpeed: 6.5,
+    reverseFactor: 0.5,
+    accelTime: 0.7,
+    stopTime: 0.4,
+    shiftTime: 0.15,
+    turnRate: 2.6,
+    turnAccelTime: 0.15,
+    turnRadius: 1.8,
+    grip: 50,
+  },
+  turret: {
+    traverseRate: 3,
+    spinUpTime: 0.05,
+    snapAngle: degToRad(1),
+    minAimDistance: 1,
+    pivotForward: -0.15,
+  },
+  hardpoints: [
+    {
+      id: 'roof',
+      on: 'turret',
+      at: { forward: 0.25, right: 0 },
+      size: 'small',
+      trigger: 'primary',
+      height: 0.24,
+    },
+  ],
+  loadout: { roof: SCOUT_MG },
 };
 
 /** Walker spike: heavy MG on the right arm (primary), fixed to the torso, which turns with the aim. */

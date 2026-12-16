@@ -437,6 +437,11 @@ export interface WindupLimiterDef {
   readonly kind: 'windup';
   /** Seconds of held trigger, counted only once the gun is otherwise ready (whole ticks). */
   readonly seconds: number;
+  /**
+   * One windup per burst (M7-2b3): after a shot, more may follow without a new
+   * one while they come within this many seconds. Left out, every shot needs its own.
+   */
+  readonly burstGap?: number;
 }
 
 /**

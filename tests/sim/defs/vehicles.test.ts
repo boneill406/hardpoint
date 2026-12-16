@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { TICK_SECONDS } from '../../../src/sim/core/time';
-import { HEAVY_TANK, INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { HEAVY_TANK, INSURGENT_TANK, PLAYER_TANK, SCOUT } from '../../../src/sim/defs/vehicles';
 import { NAV_GRID } from '../../../src/sim/defs/ai';
 import { LIGHT_CANNON } from '../../../src/sim/defs/weapons';
 import { CONTACT_PREDICTION_DISTANCE } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { MAX_VEHICLE_SPEED } from '../../../src/sim/vehicles/VehicleDef';
 
 // Invariants any tuning must keep, not the tuning values themselves (those change in playtests).
-describe.each([PLAYER_TANK, INSURGENT_TANK, HEAVY_TANK])('$name def', (def) => {
+describe.each([PLAYER_TANK, INSURGENT_TANK, HEAVY_TANK, SCOUT])('$name def', (def) => {
   const { locomotion } = def;
-  if (locomotion.kind !== 'tracked') {
-    throw new Error(`${def.name} is expected to be tracked`);
+  if (locomotion.kind !== 'tracked' && locomotion.kind !== 'wheeled') {
+    throw new Error(`${def.name} is expected to have tracks or wheels`);
   }
 
   it('has positive mass, hull size and handling times', () => {
@@ -76,5 +76,13 @@ describe('the heavy tank against the light cannon (M7-2b)', () => {
       Math.ceil(HEAVY_TANK.health / (LIGHT_CANNON.damage * face));
     const { front, side, rear } = HEAVY_TANK.armor;
     expect([hits(front), hits(side), hits(rear)]).toEqual([10, 6, 4]);
+  });
+});
+
+describe('the scout against the light cannon (M7-2b3)', () => {
+  it('takes 2 hits, or 1 from behind', () => {
+    const hits = (face: number): number => Math.ceil(SCOUT.health / (LIGHT_CANNON.damage * face));
+    const { front, side, rear } = SCOUT.armor;
+    expect([hits(front), hits(side), hits(rear)]).toEqual([2, 2, 1]);
   });
 });

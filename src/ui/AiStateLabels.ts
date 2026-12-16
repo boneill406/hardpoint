@@ -1,5 +1,5 @@
 import type { EntityId } from '../sim/core/Entity';
-import { AiController } from '../sim/vehicles/controllers/AiController';
+import { aiDebugOf } from '../sim/vehicles/controllers/AiDebug';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
 
 /** Projects a vehicle to CSS pixels (from `Renderer.screenPositionOf`). */
@@ -30,12 +30,13 @@ export class AiStateLabels {
     const shown = new Set<EntityId>();
     for (const vehicle of vehicles) {
       const at = project(vehicle.id);
-      if (!(vehicle.controller instanceof AiController) || at === undefined) {
+      const debug = aiDebugOf(vehicle.controller);
+      if (debug === undefined || at === undefined) {
         continue;
       }
       shown.add(vehicle.id);
       const label = this.labelFor(vehicle.id);
-      const { state, allyInLine } = vehicle.controller.debug;
+      const { state, allyInLine } = debug;
       label.textContent = allyInLine ? `${state} · ally in line` : state;
       label.style.transform = `translate(-50%, -100%) translate(${at.x}px, ${at.y}px)`;
     }

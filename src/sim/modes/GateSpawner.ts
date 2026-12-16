@@ -3,7 +3,7 @@ import type { EntityId } from '../core/Entity';
 import { secondsToTicks } from '../core/time';
 import type { Transform } from '../core/Transform';
 import { Vec2 } from '../core/Vec2';
-import { AiController } from '../vehicles/controllers/AiController';
+import { createEnemyController } from '../vehicles/controllers/createEnemyController';
 import { Vehicle } from '../vehicles/Vehicle';
 import { createVehicle } from '../vehicles/VehicleFactory';
 import type { ModeContext } from './GameMode';
@@ -141,7 +141,7 @@ export class GateSpawner {
       if (transform === undefined) {
         return [];
       }
-      const controller = new AiController(ai);
+      const controller = createEnemyController(ai);
       const tank = createVehicle(vehicle, { transform, faction: 'insurgent', controller });
       return [context.world.add(tank).id];
     });

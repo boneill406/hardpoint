@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { Weapon } from '../../../../src/sim/combat/Weapon';
+import { SCOUT_MG } from '../../../../src/sim/defs/weapons';
 import { WindupLimiter } from '../../../../src/sim/combat/limiters/WindupLimiter';
 
 const TICK = 1 / 60;
@@ -44,5 +46,29 @@ describe('WindupLimiter', () => {
     if (status.kind !== 'windup') return;
     expect(status.active).toBe(true);
     expect(status.progress).toBeCloseTo(9 / 18, 9);
+  });
+});
+
+describe('WindupLimiter: one windup per burst (M7-2b3)', () => {
+  it('a scout gun winds up once, fires its whole magazine, and winds up again after reloading', () => {
+    const gun = new Weapon(SCOUT_MG);
+    const fired: number[] = [];
+    for (let tick = 0; tick < 60 * 5; tick++) {
+      gun.update(TICK, true);
+      if (gun.tryFire()) fired.push(tick);
+    }
+    const gaps = fired.slice(1).map((tick, i) => tick - (fired[i] ?? 0));
+    expect(fired[0]).toBe(30); // 0.5 s of warning
+    expect(Math.max(...gaps.slice(0, 11))).toBeLessThanOrEqual(6); // then 12 rounds without another
+    expect(gaps[11]).toBeGreaterThanOrEqual(90 + 30); // reload, then a fresh warning
+  });
+
+  it('letting go in mid-burst for longer than the gap needs a new warning', () => {
+    const limiter = new WindupLimiter({ ...WINDUP, burstGap: 0.2 });
+    ticksUntilReady(limiter);
+    limiter.onFired();
+    for (let i = 0; i < 13; i++) limiter.update(TICK, false);
+    expect(limiter.canFire()).toBe(false);
+    expect(ticksUntilReady(limiter)).toBe(18);
   });
 });

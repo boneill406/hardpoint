@@ -4,6 +4,7 @@
  * live in `src/sim/defs/ai.ts`.
  */
 export interface AiDef {
+  readonly kind: 'tank';
   readonly driving: DrivingDef;
   readonly engage: EngageDef;
 }
@@ -130,6 +131,11 @@ export interface DrivingDef {
   readonly fullTurnAngle: number;
   /** Beyond this heading error, stop and turn in place. */
   readonly turnInPlaceAngle: number;
+  /**
+   * For wheels, which can't turn in place (M7-2b3): beyond `turnInPlaceAngle`,
+   * drive round in an arc at this throttle instead of stopping.
+   */
+  readonly arcThrottle?: number;
   /** Start slowing this far from the end of the path. */
   readonly slowRadius: number;
   /** Throttle never drops below this while slowing (so it still arrives). */

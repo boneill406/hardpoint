@@ -2,6 +2,7 @@ import type { TransformNode } from '@babylonjs/core';
 import type { HullDef } from '../../../../sim/vehicles/VehicleDef';
 import type { Palette } from '../palettes';
 import type { TankParts } from '../TankParts';
+import type { WheelSetDef } from '../WheelSet';
 
 /** Heights (u) every body is built around, so guns, shots and effects line up on all of them. */
 export const HULL = { bodyHeight: 0.42, bodyBottom: 0.15, deckThickness: 0.14 };
@@ -23,7 +24,10 @@ export interface BodyContext {
  * footprint is the sim's collision box (CLAUDE.md rule 5).
  */
 export interface TankBody {
+  /** Width (u) of each track, or of the wheels. */
   readonly trackWidth: number;
+  /** Wheels instead of tracks (the scout). */
+  readonly wheels?: WheelSetDef;
   /** The cannon's tube: diameter (u), and whether it has a boxy brake, or a thick sleeve half way. */
   readonly tube: {
     readonly diameter: number;

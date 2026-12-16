@@ -2,7 +2,7 @@ import { Color3, MeshBuilder, StandardMaterial } from '@babylonjs/core';
 import type { LinesMesh, Mesh, Scene } from '@babylonjs/core';
 import type { EntityId } from '../../sim/core/Entity';
 import type { Vec2 } from '../../sim/core/Vec2';
-import { AiController } from '../../sim/vehicles/controllers/AiController';
+import { aiDebugOf } from '../../sim/vehicles/controllers/AiDebug';
 import type { Vehicle } from '../../sim/vehicles/Vehicle';
 import { toBabylonPosition } from '../coords';
 
@@ -33,11 +33,12 @@ export class AiDebugView {
   update(vehicles: readonly Vehicle[]): void {
     const live = new Set<EntityId>();
     for (const vehicle of vehicles) {
-      if (!(vehicle.controller instanceof AiController)) {
+      const debug = aiDebugOf(vehicle.controller);
+      if (debug === undefined) {
         continue;
       }
       live.add(vehicle.id);
-      const { path, spot } = vehicle.controller.debug;
+      const { path, spot } = debug;
       const marks = this.marksFor(vehicle.id);
       marks.path?.dispose();
       marks.path = this.line([vehicle.transform.position, ...path]);

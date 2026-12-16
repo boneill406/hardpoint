@@ -24,6 +24,10 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
   - **Heat glow:** heat-limited weapons' barrels glow, fading **smoothly** from the barrel's color through red to white-hot as they heat and back as they cool, no abrupt color changes (item 8). Brendan also wants **crosshair indicators** developed (heat, reload, charge) as their own track.
   - **Order:** spike wrap-up plan first; these fixes then land on `main`.
 
+## To discuss, now the scout is in (Brendan, 2026-12-15)
+- **Difficulty:** about 15 runs, a handful won. Easing it depends on what the broader game should be, so talk about that first.
+- **Your tank's body:** refine it so it holds up beside the new enemy bodies.
+
 ## Needs a quick playtest
 | # | Item | What to report | Blocks |
 |---|---|---|---|

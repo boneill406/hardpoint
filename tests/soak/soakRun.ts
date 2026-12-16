@@ -9,7 +9,7 @@ import { SLICE_WAVES } from '../../src/sim/defs/waves';
 import { Prop } from '../../src/sim/arena/Prop';
 import { WaveSurvivalMode } from '../../src/sim/modes/WaveSurvivalMode';
 import { RapierPhysicsWorld } from '../../src/sim/physics/RapierPhysicsWorld';
-import { AiController } from '../../src/sim/vehicles/controllers/AiController';
+import { aiDebugOf } from '../../src/sim/vehicles/controllers/AiDebug';
 import { Vehicle } from '../../src/sim/vehicles/Vehicle';
 import type { VehicleCommand } from '../../src/sim/vehicles/VehicleCommand';
 import { hullBox, obstacleBox, penetration, seconds, type Box } from '../sim/physics/overlap';
@@ -236,10 +236,11 @@ class SoakRun {
 
   /** An enemy that is on its way somewhere has to get somewhere. Engaging, it may stand still. */
   private checkProgress(vehicle: Vehicle): void {
-    if (!(vehicle.controller instanceof AiController)) {
+    const debug = aiDebugOf(vehicle.controller);
+    if (debug === undefined) {
       return;
     }
-    const { state, allyInLine } = vehicle.controller.debug;
+    const { state, allyInLine } = debug;
     if (allyInLine && !this.holding.has(vehicle.id)) {
       this.heldForAlly++;
     }
@@ -250,7 +251,7 @@ class SoakRun {
     }
     const { position } = vehicle.transform;
     const anchor = this.anchors.get(vehicle.id);
-    const travelling = state === 'advance' || state === 'reposition';
+    const travelling = state === 'advance' || state === 'reposition' || state === 'circle';
     if (
       !travelling ||
       anchor === undefined ||

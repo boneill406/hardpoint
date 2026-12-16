@@ -359,7 +359,7 @@ Shared: no ammo or heat of their own; every energy weapon draws on the chassis *
 | Identity | Continuous beam; the longer you hold it on one target, the harder it burns | Slow glowing bolts that ignore armor faces |
 | Delivery | Instant beam, 20 u, **stopped by all cover** (decided) | Bolt at ~25 u/s (dodgeable), 0.4 s apart |
 | Damage | Ramps 10/s → 40/s over 1.5 s on one target; resets on a new target or a break | 30 per bolt, **always ×1.0** (decided), whatever face it hits |
-| Draw | 30/s while firing (~4 s from full) | 20 per bolt (5 from full) |
+| Draw | 30/s while firing (~4 s from full) | 30 per bolt (3 from full; 20 and 5 until P30) |
 | Crates | Burn slowly (with crate health) | Heavy damage, small splash |
 | Look | Thin bright beam that thickens and shifts color as it ramps | Glowing bolts that light the floor as they pass |
 
@@ -371,7 +371,9 @@ To build:
 - **`ignoresFaces`** on the weapon def; `DamageResolver` uses ×1.0.
 - **Render:** beam mesh (shared with the railgun), glowing plasma bolts with a light.
 
-**Plasma caster as built (spike/walker, 2026-12-10):** green **teardrop** bolts (Brendan) at **40 u/s** (first 25; Brendan: a little faster, still slower than any gun's round), 1.2 s life, one every 0.4 s while held (`reload`), 30 each at **×1.0 whatever face they hit**, barrel included (`WeaponDef.ignoresFaces`; the `Hit` still reports the face). **20 reactor per bolt** (`ReactorLimiter.drawPerShot`), **and only with all 20 there** (Brendan: a bolt at 4% was a free shot; below its cost it waits and the reactor refills without locking): 5 from full, then the reactor locks until 30%, shared with the laser. **Breaks crates** in one hit until crates have health (Brendan; T-145). **Splash 2 u, up to 18** (×1.0, like all splash; Brendan, second pass: "make it different enough"; first built without, then 1.5 u / 12 felt too weak), drawn as a green pop and spatter with a green flash (`Vfx.plasmaBlast`, no smoke). Look: a white-green core in a see-through green teardrop (round head, tapering tail) with a short streak, a soft green glow on the floor under it (T-144), a green muzzle flash and light, a green-white pop and falling green spatter on impact. In the picker.
+**Plasma caster, P30 (2026-12-16):** a bolt every **0.5 s** for **30 reactor**, so 3 from full: as first built, below, it beat every other weapon, the heavy tank above all (4 bolts from any side; that now takes a refill).
+
+**As built (spike/walker, 2026-12-10):** green **teardrop** bolts (Brendan) at **40 u/s** (first 25; Brendan: a little faster, still slower than any gun's round), 1.2 s life, one every 0.4 s while held (`reload`), 30 each at **×1.0 whatever face they hit**, barrel included (`WeaponDef.ignoresFaces`; the `Hit` still reports the face). **20 reactor per bolt** (`ReactorLimiter.drawPerShot`), **and only with all 20 there** (Brendan: a bolt at 4% was a free shot; below its cost it waits and the reactor refills without locking): 5 from full, then the reactor locks until 30%, shared with the laser. **Breaks crates** in one hit until crates have health (Brendan; T-145). **Splash 2 u, up to 18** (×1.0, like all splash; Brendan, second pass: "make it different enough"; first built without, then 1.5 u / 12 felt too weak), drawn as a green pop and spatter with a green flash (`Vfx.plasmaBlast`, no smoke). Look: a white-green core in a see-through green teardrop (round head, tapering tail) with a short streak, a soft green glow on the floor under it (T-144), a green muzzle flash and light, a green-white pop and falling green spatter on impact. In the picker.
 
 Mods that fit (upgrade cards):
 - **Capacitor bank:** +40 reactor.

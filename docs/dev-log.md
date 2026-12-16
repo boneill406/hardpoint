@@ -45,6 +45,19 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-16 · M7-2b task 3, P30: the scout; plasma costs more (branch `m7-2b3-scout`)
+
+- **Scout:** a Humvee that circles you at about 6.5 u and never stops, firing 12-round bursts. 2 light cannon hits, 1 from behind. It joins the lineups of every wave.
+- **Wheels:** `WheeledLocomotion` turns only while rolling, never tighter than its turning circle. Throttle and gears moved to `Drivetrain`, shared with tracks.
+- **Controller:** `ScoutController` aims for a point part of the way round you and picks the next before it gets there. It turns back when the road onward is a long detour. Aiming, sight and ally checks moved from `AiController` to `gunnery`, shared by both.
+- **One warning per burst:** `WindupLimiter` has a `burstGap`; without it every round would need its own 0.5 s.
+- **Body:** narrow hull, hood, windshield, ring-mounted gun, four wheels that roll, the front pair steering.
+- **Soak found scouts stuck for good:** `PathFollower` stops backing off after three tries and starts again on a new goal, but a scout's goals all count as the same one. The count now resets when it gives up.
+- **P30:** plasma caster 0.4 → 0.5 s a bolt and 20 → 30 reactor, so 3 bolts from full instead of 5.
+- `?mode=sandbox&dummies=on` now shows every enemy kind from the front, side and rear.
+- Checked in headless Chrome: 60 fps with the nine dummies and with two scouts attacking.
+- Watch in play: against a player who stands still, nearly every scout round hits.
+
 ## 2026-12-15 · M7-2b task 2, P29: light and heavy tank bodies; heavy cannon 2.5 s (branch `m7-2b2-bodies`)
 
 - Brendan: both enemies looked like his own tank at other sizes, and the heavy's machine gun was oddly placed (its position was copied from his tank while the turret around it grew).

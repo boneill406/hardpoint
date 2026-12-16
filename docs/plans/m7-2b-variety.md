@@ -41,7 +41,7 @@ Each wave has two or three **lineups**, and the run's seed picks one. Gates stay
 |---|---|---|---|
 | 1 | L | S + S | — |
 | 2 | L + L | L + S S | — |
-| 3 | L L + L | S S + L L | H |
+| 3 | L L + L | S S + L L | H + L |
 | 4 | L L L (spread) + L | H + S S | S S + S S + L |
 | 5 | L L + L L + H | H + L L + S S | H + H + S S |
 
@@ -69,8 +69,8 @@ Each task is merged and playable on its own.
 | 1 | **Roster and lineups:** D1, D4, D5; the heavy's numbers on the present body, scaled up; the light tank shrunk; GDD and vision updated. Until the scout exists, lineups use light tanks and heavies only | Flanking a heavy; whether the smaller light tank feels right | ✅ built |
 | 1b | **Smarter enemies** (see below) | Being flanked; enemies that duck behind cover | ✅ built |
 | 2 | **Heavy and light bodies** (D7) | Telling the three tanks apart by shape; the heavy's weak spot | ✅ built |
-| 3 | **Scout:** wheels, controller and Humvee body (D2, D3). The largest and riskiest task | Being circled | ⬜ |
-| 4 | **Final waves:** scouts added to the lineups, all of them tuned | Full runs; 3–5 minutes is the target | ⬜ |
+| 3 | **Scout:** wheels, controller and Humvee body (D2, D3), already in the lineups | Being circled | ✅ built |
+| 4 | **Final waves:** tune the lineups (scouts joined them in task 3) | Full runs; 3–5 minutes is the target | ⬜ |
 
 **Testing:** unit tests for wheels (no turning on the spot), burst warnings, lineup picks (same seed, same waves), hits to kill per face, and the scout keeping its distance. Soak runs cover every lineup, and check that scouts and heavies never get stuck. Frame rate at the busiest lineup in Chrome must stay at 60.
 
