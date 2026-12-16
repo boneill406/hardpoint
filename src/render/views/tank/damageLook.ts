@@ -1,3 +1,5 @@
+import type { TankLook } from '../../../sim/vehicles/VehicleDef';
+
 /**
  * How a damaged tank, the player's included (P28), shows its health (P5,
  * Brendan: damage stages on the tank, so health reads without always-on bars). Below half health its
@@ -16,6 +18,26 @@ export const DAMAGE_LOOK = {
   sparks: { below: 0.25, from: 6, to: 12 },
   smolder: { below: 0.25, from: 6, to: 12 },
 } as const;
+
+/**
+ * Where a damaged vehicle's smoke and embers come out (P6e, P38): its engine,
+ * `forward` × hull length ahead of center (negative = behind), within `across`
+ * u of the middle and `along` u fore and aft, `height` u up.
+ */
+export interface DamageVent {
+  readonly forward: number;
+  readonly across: number;
+  readonly along: number;
+  readonly height: number;
+}
+
+const REAR_DECK: DamageVent = { forward: -0.38, across: 0.26, along: 0.1, height: 0.82 };
+/** The Humvee's engine is in front, under the hood (Brendan, P38). */
+const HOOD: DamageVent = { forward: 0.27, across: 0.2, along: 0.12, height: 0.6 };
+
+export function damageVent(look: TankLook | undefined): DamageVent {
+  return look === 'scout' ? HOOD : REAR_DECK;
+}
 
 export interface DamageEffects {
   readonly smokePerSecond: number;

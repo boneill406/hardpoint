@@ -50,5 +50,7 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P34 | Shots, flashes, smoke and casings start at each gun's drawn muzzle, whatever gun is on whatever hardpoint (Brendan, 2026-12-16) | Done |
 | P35 | Lobbing guns (grenade launcher, mortar, flame projector) tip up to match their arc (Brendan, 2026-12-16) | Done |
 | P36 | Small, medium and large hardpoints: a weapon fits its own size or bigger, and each vehicle offers only what fits (Brendan, 2026-12-16) | Done |
+| P37 | Broken crates throw more debris: 80 pieces (was 26), some of them small chips that fly far, lying 4–7 s (was 2.5) (Brendan, 2026-12-16) | Done |
+| P38 | The Humvee's damage smoke comes from its engine, in front (Brendan, 2026-12-16) | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

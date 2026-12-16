@@ -45,6 +45,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-16 · P37, P38: more crate debris; the Humvee smokes from its hood (branch `p37-crate-debris`)
+
+- **Crates (Brendan: more debris):** 80 pieces a crate (was 26): boards, broken slats, and small chips that fly farthest. They bounce twice and each lies 4–7 s of its own before fading, so the pile thins out.
+- Each piece was a mesh and a draw call. `CrateChunks` now draws them all as GPU thin instances of one box, like casings, so a broken crate is one draw call instead of up to 26.
+- **Humvee (Brendan):** damage smoke and embers rise from the hood (`damageVent`, by `VehicleDef.look`); tanks still smoke from the rear deck. The light tank's drawn engine is also in front, beside the driver, but its smoke was left at the rear: only the Humvee was asked for.
+- Checked in headless Chrome: 60 fps breaking crates.
+
 ## 2026-12-16 · P36: small, medium and large hardpoints (branch `p36-hardpoint-sizes`)
 
 - Brendan: designate kinds of hardpoints that limit which weapons each vehicle can carry.

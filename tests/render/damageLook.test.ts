@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DAMAGE_LOOK, damageEffects, steadyPuffs } from '../../src/render/views/tank/damageLook';
+import {
+  DAMAGE_LOOK,
+  damageEffects,
+  damageVent,
+  steadyPuffs,
+} from '../../src/render/views/tank/damageLook';
 
 describe('damageEffects', () => {
   it('a healthy tank shows nothing; below half it smokes; below a quarter it also sparks and smolders', () => {
@@ -55,5 +60,14 @@ describe('steadyPuffs', () => {
 
   it('a long frame owes several puffs at once', () => {
     expect(steadyPuffs(0.5, 10, 0.25)).toEqual({ count: 3, carry: expect.closeTo(0, 9) as number });
+  });
+});
+
+describe('damageVent', () => {
+  it('is the hood on the Humvee, whose engine is in front, and the rear deck on tanks', () => {
+    expect(damageVent('scout').forward).toBeGreaterThan(0);
+    for (const look of ['light', 'medium', 'heavy', undefined] as const) {
+      expect(damageVent(look).forward).toBeLessThan(0);
+    }
   });
 });

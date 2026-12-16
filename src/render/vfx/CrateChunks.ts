@@ -1,121 +1,165 @@
-import { Color3, MeshBuilder, Quaternion, StandardMaterial, Vector3 } from '@babylonjs/core';
+import {
+  Color3,
+  Matrix,
+  MeshBuilder,
+  Quaternion,
+  StandardMaterial,
+  Vector3,
+} from '@babylonjs/core';
 import type { Mesh, Scene } from '@babylonjs/core';
 import { RENDER_GROUP } from '../renderGroups';
-import { CRATE_CHUNKS } from './effects';
+import { CRATE_CHUNKS, type ChunkDef } from './effects';
 import { casingOpacity, settleEase, stepCasing, type CasingState } from './casingMotion';
 
 interface Chunk {
-  readonly mesh: Mesh;
+  active: boolean;
   state: CasingState;
+  /** Length (along its own x), thickness and width (u). */
+  readonly size: Vector3;
+  color: readonly [number, number, number];
+  rotation: Quaternion;
   readonly spinAxis: Vector3;
   spin: number;
   age: number;
-  /** Rest height: half its thickness, lying flat. */
-  rest: number;
+  /** Seconds it lies before fading: its own, so a pile thins out rather than vanishing at once. */
+  lie: number;
   settle: { readonly from: Quaternion; readonly to: Quaternion; t: number } | undefined;
 }
 
-type SizeRange = readonly [number, number];
+type Range = readonly [number, number];
+
+/** Where an unused piece is parked (below the floor, fully transparent). */
+const PARKED = Matrix.Translation(0, -100, 0);
 
 /**
- * A crate breaking apart (M6-4, plan D14): pooled planks and splinters thrown
- * out and up from the crate, tumbling, bouncing once, then easing over 0.2 s
+ * A crate breaking apart (M6-4, plan D14): planks, splinters and chips thrown
+ * out and up from the crate, tumbling, bouncing, then easing over 0.2 s
  * into lying flat (like casings, so a long board never sinks into the floor),
- * lying a moment and fading (Brendan, 2026-12-13: cubes looked like tiny
+ * lying a while and fading (Brendan, 2026-12-13: cubes looked like tiny
  * crates). Each piece is a unit box scaled to its size, in one of three wood
  * tones. Same flight math as casings (`stepCasing`). Render-only, not collidable.
+ *
+ * Drawn as GPU thin instances of one box (P37), so however much debris is
+ * out, it is one draw call; it was a mesh, and a draw call, per piece.
  */
 export class CrateChunks {
   private readonly chunks: Chunk[];
+  private readonly mesh: Mesh;
+  private readonly matrices = new Float32Array(CRATE_CHUNKS.pool * 16);
+  private readonly colors = new Float32Array(CRATE_CHUNKS.pool * 4);
   private next = 0;
   private readonly random = Math.random;
+  private readonly position = new Vector3();
+  private readonly matrix = new Matrix();
 
   constructor(scene: Scene) {
-    const materials = CRATE_CHUNKS.colors.map((color, i) => {
-      const material = new StandardMaterial(`crate-chunk-mat-${i}`, scene);
-      material.diffuseColor = new Color3(...color);
-      material.specularColor = Color3.Black();
-      return material;
-    });
-    this.chunks = Array.from({ length: CRATE_CHUNKS.pool }, (_, i): Chunk => {
-      const mesh = MeshBuilder.CreateBox(`crate-chunk-${i}`, { size: 1 }, scene);
-      mesh.material = materials[i % materials.length] ?? null;
-      mesh.isPickable = false;
-      mesh.rotationQuaternion = Quaternion.Identity();
-      // Effects group: drawn after tanks, so a piece flying over a tank never counts as cover for its silhouette.
-      mesh.renderingGroupId = RENDER_GROUP.effects;
-      mesh.setEnabled(false);
-      return {
-        mesh,
-        state: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, bounces: 0, resting: true },
-        spinAxis: new Vector3(1, 0, 0),
-        spin: 0,
-        age: Number.POSITIVE_INFINITY,
-        rest: 0.02,
-        settle: undefined,
-      };
-    });
+    const material = new StandardMaterial('crate-chunk-mat', scene);
+    material.diffuseColor = Color3.White(); // each piece's own color multiplies it
+    material.specularColor = Color3.Black();
+    material.alpha = 0.999; // below 1 so Babylon blends; each piece's color alpha does the fading
+    const mesh = MeshBuilder.CreateBox('crate-chunks', { size: 1 }, scene);
+    mesh.material = material;
+    mesh.isPickable = false;
+    mesh.hasVertexAlpha = true;
+    // Pieces are scattered and parked below the floor: the mesh's own bounds mean nothing.
+    mesh.alwaysSelectAsActiveMesh = true;
+    // Effects group: drawn after tanks, so a piece flying over a tank never counts as cover for its silhouette.
+    mesh.renderingGroupId = RENDER_GROUP.effects;
+    this.mesh = mesh;
+    this.chunks = Array.from({ length: CRATE_CHUNKS.pool }, (): Chunk => ({
+      active: false,
+      state: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, bounces: 0, resting: true },
+      size: Vector3.One(),
+      color: [1, 1, 1],
+      rotation: Quaternion.Identity(),
+      spinAxis: new Vector3(1, 0, 0),
+      spin: 0,
+      age: 0,
+      lie: 0,
+      settle: undefined,
+    }));
+    this.chunks.forEach((chunk, i) => this.park(chunk, i));
+    mesh.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
+    mesh.thinInstanceSetBuffer('color', this.colors, 4, false);
+    mesh.setEnabled(false);
   }
 
   /** A crate of `width` × `depth` × `height` centered at Babylon (`x`, `z`) breaks. */
   burst(x: number, z: number, width: number, depth: number, height: number): void {
-    const { planks, splinters } = CRATE_CHUNKS;
-    for (let i = 0; i < planks.count + splinters.count; i++) {
-      const piece = i < planks.count ? planks : splinters;
-      this.throwPiece(x, z, width, depth, height, piece);
+    for (const piece of CRATE_CHUNKS.pieces) {
+      for (let i = 0; i < piece.count; i++) {
+        this.throwPiece({ x, z, width, depth, height }, piece);
+      }
     }
+    this.mesh.setEnabled(true);
   }
 
   update(frameSeconds: number): void {
-    for (const chunk of this.chunks) {
-      if (chunk.mesh.isEnabled()) {
-        this.updateChunk(chunk, frameSeconds);
-      }
+    if (!this.mesh.isEnabled()) {
+      return;
     }
+    let out = 0;
+    this.chunks.forEach((chunk, i) => {
+      if (chunk.active) {
+        this.updateChunk(chunk, i, frameSeconds);
+        out++;
+      }
+    });
+    this.upload();
+    this.mesh.setEnabled(out > 0);
   }
 
   clear(): void {
-    for (const chunk of this.chunks) {
-      chunk.mesh.setEnabled(false);
-    }
+    this.chunks.forEach((chunk, i) => this.park(chunk, i));
+    this.upload();
+    this.mesh.setEnabled(false);
   }
 
   dispose(): void {
-    for (const chunk of this.chunks) {
-      chunk.mesh.dispose();
-    }
+    this.mesh.dispose(false, true);
+  }
+
+  private upload(): void {
+    this.mesh.thinInstanceBufferUpdated('matrix');
+    this.mesh.thinInstanceBufferUpdated('color');
+  }
+
+  private park(chunk: Chunk, index: number): void {
+    chunk.active = false;
+    PARKED.copyToArray(this.matrices, index * 16);
+    this.colors.set([1, 1, 1, 0], index * 4);
   }
 
   private throwPiece(
-    x: number,
-    z: number,
-    width: number,
-    depth: number,
-    height: number,
-    piece: { readonly length: SizeRange; readonly width: SizeRange; readonly thickness: SizeRange },
+    crate: { x: number; z: number; width: number; depth: number; height: number },
+    piece: ChunkDef,
   ): void {
     const chunk = this.chunks[this.next];
     if (chunk === undefined) {
       return;
     }
     this.next = (this.next + 1) % this.chunks.length;
-    const thickness = this.between(piece.thickness);
-    // A unit box: local x is the board's length, y its thickness, z its width.
-    chunk.mesh.scaling.set(this.between(piece.length), thickness, this.between(piece.width));
-    chunk.rest = thickness / 2;
+    // Its own x is the board's length, y its thickness, z its width.
+    chunk.size.set(
+      this.between(piece.length),
+      this.between(piece.thickness),
+      this.between(piece.width),
+    );
+    const { colors } = CRATE_CHUNKS;
+    chunk.color = colors[Math.floor(this.random() * colors.length)] ?? colors[0];
     const angle = this.random() * Math.PI * 2;
-    const out = this.between(CRATE_CHUNKS.out);
+    const out = this.between(piece.out);
     chunk.state = {
-      x: x + (this.random() - 0.5) * width * 0.6,
-      y: height * (0.3 + 0.5 * this.random()),
-      z: z + (this.random() - 0.5) * depth * 0.6,
+      x: crate.x + (this.random() - 0.5) * crate.width * 0.8,
+      y: crate.height * (0.2 + 0.7 * this.random()),
+      z: crate.z + (this.random() - 0.5) * crate.depth * 0.8,
       vx: Math.sin(angle) * out,
-      vy: this.between(CRATE_CHUNKS.up),
+      vy: this.between(piece.up),
       vz: Math.cos(angle) * out,
       bounces: 0,
       resting: false,
     };
-    chunk.mesh.rotationQuaternion = Quaternion.RotationYawPitchRoll(
+    chunk.rotation = Quaternion.RotationYawPitchRoll(
       this.random() * Math.PI * 2,
       (this.random() - 0.5) * Math.PI,
       (this.random() - 0.5) * Math.PI,
@@ -123,45 +167,51 @@ export class CrateChunks {
     chunk.spinAxis.set(this.random() - 0.5, this.random() - 0.5, this.random() - 0.5).normalize();
     chunk.spin = CRATE_CHUNKS.spin * (0.5 + this.random());
     chunk.age = 0;
+    chunk.lie = this.between(CRATE_CHUNKS.lie);
     chunk.settle = undefined;
-    chunk.mesh.visibility = 1;
-    chunk.mesh.setEnabled(true);
+    chunk.active = true;
   }
 
-  private updateChunk(chunk: Chunk, frameSeconds: number): void {
+  private updateChunk(chunk: Chunk, index: number, frameSeconds: number): void {
     chunk.age += frameSeconds;
+    const opacity = casingOpacity(chunk.age, chunk.lie, CRATE_CHUNKS.fade);
+    if (opacity === 0) {
+      this.park(chunk, index);
+      return;
+    }
+    const [r, g, b] = chunk.color;
+    this.colors.set([r, g, b, opacity], index * 4);
+    if (chunk.settle?.t === 1) {
+      return; // lying still: only its fade changes
+    }
+    this.move(chunk, frameSeconds);
+    this.position.set(chunk.state.x, chunk.state.y, chunk.state.z);
+    Matrix.ComposeToRef(chunk.size, chunk.rotation, this.position, this.matrix);
+    this.matrix.copyToArray(this.matrices, index * 16);
+  }
+
+  /** Flies, tumbles and bounces; once down for good, eases into lying flat. */
+  private move(chunk: Chunk, frameSeconds: number): void {
     const before = chunk.state;
-    chunk.state = stepCasing(before, frameSeconds, {
-      ...CRATE_CHUNKS.physics,
-      restHeight: chunk.rest,
-    });
-    const { mesh, state } = chunk;
-    mesh.position.set(state.x, state.y, state.z);
-    if (state.bounces > before.bounces) {
+    const restHeight = chunk.size.y / 2;
+    chunk.state = stepCasing(before, frameSeconds, { ...CRATE_CHUNKS.physics, restHeight });
+    if (chunk.state.bounces > before.bounces) {
       chunk.spin *= 0.4;
     }
-    const rotation = mesh.rotationQuaternion ?? Quaternion.Identity();
-    if (state.resting && !before.resting) {
-      chunk.settle = { from: rotation.clone(), to: lyingFlat(rotation), t: 0 };
+    if (chunk.state.resting && !before.resting) {
+      chunk.settle = { from: chunk.rotation.clone(), to: lyingFlat(chunk.rotation), t: 0 };
     }
-    if (chunk.settle !== undefined) {
-      chunk.settle.t = Math.min(1, chunk.settle.t + frameSeconds / CRATE_CHUNKS.settle);
-      mesh.rotationQuaternion = Quaternion.Slerp(
-        chunk.settle.from,
-        chunk.settle.to,
-        settleEase(chunk.settle.t),
-      );
-    } else {
+    if (chunk.settle === undefined) {
       const turn = Quaternion.RotationAxis(chunk.spinAxis, chunk.spin * frameSeconds);
-      mesh.rotationQuaternion = turn.multiply(rotation);
+      chunk.rotation = turn.multiply(chunk.rotation);
+      return;
     }
-    mesh.visibility = casingOpacity(chunk.age, CRATE_CHUNKS.lie, CRATE_CHUNKS.fade);
-    if (mesh.visibility === 0) {
-      mesh.setEnabled(false);
-    }
+    const { settle } = chunk;
+    settle.t = Math.min(1, settle.t + frameSeconds / CRATE_CHUNKS.settle);
+    chunk.rotation = Quaternion.Slerp(settle.from, settle.to, settleEase(settle.t));
   }
 
-  private between([low, high]: SizeRange): number {
+  private between([low, high]: Range): number {
     return low + this.random() * (high - low);
   }
 }

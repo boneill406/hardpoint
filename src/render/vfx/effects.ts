@@ -1261,17 +1261,53 @@ export const CASINGS = {
   fade: 1.5,
 } as const;
 
-/** A broken crate (M6-4, plan D14): planks and splinters that tumble, bounce once, settle flat, lie and fade. Not collidable. */
+/** One kind of piece a broken crate throws: how many, size ranges (u), and how hard it is thrown out and up (u/s). */
+export interface ChunkDef {
+  readonly count: number;
+  readonly length: readonly [number, number];
+  readonly width: readonly [number, number];
+  readonly thickness: readonly [number, number];
+  readonly out: readonly [number, number];
+  readonly up: readonly [number, number];
+}
+
+const CRATE_PIECES: readonly ChunkDef[] = [
+  // Boards from the crate's sides. Brendan (2026-12-13): small cubes looked like tiny crates.
+  {
+    count: 20,
+    length: [0.5, 1.05],
+    width: [0.12, 0.22],
+    thickness: [0.04, 0.06],
+    out: [1.2, 4],
+    up: [2.5, 5],
+  },
+  // Broken ends and slats.
+  {
+    count: 26,
+    length: [0.2, 0.45],
+    width: [0.05, 0.12],
+    thickness: [0.03, 0.045],
+    out: [1.5, 5],
+    up: [2.5, 6],
+  },
+  // Chips: light, so they fly farthest.
+  {
+    count: 34,
+    length: [0.07, 0.17],
+    width: [0.025, 0.06],
+    thickness: [0.02, 0.03],
+    out: [2, 7],
+    up: [2, 6.5],
+  },
+];
+
+/**
+ * A broken crate (M6-4, plan D14): pieces that tumble, bounce, settle flat,
+ * lie and fade. Not collidable. Brendan asked for more twice: 13 pieces, then
+ * 26, now 80 (P37).
+ */
 export const CRATE_CHUNKS = {
-  // Brendan (2026-12-13): small cubes looked like tiny crates; a crate breaks into boards.
-  /** Planks: long boards from the crate's sides. Sizes (u): length, width, thickness ranges. */
-  // Brendan: more of them (was 7 and 6).
-  planks: { count: 14, length: [0.55, 1.0], width: [0.12, 0.2], thickness: [0.04, 0.06] },
-  /** Splinters: short thin slats. */
-  splinters: { count: 12, length: [0.18, 0.38], width: [0.04, 0.08], thickness: [0.025, 0.04] },
-  /** Outward and upward throw (u/s). */
-  out: [1.5, 4],
-  up: [2.5, 5],
+  pieces: CRATE_PIECES,
   spin: 10,
   /** Wood tones, picked at random per piece: the crate's color, a lighter fresh-cut one and a darker one. */
   colors: [
@@ -1279,12 +1315,14 @@ export const CRATE_CHUNKS = {
     [0.68, 0.52, 0.31],
     [0.42, 0.3, 0.16],
   ],
-  pool: 156,
-  physics: { gravity: 12, restitution: 0.35, friction: 0.5, maxBounces: 1 },
+  /** Six crates' worth at once; then the oldest pieces are reused. */
+  pool: 480,
+  physics: { gravity: 12, restitution: 0.35, friction: 0.5, maxBounces: 2 },
   /** Seconds to ease from tumbling into lying flat once it stops (like casings). */
   settle: 0.2,
-  lie: 2.5,
-  fade: 1.2,
+  /** Seconds a piece lasts before it fades; each picks its own, so the pile thins out. */
+  lie: [4, 7],
+  fade: 1.5,
 } as const;
 
 /** Tread marks (M6-4, plan D14): faint dark prints left every `spacing` u under each track. */
