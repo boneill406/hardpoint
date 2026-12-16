@@ -6,7 +6,7 @@ import type { Reactor } from '../vehicles/Reactor';
 import { Weapon } from './Weapon';
 import type { WeaponDef } from './WeaponDef';
 
-/** How fast a gun with `HardpointDef.swing` turns on its arm (rad/s): quick, but never a jump. */
+/** How fast a gun with `HardpointDef.convergeFrom` turns on its arm (rad/s): quick, but never a jump. */
 const SWING_RATE = 3;
 
 /** A shot a vehicle fired this tick: where it leaves the muzzle and which way it goes. */
@@ -99,14 +99,15 @@ export class WeaponMount {
 
   /**
    * Turns the gun in toward a point `distance` u straight ahead of the turret's
-   * pivot, as far as its hardpoint lets it, so guns on both sides meet there.
+   * pivot, so guns on both sides meet there, or at `convergeFrom` if that's nearer.
    */
   swingToward(distance: number, dt: number): void {
-    const { swing: limit, at } = this.hardpoint;
-    if (limit === undefined) {
+    const { convergeFrom, at } = this.hardpoint;
+    if (convergeFrom === undefined) {
       return;
     }
-    const wanted = clamp(Math.atan2(-at.right, distance - at.forward), -limit, limit);
+    const ahead = Math.max(distance, convergeFrom) - at.forward;
+    const wanted = Math.atan2(-at.right, ahead);
     const step = SWING_RATE * dt;
     this.swung += clamp(wanted - this.swung, -step, step);
   }

@@ -198,7 +198,7 @@ export class Vfx {
       ...tanks.map(({ position, length }) => ({
         position,
         radius: length * TANK_FIRE.glow,
-        strength: 1,
+        strength: TANK_FIRE.glowStrength,
       })),
     ]);
   }

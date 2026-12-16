@@ -39,7 +39,7 @@ function misses(vehicle: Vehicle, point: Vec2): number[] {
 
 describe("a walker's arms converge on the aim point (P48)", () => {
   it.each([
-    ['close', new Vec2(0, 3)],
+    ['as near as they meet', new Vec2(0, 5)],
     ['off to the side', new Vec2(6, 5)],
     ['across the arena', new Vec2(-4, 24)],
   ])('both guns hit the same spot: %s', (_, point) => {
@@ -48,11 +48,12 @@ describe("a walker's arms converge on the aim point (P48)", () => {
     }
   });
 
-  it('too close to reach, they swing in to their limit and no further', () => {
-    const vehicle = aiming(TWO_GUNS, new Vec2(0, 1.6));
-    const [right, left] = vehicle.mounts;
-    expect(right?.swing).toBeCloseTo(-0.4, 9);
-    expect(left?.swing).toBeCloseTo(0.4, 9);
+  it('aiming closer than 5 u turns them in no further: they still meet at 5 u (P50)', () => {
+    for (const z of [4, 1.6]) {
+      for (const miss of misses(aiming(TWO_GUNS, new Vec2(0, z)), new Vec2(0, 5))) {
+        expect(miss).toBeCloseTo(0, 6);
+      }
+    }
   });
 
   it('they swing over several ticks, not at once', () => {

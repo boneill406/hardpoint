@@ -606,7 +606,7 @@ async function start(): Promise<void> {
           slot: mount.hardpoint.trigger,
           places: PLACES.some((key) => def[key] !== undefined),
           lobbed: def.projectile.arc !== undefined,
-          apart: mount.hardpoint.swing !== undefined,
+          apart: mount.hardpoint.convergeFrom !== undefined,
         };
       }),
     );
@@ -659,21 +659,27 @@ async function start(): Promise<void> {
       return undefined;
     }
     // A gun out on an arm has its own line of fire (P48); the others share the turret's.
-    const apart = mount.hardpoint.swing !== undefined;
-    const start = apart ? tank.clearMuzzlePosition(mount) : tank.turretPivot();
+    const { convergeFrom } = mount.hardpoint;
+    const pivot = tank.turretPivot();
+    const start = convergeFrom === undefined ? pivot : tank.clearMuzzlePosition(mount);
+    // Aiming nearer than the arms can meet, their shots carry on past the crosshair to there (P50).
+    const toAim = pad.point.sub(pivot);
+    const beyond = convergeFrom !== undefined && toAim.length() < convergeFrom;
+    const target = beyond ? pivot.add(toAim.normalize().scale(convergeFrom)) : pad.point;
     const { queries } = simulation;
-    const hit = queries.firstHitPoint(start, pad.point, CROSSHAIR_RAY_RADIUS, tank.id);
+    const hit = queries.firstHitPoint(start, target, CROSSHAIR_RAY_RADIUS, tank.id);
     const struck =
       hit === undefined
         ? undefined
-        : queries.firstVehicleHit(start, pad.point, CROSSHAIR_RAY_RADIUS, tank.id);
+        : queries.firstVehicleHit(start, target, CROSSHAIR_RAY_RADIUS, tank.id);
     const stopped =
       hit !== undefined &&
-      hit.distanceTo(pad.point) > OBSTACLE_SLACK &&
+      hit.distanceTo(target) > OBSTACLE_SLACK &&
       (pad.locked === undefined || struck?.id !== pad.locked);
     const obstacle = stopped ? onScreen(hit, CROSSHAIR_HEIGHT) : undefined;
     // Stops at the obstruction (Brendan, P12; was gray on to the crosshair).
-    return { points: [from, obstacle ?? reticle] };
+    const end = beyond ? onScreen(target, CROSSHAIR_HEIGHT) : reticle;
+    return { points: [from, obstacle ?? end ?? reticle] };
   };
   /** This frame's pad aim (P6): the point aimed at and the locked enemy, if any; undefined for the mouse. */
   interface PadAim {

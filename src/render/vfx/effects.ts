@@ -1109,7 +1109,7 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     ],
     blend: 'add',
     stretched: false,
-    // Eight tanks × 3 spots × 60 frames × 0.6 s.
+    // Eight tanks, up to 3 spots × 60 frames × 0.6 s.
     capacity: 900,
   },
   groundSmoke: {
@@ -1177,15 +1177,16 @@ export const GROUND_SMOKE_CHANCE = 0.15;
  */
 export const TANK_FIRE = {
   /** Places flames start each frame, anywhere within this share of the hull's half length and width. */
-  spots: 3,
+  spots: 2,
   reach: 0.8,
   /** Heights (u) they start between: the deck and the turret's roof. */
   heights: [0.45, 1],
   smokeChance: 0.12,
-  /** The floor glow's radius, × the hull's length. */
-  glow: 0.75,
+  /** The floor glow's radius, × the hull's length, and how strong it is (0 … 1). */
+  glow: 0.65,
+  glowStrength: 0.4,
   /** The hull's ember glow: added color, how far it flickers, and seconds to come and go. */
-  ember: { color: [0.75, 0.2, 0.02], flicker: 0.3, fade: 0.2 },
+  ember: { color: [0.5, 0.13, 0.01], flicker: 0.3, fade: 0.2 },
 } as const;
 
 /** What a flamethrower throws each tick it fires. */

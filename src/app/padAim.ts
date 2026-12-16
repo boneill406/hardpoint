@@ -50,7 +50,7 @@ export interface AimWeapon {
   readonly places: boolean;
   /** Lobbed (`projectile.arc`): drawn as its own arc. */
   readonly lobbed: boolean;
-  /** Carried apart from the others (a walker's arm, `HardpointDef.swing`): gets a line of its own. */
+  /** Carried apart from the others (a walker's arm, `HardpointDef.convergeFrom`): gets a line of its own. */
   readonly apart?: boolean;
 }
 

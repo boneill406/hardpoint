@@ -42,6 +42,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P50: walker arms stop converging at 5 u; burning toned down — 2026-12-16
+- **Brendan played P48–P49:** blasts now feel like explosions; burning tanks are far clearer but slightly too much; the arms kept crossing as the crosshair came close.
+- **Arms:** a hardpoint's `convergeFrom` (5 u) replaces `swing`. Aim nearer and the guns hold, meeting at 5 u, and the aim lines run on to that point instead of to the crosshair, since that's where the shots go.
+- **Burning:** a third fewer flames, a weaker ember glow, and a smaller, dimmer floor glow.
+
 ### P49: explosions, burning tanks, smoke and casings — 2026-12-16
 Four follow-ups from Brendan's earlier playtests.
 
