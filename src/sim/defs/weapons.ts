@@ -287,7 +287,8 @@ export const LIGHT_CANNON: WeaponDef = {
 /**
  * Cannon family, high-velocity heavy variant (weapons design §10): every shot
  * matters. A hit shoves the target; drawn bigger, with a hull kick on firing.
- * Starting numbers.
+ * 3 s reload (Brendan; was 1.8, which beat the light cannon per second as well
+ * as per hit). Starting numbers.
  */
 export const HEAVY_CANNON: WeaponDef = {
   name: 'Heavy cannon',
@@ -298,7 +299,7 @@ export const HEAVY_CANNON: WeaponDef = {
   projectile: { speed: 110, radius: 0.08, lifetime: 2, look: 'shell' },
   spread: 0,
   breaksCover: true,
-  limiters: [{ kind: 'reload', seconds: 1.8 }],
+  limiters: [{ kind: 'reload', seconds: 3 }],
   // Slides (speed² / 2 × 15): insurgent (mass 20) 4.5 u/s → ~0.68 u; player tank (30) ~0.3 u; walker (40) ~0.17 u.
   knockback: { impulse: 90, deceleration: 15 },
   visualScale: 1.3,

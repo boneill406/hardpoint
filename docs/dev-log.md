@@ -45,10 +45,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
-## 2026-12-15 · P23, P24: performance on the summary, weapon panel after a restart (branch `p23-summary-performance`)
+## 2026-12-15 · P23–P25: performance on the summary, weapon panel after a restart, heavy cannon reload (branch `p23-summary-performance`)
 
 - **P23** (Brendan, for playtests): the run summary has a "Performance" table with the run's lowest fps (the worst half-second average, as the FPS counter would show it) and worst single frame in ms. `RunPerformance` (pure, tested) counts frames of play only, and skips the first second after starting or resuming, when the browser is still catching up. `?perf=off`, or "Performance on summary" in the dev panel, hides it. `MenuScreen` now takes several tables, each with an optional heading.
 - **P24 bug** (Brendan): after a restart the weapon panel showed the light cannon and MG while the tank had the picked weapons. A restart queues the picks for the new tank's first tick, but the panel was refreshed before that tick and read the default loadout. It now shows the picks, and what is fitted only where nothing was picked (`shownWeapons`, tested). The weapons themselves were always right.
+- **P25** (Brendan: really powerful, needs a longer wait): heavy cannon reload 1.8 → 3 s. At 1.8 s it did 31 damage a second against the light cannon's 28, on top of twice the damage per hit and the shove; now 18. The number is mine, to be judged in play.
 
 ## 2026-12-15 · M7-4a, M7-3b: soak runs, frozen enemies fixed, cheaper crosshair (branch `m7-4a-soak`)
 
