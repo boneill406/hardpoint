@@ -113,11 +113,11 @@ Slow and tough in front: go round it, or lure it over mines. First appears in wa
 
 | Property | Starting value |
 |---|---|
-| Armor (health) | 120: front ×0.55, side ×1.0, rear ×1.5. Light cannon: 9 front hits, 5 side, 4 rear |
+| Armor (health) | 120: front ×0.48, side ×0.85, rear ×1.5. Light cannon: 10 front hits, 6 side, 4 rear. The glowing engine grille marks the weak rear |
 | Drive speed / turn | 2.5 u/s / 0.8 rad/s; 2.9 × 1.8 u; mass 60 |
-| Turret traverse | 1.0 rad/s |
+| Turret traverse | 1.3 rad/s |
 | Cannon | 30 damage, 4 s reload, 2° spread, **1 s warning** before each shot |
-| Machine gun | 1 damage, 12 rounds in 1 s, then 1.5 s; no warning sign. On the turret, so it points where the cannon does |
+| Machine gun | 1 damage, 12 rounds in 1 s, then 1.5 s; no warning sign. On the turret's roof, so it points where the cannon does |
 | Behavior | With you in sight within 12 u it turns to face you and **keeps coming** until 4.5 u away, firing. It never hides or flanks, and never drives off because you got behind it |
 
 ### AI behavior

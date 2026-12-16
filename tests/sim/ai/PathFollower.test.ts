@@ -84,6 +84,14 @@ describe('PathFollower stuck recovery', () => {
     expect(statuses[windowTicks + reverseTicks - 1]).toBe('replan');
   });
 
+  it('with something right behind it and room ahead, it pulls forward instead of reversing (M7-2b2)', () => {
+    const follower = following([new Vec2(0, 20)]);
+    let step = follower.update(pose(0, 0), () => true);
+    for (let i = 0; i < windowTicks; i++) step = follower.update(pose(0, 0), () => true);
+    expect(step.status).toBe('unsticking');
+    expect(step.throttle).toBe(1);
+  });
+
   it('pivoting on the spot counts as progress, not stuck', () => {
     const follower = following([new Vec2(0, -20)]); // behind: it pivots
     const steps = Array.from({ length: windowTicks * 3 }, (_, i) =>

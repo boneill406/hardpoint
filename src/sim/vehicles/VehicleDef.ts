@@ -17,6 +17,8 @@ export const MAX_VEHICLE_SPEED = 12;
  */
 export interface VehicleDef {
   readonly name: string;
+  /** Which tank shape is drawn (M7-2b2); `medium` when left out. Cosmetic: the sim never reads it. */
+  readonly look?: TankLook;
   /** Relative units. Heavier vehicles shove harder and are harder to shove (M2-3). */
   readonly mass: number;
   readonly hull: HullDef;
@@ -38,6 +40,9 @@ export interface VehicleDef {
    */
   readonly lifetime?: number;
 }
+
+/** The player's medium tank, or the insurgents' light and heavy ones. */
+export type TankLook = 'medium' | 'light' | 'heavy';
 
 /**
  * Which trigger fires a weapon: primary (cannon) or secondary (machine gun),

@@ -15,14 +15,14 @@ import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { seconds } from '../physics/overlap';
-import { CANNON_TANK, TEST_CANNON } from '../vehicles/testVehicles';
+import { CANNON_TANK, FULL_SIZE_INSURGENT, TEST_CANNON } from '../vehicles/testVehicles';
 
 /**
  * The target these mechanics tests shoot at: an insurgent pinned to the
  * numbers the tests were written for (60 health, rear ×1.25), so retuning
  * the real one (GDD §5) doesn't change what they check.
  */
-const TARGET = { ...INSURGENT_TANK, health: 60, armor: { ...TANK_ARMOR, rear: 1.25 } };
+const TARGET = { ...FULL_SIZE_INSURGENT, health: 60, armor: { ...TANK_ARMOR, rear: 1.25 } };
 
 // M3-4, against real Rapier: hits deal armor-scaled damage (barrels at their own
 // multiplier since M4-5), and a vehicle at 0 health is removed.

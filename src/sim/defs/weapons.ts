@@ -32,7 +32,7 @@ export const MACHINE_GUN: WeaponDef = {
 export const INSURGENT_CANNON: WeaponDef = {
   name: 'Insurgent cannon',
   size: 'large',
-  barrel: { length: 0.8, radius: 0.08, look: 'tube-brake', collides: true },
+  barrel: { length: 0.95, radius: 0.06, look: 'tube-brake', collides: true },
   muzzles: [{ right: 0 }],
   damage: 12,
   projectile: { speed: 70, radius: 0.07, lifetime: 2, look: 'shell' },
@@ -68,14 +68,14 @@ export const HEAVY_TANK_CANNON: WeaponDef = {
 };
 
 /**
- * The heavy tank's coaxial gun (M7-2b): 1 s bursts of chip damage between
+ * The heavy tank's roof gun (M7-2b): 1 s bursts of chip damage between
  * cannon shots, so sitting in front of it costs something. No warning sign of
  * its own: it would sit on top of the cannon's, which is the one that matters.
  */
 export const HEAVY_TANK_MG: WeaponDef = {
   name: 'Heavy tank machine gun',
   size: 'small',
-  barrel: { length: 0.5, radius: 0.05, look: 'thin-tube', collides: true },
+  barrel: { length: 0.55, radius: 0.05, look: 'thin-tube', collides: true },
   muzzles: [{ right: 0 }],
   damage: 1,
   projectile: { speed: 90, radius: 0.04, lifetime: 2, look: 'tracer' },
@@ -330,8 +330,8 @@ export const LIGHT_CANNON: WeaponDef = {
 /**
  * Cannon family, high-velocity heavy variant (weapons design §10): every shot
  * matters. A hit shoves the target; drawn bigger, with a hull kick on firing.
- * 3 s reload (Brendan; was 1.8, which beat the light cannon per second as well
- * as per hit). Starting numbers.
+ * 2.5 s reload (Brendan: 1.8 beat the light cannon per second as well as per
+ * hit, 3 was too slow). Starting numbers.
  */
 export const HEAVY_CANNON: WeaponDef = {
   name: 'Heavy cannon',
@@ -342,7 +342,7 @@ export const HEAVY_CANNON: WeaponDef = {
   projectile: { speed: 110, radius: 0.08, lifetime: 2, look: 'shell' },
   spread: 0,
   breaksCover: true,
-  limiters: [{ kind: 'reload', seconds: 3 }],
+  limiters: [{ kind: 'reload', seconds: 2.5 }],
   // Slides (speed² / 2 × 15): insurgent (mass 20) 4.5 u/s → ~0.68 u; player tank (30) ~0.3 u; walker (40) ~0.17 u.
   knockback: { impulse: 90, deceleration: 15 },
   visualScale: 1.3,

@@ -2,6 +2,12 @@
 
 _Notes from full runs of the slice (M7-1). Newest first._
 
+## 2026-12-15, evening: about 15 rounds, different weapons (Brendan)
+
+- Won "only a handful". Not yet known whether the losses felt fair, or which rounds were played after the smarter enemies (M7-2b1b) were merged.
+- **Plasma caster is the most effective weapon against every tank, the heavy above all.** Cause: it ignores armor faces, so it needs 4 hits on a heavy from any side, against the light cannon's 10 from the front, and fires every 0.4 s until the reactor runs low. To discuss.
+- Heavy cannon too slow at 3 s: now 2.5 (P29).
+
 ## 2026-12-15 · Brendan, three runs after M7-2a (insurgents fire on the move, machine gun at 2 damage)
 
 | Run | Result | Time | Light cannon | Machine gun | Mines (damage, kills) | Damage taken | Lowest fps | Worst frame | Seed |

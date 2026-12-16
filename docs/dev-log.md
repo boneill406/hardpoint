@@ -45,6 +45,20 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-15 · M7-2b task 2, P29: light and heavy tank bodies; heavy cannon 2.5 s (branch `m7-2b2-bodies`)
+
+- Brendan: both enemies looked like his own tank at other sizes, and the heavy's machine gun was oddly placed (its position was copied from his tank while the turret around it grew).
+- **Light:** after the Scorpion. Long sloped nose, small round turret set back (pivot −0.35), thin plain gun.
+- **Heavy:** after the Abrams. Wide flat turret, skirts over the tracks, sleeved barrel, machine gun on the roof, and a glowing engine grille that marks the weak rear.
+- `VehicleDef.look` picks a `TankBody`; the old model is now the `medium` body, unchanged. `convexLoft` (pure, tested) makes the sloped shapes.
+- **Fixed on the way:** headlights went out for good at a tank's first hit, because the hit flash reset their glow.
+- The roof gun's muzzle reaches just past the turret's front: shots and flashes are drawn at fixed heights, so a shorter one would flash inside the turret.
+- Three more barrel and pierce tests pinned to `FULL_SIZE_INSURGENT`, which now pins the turret pivot too.
+- **Soak found a stuck heavy** (1 run in 200): parked with its tail flat against a pillar, it couldn't turn, and its back-off reversed into the pillar every time. A stuck AI tank now pulls forward when something is right behind it and the way ahead is clear.
+- `?mode=sandbox&dummies=on` also shows three heavies: front, side and rear.
+- **P29:** heavy cannon reload 3 → 2.5 s (about 22 damage a second; the light cannon does 28).
+- Checked in headless Chrome: 60 fps in wave 5 with both kinds of tank on screen.
+
 ## 2026-12-15 · M7-2b task 1b: enemies hide, flank and push; heavy retuned (branch `m7-2b1b-smarter-enemies`)
 
 - **Hide** (light tank): after about half its shots it looks for ground within 5 u that is out of your sight, backs or drives in, waits out the reload, and comes out (`CoverSpots`, new `cover` state). 4 s at most, so hiding can't drag a run out.

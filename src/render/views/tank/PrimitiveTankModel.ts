@@ -13,62 +13,40 @@ import {
 import type { Material, Scene } from '@babylonjs/core';
 import type { Faction } from '../../../sim/vehicles/Faction';
 import type { WeaponDef } from '../../../sim/combat/WeaponDef';
-import type { HardpointDef, HullDef, VehicleDef } from '../../../sim/vehicles/VehicleDef';
+import type { HardpointDef, HullDef, TankLook, VehicleDef } from '../../../sim/vehicles/VehicleDef';
+import { HEAVY_BODY } from './bodies/heavyBody';
+import { LIGHT_BODY } from './bodies/lightBody';
+import { MEDIUM_BODY } from './bodies/mediumBody';
+import { HULL, type TankBody } from './bodies/TankBody';
+import { PALETTES, type Palette } from './palettes';
 import type { TankModel, TreadSurface } from './TankModel';
+import { TankParts } from './TankParts';
 
 // Proportions follow the prototype's tank (mantis_breach v0.1.0, tank.js), slimmed
 // so everything, tracks included, fits the hull footprint from the def: the
 // collision box (CLAUDE.md rule 5). Cosmetic sizes only; nothing here affects play.
 
-/** The hull width these sizes were drawn for; other tanks' parts scale with theirs (M7-2b). */
-const DRAWN_FOR_WIDTH = 1.6;
-const TRACK = { width: 0.36, height: 0.42 };
+const TRACK_HEIGHT = 0.42;
 /** Tread pad repeat (u). Long enough not to strobe at full speed (see `treadBlur`). */
 const TREAD_PERIOD = 0.4;
-const HULL = { bodyHeight: 0.42, bodyBottom: 0.15, deckThickness: 0.14 };
-const TURRET = { radius: 0.48, height: 0.3, stretch: 1.25 };
-/** `tube-brake` barrels (the cannon): tube radius and box muzzle brake (u); the gun node's origin is the brake's front face. */
-const TUBE_BRAKE = { radius: 0.07, brake: { width: 0.2, height: 0.17, depth: 0.14 } };
+/** The cannon's box muzzle brake (u); the gun node's origin is its front face. */
+const BRAKE = { width: 0.2, height: 0.17, depth: 0.14 };
+/** The thick sleeve half way along a heavy's tube (its bore evacuator): length (u) and width relative to the tube. */
+const SLEEVE = { length: 0.3, width: 1.5 };
+
+/** Which shape each `VehicleDef.look` gets (M7-2b2). */
+const BODIES: Readonly<Record<TankLook, TankBody>> = {
+  medium: MEDIUM_BODY,
+  light: LIGHT_BODY,
+  heavy: HEAVY_BODY,
+};
 /** `thin-tube` barrels (the coax MG): tube diameter and a small round brake (u). */
 const THIN_TUBE = { diameter: 0.07, brake: { diameter: 0.1, depth: 0.07 } };
 
-interface Palette {
-  readonly armor: Color3;
-  readonly armorLight: Color3;
-  readonly armorDark: Color3;
-  readonly track: Color3;
-  readonly trackPad: Color3;
-  readonly steel: Color3;
-  readonly lamp: Color3;
-}
-
-const PALETTES: Readonly<Record<Faction, Palette>> = {
-  // The prototype's olive drab.
-  player: {
-    armor: Color3.FromHexString('#526345'),
-    armorLight: Color3.FromHexString('#788764'),
-    armorDark: Color3.FromHexString('#354334'),
-    track: Color3.FromHexString('#202729'),
-    trackPad: Color3.FromHexString('#4a5250'),
-    steel: Color3.FromHexString('#53605c'),
-    lamp: Color3.FromHexString('#d0a33c'),
-  },
-  // Insurgent sand and rust (GDD §5).
-  insurgent: {
-    armor: Color3.FromHexString('#8a6a3e'),
-    armorLight: Color3.FromHexString('#a88a58'),
-    armorDark: Color3.FromHexString('#5a4528'),
-    track: Color3.FromHexString('#2a2522'),
-    trackPad: Color3.FromHexString('#57504a'),
-    steel: Color3.FromHexString('#5f5a52'),
-    lamp: Color3.FromHexString('#d06a3c'),
-  },
-};
-
 /**
- * A tank built from Babylon primitives, to the prototype's design: broad low
- * hull with a sloped glacis, side tracks with rounded ends and scrolling tread
- * pads, a stretched hexagonal turret with hatch, mantlet, barrel and coaxial MG.
+ * A tank built from Babylon primitives: side tracks with rounded ends and
+ * scrolling tread pads, its guns, and a hull and turret from the `TankBody`
+ * its def asks for (M7-2b2), so each kind of tank has a shape of its own.
  */
 export class PrimitiveTankModel implements TankModel {
   readonly root: TransformNode;
@@ -79,9 +57,8 @@ export class PrimitiveTankModel implements TankModel {
   readonly rightTread: TreadSurface;
   readonly halfTrackSpacing: number;
   readonly treadPeriod = TREAD_PERIOD;
-  private readonly scale: number;
-  private readonly trackWidth: number;
-  private readonly materials = new Map<string, StandardMaterial>();
+  private readonly parts: TankParts;
+  private readonly body: TankBody;
   /** Each gun's own barrel material, so one barrel can glow with heat (M6-4). */
   private readonly gunMaterials = new Map<string, StandardMaterial>();
   private readonly gunHeat = new Map<string, number>();
@@ -103,10 +80,10 @@ export class PrimitiveTankModel implements TankModel {
   ) {
     const footprint = def.hull;
     const palette = PALETTES[faction];
-    this.scale = footprint.width / DRAWN_FOR_WIDTH;
-    this.trackWidth = TRACK.width * this.scale;
+    this.parts = new TankParts(scene, name);
+    this.body = BODIES[def.look ?? 'medium'];
     this.root = new TransformNode(name, scene);
-    this.halfTrackSpacing = footprint.width / 2 - this.trackWidth / 2;
+    this.halfTrackSpacing = (footprint.width - this.body.trackWidth) / 2;
 
     this.leftTread = this.buildTrack(-1, footprint, palette);
     this.rightTread = this.buildTrack(1, footprint, palette);
@@ -115,12 +92,17 @@ export class PrimitiveTankModel implements TankModel {
     this.hull = new TransformNode(`${name}-hull`, scene);
     this.hull.parent = this.root;
     this.hull.position.y = HULL.bodyBottom + HULL.bodyHeight / 2;
-    this.buildHull(footprint, palette);
 
     this.turret = new TransformNode(`${name}-turret`, scene);
     this.turret.parent = this.hull;
     this.turret.position.set(0, HULL.bodyHeight / 2 + HULL.deckThickness, def.turret.pivotForward);
-    this.buildTurret(palette);
+    this.body.build({
+      parts: this.parts,
+      palette,
+      hull: this.hull,
+      turret: this.turret,
+      footprint,
+    });
 
     for (const hardpoint of def.hardpoints) {
       const weapon = def.loadout[hardpoint.id];
@@ -190,8 +172,13 @@ export class PrimitiveTankModel implements TankModel {
   /** Every material's glow: the hit flash, plus heat on a hot barrel. */
   private applyEmissive(): void {
     const glow = this.flash;
-    for (const material of [...this.materials.values(), ...this.treadMaterials]) {
-      material.emissiveColor.set(glow, glow * 0.92, glow * 0.8);
+    for (const material of [...this.parts.materials.values(), ...this.treadMaterials]) {
+      const own = this.parts.glows.get(material);
+      material.emissiveColor.set(
+        Math.min(1, glow + (own?.r ?? 0)),
+        Math.min(1, glow * 0.92 + (own?.g ?? 0)),
+        Math.min(1, glow * 0.8 + (own?.b ?? 0)),
+      );
     }
     for (const [hardpoint, material] of this.gunMaterials) {
       const heat = this.gunHeat.get(hardpoint) ?? 0;
@@ -211,7 +198,7 @@ export class PrimitiveTankModel implements TankModel {
   dispose(): void {
     // false: also dispose child meshes; materials and textures are tracked separately.
     this.root.dispose(false, false);
-    for (const material of [...this.materials.values(), ...this.treadMaterials]) {
+    for (const material of [...this.parts.materials.values(), ...this.treadMaterials]) {
       material.dispose();
     }
     for (const texture of this.textures) {
@@ -221,22 +208,19 @@ export class PrimitiveTankModel implements TankModel {
 
   private buildTrack(side: -1 | 1, footprint: HullDef, palette: Palette): TreadSurface {
     const x = side * this.halfTrackSpacing;
-    const radius = TRACK.height / 2;
+    const radius = TRACK_HEIGHT / 2;
     const runLength = footprint.length - 2 * radius;
-    const trackMat = this.material('track', palette.track);
+    const trackMat = this.parts.material('track', palette.track);
 
-    const body = this.box(
-      'track-body',
-      { width: this.trackWidth, height: TRACK.height, depth: runLength },
-      trackMat,
-    );
-    body.parent = this.root;
-    body.position.set(x, radius, 0);
+    this.parts.box('track-body', [this.body.trackWidth, TRACK_HEIGHT, runLength], trackMat, {
+      parent: this.root,
+      at: [x, radius, 0],
+    });
     for (const end of [-1, 1]) {
       // Drive sprocket and idler: cylinders across the track give it rounded ends.
       const wheel = MeshBuilder.CreateCylinder(
         `${this.name}-track-wheel`,
-        { diameter: TRACK.height, height: this.trackWidth, tessellation: 14 },
+        { diameter: TRACK_HEIGHT, height: this.body.trackWidth, tessellation: 14 },
         this.scene,
       );
       wheel.material = trackMat;
@@ -247,11 +231,11 @@ export class PrimitiveTankModel implements TankModel {
 
     const surface = MeshBuilder.CreateGround(
       `${this.name}-tread`,
-      { width: this.trackWidth * 0.92, height: runLength },
+      { width: this.body.trackWidth * 0.92, height: runLength },
       this.scene,
     );
     surface.parent = this.root;
-    surface.position.set(x, TRACK.height + 0.004, 0);
+    surface.position.set(x, TRACK_HEIGHT + 0.004, 0);
     return this.treadSurface(surface, runLength, palette);
   }
 
@@ -294,106 +278,6 @@ export class PrimitiveTankModel implements TankModel {
     };
   }
 
-  private buildHull(footprint: HullDef, palette: Palette): void {
-    const innerWidth = footprint.width - 2 * this.trackWidth + 0.04;
-    const lower = this.box(
-      'hull-lower',
-      { width: innerWidth, height: HULL.bodyHeight, depth: footprint.length * 0.92 },
-      this.material('armor', palette.armor),
-    );
-    lower.parent = this.hull;
-
-    const deckY = HULL.bodyHeight / 2 + HULL.deckThickness / 2;
-    const deck = this.box(
-      'hull-deck',
-      { width: innerWidth + 0.1, height: HULL.deckThickness, depth: footprint.length * 0.72 },
-      this.material('armor-light', palette.armorLight),
-    );
-    deck.parent = this.hull;
-    deck.position.set(0, deckY, -0.08);
-
-    // Sloped glacis plate across the nose.
-    const glacis = this.box(
-      'hull-glacis',
-      { width: innerWidth + 0.06, height: 0.08, depth: 0.42 },
-      this.material('armor', palette.armor),
-    );
-    glacis.parent = this.hull;
-    glacis.position.set(0, deckY - 0.05, footprint.length * 0.36);
-    glacis.rotation.x = 0.42; // front edge down (positive rotation.x = nose down)
-
-    const dark = this.material('armor-dark', palette.armorDark);
-    const engineDeck = this.box(
-      'hull-engine-deck',
-      { width: innerWidth * 0.75, height: 0.06, depth: 0.32 },
-      dark,
-    );
-    engineDeck.parent = this.hull;
-    engineDeck.position.set(0, deckY + 0.08, -footprint.length * 0.38);
-
-    const steel = this.material('steel', palette.steel);
-    for (let i = -2; i <= 2; i++) {
-      const vent = this.box('hull-vent', { width: 0.09, height: 0.05, depth: 0.24 }, steel);
-      vent.parent = this.hull;
-      vent.position.set(i * 0.13, deckY + 0.1, -footprint.length * 0.38);
-    }
-
-    const lamp = this.material('lamp', palette.lamp);
-    lamp.emissiveColor = palette.lamp.scale(0.6);
-    for (const side of [-1, 1]) {
-      const light = this.box('hull-lamp', { width: 0.1, height: 0.06, depth: 0.1 }, lamp);
-      light.parent = this.hull;
-      light.position.set(side * innerWidth * 0.38, deckY + 0.04, footprint.length * 0.3);
-    }
-  }
-
-  private buildTurret(palette: Palette): void {
-    const radius = TURRET.radius * this.scale;
-    const height = TURRET.height * this.scale;
-    const dark = this.material('armor-dark', palette.armorDark);
-    const ring = MeshBuilder.CreateCylinder(
-      `${this.name}-turret-ring`,
-      { diameter: radius * 1.7, height: 0.1, tessellation: 16 },
-      this.scene,
-    );
-    ring.material = dark;
-    ring.parent = this.turret;
-    ring.position.y = 0.05;
-
-    const body = MeshBuilder.CreateCylinder(
-      `${this.name}-turret-body`,
-      { diameter: radius * 2, height: height, tessellation: 6 },
-      this.scene,
-    );
-    body.material = this.material('armor', palette.armor);
-    body.parent = this.turret;
-    body.scaling.z = TURRET.stretch;
-    body.position.y = 0.1 + height / 2;
-
-    const top = MeshBuilder.CreateCylinder(
-      `${this.name}-turret-top`,
-      { diameter: radius * 1.45, height: 0.06, tessellation: 6 },
-      this.scene,
-    );
-    top.material = this.material('armor-light', palette.armorLight);
-    top.parent = this.turret;
-    top.scaling.z = TURRET.stretch;
-    top.position.y = 0.1 + height + 0.03;
-
-    const hatch = MeshBuilder.CreateCylinder(
-      `${this.name}-turret-hatch`,
-      { diameter: 0.26, height: 0.05, tessellation: 12 },
-      this.scene,
-    );
-    hatch.material = dark;
-    hatch.parent = this.turret;
-    hatch.position.set(-0.14 * this.scale, 0.1 + height + 0.08, -0.12 * this.scale);
-
-    const mantlet = this.box('turret-mantlet', { width: 0.36, height: 0.22, depth: 0.2 }, dark);
-    mantlet.parent = this.turret;
-    mantlet.position.set(0, 0.26, radius * TURRET.stretch - 0.02);
-  }
-
   /**
    * A gun node at the muzzle tip, on the turret or the hull, with the weapon's
    * barrel built backwards from there to the hardpoint. Barrel looks are
@@ -408,7 +292,7 @@ export class PrimitiveTankModel implements TankModel {
       hardpoint.at.forward + weapon.barrel.length,
     );
     // Each gun's tube gets its own material (same steel look), so it can glow with heat alone.
-    const tube = this.material(`barrel-${hardpoint.id}`, palette.steel);
+    const tube = this.parts.material(`barrel-${hardpoint.id}`, palette.steel);
     this.gunMaterials.set(hardpoint.id, tube);
     // Its own color object: the palette's is shared, and this one dims with heat.
     this.gunSteel.set(hardpoint.id, tube.diffuseColor.clone());
@@ -424,37 +308,45 @@ export class PrimitiveTankModel implements TankModel {
     return gun;
   }
 
-  /** A tube from the hardpoint to a box muzzle brake at the tip (the cannon). */
+  /** The cannon: a tube from the hardpoint, in its body's style (box brake, plain, or sleeved). */
   private buildTubeBrake(
     gun: TransformNode,
     length: number,
     palette: Palette,
     tubeMaterial: StandardMaterial,
   ): void {
-    const { brake: drawn } = TUBE_BRAKE;
-    const brake = {
-      width: drawn.width * this.scale,
-      height: drawn.height * this.scale,
-      depth: drawn.depth,
-    };
-    const tubeLength = length - brake.depth / 2;
-    const tube = MeshBuilder.CreateCylinder(
-      `${this.name}-barrel-tube`,
-      { diameter: TUBE_BRAKE.radius * 2 * this.scale, height: tubeLength, tessellation: 12 },
-      this.scene,
-    );
-    tube.material = tubeMaterial;
-    tube.parent = gun;
-    tube.rotation.x = Math.PI / 2;
-    tube.position.z = -brake.depth / 2 - tubeLength / 2;
+    const { diameter, brake, sleeve } = this.body.tube;
+    const dark = this.parts.material('armor-dark', palette.armorDark);
+    const front = brake ? BRAKE.depth / 2 : 0;
+    this.tube(gun, diameter, length - front, -front, tubeMaterial);
+    if (brake) {
+      this.parts.box('barrel-brake', [BRAKE.width, BRAKE.height, BRAKE.depth], dark, {
+        parent: gun,
+        at: [0, 0, -BRAKE.depth / 2],
+      });
+    } else {
+      // A thin collar, so a plain tube still ends in something.
+      this.tube(gun, diameter * 1.25, 0.06, 0, dark);
+    }
+    if (sleeve) {
+      const start = -(length - SLEEVE.length) / 2;
+      this.tube(gun, diameter * SLEEVE.width, SLEEVE.length, start, tubeMaterial);
+    }
+  }
 
-    const brakeBox = this.box(
-      'barrel-brake',
-      brake,
-      this.material('armor-dark', palette.armorDark),
-    );
-    brakeBox.parent = gun;
-    brakeBox.position.z = -brake.depth / 2;
+  /** A cylinder along the gun, `length` back from `front` (0 = the muzzle). */
+  private tube(
+    gun: TransformNode,
+    diameter: number,
+    length: number,
+    front: number,
+    material: StandardMaterial,
+  ): void {
+    const tube = this.parts.disc('barrel', { diameter, height: length, sides: 12 }, material, {
+      parent: gun,
+      at: [0, 0, front - length / 2],
+    });
+    tube.rotation.x = Math.PI / 2;
   }
 
   /** A thin tube with a small round brake (the coaxial MG; Brendan asked for the brake). */
@@ -481,32 +373,9 @@ export class PrimitiveTankModel implements TankModel {
       { diameter: brake.diameter, height: brake.depth, tessellation: 10 },
       this.scene,
     );
-    brakeRing.material = this.material('armor-dark', palette.armorDark);
+    brakeRing.material = this.parts.material('armor-dark', palette.armorDark);
     brakeRing.parent = gun;
     brakeRing.rotation.x = Math.PI / 2;
     brakeRing.position.z = -brake.depth / 2;
-  }
-
-  private box(
-    part: string,
-    size: { width: number; height: number; depth: number },
-    material: StandardMaterial,
-  ): Mesh {
-    const mesh = MeshBuilder.CreateBox(`${this.name}-${part}`, size, this.scene);
-    mesh.material = material;
-    return mesh;
-  }
-
-  /** One shared material per part role; matte, like the rest of the slice's placeholder look. */
-  private material(role: string, color: Color3): StandardMaterial {
-    const existing = this.materials.get(role);
-    if (existing !== undefined) {
-      return existing;
-    }
-    const material = new StandardMaterial(`${this.name}-${role}-mat`, this.scene);
-    material.diffuseColor = color;
-    material.specularColor = new Color3(0.08, 0.08, 0.08);
-    this.materials.set(role, material);
-    return material;
   }
 }

@@ -68,7 +68,7 @@ Each task is merged and playable on its own.
 |---|---|---|---|
 | 1 | **Roster and lineups:** D1, D4, D5; the heavy's numbers on the present body, scaled up; the light tank shrunk; GDD and vision updated. Until the scout exists, lineups use light tanks and heavies only | Flanking a heavy; whether the smaller light tank feels right | ✅ built |
 | 1b | **Smarter enemies** (see below) | Being flanked; enemies that duck behind cover | ✅ built |
-| 2 | **Heavy and light bodies** (D7) | Telling the three tanks apart by shape; the heavy's weak spot | ⬜ |
+| 2 | **Heavy and light bodies** (D7) | Telling the three tanks apart by shape; the heavy's weak spot | ✅ built |
 | 3 | **Scout:** wheels, controller and Humvee body (D2, D3). The largest and riskiest task | Being circled | ⬜ |
 | 4 | **Final waves:** scouts added to the lineups, all of them tuned | Full runs; 3–5 minutes is the target | ⬜ |
 

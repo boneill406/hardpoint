@@ -85,6 +85,7 @@ export const PLAYER_TANK: VehicleDef = {
  */
 export const INSURGENT_TANK: VehicleDef = {
   name: 'Light tank',
+  look: 'light',
   mass: 20,
   hull: { length: 2, width: 1.35 },
   // Brendan 2026-12-13: 60 (50 felt too weak with the light cannon), rear ×1.5 (GDD §5).
@@ -107,9 +108,10 @@ export const INSURGENT_TANK: VehicleDef = {
     spinUpTime: 0.05,
     snapAngle: degToRad(1),
     minAimDistance: 1.2,
-    pivotForward: TURRET_PIVOT_FORWARD,
+    // Set back, behind the long nose (M7-2b2).
+    pivotForward: -0.35,
   },
-  hardpoints: [{ ...MAIN_GUN, at: { forward: 0.5, right: 0 } }],
+  hardpoints: [{ ...MAIN_GUN, at: { forward: 0.36, right: 0 } }],
   loadout: { main: INSURGENT_CANNON },
 };
 
@@ -120,6 +122,7 @@ export const INSURGENT_TANK: VehicleDef = {
  */
 export const HEAVY_TANK: VehicleDef = {
   name: 'Heavy tank',
+  look: 'heavy',
   mass: 60,
   hull: { length: 2.9, width: 1.8 },
   health: 120,
@@ -141,11 +144,12 @@ export const HEAVY_TANK: VehicleDef = {
     spinUpTime: 0.1,
     snapAngle: degToRad(1),
     minAimDistance: 1.4,
-    pivotForward: TURRET_PIVOT_FORWARD,
+    pivotForward: -0.1,
   },
   hardpoints: [
-    { ...MAIN_GUN, at: { forward: 0.68, right: 0 } },
-    { ...COAX, at: { forward: 0.5, right: -0.28 } },
+    { ...MAIN_GUN, at: { forward: 0.76, right: 0 } },
+    // On the roof, by the commander's hatch (M7-2b2, Brendan); long enough to fire past the turret's front.
+    { ...COAX, at: { forward: 0.3, right: 0.3 }, height: 0.46 },
   ],
   loadout: { main: HEAVY_TANK_CANNON, coax: HEAVY_TANK_MG },
 };

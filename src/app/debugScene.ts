@@ -3,7 +3,7 @@ import { Vec2 } from '../sim/core/Vec2';
 import type { DummySpot } from '../sim/debug/DummyRange';
 import { INSURGENT_AI } from '../sim/defs/ai';
 import { SLICE_ARENA } from '../sim/defs/arenas';
-import { INSURGENT_TANK } from '../sim/defs/vehicles';
+import { HEAVY_TANK, INSURGENT_TANK } from '../sim/defs/vehicles';
 import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import { AiController } from '../sim/vehicles/controllers/AiController';
 import { PlayerController } from '../sim/vehicles/controllers/PlayerController';
@@ -24,13 +24,16 @@ const GATE_ORDER = ['top', 'left', 'right'];
 const SPAWN_INSET = 2.5;
 
 /**
- * Armor test dummies (M3 plan D8): idle insurgents in open ground ahead of the
+ * Armor test dummies (M3 plan D8): idle light and heavy tanks in open ground ahead of the
  * player start, showing it their front, side and rear.
  */
 const DUMMIES = [
-  { position: new Vec2(-6, -9), shows: 0 },
-  { position: new Vec2(0, -9.5), shows: Math.PI / 2 },
-  { position: new Vec2(6, -9), shows: Math.PI },
+  { def: INSURGENT_TANK, position: new Vec2(-6, -9), shows: 0 },
+  { def: INSURGENT_TANK, position: new Vec2(0, -9.5), shows: Math.PI / 2 },
+  { def: INSURGENT_TANK, position: new Vec2(6, -9), shows: Math.PI },
+  { def: HEAVY_TANK, position: new Vec2(-8, -14.5), shows: 0 },
+  { def: HEAVY_TANK, position: new Vec2(0, -14), shows: Math.PI / 2 },
+  { def: HEAVY_TANK, position: new Vec2(8, -14.5), shows: Math.PI },
 ];
 
 /** Seconds before a destroyed dummy comes back (Brendan), once its spot is clear. */
@@ -76,7 +79,7 @@ export function dummySpots(): DummySpot[] {
     // Nose toward the player start, then turned so the chosen face points at it.
     const towardStart = SLICE_ARENA.playerStart.position.sub(dummy.position).heading();
     return {
-      def: INSURGENT_TANK,
+      def: dummy.def,
       transform: { position: dummy.position, heading: towardStart + dummy.shows },
     };
   });

@@ -42,6 +42,8 @@ export class PathFollower {
   private next = 0;
   private attempts = 0;
   private reversing = 0;
+  /** Which way this back-off goes: -1 back, 1 forward. */
+  private backOffThrottle: 1 | -1 = -1;
   private windowTicks = 0;
   private windowStart: Transform | undefined;
 
@@ -76,7 +78,12 @@ export class PathFollower {
     return this.path.slice(this.next);
   }
 
-  update(pose: Transform): FollowStep {
+  /**
+   * `onlyAheadClear`: asked when a back-off starts. True = something is right
+   * behind and nothing ahead, so it pulls forward. A heavy parked with its tail
+   * against a pillar used to reverse into it for good (M7-2b2, found by a soak run).
+   */
+  update(pose: Transform, onlyAheadClear: () => boolean = () => false): FollowStep {
     if (this.reversing > 0) {
       return this.backOff();
     }
@@ -95,6 +102,7 @@ export class PathFollower {
         this.stop();
         return { throttle: 0, turn: 0, status: 'gave-up' };
       }
+      this.backOffThrottle = onlyAheadClear() ? 1 : -1;
       this.reversing = Math.round(this.def.stuck.reverseTime / this.tickSeconds);
       return this.backOff();
     }
@@ -116,12 +124,12 @@ export class PathFollower {
     return { throttle, turn, status: 'driving', toward: target };
   }
 
-  /** Reverse, turning one way on odd attempts and the other on even, so repeated tries differ. */
+  /** Reverse (or pull forward, see `update`), turning one way on odd attempts and the other on even, so repeated tries differ. */
   private backOff(): FollowStep {
     this.reversing--;
     if (this.reversing > 0) {
       const turn = this.attempts % 2 === 1 ? 1 : -1;
-      return { throttle: -1, turn, status: 'unsticking' };
+      return { throttle: this.backOffThrottle, turn, status: 'unsticking' };
     }
     this.stop();
     return { throttle: 0, turn: 0, status: 'replan' };

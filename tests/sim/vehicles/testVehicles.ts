@@ -104,5 +104,6 @@ export const FULL_SIZE_INSURGENT: VehicleDef = {
   ...INSURGENT_TANK,
   hull: { length: 2.4, width: 1.6 },
   hardpoints: PLAYER_TANK.hardpoints.filter((hardpoint) => hardpoint.id === 'main'),
+  turret: { ...INSURGENT_TANK.turret, pivotForward: PLAYER_TANK.turret.pivotForward },
   loadout: { main: TEST_CANNON },
 };

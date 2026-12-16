@@ -15,6 +15,9 @@ import type { Controller, ControllerContext } from './Controller';
 /** How far ahead of the hull the gun aims while driving (u): past any turret's `minAimDistance`. */
 const STOW_DISTANCE = 10;
 
+/** Stuck, it needs this much room beyond an end of its hull to move off that way (u). */
+const END_ROOM = 0.3;
+
 /** A turret that turned less than this in a tick (rad) isn't turning. */
 const STILL = 1e-4;
 
@@ -132,7 +135,7 @@ export class AiController implements Controller {
     } else if (due) {
       this.planPath(self, world, true);
     }
-    const step = this.follower.update(self.transform);
+    const step = this.follower.update(self.transform, () => onlyClear(world, self, 1));
     if (step.status === 'replan') {
       this.planPath(self, world, true);
     }
@@ -206,7 +209,7 @@ export class AiController implements Controller {
   ): VehicleCommand {
     const { hide } = this.def.engage;
     this.coverTicks++;
-    const step = this.followToCover(self);
+    const step = this.followToCover(self, world);
     const there = step.status === 'arrived' || step.status === 'idle';
     this.hiddenTicks = there ? this.hiddenTicks + 1 : 0;
     const waited = this.hiddenTicks * TICK_SECONDS >= hide.lingerTime && this.wasLoaded;
@@ -222,12 +225,14 @@ export class AiController implements Controller {
   }
 
   /** Follows the path to cover, in reverse when it lies behind: the same steering, as if facing backward. */
-  private followToCover(self: VehicleView): FollowStep {
+  private followToCover(self: VehicleView, world: SimQueries): FollowStep {
     if (!this.backward) {
-      return this.follower.update(self.transform);
+      return this.follower.update(self.transform, () => onlyClear(world, self, 1));
     }
     const { position, heading } = self.transform;
-    const step = this.follower.update({ position, heading: wrapAngle(heading + Math.PI) });
+    const step = this.follower.update({ position, heading: wrapAngle(heading + Math.PI) }, () =>
+      onlyClear(world, self, -1),
+    );
     return { ...step, throttle: -step.throttle };
   }
 
@@ -560,6 +565,21 @@ function roll(id: number, tick: number): number {
   h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
   h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
+}
+
+/** Is there room to move off at this end (1 = front, -1 = back), and something in the way at the other? */
+function onlyClear(world: SimQueries, self: VehicleView, end: 1 | -1): boolean {
+  const { position, heading } = self.transform;
+  const { length, width } = self.def.hull;
+  // Narrower than the hull, so brushing along a wall doesn't count as blocked.
+  const radius = width * 0.4;
+  const blocked = (way: number): boolean => {
+    const edge = position.add(
+      Vec2.fromHeading(heading).scale(way * (length / 2 + END_ROOM - radius)),
+    );
+    return world.firstHitPoint(position, edge, radius, self.id) !== undefined;
+  };
+  return blocked(-end) && !blocked(end);
 }
 
 /** The closest living vehicle of another faction. */

@@ -5,13 +5,12 @@ import { Simulation } from '../../../src/sim/core/Simulation';
 import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
 import { GAUSS_GUN } from '../../../src/sim/defs/weapons';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { IDLE_COMMAND } from '../../../src/sim/vehicles/VehicleCommand';
 import type { VehicleDef } from '../../../src/sim/vehicles/VehicleDef';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
-import { CANNON_TANK } from '../vehicles/testVehicles';
+import { CANNON_TANK, FULL_SIZE_INSURGENT } from '../vehicles/testVehicles';
 
 // Weapons design §10, penetrators: the gauss gun's pierce against real Rapier.
 
@@ -72,7 +71,7 @@ async function shoot(setup: Setup, ticks = 60): Promise<Result> {
       );
       for (const target of setup.targets ?? []) {
         sim.world.add(
-          createVehicle(target.def ?? INSURGENT_TANK, {
+          createVehicle(target.def ?? FULL_SIZE_INSURGENT, {
             transform: { position: target.at, heading: target.heading ?? SIDE_ON },
             faction: 'insurgent',
             controller: new ScriptedController(() => IDLE_COMMAND),
@@ -144,7 +143,7 @@ describe('gauss gun pierce (real Rapier)', () => {
   });
 
   it('a tank it destroys is still pierced', async () => {
-    const fragile: VehicleDef = { ...INSURGENT_TANK, health: 5 };
+    const fragile: VehicleDef = { ...FULL_SIZE_INSURGENT, health: 5 };
     const { hits } = await shoot({
       targets: [{ at: new Vec2(0, 8), def: fragile }, { at: new Vec2(0, 14) }],
     });
