@@ -10,6 +10,7 @@ const SPIN = {
   kind: 'spin' as const,
   minRate: 6,
   maxRate: 20,
+  startSeconds: 0.25,
   spinUpSeconds: 1,
   spinDownSeconds: 0.5,
   minSpreadFraction: 0.5,
@@ -38,12 +39,22 @@ function spinOf(limiter: SpinLimiter): SpinStatus {
 }
 
 describe('SpinLimiter', () => {
-  it('fires at once from a standstill, then speeds up as it spins', () => {
+  it('spins up to its starting rate before the first round, then speeds up', () => {
     const limiter = new SpinLimiter(SPIN);
-    const firstSecond = shots(limiter, 60); // rate climbing from 6 to 20: ~13 on average
-    expect(firstSecond).toBeGreaterThanOrEqual(11);
-    expect(firstSecond).toBeLessThanOrEqual(14);
+    expect(shots(limiter, 14)).toBe(0); // still under 6 rounds/s
+    expect(spinOf(limiter).spin).toBeLessThan(0.3);
+    expect(shots(limiter, 6)).toBe(1); // by a third of a second
+    const nextSecond = shots(limiter, 60); // climbing from 6 to 20: ~13 on average
+    expect(nextSecond).toBeGreaterThanOrEqual(12);
+    expect(nextSecond).toBeLessThanOrEqual(15);
     expect(shots(limiter, 60)).toBe(20); // full spin: 20 rounds/s
+  });
+
+  it('a short tap from rest fires nothing', () => {
+    const limiter = new SpinLimiter(SPIN);
+    expect(shots(limiter, 8)).toBe(0);
+    expect(shots(limiter, 60, false)).toBe(0);
+    expect(spinOf(limiter).spin).toBe(0);
   });
 
   it('fires exactly once for each barrel that comes to the top, at any speed', () => {
@@ -55,52 +66,28 @@ describe('SpinLimiter', () => {
         limiter.onFired();
         fired++;
       }
-      // The first shot is the barrel already at the top at rest.
-      expect(fired).toBe(1 + Math.floor(spinOf(limiter).turned + 1e-9));
+      expect(fired).toBe(Math.floor(spinOf(limiter).turned + 1e-9));
     }
   });
 
   it('spin is the barrel speed and the fire rate, as a fraction of full', () => {
     const limiter = new SpinLimiter(SPIN);
-    for (let tick = 0; tick < 70; tick++) {
+    for (let tick = 0; tick < 90; tick++) {
       limiter.update(DT, true);
       const { spin, turned, previousTurned } = spinOf(limiter);
       expect((turned - previousTurned) / DT).toBeCloseTo(spin * SPIN.maxRate, 6);
-      expect(spin).toBeGreaterThanOrEqual(SPIN.minRate / SPIN.maxRate);
     }
     expect(spinOf(limiter).spin).toBe(1);
   });
 
-  it('coasts down steadily after release and stops with a barrel at the top, ready to fire', () => {
-    for (const heldTicks of [1, 7, 23, 60, 85]) {
-      const limiter = new SpinLimiter(SPIN);
-      shots(limiter, heldTicks);
-      let ticks = 0;
-      let last = spinOf(limiter).spin;
-      while (spinOf(limiter).spin > 0) {
-        limiter.update(DT, false);
-        expect(spinOf(limiter).spin).toBeLessThan(last);
-        expect(limiter.canFire()).toBe(spinOf(limiter).spin === 0);
-        last = spinOf(limiter).spin;
-        ticks++;
-      }
-      expect(ticks * DT).toBeLessThan(0.65);
-      const { turned, previousTurned } = spinOf(limiter);
-      expect(Number.isInteger(turned)).toBe(true);
-      expect(turned).toBeGreaterThanOrEqual(previousTurned);
-      expect(turned - previousTurned).toBeLessThan(0.05); // no jump into place
-      expect(shots(limiter, 1)).toBe(1);
-    }
-  });
-
-  it('a quick re-press starts from the spin that is left', () => {
+  it('runs down over 0.5 s after release, and a quick re-press fires within a barrel or two', () => {
     const limiter = new SpinLimiter(SPIN);
-    shots(limiter, 70);
-    shots(limiter, 10, false);
-    const left = spinOf(limiter).spin;
-    expect(left).toBeGreaterThan(0.6);
-    limiter.update(DT, true);
-    expect(spinOf(limiter).spin).toBeGreaterThan(left);
+    shots(limiter, 90);
+    expect(shots(limiter, 15, false)).toBe(0);
+    expect(spinOf(limiter).spin).toBeCloseTo(0.5, 6);
+    expect(shots(limiter, 7)).toBeGreaterThanOrEqual(1);
+    shots(limiter, 40, false);
+    expect(spinOf(limiter).spin).toBe(0);
   });
 
   it('tapping never beats holding', () => {
@@ -117,7 +104,7 @@ describe('SpinLimiter', () => {
     const limiter = new SpinLimiter(SPIN);
     expect(limiter.spreadScale()).toBe(0.5);
     expect(limiter.traverseFactor()).toBe(1);
-    shots(limiter, 60);
+    shots(limiter, 76);
     expect(limiter.spreadScale()).toBeCloseTo(1, 6);
     expect(limiter.traverseFactor()).toBeCloseTo(0.5, 6);
   });
@@ -129,7 +116,7 @@ describe('SpinLimiter', () => {
     for (let tick = 0; tick < 600; tick++) {
       gun.update(DT, true);
       if (gun.tryFire()) fired++;
-      if (tick === 90) expect(gun.spread()).toBeCloseTo(degToRad(3), 6);
+      if (tick === 106) expect(gun.spread()).toBeCloseTo(degToRad(3), 6);
       if (!gun.canFire() && gun.describe().some((s) => s.kind === 'heat' && s.overheated)) break;
     }
     expect(fired).toBe(70);

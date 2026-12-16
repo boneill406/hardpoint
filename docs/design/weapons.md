@@ -184,7 +184,7 @@ Shared: a stream of bullets, heat-gated, tracers, damage by armor face. Stopped 
 | Spread | 1° | 1.5° | 1.5° at low spin, widening to 3° at full spin |
 | Cover (with crate health) | Barely scratches it | Chips crates (~20 rounds) | Scratches it |
 | Hardpoint size | Small | **Medium** (decided) | **Medium** (decided) |
-| Extras | | Bigger tracer, slower thump, bigger casings, slight shake on firing | Spin falls off over ~0.8 s (P53) after release, so a quick re-press fires at once. **Slows the turret while spun up** (decided) |
+| Extras | | Bigger tracer, slower thump, bigger casings, slight shake on firing | Spin falls off over ~0.8 s (P53) after release, so a quick re-press fires almost at once; from rest it takes 0.25 s to reach 30%, where firing starts (P54). **Slows the turret while spun up** (decided) |
 | HUD | Heat bar | Heat bar | Heat bar + spin indicator |
 
 To build:

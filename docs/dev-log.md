@@ -42,6 +42,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P54: the chain gun spins up before its first round — 2026-12-16
+- **Brendan's idea:** a threshold of 20–30% before a shot. At 30%, since that is the speed of the first shots (6 rounds/s). The barrels used to jump there from still; now they take 0.25 s (`startSeconds`), and the HUD counts from 0.
+- **Simpler release:** the barrels no longer need to stop with one at the top (that was so a press from rest could fire at once), so they just run down over 0.8 s. T-172 rewritten.
+
 ### P53: the chain gun winds up and down more slowly — 2026-12-16
 - **Brendan:** spin-up and spin-down should take a little longer. Up 1 → 1.5 s, down 0.5 → 0.8 s. Barrels, fire rate, HUD, spread and turret slowdown all follow, since they share one number (P51).
 - **Side effect:** about 3 fewer rounds in the first 1.5 s of a burst; full-spin damage is unchanged.
