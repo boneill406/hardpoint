@@ -4,6 +4,8 @@ _Notes from full runs of the slice (M7-1). Newest first._
 
 ## 2026-12-15 · Brendan, four runs, default weapons
 
+Keyboard and mouse, M1 MacBook Air, Chrome except run 4.
+
 | Run | Result | Time | Light cannon | Machine gun | Mines (damage, kills) | Damage taken | Lowest fps | Worst frame | Seed |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Won | 1:47 | 22 / 26 (85%) | 160 / 210 (76%) | 5 (136, 1) | 63 | 60 | 17.8 ms | 1219827259 |

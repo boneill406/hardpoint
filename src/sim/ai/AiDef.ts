@@ -39,6 +39,11 @@ export interface EngageDef {
   readonly behindDistance: number;
   /** Reposition if the target gets further than this (u). */
   readonly maxRange: number;
+  /**
+   * Aim and fire while still driving to a spot, once the target is in sight and
+   * within `maxRange` (M7-2). Off: the turret looks along the path until it stops.
+   */
+  readonly fireOnMove: boolean;
   /** 0 = aim where the target is; 1 = full intercept of its current velocity (plan D9). */
   readonly aimLead: number;
   /** Spots within this of an ally (u) cost `allyPenalty` extra, so enemies spread out. */

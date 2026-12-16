@@ -8,13 +8,17 @@ import { SENTRY_AI } from './ai';
 // per second, rounds to overheat. Every timing is a whole number of 60 Hz
 // ticks (M3 plan D13; tested).
 
-/** Fast chip damage: 12 rounds/s (raised from 10 in play), overheats after 30 (2.5 s), re-arms at 30% heat. */
+/**
+ * Fast chip damage: 12 rounds/s (raised from 10 in play), overheats after 30
+ * (2.5 s), re-arms at 30% heat. 2 a round since M7-2: at 3 it out-damaged the
+ * cannon and killed an insurgent through its front armor in one heat bar.
+ */
 export const MACHINE_GUN: WeaponDef = {
   name: 'Machine gun',
   size: 'small',
   barrel: { length: 0.47, radius: 0.05, look: 'thin-tube', collides: true },
   muzzles: [{ right: 0 }],
-  damage: 3,
+  damage: 2,
   projectile: { speed: 100, radius: 0.04, lifetime: 2, look: 'tracer' },
   spread: degToRad(1),
   breaksCover: false,
@@ -35,7 +39,7 @@ export const INSURGENT_CANNON: WeaponDef = {
   spread: degToRad(3),
   breaksCover: true,
   limiters: [
-    { kind: 'reload', seconds: 2.4 },
+    { kind: 'reload', seconds: 2 }, // M7-2; was 2.4
     // Fire telegraph (GDD §5): 0.5 s hazard sign over the barrel before each shot (M4 plan D11).
     { kind: 'windup', seconds: 0.5 },
   ],
@@ -674,7 +678,8 @@ export const SENTRY: VehicleDef = {
       height: 0,
     },
   ],
-  loadout: { gun: MACHINE_GUN },
+  // Keeps the 3 a round it was tuned with when the tank's MG went to 2 (M7-2).
+  loadout: { gun: { ...MACHINE_GUN, damage: 3 } },
   lifetime: 20,
 };
 

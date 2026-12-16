@@ -28,18 +28,18 @@ function hold(weapon: Weapon, ticks: number, held: (tick: number) => boolean = (
 }
 
 describe('Weapon with a windup', () => {
-  it('the windup comes after the reload, never during it: shots every 2.4 + 0.5 s', () => {
+  it('the windup comes after the reload, never during it: shots every 2 + 0.5 s', () => {
     const { shots } = hold(new Weapon(INSURGENT_CANNON), 400);
-    expect(shots).toEqual([30, 30 + 144 + 30, 30 + 2 * (144 + 30)]);
+    expect(shots).toEqual([30, 30 + 120 + 30, 30 + 2 * (120 + 30)]);
   });
 
   it('a telegraph starts 30 ticks before each shot', () => {
-    const { shots, telegraphs } = hold(new Weapon(INSURGENT_CANNON), 220);
+    const { shots, telegraphs } = hold(new Weapon(INSURGENT_CANNON), 200);
     expect(telegraphs).toEqual([
       [0, 'started'],
-      [174, 'started'],
+      [150, 'started'],
     ]);
-    expect(shots).toEqual([30, 204]);
+    expect(shots).toEqual([30, 180]);
   });
 
   it('releasing mid-windup cancels the telegraph and the shot', () => {

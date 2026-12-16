@@ -45,6 +45,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-15 · M7-1, M7-2a: first playtests, insurgents fight back (branch `m7-2-balance`)
+
+- **Playtests** ([`playtests.md`](playtests.md)): Brendan won four out of four in about 2 minutes each, one with the machine gun alone: too easy on every wave, and repetitive. On the M1 MacBook Air, Chrome never dropped below 60 fps; Safari dipped to 50.
+- **Machine gun 3 → 2 damage.** It out-damaged the cannon and killed an insurgent through its front in one heat bar. Now 47 front hits, so more than one bar. The playground's sentry keeps its 3.
+- **Insurgents fire on the way to their spot** (`AiDef.engage.fireOnMove`), with the same warning sign and ally check. Retires T-113. They also lead you half way (`aimLead` 0.5) and reload in 2 s (was 2.4).
+- **Checked** with a throwaway stand-in player using both guns, 24 seeds, old numbers against new: insurgents that died without firing fell from 6.5 to 0.3 a run, and damage taken rose by about a quarter (120 → 151). It plays worse than Brendan, so this shows the direction, not how hard it feels.
+- Next: M7-2b, variety (scout, heavy, lineups that vary), after Brendan plays this and we talk about the bodies.
+- No Xbox controller at hand for now: keyboard and mouse come first (Brendan); controller checks wait.
+
 ## 2026-12-15 · P26: loadout before the round (branch `p26-loadout-screen`)
 
 - Brendan: choose a loadout before the round starts. With `?arsenal=on` the title now leads to a **loadout screen**: primary, secondary and utility rows, then Start. Up / down picks a row, left / right the weapon (keys, D-pad or stick, or a click on the arrows). Start is highlighted first, so Enter twice still starts at once; the pad's Start button starts too, Esc or B goes back. The summary has a "Loadout" button; Restart still goes straight in with the same weapons. Without the playground nothing changes: the slice has one fixed loadout (GDD §10, ADR-0007).

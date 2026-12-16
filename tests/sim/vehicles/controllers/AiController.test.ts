@@ -3,6 +3,7 @@ import { angleDelta, degToRad } from '../../../../src/sim/core/angles';
 import { Vec2 } from '../../../../src/sim/core/Vec2';
 import type { AiDef } from '../../../../src/sim/ai/AiDef';
 import { INSURGENT_AI } from '../../../../src/sim/defs/ai';
+import { INSURGENT_CANNON } from '../../../../src/sim/defs/weapons';
 import { AiController } from '../../../../src/sim/vehicles/controllers/AiController';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../../src/sim/vehicles/VehicleCommand';
 import { FakeWorld, fakeVehicle, type FakeVehicle } from '../../ai/fakeWorld';
@@ -55,10 +56,45 @@ describe('AiController: Advance', () => {
     expect(spot).toBeDefined();
     const range = spot?.distanceTo(s.player.transform.position) ?? 0;
     expect(ENGAGE.rings.some((ring) => Math.abs(ring - range) < 1e-9)).toBe(true);
-    // Facing the spot already (heading π, spot below it): drive, gun along the path.
+    // Facing the spot already (heading π, spot below it): drive.
+    expect(command.throttle).toBeGreaterThan(0);
+  });
+
+  it('on the way in, it aims and fires at a player it can see within range (M7-2)', () => {
+    const s = scene(new Vec2(0, 15));
+    s.me.turret.heading = Math.PI; // on target
+    const command = s.decide();
+    expect(command.throttle).toBeGreaterThan(0);
+    expect(command.aimPoint).toEqual(s.player.transform.position);
+    expect(command.firePrimary).toBe(true);
+  });
+
+  it('on the way in, it holds fire out of range, out of sight or with an ally in the way', () => {
+    const far = scene(new Vec2(0, ENGAGE.maxRange + 2));
+    far.me.turret.heading = Math.PI;
+    expect(far.decide().firePrimary).toBe(false);
+
+    const blind = scene(new Vec2(0, 15));
+    blind.me.turret.heading = Math.PI;
+    blind.world.sight = () => false;
+    expect(blind.decide().firePrimary).toBe(false);
+
+    const blocked = scene(new Vec2(0, 15));
+    blocked.me.turret.heading = Math.PI;
+    blocked.world.add(fakeVehicle(3, 'insurgent', new Vec2(0, 7)));
+    const command = blocked.decide();
     expect(command.throttle).toBeGreaterThan(0);
     expect(command.firePrimary).toBe(false);
+  });
+
+  it('with `fireOnMove` off, the gun points along the path until it stops', () => {
+    const def = { ...INSURGENT_AI, engage: { ...ENGAGE, fireOnMove: false } };
+    const s = scene(new Vec2(0, 15), def);
+    s.me.turret.heading = Math.PI;
+    const command = s.decide();
+    expect(command.firePrimary).toBe(false);
     expect(command.aimPoint).toBeDefined();
+    expect(command.aimPoint).not.toEqual(s.player.transform.position);
   });
 
   it('the nearest spot wins: from straight above, the 12 u spot straight above the player', () => {
@@ -130,7 +166,7 @@ describe('AiController: Engage', () => {
     const s = scene();
     arriveAndEngage(s);
     const onTarget = s.me.turret.heading;
-    s.me.turret.heading = onTarget + degToRad(5);
+    s.me.turret.heading = onTarget + degToRad(10);
     expect(s.decide().firePrimary).toBe(false);
     s.me.turret.heading = onTarget;
     expect(s.decide().firePrimary).toBe(true);
@@ -193,11 +229,15 @@ describe('AiController: Engage', () => {
     expect(s.decide().firePrimary).toBe(false);
   });
 
-  it('aims at the player (no lead in the slice)', () => {
+  it('leads a moving player by half its travel during the flight (M7-2)', () => {
     const s = scene();
     arriveAndEngage(s);
     s.player.linearVelocity = new Vec2(5, 0);
-    expect(s.decide().aimPoint).toEqual(s.player.transform.position);
+    const { aimPoint } = s.decide();
+    const { speed } = INSURGENT_CANNON.projectile;
+    const flight = s.player.transform.position.distanceTo(s.me.turretPivot()) / speed;
+    expect(aimPoint?.x).toBeCloseTo(5 * flight * 0.5, 9);
+    expect(aimPoint?.z).toBeCloseTo(s.player.transform.position.z, 9);
   });
 
   it('after 1.5 s without sight, it repositions to a new spot at least 3 u away', () => {

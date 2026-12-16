@@ -37,7 +37,8 @@ _Approved by Brendan 2026-12-15. Status: **in progress**. Milestone definition: 
 | 2 | **M7-3b Fix:** crosshair redraws only on change. The other candidates below wait unless Chrome needs them | One Safari reading | ✅ built |
 | 3 | **M7-4a Soak run:** script and checks; fix what it finds | No | ✅ |
 | 4 | **M7-1 Playtests:** 3 or more full runs, notes in [`docs/playtests.md`](../playtests.md) | Yes | 4 runs done 2026-12-15 (too easy, repetitive); more after the balance pass |
-| 5 | **M7-2 Balance pass** from those notes | Replay | ⬜ |
+| 5a | **M7-2a Difficulty:** MG damage 3 → 2; insurgents fire on the move, lead the player half way, reload 2.4 → 2 s (Brendan, 2026-12-15) | Replay | ✅ built, awaiting Brendan's runs |
+| 5b | **M7-2b Variety:** a scout and a heavy besides the insurgent, and wave lineups that vary per run. Brendan approved the idea (2026-12-15; it lifts the slice's "one enemy type" rule). His weapons: scout MG or autocannon, the present tank a light cannon, heavy a cannon and an MG. **Discuss body design and plan it with him before building** | Design talk | ⬜ |
 | 6 | **M7-4b Bug bash:** whatever the playtests turned up | Confirm | ⬜ |
 | 7 | **M7-5 Sign-off:** GDD §11 checklist, `docs/slice-retro.md`, `CHANGELOG.md` (T-28) | Fun test | ⬜ |
 

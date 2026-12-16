@@ -29,7 +29,8 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 |---|---|---|---|
 | 1 | ~~**Gamepad run-through**~~ | Done 2026-12-13: a win and a loss on the pad | — |
 | 2 | **Pad aim settings**: stick aim speed (`STICK_AIM`: follows past half push, 3 rad/s) and aim assist (`AIM_ASSIST`: 8° cone, 22 u, 1 rad/s pull) | Too slow / fast, too sticky / weak | — |
-| 3 | **Frame rate**: Chrome holds a smooth 60 (Brendan, 2026-12-15) and is the target browser. Safari drops (47 fps in wave 5, 2026-12-13, before the crosshair fix) | One Safari reading at wave 5 (fps and cpu, top left) | — |
+| 2b | **When the Xbox controller is back** (none at hand as of 2026-12-15; keyboard and mouse come first): the loadout screen on the pad (P26), and a full run against the tougher insurgents (M7-2a) | Anything that doesn't respond; whether it is too hard with the pad | — |
+| 3 | ~~**Frame rate**~~ | Done 2026-12-15, M1 MacBook Air: Chrome never below 60, Safari down to 50 with one 67 ms frame ([playtests](playtests.md)) | — |
 
 ## Needs a decision or a look in play
 | # | Item | Options / current state |

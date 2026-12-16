@@ -67,7 +67,9 @@ export const INSURGENT_AI: AiDef = {
     behindAngle: degToRad(135),
     behindDistance: 8,
     maxRange: 16,
-    aimLead: 0,
+    // M7-2 (Brendan: "too easy"): shoots on the way in, and leads you enough that driving straight gets you hit.
+    fireOnMove: true,
+    aimLead: 0.5,
     allySpacing: 4,
     allyPenalty: 6,
     coverRadius: 2,

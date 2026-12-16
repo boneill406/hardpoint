@@ -73,7 +73,7 @@ _Xbox: the `triggers` scheme, chosen by Brendan in play over `tank` (left stick 
 | | Light cannon (primary) | Machine gun (secondary) | Mine layer (utility) |
 |---|---|---|---|
 | Role | Steady, deliberate, breaks cover | Fast, chip damage, finishing | Drop behind you; punish whoever follows |
-| Base damage | 25 | 3 per round | 40 splash, 2.6 u radius, falloff to the edge; hurts you too |
+| Base damage | 25 | 2 per round (M7-2; was 3) | 40 splash, 2.6 u radius, falloff to the edge; hurts you too |
 | Limiter | `ReloadLimiter`: 0.9 s | `ReloadLimiter` 12 rounds/s (raised from 10 in play) + `HeatLimiter`: 30 rounds to overheat (2.5 s of fire, no cooling while firing), cools 0.25/s when idle, re-arms at 30% heat | `SemiLimiter` (one per press) + `StockLimiter`: 3 charges, each back 30 s after use; at most 4 of yours on the field (a 5th fizzles the oldest) |
 | Projectile speed | 80 u/s | 100 u/s | Laid 1.5 u behind the hull |
 | Spread | none | 1° cone | — |
@@ -98,16 +98,16 @@ Weaker than the player by design, so numbers carry the threat.
 | Drive speed / turn | 4.0 u/s / 1.4 rad/s; reverse 60%; 0.5 s to top speed, 0.15 s to stop, 0.2 s gear change; same footprint as the player |
 | Mass / track grip | 20 / 50 u/s² (lighter than the player, so it can be shoved; grip 50 means a full-speed ram knocks it ~1 u sideways rather than skating ~6 u) |
 | Turret traverse | 1.8 rad/s |
-| Weapon | Cannon: 12 base damage, 2.4 s reload, 3° aim spread, 0.5 s windup (telegraph) before each shot |
+| Weapon | Cannon: 12 base damage, 2 s reload (M7-2; was 2.4), 3° aim spread, aims half way toward where you're heading (M7-2; was straight at you), 0.5 s windup (telegraph) before each shot |
 | Visual | Same primitive tank, insurgent colors, distinct silhouette detail |
 
-Kills to expect with the light cannon: front = 4 hits (16.25 each), side = 3 hits (25 each), rear = 2 hits (37.5 each). Rear is ×1.5 (Brendan, 2026-12-13; was ×1.25, which with the old 50-damage cannon gave a one-shot rear kill): flanking saves one or two hits. Machine gun alone needs 20 side hits, about two-thirds of a heat bar. A mine at its center deals 40 (no armor faces).
+Kills to expect with the light cannon: front = 4 hits (16.25 each), side = 3 hits (25 each), rear = 2 hits (37.5 each). Rear is ×1.5 (Brendan, 2026-12-13; was ×1.25, which with the old 50-damage cannon gave a one-shot rear kill): flanking saves one or two hits. Machine gun alone needs 30 side hits, a whole heat bar, or 47 front hits, so it finishes and flanks rather than winning head-on (M7-2; was 20 and 31). A mine at its center deals 40 (no armor faces).
 
 ### AI behavior
 
 | State | Behavior | Exits to |
 |---|---|---|
-| **Advance** | Path (grid A*, replans every 0.5 s) toward a firing spot 8–12 u from the player with line of sight | Engage on reaching it with line of sight |
+| **Advance** | Path (grid A*, replans every 0.5 s) toward a firing spot 8–12 u from the player with line of sight; **aims and fires on the way** when the player is in sight within 16 u (M7-2; used to hold fire until it stopped) | Engage on reaching it with line of sight |
 | **Engage** | Stop; **turn hull to keep front armor toward the player**; track with turret; fire when aligned and line of sight is clear | Reposition if line of sight is lost > 1.5 s, or the player gets behind it |
 | **Reposition** | Pick a new firing spot (prefer behind cover relative to the player) | Advance |
 

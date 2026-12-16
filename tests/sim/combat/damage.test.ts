@@ -207,8 +207,8 @@ describe('DamageResolver', () => {
     expect(resolver.resolve(fromBehind)).toBeUndefined();
   });
 
-  it('the MG alone needs 20 side hits to destroy an insurgent (GDD §5)', () => {
+  it('the MG alone needs 30 side hits, a whole heat bar, to destroy an insurgent (GDD §5)', () => {
     const hitsToKill = Math.ceil(INSURGENT_TANK.health / (MACHINE_GUN.damage * TANK_ARMOR.side));
-    expect(hitsToKill).toBe(20);
+    expect(hitsToKill).toBe(30);
   });
 });

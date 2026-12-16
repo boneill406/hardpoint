@@ -109,7 +109,27 @@ export class AiController implements Controller {
     if (step.status === 'idle' && this.spot !== undefined) {
       this.withoutRoute(self, target, world, due);
     }
-    return this.drive(step);
+    return { ...this.drive(step), ...this.shootOnTheMove(self, target, world) };
+  }
+
+  /**
+   * Fights on the way to its spot (M7-2): before, an insurgent in plain view
+   * never fired until it had parked, and died first. Empty when it can't see
+   * or reach the target: then the turret looks along the path.
+   */
+  private shootOnTheMove(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+  ): Partial<VehicleCommand> {
+    const { fireOnMove, maxRange } = this.def.engage;
+    const distance = self.transform.position.distanceTo(target.transform.position);
+    if (!fireOnMove || distance > maxRange || !this.canSee(self, target, world)) {
+      this.holding = false;
+      this.allyInLine = false;
+      return {};
+    }
+    return this.aimAndFire(self, target, world, true);
   }
 
   /**
@@ -163,6 +183,17 @@ export class AiController implements Controller {
       Math.abs(offNose) > engage.hullTolerance
         ? clamp(offNose / this.def.driving.fullTurnAngle, -1, 1)
         : 0;
+    return { ...IDLE_COMMAND, turn, ...this.aimAndFire(self, target, world, seen) };
+  }
+
+  /** Track the target with the turret; hold the trigger while on target, in sight and clear of allies. */
+  private aimAndFire(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+    seen: boolean,
+  ): { readonly aimPoint: Vec2; readonly firePrimary: boolean } {
+    const { engage } = this.def;
     const aimPoint = this.aimPoint(self, target);
     const pivot = self.turretPivot();
     const aimError = angleDelta(self.turret.heading, aimPoint.sub(pivot).heading());
@@ -176,7 +207,7 @@ export class AiController implements Controller {
     if (seen) {
       this.lastSeen = aimPoint;
     }
-    return { ...IDLE_COMMAND, turn, aimPoint, firePrimary: fire };
+    return { aimPoint, firePrimary: fire };
   }
 
   /**
@@ -337,7 +368,7 @@ export class AiController implements Controller {
     this.sawTarget = false;
   }
 
-  /** While moving, the turret looks along the path (T-108). */
+  /** While moving with nobody to shoot, the turret looks along the path (T-108). */
   private drive(step: FollowStep): VehicleCommand {
     const aim = step.toward === undefined ? {} : { aimPoint: step.toward };
     return { ...IDLE_COMMAND, throttle: step.throttle, turn: step.turn, ...aim };
