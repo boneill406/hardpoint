@@ -45,6 +45,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P39: deployables show on the tank — 2026-12-16
+- **Built:** whatever the utility slot carries is now stowed on the rear deck: two racks of mines, an EMP coil with a blue core, two banks of smoke tubes, a folded sentry, or a stack of striped barricade plates (`guns/deployers.ts`; new `GunModel` names). They use the same builders as the guns (P32).
+- Everything sits inside the hull's outline, so nothing pokes through a wall the tank is backed against. It covers part of the engine vents.
+- **Not done:** they don't change as charges are used (all the mines stay on the rack). The HUD and crosshair show charges.
+- **Checked:** all five seen in headless Chrome at 60 fps; every weapon is now tested to have a model, no two alike.
+
 ### M7-4b: bug hunt with every weapon on every vehicle — 2026-12-16
 - **Built:** `npm run soak:arsenal`. An AI pilot that can't be destroyed plays the slice's waves with each weapon on each of the five vehicles that can carry it, checked every tick by the M7-4a rules (hull overlap, out of bounds, bad numbers, stuck enemies, impacts in empty space), and each weapon must fire at least once. Pilots let go of the trigger now and then (some weapons fire on release) and even seeds fight at 3–5 u, so flames reach.
 - **Bug found and fixed:** a tank could come out of a gate **inside a barricade** stood up in front of it, since the spawner only looked for tanks in the way. A barricade within 2 u of a spot now blocks the gate like a tank does: the enemies warn at another gate.

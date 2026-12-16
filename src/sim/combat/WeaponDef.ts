@@ -307,7 +307,12 @@ export type GunModel =
   | 'laser'
   | 'plasma'
   | 'flamethrower'
-  | 'flame-projector';
+  | 'flame-projector'
+  | 'mine-rack'
+  | 'emp-emitter'
+  | 'smoke-banks'
+  | 'stowed-sentry'
+  | 'plate-stack';
 
 export interface BarrelDef {
   /** From the hardpoint to the muzzle (u). */
@@ -315,7 +320,7 @@ export interface BarrelDef {
   /** Half the barrel's widest point, muzzle brake included (u): its collision and clearance radius. */
   readonly radius: number;
   /** How the render layer draws it. */
-  /** `none`: nothing drawn (a mine layer's chute is part of the hull). */
+  /** `none`: no barrel (deployables): nothing recoils; `model` is what is stowed on the deck. */
   readonly look: 'tube-brake' | 'thin-tube' | 'none';
   /** The gun's shape (P32); `look` is how it behaves when fired (recoil). Nothing is drawn without one. */
   readonly model?: GunModel;

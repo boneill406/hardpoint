@@ -1,5 +1,6 @@
 import type { GunModel } from '../../../../sim/combat/WeaponDef';
 import type { GunContext } from './GunContext';
+import { empEmitter, mineRack, plateStack, smokeBanks, stowedSentry } from './deployers';
 import { flameProjector, flamethrower, gauss, laser, plasma, railgun } from './energyGuns';
 import { autocannon, cannon, heavyCannon, heavyMg, machineGun, rotary } from './kineticGuns';
 import { grenadeLauncher, heavyRocket, missilePod, mortar, swarmLauncher } from './launchers';
@@ -23,4 +24,9 @@ export const GUN_MODELS: Readonly<Record<GunModel, (gun: GunContext) => void>> =
   plasma,
   flamethrower,
   'flame-projector': flameProjector,
+  'mine-rack': mineRack,
+  'emp-emitter': empEmitter,
+  'smoke-banks': smokeBanks,
+  'stowed-sentry': stowedSentry,
+  'plate-stack': plateStack,
 };

@@ -643,7 +643,7 @@ export const FLAME_PROJECTOR: WeaponDef = {
 export const MINE_LAYER: WeaponDef = {
   name: 'Mine layer',
   size: 'small',
-  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
+  barrel: { length: 0, radius: 0.1, look: 'none', model: 'mine-rack', collides: false },
   muzzles: [{ right: 0 }],
   // The blast is the splash; there is no direct hit.
   damage: 0,
@@ -669,7 +669,7 @@ export const MINE_LAYER: WeaponDef = {
 export const EMP_LAUNCHER: WeaponDef = {
   name: 'EMP launcher',
   size: 'small',
-  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
+  barrel: { length: 0, radius: 0.1, look: 'none', model: 'emp-emitter', collides: false },
   muzzles: [{ right: 0 }],
   damage: 0,
   projectile: {
@@ -709,7 +709,7 @@ export const EMP_LAUNCHER: WeaponDef = {
 export const SMOKE_LAUNCHER: WeaponDef = {
   name: 'Smoke launcher',
   size: 'small',
-  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
+  barrel: { length: 0, radius: 0.1, look: 'none', model: 'smoke-banks', collides: false },
   muzzles: [{ right: 0 }],
   damage: 0,
   // Unused (a smoke screen is no projectile) except `look`, for the render layer.
@@ -768,7 +768,7 @@ export const SENTRY: VehicleDef = {
 export const SENTRY_DEPLOYER: WeaponDef = {
   name: 'Sentry turret',
   size: 'small',
-  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
+  barrel: { length: 0, radius: 0.1, look: 'none', model: 'stowed-sentry', collides: false },
   muzzles: [{ right: 0 }],
   damage: 0,
   // Unused (a sentry is no projectile) except `look`, for the render layer.
@@ -788,7 +788,7 @@ export const SENTRY_DEPLOYER: WeaponDef = {
 export const BARRICADE_DEPLOYER: WeaponDef = {
   name: 'Barricade',
   size: 'small',
-  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
+  barrel: { length: 0, radius: 0.1, look: 'none', model: 'plate-stack', collides: false },
   muzzles: [{ right: 0 }],
   damage: 0,
   // Unused (a barricade is no projectile) except `look`, for the render layer.
