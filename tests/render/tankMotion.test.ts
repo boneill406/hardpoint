@@ -1,12 +1,13 @@
-import { ROTARY_BARRELS } from '../../src/render/views/tank/guns/kineticGuns';
 import { describe, expect, it } from 'vitest';
+import { CHAIN_GUN } from '../../src/sim/defs/weapons';
 import {
+  ROTARY_BARRELS,
+  clusterAngle,
   pitchTarget,
   stepPitchSpring,
   treadBlur,
   treadSpeeds,
   type SpringState,
-  spinAngle,
 } from '../../src/render/views/tank/tankMotion';
 
 const HALF_SPACING = 0.6;
@@ -93,13 +94,19 @@ describe('hull pitch', () => {
   });
 });
 
-describe('spinAngle: the chain gun (P32)', () => {
-  it('stands still unspun, and turns in step with the spin', () => {
-    expect(spinAngle(1, 0, 0.5)).toBe(1);
-    expect(spinAngle(0, 0.5, 0.01)).toBeCloseTo(spinAngle(0, 1, 0.01) / 2, 9);
+describe('clusterAngle: the chain gun (P32, P51)', () => {
+  const GAP = (2 * Math.PI) / ROTARY_BARRELS;
+  const spin = (previousTurned: number, turned: number) =>
+    ({ kind: 'spin', spin: 1, previousTurned, turned }) as const;
+
+  it('each barrel the sim passes is one barrel gap, so one is at the top at every shot', () => {
+    expect(clusterAngle(spin(2, 3), 1)).toBeCloseTo(3 * GAP, 9);
+    expect(clusterAngle(spin(2, 3), 0.5)).toBeCloseTo(2.5 * GAP, 9);
   });
 
-  it('never turns past half a barrel gap in a 60 fps frame, which would look like running backwards', () => {
-    expect(spinAngle(0, 1, 1 / 60)).toBeLessThan(Math.PI / ROTARY_BARRELS);
+  it('at full spin never turns past half a gap in a 60 fps frame, which would look like running backwards', () => {
+    const spinUp = CHAIN_GUN.limiters.find((limiter) => limiter.kind === 'spin');
+    const barrelsPerFrame = (spinUp?.maxRate ?? Infinity) / 60;
+    expect(clusterAngle(spin(0, barrelsPerFrame), 1)).toBeLessThan(GAP / 2);
   });
 });

@@ -25,9 +25,6 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 ## To discuss: where the game goes next (2026-12-16)
 [`design/expansion.md`](design/expansion.md) has options and trade-offs for the end game, modes, enemies, art and the rest, with five questions at its end.
 
-## To discuss: the chain gun's animation (Brendan, 2026-12-16)
-He saw some issues with it on the walker and wants to talk about them. Ask what he saw.
-
 ## To discuss: enemy medium tanks and enemy utilities (Brendan, 2026-12-16)
 Should enemies include medium tanks? Who carries a utility: every medium and heavy, only heavies, or only the player? Today only the player's tank has a utility mount, and the enemy AI can't use one. Claude's suggestion, not decided: a medium as a rare rival to the player, after the slice; utilities given per enemy type where they give it a trick (rival: smoke; scout: mines), not by weight.
 

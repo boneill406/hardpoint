@@ -142,7 +142,7 @@ export const CHAIN_GUN: WeaponDef = {
   name: 'Chain gun',
   size: 'medium',
   recoil: 'low',
-  barrel: { length: 0.65, radius: 0.08, look: 'thin-tube', model: 'rotary', collides: true },
+  barrel: { length: 0.9, radius: 0.07, look: 'thin-tube', model: 'rotary', collides: true },
   muzzles: [{ right: 0 }],
   damage: 2, // P27; was 3, see the heavy MG
   projectile: { speed: 100, radius: 0.04, lifetime: 2, look: 'tracer' },

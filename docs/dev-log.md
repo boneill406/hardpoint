@@ -42,6 +42,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P51: the chain gun's barrels, fire rate and HUD agree; slimmer gun — 2026-12-16
+- **Brendan:** the barrels don't match the fire rate, and spin up and down out of step with it and the HUD; the gun looks short and fat.
+- **Cause:** three separate curves. The barrels turned at spin × 4 turns/s (still at spin 0 while firing 6 rounds/s), the rate ran 6–20 over the same spin, and each gap was fixed when its shot was fired, so it lagged.
+- **Fix:** `SpinLimiter` now turns the barrels itself and fires as each one comes to the top, like a real rotary gun. `spin` is the share of full speed for all three: a press starts at 30% (6 rounds/s, 1 turn/s) and reaches 100% (20 rounds/s, 3⅓ turns/s) after 1 s. The views draw the sim's `turned` (`clusterAngle`) and no longer keep an angle of their own.
+- **Release:** the barrels coast to a stop with one at the top, so the next press from rest fires at once. Spin-down from full takes 0.5–0.6 s instead of exactly 0.5 (T-172).
+- **Look:** 0.65 → 0.9 u long and about a quarter thinner; its collision capsule too (radius 0.08 → 0.07).
+- **Checked:** unit tests (one shot per barrel, at every speed), screenshots on tank and walker, every-weapon soak (134 passed).
+
 ### P50: walker arms stop converging at 5 u; burning toned down — 2026-12-16
 - **Brendan played P48–P49:** blasts now feel like explosions; burning tanks are far clearer but slightly too much; the arms kept crossing as the crosshair came close.
 - **Arms:** a hardpoint's `convergeFrom` (5 u) replaces `swing`. Aim nearer and the guns hold, meeting at 5 u, and the aim lines run on to that point instead of to the crosshair, since that's where the shots go.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { SpinStatus } from '../../../../src/sim/combat/limiters/FireLimiter';
 import { SpinLimiter } from '../../../../src/sim/combat/limiters/SpinLimiter';
 import { Weapon } from '../../../../src/sim/combat/Weapon';
 import { degToRad } from '../../../../src/sim/core/angles';
@@ -28,6 +29,14 @@ function shots(limiter: SpinLimiter, ticks: number, held = true): number {
   return fired;
 }
 
+function spinOf(limiter: SpinLimiter): SpinStatus {
+  const status = limiter.describe();
+  if (status.kind !== 'spin') {
+    throw new Error('expected a spin status');
+  }
+  return status;
+}
+
 describe('SpinLimiter', () => {
   it('fires at once from a standstill, then speeds up as it spins', () => {
     const limiter = new SpinLimiter(SPIN);
@@ -37,14 +46,71 @@ describe('SpinLimiter', () => {
     expect(shots(limiter, 60)).toBe(20); // full spin: 20 rounds/s
   });
 
-  it('spins down over 0.5 s after release, so a quick re-press starts fast', () => {
+  it('fires exactly once for each barrel that comes to the top, at any speed', () => {
     const limiter = new SpinLimiter(SPIN);
-    shots(limiter, 60);
-    shots(limiter, 15, false); // a quarter second off: half spin left
-    const status = limiter.describe();
-    expect(status.kind === 'spin' ? status.spin : -1).toBeCloseTo(0.5, 6);
-    shots(limiter, 30, false);
-    expect(limiter.describe()).toEqual({ kind: 'spin', spin: 0 });
+    let fired = 0;
+    for (let tick = 0; tick < 150; tick++) {
+      limiter.update(DT, true);
+      if (limiter.canFire()) {
+        limiter.onFired();
+        fired++;
+      }
+      // The first shot is the barrel already at the top at rest.
+      expect(fired).toBe(1 + Math.floor(spinOf(limiter).turned + 1e-9));
+    }
+  });
+
+  it('spin is the barrel speed and the fire rate, as a fraction of full', () => {
+    const limiter = new SpinLimiter(SPIN);
+    for (let tick = 0; tick < 70; tick++) {
+      limiter.update(DT, true);
+      const { spin, turned, previousTurned } = spinOf(limiter);
+      expect((turned - previousTurned) / DT).toBeCloseTo(spin * SPIN.maxRate, 6);
+      expect(spin).toBeGreaterThanOrEqual(SPIN.minRate / SPIN.maxRate);
+    }
+    expect(spinOf(limiter).spin).toBe(1);
+  });
+
+  it('coasts down steadily after release and stops with a barrel at the top, ready to fire', () => {
+    for (const heldTicks of [1, 7, 23, 60, 85]) {
+      const limiter = new SpinLimiter(SPIN);
+      shots(limiter, heldTicks);
+      let ticks = 0;
+      let last = spinOf(limiter).spin;
+      while (spinOf(limiter).spin > 0) {
+        limiter.update(DT, false);
+        expect(spinOf(limiter).spin).toBeLessThan(last);
+        expect(limiter.canFire()).toBe(spinOf(limiter).spin === 0);
+        last = spinOf(limiter).spin;
+        ticks++;
+      }
+      expect(ticks * DT).toBeLessThan(0.65);
+      const { turned, previousTurned } = spinOf(limiter);
+      expect(Number.isInteger(turned)).toBe(true);
+      expect(turned).toBeGreaterThanOrEqual(previousTurned);
+      expect(turned - previousTurned).toBeLessThan(0.05); // no jump into place
+      expect(shots(limiter, 1)).toBe(1);
+    }
+  });
+
+  it('a quick re-press starts from the spin that is left', () => {
+    const limiter = new SpinLimiter(SPIN);
+    shots(limiter, 70);
+    shots(limiter, 10, false);
+    const left = spinOf(limiter).spin;
+    expect(left).toBeGreaterThan(0.6);
+    limiter.update(DT, true);
+    expect(spinOf(limiter).spin).toBeGreaterThan(left);
+  });
+
+  it('tapping never beats holding', () => {
+    const held = shots(new SpinLimiter(SPIN), 120);
+    const limiter = new SpinLimiter(SPIN);
+    let tapped = 0;
+    for (let tick = 0; tick < 120; tick++) {
+      tapped += shots(limiter, 1, tick % 2 === 0);
+    }
+    expect(tapped).toBeLessThan(held);
   });
 
   it('widens the spread and slows the turret as it spins up', () => {

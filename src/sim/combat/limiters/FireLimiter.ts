@@ -67,8 +67,11 @@ export interface SemiStatus {
 /** A spin-up weapon (chain gun): how fast its barrels turn. */
 export interface SpinStatus {
   readonly kind: 'spin';
-  /** 0 still … 1 full spin. */
+  /** Barrel speed and fire rate alike, as a fraction of full: 0 still … 1 full spin. */
   readonly spin: number;
+  /** Barrels that have come to the top (one shot each while firing), now and a tick ago. */
+  readonly turned: number;
+  readonly previousTurned: number;
 }
 
 /** A magazine weapon (autocannon): rounds left, and the reload once it's empty. */

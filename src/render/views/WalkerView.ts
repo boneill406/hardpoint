@@ -13,7 +13,7 @@ import type { EntityView, FrameTiming } from './EntityView';
 import { gunHeight, stepPitch, tiltedMuzzle, wantedPitch, type MuzzlePose } from './muzzlePose';
 import type { FittedGun } from './tank/guns/FittedGun';
 import { TankSilhouette, type SilhouetteStyle } from './tank/TankSilhouette';
-import { pitchTarget, spinAngle, stepPitchSpring, type SpringState } from './tank/tankMotion';
+import { clusterAngle, pitchTarget, stepPitchSpring, type SpringState } from './tank/tankMotion';
 import type { Footfall } from './walker/LegGait';
 import { WalkerModel } from './walker/WalkerModel';
 
@@ -51,8 +51,6 @@ interface Gun {
   pitch: number;
   readonly recoil: { readonly kick: number; readonly returnTime: number };
   age: number;
-  /** How far its barrels have turned (rad), on a gun that spins up. */
-  spun: number;
 }
 
 /**
@@ -88,7 +86,6 @@ export class WalkerView implements EntityView {
           pitch: wantedPitch(vehicle, mount),
           recoil: gunRecoil(mount.weapon.def),
           age: Number.POSITIVE_INFINITY,
-          spun: 0,
         });
       }
     }
@@ -173,9 +170,8 @@ export class WalkerView implements EntityView {
       gun.glow = gunGlow(gun.mount, gun.glow);
       gun.model.setHeat(gun.glow);
       const status = gun.mount.weapon.describe().find((entry) => entry.kind === 'spin');
-      if (status?.kind === 'spin' && status.spin > 0) {
-        gun.spun = spinAngle(gun.spun, status.spin, seconds);
-        gun.model.spin(gun.spun);
+      if (status?.kind === 'spin') {
+        gun.model.spin(clusterAngle(status, alpha));
       }
     }
   }

@@ -24,12 +24,10 @@ interface GunRecoil {
   pitch: number;
   readonly recoil: { readonly kick: number; readonly returnTime: number };
   age: number;
-  /** How far its barrels have turned (rad), on a gun that spins up. */
-  spun: number;
 }
 import {
   pitchTarget,
-  spinAngle,
+  clusterAngle,
   stepPitchSpring,
   treadBlur,
   treadSpeeds,
@@ -80,7 +78,6 @@ export class TankView implements EntityView {
           pitch: wantedPitch(vehicle, mount),
           recoil: gunRecoil(mount.weapon.def),
           age: Number.POSITIVE_INFINITY,
-          spun: 0,
         });
       }
     }
@@ -124,16 +121,15 @@ export class TankView implements EntityView {
     this.animateFlash(frame.seconds);
     this.model.setBurning(this.burnGlow.update(this.vehicle.burning.active, frame.seconds));
     this.showHeat();
-    this.animateSpin(frame.seconds);
+    this.animateSpin(frame.alpha);
   }
 
-  /** Barrels turn at the sim's spin (the chain gun, P32), winding up and down with it. */
-  private animateSpin(frameSeconds: number): void {
+  /** Barrels turn with the sim's (the chain gun, P32, P51): one to the top per shot. */
+  private animateSpin(alpha: number): void {
     for (const [hardpoint, gun] of this.guns) {
       const status = gun.mount.weapon.describe().find((entry) => entry.kind === 'spin');
-      if (status?.kind === 'spin' && status.spin > 0) {
-        gun.spun = spinAngle(gun.spun, status.spin, frameSeconds);
-        this.model.spinGun(hardpoint, gun.spun);
+      if (status?.kind === 'spin') {
+        this.model.spinGun(hardpoint, clusterAngle(status, alpha));
       }
     }
   }

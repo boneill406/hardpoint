@@ -1,3 +1,4 @@
+import { ROTARY_BARRELS } from '../tankMotion';
 import type { GunContext } from './GunContext';
 
 // Guns that fire bullets and shells. Seen from high above, so what tells them
@@ -72,28 +73,25 @@ export function heavyMg(gun: GunContext): void {
   gun.box([0.13, 0.14, 0.16], -length * 0.5, gun.armor, { x: -0.14 });
 }
 
-/** Barrels in the chain gun's cluster; `tankMotion.FULL_SPIN` keeps their turning readable for this many. */
-export const ROTARY_BARRELS = 6;
-
-/** Six barrels in a ring that turns, held by two plates, out of a drum-shaped motor housing. */
+/** Six long, thin barrels in a ring that turns, held by two plates, out of a drum-shaped motor housing. */
 export function rotary(gun: GunContext): void {
   const { length } = gun;
-  const housing = length * 0.34;
+  const housing = length * 0.3;
   const parent = gun.spinner();
   for (let i = 0; i < ROTARY_BARRELS; i++) {
     const angle = (2 * Math.PI * i) / ROTARY_BARRELS;
-    const [x, y] = [Math.sin(angle) * 0.075, Math.cos(angle) * 0.075];
-    gun.tube(0.052, length - housing, 0, gun.hot, { x, y, sides: 8, parent });
+    const [x, y] = [Math.sin(angle) * 0.055, Math.cos(angle) * 0.055];
+    gun.tube(0.04, length - housing, 0, gun.hot, { x, y, sides: 8, parent });
     // One pale barrel, so the turning shows even when the ring repeats itself.
     if (i === 0) {
-      gun.tube(0.058, length * 0.3, -0.1, gun.light, { x, y, sides: 8, parent });
+      gun.tube(0.045, length * 0.3, -0.1, gun.light, { x, y, sides: 8, parent });
     }
   }
-  gun.tube(0.05, length - housing, -0.03, gun.bore, { sides: 8, parent });
+  gun.tube(0.04, length - housing, -0.03, gun.bore, { sides: 8, parent });
   for (const front of [-0.04, -length * 0.42]) {
-    gun.tube(0.22, 0.045, front, gun.dark, { sides: ROTARY_BARRELS * 2, parent });
+    gun.tube(0.165, 0.04, front, gun.dark, { sides: ROTARY_BARRELS * 2, parent });
   }
-  gun.tube(0.27, housing, -length + housing, gun.armor);
-  gun.tube(0.29, 0.04, -length + housing, gun.dark);
-  gun.box([0.14, 0.14, housing * 0.9], -length + housing * 0.95, gun.dark, { x: -0.17 });
+  gun.tube(0.2, housing, -length + housing, gun.armor);
+  gun.tube(0.215, 0.04, -length + housing, gun.dark);
+  gun.box([0.11, 0.12, housing * 0.9], -length + housing * 0.95, gun.dark, { x: -0.13 });
 }

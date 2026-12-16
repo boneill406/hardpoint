@@ -1,3 +1,6 @@
+import type { SpinStatus } from '../../../sim/combat/limiters/FireLimiter';
+import { lerp } from '../../../sim/core/scalar';
+
 // Pure math for how a tank *looks* when it moves: tread scroll and hull pitch.
 // Render-only (no sim effect), but unit-tested because the prototype got the
 // tread signs wrong and these are easy to get backwards.
@@ -132,13 +135,18 @@ export function heatDim(heat: number): number {
 }
 
 /**
- * The chain gun's barrels at full spin (rad/s): 4 turns a second. Six barrels
- * look the same every 60°, so turning more than 30° a frame would look like
- * standing still or running backwards; at 60 fps this is 24°.
+ * Barrels in the chain gun's cluster. Six look the same every 60°, so turning
+ * more than 30° a frame would seem to stand still or run backwards; at full
+ * spin (20 rounds/s, a barrel each) and 60 fps this is 20°.
  */
-export const FULL_SPIN = 8 * Math.PI;
+export const ROTARY_BARRELS = 6;
 
-/** The barrels' next angle, `seconds` on, at the sim's `spin` (0 still … 1 full). */
-export function spinAngle(angle: number, spin: number, seconds: number): number {
-  return (angle + FULL_SPIN * spin * seconds) % (2 * Math.PI);
+/**
+ * The cluster's angle (rad) `alpha` of the way into this tick: the sim says
+ * how many barrels have come to the top, and it fires once for each, so the
+ * turning and the shots can't drift apart (P51).
+ */
+export function clusterAngle(spin: SpinStatus, alpha: number): number {
+  const turned = lerp(spin.previousTurned, spin.turned, alpha);
+  return ((turned % ROTARY_BARRELS) * 2 * Math.PI) / ROTARY_BARRELS;
 }
