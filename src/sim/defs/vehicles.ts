@@ -136,7 +136,8 @@ export const HEAVY_TANK: VehicleDef = {
     grip: 50,
   },
   turret: {
-    traverseRate: 1,
+    // A half turn in 2.4 s (Brendan: it took too long to get its gun on you; was 1).
+    traverseRate: 1.3,
     spinUpTime: 0.1,
     snapAngle: degToRad(1),
     minAimDistance: 1.4,

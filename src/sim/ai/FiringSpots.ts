@@ -1,13 +1,17 @@
 import type { SimQueries } from '../core/SimQueries';
+import { angleDelta } from '../core/angles';
 import { Vec2 } from '../core/Vec2';
 import type { VehicleView } from '../vehicles/VehicleView';
 import type { EngageDef } from './AiDef';
+import { coverNear } from './CoverSpots';
 import type { NavGrid } from './NavGrid';
 
 /** Extra rules for one search. */
 export interface SpotSearch {
   /** Reposition: prefer spots next to cover, and move at least `minMove`. */
   readonly repositioning: boolean;
+  /** Where an ally has the target pinned from (`pinnedFrom`): prefer spots well round from it. */
+  readonly pinnedFrom?: Vec2 | undefined;
 }
 
 /** How many of the best-scored spots get a real path check before giving up. */
@@ -16,8 +20,9 @@ const PATH_CHECKS = 6;
 /**
  * Picks where an AI tank should fight from (M4 plan D8): a reachable, open
  * spot on a ring around the target with line of sight to it. Cheapest wins:
- * distance from the tank, plus a penalty near allies (spread out), minus a
- * bonus next to cover when repositioning. Equal scores keep sampling order,
+ * distance from the tank, plus penalties near allies (spread out) and on
+ * the side an ally already covers (flank it, M7-2b1b), minus a bonus
+ * next to cover when repositioning. Equal scores keep sampling order,
  * so the choice is deterministic without a random draw.
  */
 export function chooseFiringSpot(
@@ -48,7 +53,8 @@ export function chooseFiringSpot(
     if (!world.lineOfSight(spot, target.transform.position, sight)) {
       continue;
     }
-    scored.push({ spot, cost: cost(spot, here, allies, grid, def, search) });
+    const flank = flankCost(spot, target.transform.position, def, search.pinnedFrom);
+    scored.push({ spot, cost: cost(spot, here, allies, grid, def, search) + flank });
   }
   // Stable sort: ties keep sampling order.
   scored.sort((a, b) => a.cost - b.cost);
@@ -90,15 +96,13 @@ function cost(
   return total;
 }
 
-/** Any blocked cell within `radius` of `spot`: something to tuck in beside. */
-function coverNear(grid: NavGrid, spot: Vec2, radius: number): boolean {
-  const step = grid.options.cellSize;
-  for (let dz = -radius; dz <= radius; dz += step) {
-    for (let dx = -radius; dx <= radius; dx += step) {
-      if (Math.hypot(dx, dz) <= radius && !grid.isOpenAt(spot.add(new Vec2(dx, dz)))) {
-        return true;
-      }
-    }
+/** Full penalty in the pinning ally's own direction, easing to none at `flank.angle` round from it. */
+function flankCost(spot: Vec2, target: Vec2, def: EngageDef, pinnedFrom: Vec2 | undefined): number {
+  const { penalty, angle } = def.flank;
+  if (pinnedFrom === undefined || penalty === 0) {
+    return 0;
   }
-  return false;
+  const pinner = pinnedFrom.sub(target).heading();
+  const round = Math.abs(angleDelta(pinner, spot.sub(target).heading()));
+  return penalty * Math.max(0, 1 - round / angle);
 }

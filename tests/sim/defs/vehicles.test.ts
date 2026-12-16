@@ -71,10 +71,10 @@ describe.each([PLAYER_TANK, INSURGENT_TANK, HEAVY_TANK])('$name def', (def) => {
 });
 
 describe('the heavy tank against the light cannon (M7-2b)', () => {
-  it('takes 9 front hits, 5 side or 4 rear: going round it halves the work', () => {
+  it('takes 10 front hits, 6 side or 4 rear: going round it halves the work', () => {
     const hits = (face: number): number =>
       Math.ceil(HEAVY_TANK.health / (LIGHT_CANNON.damage * face));
     const { front, side, rear } = HEAVY_TANK.armor;
-    expect([hits(front), hits(side), hits(rear)]).toEqual([9, 5, 4]);
+    expect([hits(front), hits(side), hits(rear)]).toEqual([10, 6, 4]);
   });
 });

@@ -34,12 +34,14 @@ export const TANK_ARMOR: ArmorDef = {
 };
 
 /**
- * The heavy tank (M7-2b): thick in front, ordinary sides, weak behind. With
- * the light cannon (25) and 120 health: 9 front hits, 5 side, 4 rear, so
- * going round it halves the work (Brendan asked for 8–10 in front, not 14).
+ * The heavy tank (M7-2b): thick in front, fair sides, weak behind. With
+ * the light cannon (25) and 120 health: 10 front hits, 6 side, 4 rear, so
+ * going round it halves the work (Brendan asked for 8–10 in front, not 14;
+ * it was 9 and 5, which felt a little weak).
  */
 export const HEAVY_ARMOR: ArmorDef = {
   ...TANK_ARMOR,
-  front: 0.55,
-  barrel: 0.55,
+  front: 0.48,
+  side: 0.85,
+  barrel: 0.48,
 };

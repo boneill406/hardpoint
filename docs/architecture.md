@@ -29,10 +29,10 @@ src/
     debug/       ScriptedController (fixed tick → command script, for tests and the debug scene)
     vehicles/    Vehicle, VehicleView (read-only), VehicleDef, VehicleCommand, Faction, VehicleFactory (createVehicle), Turret, WeaponMount
       locomotion/   Locomotion (interface), TrackedLocomotion, LeggedLocomotion (walker spike), StaticLocomotion (sentry, walker spike)
-      controllers/  Controller (interface), PlayerController, AiController (Advance / Engage / Reposition), SentryController (aim-and-fire only, walker spike)
+      controllers/  Controller (interface), PlayerController, AiController (Advance / Engage / Cover / Reposition), SentryController (aim-and-fire only, walker spike)
     combat/      Weapon, WeaponDef, WeaponMount, Projectile, ArmorProfile, Health, DamageResolver
       limiters/     FireLimiter (interface), ReloadLimiter, HeatLimiter, WindupLimiter (+ walker spike: Charge, Magazine, Spin, Semi, Release, Volley, Prime, Reactor, Stock)
-    ai/          NavGrid (open/blocked cells: every point of an open cell ≥ clearance from cover), Pathfinder (grid A* + straightening), PathFollower (path → throttle/turn, stuck recovery), FiringSpots (chooseFiringSpot), AiDef
+    ai/          NavGrid (open/blocked cells: every point of an open cell ≥ clearance from cover), Pathfinder (grid A* + straightening), PathFollower (path → throttle/turn, stuck recovery), FiringSpots (chooseFiringSpot), CoverSpots (chooseCoverSpot: hidden, near, M7-2b), pinnedFrom (who has the target busy, so the others flank, M7-2b), AiDef
     physics/     PhysicsWorld (interface), RapierPhysicsWorld (Rapier 2D, ADR-0005), PhysicsBridge (entity ↔ body)
     arena/       Arena, ArenaDef, Prop (pillars, crates, placed barricades)
     hazards/     Hazard (ADR-0006, walker spike) holding its effect: FirePatch (flame projector napalm), Mine (mine layer) or Smoke (smoke launcher)

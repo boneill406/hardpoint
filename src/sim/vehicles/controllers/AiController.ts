@@ -1,7 +1,9 @@
 import type { AiDef } from '../../ai/AiDef';
+import { chooseCoverSpot } from '../../ai/CoverSpots';
 import { chooseFiringSpot } from '../../ai/FiringSpots';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
-import { angleDelta } from '../../core/angles';
+import { pinnedFrom } from '../../ai/pinnedFrom';
+import { angleDelta, wrapAngle } from '../../core/angles';
 import { clamp } from '../../core/scalar';
 import type { SimQueries } from '../../core/SimQueries';
 import { TICK_SECONDS } from '../../core/time';
@@ -13,8 +15,14 @@ import type { Controller, ControllerContext } from './Controller';
 /** How far ahead of the hull the gun aims while driving (u): past any turret's `minAimDistance`. */
 const STOW_DISTANCE = 10;
 
+/** A turret that turned less than this in a tick (rad) isn't turning. */
+const STILL = 1e-4;
+
+/** Ready to fire, allowing for float error in the reload's progress. */
+const LOADED = 1 - 1e-6;
+
 /** GDD §5 behavior states, plus `idle` when there is nobody to fight. */
-export type AiState = 'advance' | 'engage' | 'reposition' | 'idle';
+export type AiState = 'advance' | 'engage' | 'cover' | 'reposition' | 'idle';
 
 /** What the `?ai=on` view draws. Read-only; nothing in the sim reads it. */
 export interface AiDebug {
@@ -27,7 +35,8 @@ export interface AiDebug {
 
 /**
  * Drives an enemy tank (architecture.md §4, M4 plan): Advance to a firing
- * spot, Engage from it, Reposition when that stops working. It only returns
+ * spot, Engage from it, perhaps take Cover while it reloads (M7-2b1b),
+ * Reposition when the spot stops working. It only returns
  * a `VehicleCommand`, exactly like the player's controller, so it drives,
  * aims and fires under the same rules as the player.
  *
@@ -48,6 +57,17 @@ export class AiController implements Controller {
   private sawTarget = false;
   /** Ticks of blind fire left. */
   private blindTicks = 0;
+  private wasLoaded = true;
+  /** Ticks the turret has been off target without turning. */
+  private gunBlockedTicks = 0;
+  private lastTurretHeading: number | undefined;
+  /** On its way round a target an ally has pinned; kept until it next stops to fight. */
+  private flanking = false;
+  /** Taking cover: ticks since it left its spot, and since it got there. */
+  private coverTicks = 0;
+  private hiddenTicks = 0;
+  /** Backing into cover, so its front armor stays toward the target. */
+  private backward = false;
 
   constructor(private readonly def: AiDef) {
     this.follower = new PathFollower(def.driving, TICK_SECONDS);
@@ -72,8 +92,16 @@ export class AiController implements Controller {
       this.mode = 'advance';
       this.needsSpot = true;
     }
+    const justFired = this.wasLoaded && vehicle.mainGunReload < LOADED;
+    this.wasLoaded = vehicle.mainGunReload >= LOADED;
     if (this.mode === 'reposition') {
       return this.reposition(vehicle, target, world, tick);
+    }
+    if (this.mode === 'engage' && justFired) {
+      this.maybeTakeCover(vehicle, target, world, tick);
+    }
+    if (this.mode === 'cover') {
+      return this.takeCover(vehicle, target, world, tick);
     }
     if (this.mode === 'engage') {
       return this.engage(vehicle, target, world, tick);
@@ -96,6 +124,9 @@ export class AiController implements Controller {
     const replanTicks = Math.round(this.def.engage.replanInterval / TICK_SECONDS);
     // Staggered by id, so several enemies don't all plan on the same tick (plan D3).
     const due = (tick + self.id * 7) % replanTicks === 0;
+    if (due && this.shouldStartFlanking(self, target, world)) {
+      this.needsSpot = true;
+    }
     if (this.needsSpot || (due && !this.spotStillGood(self, target, world))) {
       this.pickSpot(self, target, world, false);
     } else if (due) {
@@ -119,6 +150,85 @@ export class AiController implements Controller {
       this.withoutRoute(self, target, world, due);
     }
     return { ...this.drive(self, step), ...this.shootOnTheMove(self, target, world) };
+  }
+
+  /** True once, when an ally pins the target while this tank is still on its way: it goes round. */
+  private shouldStartFlanking(self: VehicleView, target: VehicleView, world: SimQueries): boolean {
+    if (this.flanking || this.pinner(self, target, world) === undefined) {
+      return false;
+    }
+    this.flanking = true;
+    return true;
+  }
+
+  private pinner(self: VehicleView, target: VehicleView, world: SimQueries): Vec2 | undefined {
+    const { flank, maxRange } = this.def.engage;
+    return flank.penalty === 0 ? undefined : pinnedFrom(world, self, target, maxRange);
+  }
+
+  /** After a shot: roll whether to hide while reloading, if there is somewhere to. */
+  private maybeTakeCover(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+    tick: number,
+  ): void {
+    const { hide } = this.def.engage;
+    if (hide.chance <= 0 || roll(self.id, tick) >= hide.chance) {
+      return;
+    }
+    const spot = chooseCoverSpot(world, self, target, hide);
+    if (spot === undefined) {
+      return;
+    }
+    const { position, heading } = self.transform;
+    const path = world.findPath(position, spot, self.id) ?? [];
+    const first = path[0] ?? spot;
+    this.mode = 'cover';
+    this.spot = spot;
+    this.coverTicks = 0;
+    this.hiddenTicks = 0;
+    this.backward = Math.abs(angleDelta(heading, first.sub(position).heading())) > Math.PI / 2;
+    this.follower.stop();
+    this.follower.setPath(path, position, false);
+  }
+
+  /**
+   * Drive behind cover, wait there for the reload, come out again (M7-2b1b).
+   * Still fights whenever it can see the target. `maxTime` ends it whatever
+   * happens, so a tank can't hide for good.
+   */
+  private takeCover(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+    tick: number,
+  ): VehicleCommand {
+    const { hide } = this.def.engage;
+    this.coverTicks++;
+    const step = this.followToCover(self);
+    const there = step.status === 'arrived' || step.status === 'idle';
+    this.hiddenTicks = there ? this.hiddenTicks + 1 : 0;
+    const waited = this.hiddenTicks * TICK_SECONDS >= hide.lingerTime && this.wasLoaded;
+    const found = there && this.canSee(self, target, world);
+    const failed = step.status === 'gave-up' || step.status === 'replan';
+    if (waited || found || failed || this.coverTicks * TICK_SECONDS >= hide.maxTime) {
+      this.mode = 'advance';
+      this.needsSpot = true;
+      this.follower.stop();
+      return this.advance(self, target, world, tick);
+    }
+    return { ...this.drive(self, step), ...this.shootOnTheMove(self, target, world) };
+  }
+
+  /** Follows the path to cover, in reverse when it lies behind: the same steering, as if facing backward. */
+  private followToCover(self: VehicleView): FollowStep {
+    if (!this.backward) {
+      return this.follower.update(self.transform);
+    }
+    const { position, heading } = self.transform;
+    const step = this.follower.update({ position, heading: wrapAngle(heading + Math.PI) });
+    return { ...step, throttle: -step.throttle };
   }
 
   /**
@@ -184,7 +294,8 @@ export class AiController implements Controller {
     const distance = toTarget.length();
     const lostSight = this.ticksWithoutSight * TICK_SECONDS >= engage.lostSightTime;
     const behind = Math.abs(offNose) > engage.behindAngle && distance < engage.behindDistance;
-    if (lostSight || behind || distance > engage.maxRange) {
+    const gunBlocked = this.gunBlocked(self, target, seen);
+    if (lostSight || behind || gunBlocked || distance > engage.maxRange) {
       this.startReposition();
       return IDLE_COMMAND;
     }
@@ -192,7 +303,47 @@ export class AiController implements Controller {
       Math.abs(offNose) > engage.hullTolerance
         ? clamp(offNose / this.def.driving.fullTurnAngle, -1, 1)
         : 0;
-    return { ...IDLE_COMMAND, turn, ...this.aimAndFire(self, target, world, seen) };
+    const throttle = seen ? this.pushThrottle(self, world, offNose, distance) : 0;
+    return { ...IDLE_COMMAND, throttle, turn, ...this.aimAndFire(self, target, world, seen) };
+  }
+
+  /**
+   * The barrel is against a pillar on its way round to the target: barrels are
+   * solid, and the turret only ever tries the short way. Parked, it would stay
+   * like that for good (M7-2b1b, found by a soak run), so it has to move.
+   */
+  private gunBlocked(self: VehicleView, target: VehicleView, seen: boolean): boolean {
+    const { heading } = self.turret;
+    const still =
+      this.lastTurretHeading !== undefined &&
+      Math.abs(angleDelta(this.lastTurretHeading, heading)) < STILL;
+    this.lastTurretHeading = heading;
+    const toAim = this.aimPoint(self, target).sub(self.turretPivot()).heading();
+    const offTarget =
+      Math.abs(angleDelta(heading, toAim)) >
+      this.def.engage.turretTolerance * this.def.engage.holdSlack;
+    this.gunBlockedTicks = seen && still && offTarget ? this.gunBlockedTicks + 1 : 0;
+    return this.gunBlockedTicks * TICK_SECONDS >= this.def.engage.gunBlockedTime;
+  }
+
+  /**
+   * Straight at the target while the way is clear (M7-2b1b). It needs no path:
+   * anything ahead, an ally included, and it stands and fights where it is.
+   */
+  private pushThrottle(
+    self: VehicleView,
+    world: SimQueries,
+    offNose: number,
+    distance: number,
+  ): number {
+    const { push, hullTolerance } = this.def.engage;
+    if (push.closeTo === 0 || distance <= push.closeTo || Math.abs(offNose) > hullTolerance) {
+      return 0;
+    }
+    const { position, heading } = self.transform;
+    const { length, width } = self.def.hull;
+    const ahead = position.add(Vec2.fromHeading(heading).scale(length / 2 + push.clearAhead));
+    return world.firstHitPoint(position, ahead, width / 2, self.id) === undefined ? 1 : 0;
   }
 
   /** Track the target with the turret; hold the trigger while on target, in sight and clear of allies. */
@@ -322,7 +473,12 @@ export class AiController implements Controller {
     world: SimQueries,
     repositioning: boolean,
   ): void {
-    this.spot = chooseFiringSpot(world, self, target, this.def.engage, { repositioning });
+    const pinnedAt = this.pinner(self, target, world);
+    this.flanking = pinnedAt !== undefined;
+    this.spot = chooseFiringSpot(world, self, target, this.def.engage, {
+      repositioning,
+      pinnedFrom: pinnedAt,
+    });
     this.needsSpot = false;
     // No spot with sight from here: close in on the target itself; `inRange` takes over.
     const goal = this.spot ?? target.transform.position;
@@ -366,6 +522,9 @@ export class AiController implements Controller {
 
   private startEngage(): void {
     this.mode = 'engage';
+    this.flanking = false;
+    this.gunBlockedTicks = 0;
+    this.lastTurretHeading = undefined;
     this.follower.stop();
     this.ticksWithoutSight = 0;
   }

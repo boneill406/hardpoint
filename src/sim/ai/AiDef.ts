@@ -33,6 +33,8 @@ export interface EngageDef {
   readonly allyCheckRadius: number;
   /** Reposition after this long without line of sight (s). */
   readonly lostSightTime: number;
+  /** Reposition after the turret has been off target and unable to turn for this long (s): its barrel is against something. */
+  readonly gunBlockedTime: number;
   /**
    * With the target in sight and this close (u), stop and face it rather than
    * drive to a spot (M7-2b): a heavy turns too slowly to keep choosing new
@@ -61,6 +63,50 @@ export interface EngageDef {
   /** A new spot when repositioning must be at least this far from where it is (u). */
   readonly minMove: number;
   readonly blindFire: BlindFireDef;
+  readonly hide: HideDef;
+  readonly flank: FlankDef;
+  readonly push: PushDef;
+}
+
+/**
+ * Shoot, then hide (M7-2b1b): after a shot it may pull back behind cover close
+ * by while it reloads, then come out to shoot again.
+ */
+export interface HideDef {
+  /** 0 … 1, rolled after each shot; below 1 so it isn't clockwork. 0 = never hides. */
+  readonly chance: number;
+  /** How far to look for a hidden spot, and the longest drive to one (u). */
+  readonly searchRadius: number;
+  readonly maxDrive: number;
+  /** Half the width that must be out of sight (u): about its hull's. */
+  readonly halfWidth: number;
+  /** A hidden spot has cover within this (u), so it isn't just behind another tank... */
+  readonly coverRadius: number;
+  /** ...and is at least this far from the target (u). */
+  readonly minFromTarget: number;
+  /** Stay hidden at least this long once there (s)... */
+  readonly lingerTime: number;
+  /** ...and come out after this long in all, whatever happens (s): hiding must not drag a run out. */
+  readonly maxTime: number;
+}
+
+/**
+ * Going round (M7-2b1b): while an ally has the target pinned, spots near that
+ * ally's direction cost up to `penalty` extra (u), falling to nothing at
+ * `angle` (rad) round from it.
+ */
+export interface FlankDef {
+  /** 0 = never flanks. */
+  readonly penalty: number;
+  readonly angle: number;
+}
+
+/** Driving straight at the target while fighting it (M7-2b1b). */
+export interface PushDef {
+  /** Keep coming until this close (u). 0 = stand still to fight. */
+  readonly closeTo: number;
+  /** Only with this much clear ground ahead of the nose (u). */
+  readonly clearAhead: number;
 }
 
 /**

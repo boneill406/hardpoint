@@ -118,15 +118,18 @@ Slow and tough in front: go round it, or lure it over mines. First appears in wa
 | Turret traverse | 1.0 rad/s |
 | Cannon | 30 damage, 4 s reload, 2° spread, **1 s warning** before each shot |
 | Machine gun | 1 damage, 12 rounds in 1 s, then 1.5 s; no warning sign. On the turret, so it points where the cannon does |
-| Behavior | As below, but within 9 u of you it stops and turns to face you, and never drives off because you got behind it |
+| Behavior | With you in sight within 12 u it turns to face you and **keeps coming** until 4.5 u away, firing. It never hides or flanks, and never drives off because you got behind it |
 
 ### AI behavior
 
 | State | Behavior | Exits to |
 |---|---|---|
 | **Advance** | Path (grid A*, replans every 0.5 s) toward a firing spot 8–12 u from the player with line of sight; **aims and fires on the way** when the player is in sight within 16 u (M7-2; used to hold fire until it stopped) | Engage on reaching it with line of sight |
-| **Engage** | Stop; **turn hull to keep front armor toward the player**; track with turret; fire when aligned and line of sight is clear | Reposition if line of sight is lost > 1.5 s, or the player gets behind it |
+| **Engage** | Stop; **turn hull to keep front armor toward the player**; track with turret; fire when aligned and line of sight is clear | Reposition if line of sight is lost > 1.5 s, the player gets behind it, or its barrel is blocked on the way round to them for 1 s |
+| **Cover** (light tank, M7-2b) | After about half its shots, if cover is close: pull back out of your sight (in reverse if it's behind), wait for the reload, come out. 4 s at most | Advance |
 | **Reposition** | Pick a new firing spot (prefer behind cover relative to the player) | Advance |
+
+**Flanking (light tank, M7-2b):** while another enemy already has you in its sights, a light tank still on its way prefers a spot well round to your side, up to a 24 u longer drive, over the nearest one.
 
 - Telegraph: a **hazard sign** (yellow-and-black warning triangle with "!") over the enemy's barrel **0.5 s** before each shot, filling up as the shot nears (readability pillar). Longer than the first 0.3 s because the player has to react *and* get a tank with inertia moving (0.4 s tried, then 0.5 s picked in play).
 - **Friendly fire is on:** shells damage any vehicle they hit, including other enemies, which rewards baiting enemies into each other's line of fire. To keep the AI from looking foolish, enemies **hold fire when an ally is in their line of fire** (a ray check before each shot), so friendly hits mostly happen when allies move into the path after a shot is fired.

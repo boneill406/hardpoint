@@ -16,6 +16,7 @@ export interface FakeVehicle extends VehicleView {
   transform: Transform;
   linearVelocity: Vec2;
   turret: { heading: number };
+  mainGunReload: number;
   health: { current: number; max: number; depleted: boolean };
 }
 
@@ -34,6 +35,7 @@ export function fakeVehicle(
     angularVelocity: 0,
     health: { current: 60, max: 60, depleted: false },
     turret: { heading },
+    mainGunReload: 1,
     turretPivot: () => vehicle.transform.position,
   };
   return vehicle;

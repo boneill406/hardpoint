@@ -1,4 +1,5 @@
 import { Rng } from '../../src/sim/core/Rng';
+import type { AiDef } from '../../src/sim/ai/AiDef';
 import type { SimQueries } from '../../src/sim/core/SimQueries';
 import { INSURGENT_AI } from '../../src/sim/defs/ai';
 import { AiController } from '../../src/sim/vehicles/controllers/AiController';
@@ -23,9 +24,19 @@ export function createPilot(kind: PilotKind, seed: number): Pilot {
 /** Ticks between mines: spread out, so they land all over the arena. */
 const MINE_INTERVAL = 900;
 
+/** The insurgents' AI without M7-2b1b's hiding and flanking: a fixed yardstick as the enemies get smarter. */
+const HUNTER_AI: AiDef = {
+  ...INSURGENT_AI,
+  engage: {
+    ...INSURGENT_AI.engage,
+    hide: { ...INSURGENT_AI.engage.hide, chance: 0 },
+    flank: { ...INSURGENT_AI.engage.flank, penalty: 0 },
+  },
+};
+
 /** Fights like an insurgent (firing spots, cover, facing), with the player's guns and mines. */
 class HunterPilot implements Pilot {
-  private readonly brain = new AiController(INSURGENT_AI);
+  private readonly brain = new AiController(HUNTER_AI);
 
   decide(tick: number, vehicle: VehicleView, world: SimQueries): VehicleCommand {
     const command = this.brain.decide({ tick, commands: new Map(), vehicle, world });

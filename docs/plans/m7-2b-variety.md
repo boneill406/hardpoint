@@ -1,6 +1,6 @@
 # M7-2b plan: enemy variety
 
-_Status: **approved 2026-12-15 (Brendan), heavy first, with less front armor (9 hits, not 14).** Task 1 built. Task 1b proposed._
+_Status: **approved 2026-12-15 (Brendan), heavy first, with less front armor (9 hits, not 14).** Tasks 1 and 1b built. Heavy retuned and bodies picked the same day (below)._
 
 _ Numbers are starting values; Brendan's runs on the M7-2a difficulty may move them._
 
@@ -15,11 +15,11 @@ _ Numbers are starting values; Brendan's runs on the M7-2a difficulty may move t
 | What it asks of you | Keep moving, watch your back | Aim, use cover | Flank it, or lure it over mines | |
 | Hull (u) | 1.9 × 1.1 | 2.0 × 1.35 (was 2.4 × 1.6) | 2.9 × 1.8 | _2.4 × 1.6_ |
 | Health | 30 | 60 | 120 | _100_ |
-| Armor: front / side / rear | 1 / 1 / 1.25 | 0.65 / 1 / 1.5 | 0.55 / 1 / 1.5 | _0.65 / 1 / 1.5_ |
+| Armor: front / side / rear | 1 / 1 / 1.25 | 0.65 / 1 / 1.5 | 0.48 / 0.85 / 1.5 | _0.65 / 1 / 1.5_ |
 | Top speed, turn rate | 6.5 u/s, in arcs | 4 u/s, 1.4 rad/s | 2.5 u/s, 0.8 rad/s | _7 u/s, 2.3 rad/s_ |
-| Turret traverse | 3 rad/s | 1.8 rad/s | 1.0 rad/s | _4 rad/s_ |
+| Turret traverse | 3 rad/s | 1.8 rad/s | 1.3 rad/s | _4 rad/s_ |
 | Guns | Machine gun | Light cannon, 12 damage | Cannon, 30 damage, and a machine gun | |
-| Light cannon hits to kill: front / side / rear | 2 / 2 / 1 | 4 / 3 / 2 | 9 / 5 / 4 | |
+| Light cannon hits to kill: front / side / rear | 2 / 2 / 1 | 4 / 3 / 2 | 10 / 6 / 4 | |
 
 ### Guns
 - **Scout, regular machine gun, weakened.** The player's machine gun does 24 damage a second, which would kill the player through the side in about 4 s. The scout's fires **1 s bursts** (12 rounds, 1 damage each), then pauses 1.5 s, with the usual 0.5 s warning sign before each burst: about 4 damage a second if every round hits, like a light tank's cannon. The heavy MG suits a tougher vehicle: the Stryker, later.
@@ -30,8 +30,8 @@ _ Numbers are starting values; Brendan's runs on the M7-2a difficulty may move t
 ## Bodies
 Each must be recognizable from above by outline alone. All keep the insurgent colors and the current blocky style.
 - **Scout:** a Humvee. Four visible wheels outside a narrow body, a sloped hood, a windshield, and a machine gun on a small ring mount on the roof. The front wheels steer and all four roll.
-- **Light tank:** the present model at the new size.
-- **Heavy:** after the M1 Abrams (Brendan). A wide, low, flat-sided **turret that covers most of the hull**, angled at the front and with a long overhang at the back; a long thick barrel; side skirts over the tracks.
+- **Light tank:** after the British Scorpion (Brendan, 2026-12-15): a long sloped nose, a small round turret set toward the back, a thin gun. The present model, scaled, looked like the player's.
+- **Heavy:** after the M1 Abrams (Brendan). A wide, low, flat-sided **turret that covers most of the hull**, angled at the front and with a long overhang at the back; a long thick barrel; side skirts over the tracks. Its machine gun sits on a roof mount, easy to see from above (Brendan).
 - **Weak spot:** every tank already takes ×1.5 damage in the back. On the heavy, the model shows it: plates on the front and sides, but at the back of the hull an open engine grille with a faint heat glow.
 
 ## Waves that vary
@@ -67,8 +67,8 @@ Each task is merged and playable on its own.
 | # | Task | What you can try | Status |
 |---|---|---|---|
 | 1 | **Roster and lineups:** D1, D4, D5; the heavy's numbers on the present body, scaled up; the light tank shrunk; GDD and vision updated. Until the scout exists, lineups use light tanks and heavies only | Flanking a heavy; whether the smaller light tank feels right | ✅ built |
-| 1b | **Smarter enemies** (proposed, see below) | Being flanked; enemies that duck behind cover | ⬜ needs approval |
-| 2 | **Heavy body** (D7), and the insurgent's light cannon look | The Abrams shape and its weak spot | ⬜ |
+| 1b | **Smarter enemies** (see below) | Being flanked; enemies that duck behind cover | ✅ built |
+| 2 | **Heavy and light bodies** (D7) | Telling the three tanks apart by shape; the heavy's weak spot | ⬜ |
 | 3 | **Scout:** wheels, controller and Humvee body (D2, D3). The largest and riskiest task | Being circled | ⬜ |
 | 4 | **Final waves:** scouts added to the lineups, all of them tuned | Full runs; 3–5 minutes is the target | ⬜ |
 
@@ -76,7 +76,7 @@ Each task is merged and playable on its own.
 
 **Main risk:** the scout. Circling among crates with wheels that can't turn on the spot is where vehicles get stuck. If it isn't fun or reliable after a reasonable try, the fallback is the Humvee body on track-style steering, with the same gun.
 
-## Task 1b: smarter enemies (proposed 2026-12-15)
+## Task 1b: smarter enemies (approved and built 2026-12-15)
 Brendan noticed that enemies don't use cover or flank. Right: cover is only a small preference when they change spots, and they always take the nearest spot with a view of you. Once parked, they trade shots in the open.
 
 | Change | How | Who |

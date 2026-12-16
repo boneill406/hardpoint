@@ -19,6 +19,8 @@ export interface VehicleView {
   readonly angularVelocity: number;
   readonly health: { readonly current: number; readonly max: number; readonly depleted: boolean };
   readonly turret: { readonly heading: number };
+  /** The main gun's reload: 0 just fired … 1 ready. Crews know when they can shoot again. */
+  readonly mainGunReload: number;
   /** Where the turret pivots now: where sight and aim are measured from. */
   turretPivot(): Vec2;
 }

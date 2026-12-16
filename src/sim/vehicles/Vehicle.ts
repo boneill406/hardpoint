@@ -117,6 +117,12 @@ export class Vehicle extends Entity implements VehicleView {
     return this.def.hardpoints.indexOf(mount.hardpoint);
   }
 
+  /** See `VehicleView`: 1 for a gun with no reload. */
+  get mainGunReload(): number {
+    const reload = this.mountList[0]?.weapon.describe().find((status) => status.kind === 'reload');
+    return reload?.kind === 'reload' ? reload.progress : 1;
+  }
+
   /** World-space velocity, u/s. */
   get linearVelocity(): Vec2 {
     return this.linear;

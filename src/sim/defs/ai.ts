@@ -64,6 +64,7 @@ export const INSURGENT_AI: AiDef = {
     // Shell 0.07 + ~0.25 for the 3° spread cone at 10 u.
     allyCheckRadius: 0.3,
     lostSightTime: 1.5,
+    gunBlockedTime: 1,
     standWithin: 0,
     behindAngle: degToRad(135),
     behindDistance: 8,
@@ -78,13 +79,29 @@ export const INSURGENT_AI: AiDef = {
     minMove: 3,
     // Walker spike starting values: half the time, for 1.5 s, ±1.5 u.
     blindFire: { chance: 0.5, seconds: 1.5, scatter: 1.5 },
+    // M7-2b1b (Brendan: enemies don't use cover or flank). Hides after about half its shots.
+    hide: {
+      chance: 0.5,
+      searchRadius: 5,
+      maxDrive: 7,
+      halfWidth: 0.7,
+      coverRadius: 1.5,
+      minFromTarget: 5,
+      lingerTime: 0.5,
+      maxTime: 4,
+    },
+    // Worth a drive of up to 24 u to come at you from the side.
+    flank: { penalty: 24, angle: degToRad(90) },
+    push: { closeTo: 0, clearAhead: 1 },
   },
 };
 
 /**
  * The heavy tank (M7-2b): stands its ground. Close up it turns to face you
  * instead of driving off to a better spot, even with you behind it: it can't
- * outrun or outturn you, so getting round it is your reward.
+ * outrun or outturn you, so getting round it is your reward. With you in
+ * front it keeps coming, to pin you while the light tanks work round
+ * (M7-2b1b); it never hides or flanks.
  */
 export const HEAVY_AI: AiDef = {
   ...INSURGENT_AI,
@@ -93,7 +110,14 @@ export const HEAVY_AI: AiDef = {
     // Half of the light tank's 0.6 s would go on its gear change: it never got clear of a corner.
     stuck: { ...INSURGENT_AI.driving.stuck, reverseTime: 1.5 },
   },
-  engage: { ...INSURGENT_AI.engage, standWithin: 9, behindDistance: 0 },
+  engage: {
+    ...INSURGENT_AI.engage,
+    standWithin: 12,
+    behindDistance: 0,
+    hide: { ...INSURGENT_AI.engage.hide, chance: 0 },
+    flank: { ...INSURGENT_AI.engage.flank, penalty: 0 },
+    push: { closeTo: 4.5, clearAhead: 1 },
+  },
 };
 
 /**

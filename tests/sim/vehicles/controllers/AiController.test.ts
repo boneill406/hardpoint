@@ -20,8 +20,7 @@ interface Scene {
 }
 
 /** An insurgent at `from` and the player at the origin, facing +z. */
-function scene(from = new Vec2(0, 15), def: AiDef = INSURGENT_AI): Scene {
-  const world = new FakeWorld();
+function scene(from = new Vec2(0, 15), def: AiDef = INSURGENT_AI, world = new FakeWorld()): Scene {
   const player = world.add(fakeVehicle(1, 'player', Vec2.ZERO));
   const me = world.add(fakeVehicle(2, 'insurgent', from, Math.PI));
   const ai = new AiController(def);
@@ -299,6 +298,114 @@ describe('AiController: Engage', () => {
     arriveAndEngage(s);
     s.player.transform = { position: new Vec2(0, -19), heading: 0 };
     s.decide();
+    expect(s.ai.debug.state).toBe('reposition');
+  });
+});
+
+describe('AiController: smarter enemies (M7-2b1b)', () => {
+  const always: AiDef = {
+    ...INSURGENT_AI,
+    engage: { ...ENGAGE, hide: { ...ENGAGE.hide, chance: 1 } },
+  };
+  /** A pillar between the player (origin) and the ground behind it, beside an insurgent at (0, 10). */
+  const PILLAR = { center: new Vec2(4, 8), width: 2, depth: 2 };
+
+  /** Engaged at (0, 10); points right of x = 2.5 are out of the player's sight. */
+  function besideCover(def: AiDef): Scene {
+    const s = scene(new Vec2(0, 10), def, new FakeWorld([PILLAR]));
+    s.world.sight = (from) => from.x < 2.5;
+    s.decide(); // its spot is right here
+    s.me.turret.heading = Math.PI;
+    s.decide();
+    expect(s.ai.debug.state).toBe('engage');
+    return s;
+  }
+
+  it('after a shot it drives out of sight, waits for the reload, then comes out to fight', () => {
+    const s = besideCover(always);
+    s.me.mainGunReload = 0;
+    s.decide();
+    expect(s.ai.debug.state).toBe('cover');
+    const spot = s.ai.debug.spot;
+    if (spot === undefined) throw new Error('no cover spot');
+    expect(spot.x).toBeGreaterThan(2.5 + ENGAGE.hide.halfWidth);
+    s.me.transform = { ...s.me.transform, position: spot };
+    for (let i = 0; i < 60; i++) {
+      expect(s.decide().throttle).toBeCloseTo(0);
+      expect(s.ai.debug.state).toBe('cover');
+    }
+    s.me.mainGunReload = 1;
+    s.decide();
+    expect(s.ai.debug.state).toBe('advance');
+  });
+
+  it('backs into cover that is behind it, keeping its front toward the player', () => {
+    const s = besideCover(always);
+    s.me.transform = { ...s.me.transform, heading: -Math.PI / 2 }; // cover is off to its right
+    s.me.mainGunReload = 0;
+    let throttle = 0;
+    for (let i = 0; i < 30; i++) throttle = Math.min(throttle, s.decide().throttle);
+    expect(throttle).toBeLessThan(0);
+  });
+
+  it('never stays in cover past the time limit, even if its gun never reloads', () => {
+    const s = besideCover(always);
+    s.me.mainGunReload = 0;
+    s.decide();
+    const spot = s.ai.debug.spot ?? Vec2.ZERO;
+    s.me.transform = { ...s.me.transform, position: spot };
+    for (let i = 0; i < ENGAGE.hide.maxTime * 60; i++) s.decide();
+    expect(s.ai.debug.state).not.toBe('cover');
+  });
+
+  it('with nowhere to hide, or for a heavy, a shot changes nothing', () => {
+    const open = scene(new Vec2(0, 10), always);
+    open.decide();
+    open.decide();
+    open.me.mainGunReload = 0;
+    open.decide();
+    expect(open.ai.debug.state).toBe('engage');
+    const heavy = besideCover(HEAVY_AI);
+    heavy.me.mainGunReload = 0;
+    heavy.decide();
+    expect(heavy.ai.debug.state).toBe('engage');
+  });
+
+  it('with an ally already fighting the player, it goes round to the side instead of the nearest spot', () => {
+    const s = scene(new Vec2(0, 15));
+    s.world.list.length = 0;
+    s.world.add(s.player);
+    s.world.add(fakeVehicle(1.5, 'insurgent', new Vec2(0, 10)));
+    s.world.add(s.me);
+    s.decide();
+    const spot = s.ai.debug.spot ?? Vec2.ZERO;
+    expect(Math.abs(spot.heading())).toBeGreaterThan(degToRad(60));
+  });
+
+  it('the first to arrive does the pinning: it takes the nearest spot', () => {
+    const s = scene(new Vec2(0, 15));
+    s.world.add(fakeVehicle(3, 'insurgent', new Vec2(10, 0)));
+    s.decide();
+    expect(s.ai.debug.spot?.z).toBeCloseTo(12, 6);
+  });
+
+  it('a heavy keeps driving at the player it is facing, and stops close up or when something is ahead', () => {
+    const s = scene(new Vec2(0, 10), HEAVY_AI);
+    expect(s.decide().throttle).toBe(1);
+    s.world.firstHitPoint = () => new Vec2(0, 8);
+    expect(s.decide().throttle).toBe(0);
+    s.world.firstHitPoint = () => undefined;
+    s.me.transform = { ...s.me.transform, position: new Vec2(0, 4) };
+    expect(s.decide().throttle).toBe(0);
+  });
+
+  it('when its barrel is blocked on the way round to the player, it moves after a second', () => {
+    const s = scene();
+    arriveAndEngage(s);
+    s.me.turret.heading += degToRad(60); // and there it stays
+    for (let i = 0; i < ENGAGE.gunBlockedTime * 60 - 1; i++) s.decide();
+    expect(s.ai.debug.state).toBe('engage');
+    for (let i = 0; i < 3 && s.ai.debug.state === 'engage'; i++) s.decide();
     expect(s.ai.debug.state).toBe('reposition');
   });
 });

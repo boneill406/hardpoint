@@ -93,10 +93,13 @@ describe('hunting (real Rapier, slice arena)', () => {
     simulation.dispose();
   });
 
-  it('three insurgents from three gates each end up engaging, at spots apart from each other', async () => {
+  it('three insurgents from three gates each engage, hide between shots at times, and keep apart', async () => {
     // A very tough player, or three insurgents destroy it in under 20 s and go idle.
-    const { ais, simulation } = await hunt(['top', 'left', 'right'], 20, 10_000);
-    expect(ais.map((ai) => ai.debug.state)).toEqual(['engage', 'engage', 'engage']);
+    const { ais, states, simulation } = await hunt(['top', 'left', 'right'], 20, 10_000);
+    for (const log of states) {
+      expect(log).toContain('engage');
+    }
+    expect(states.flat()).toContain('cover');
     const spots = ais.map((ai) => ai.debug.spot);
     for (let a = 0; a < spots.length; a++) {
       for (let b = a + 1; b < spots.length; b++) {

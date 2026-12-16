@@ -45,6 +45,17 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-15 · M7-2b task 1b: enemies hide, flank and push; heavy retuned (branch `m7-2b1b-smarter-enemies`)
+
+- **Hide** (light tank): after about half its shots it looks for ground within 5 u that is out of your sight, backs or drives in, waits out the reload, and comes out (`CoverSpots`, new `cover` state). 4 s at most, so hiding can't drag a run out.
+- **Flank** (light tank): with an ally already fighting you, spots on that ally's side cost extra, so it comes round to your side (`pinnedFrom`; T-164).
+- **Push** (heavy): faces you and keeps coming to 4.5 u while the ground ahead is clear, so it needs no route.
+- **Heavy retuned** (Brendan: armor a little weak, slow to get its gun on you, deadly once it does): 10 / 6 / 4 light cannon hits instead of 9 / 5 / 4; turret 1.3 rad/s instead of 1. Guns unchanged.
+- `VehicleView.mainGunReload` is new: controllers need to know when their own gun has fired.
+- **Measured** over 12 long runs against a player that can't be destroyed, before → after: widest angle between enemies that see you 97° → 111°; heavies' average distance 11 → 9.5 u; light tanks in cover 15% of the time, reaching a hidden spot 93% of the times they try; damage per second about the same (5.0 → 4.9).
+- **Soak found a freeze that was there before:** a parked AI tank whose barrel met a pillar on the short way round to its target stayed like that for good. Now it moves after 1 s (`gunBlockedTime`). 240 clean runs after that.
+- The soak's `hunter` pilot keeps the old behavior, as a fixed yardstick.
+
 ## 2026-12-15 · M7-2b task 1, P28: heavy tank, smaller light tank, lineups; damage smoke on you (branch `m7-2b1-roster`)
 
 - Three more playtest runs ([`playtests.md`](playtests.md)): harder, still too easy. Brendan approved the variety plan, heavy first, with less front armor.
