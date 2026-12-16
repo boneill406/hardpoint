@@ -36,7 +36,7 @@ _Approved by Brendan 2026-12-15. Status: **in progress**. Milestone definition: 
 | 1 | **M7-3a Measure** | — | ✅ Chrome holds 60 (Brendan); no profile needed |
 | 2 | **M7-3b Fix:** crosshair redraws only on change. The other candidates below wait unless Chrome needs them | One Safari reading | ✅ built |
 | 3 | **M7-4a Soak run:** script and checks; fix what it finds | No | ✅ |
-| 4 | **M7-1 Playtests:** 3 or more full runs, notes in `docs/playtests.md` | Yes | ⬜ |
+| 4 | **M7-1 Playtests:** 3 or more full runs, notes in [`docs/playtests.md`](../playtests.md) | Yes | 4 runs done 2026-12-15 (too easy, repetitive); more after the balance pass |
 | 5 | **M7-2 Balance pass** from those notes | Replay | ⬜ |
 | 6 | **M7-4b Bug bash:** whatever the playtests turned up | Confirm | ⬜ |
 | 7 | **M7-5 Sign-off:** GDD §11 checklist, `docs/slice-retro.md`, `CHANGELOG.md` (T-28) | Fun test | ⬜ |
