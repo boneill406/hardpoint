@@ -16,6 +16,7 @@ import { SENTRY_AI } from './ai';
 export const MACHINE_GUN: WeaponDef = {
   name: 'Machine gun',
   size: 'small',
+  recoil: 'low',
   barrel: { length: 0.47, radius: 0.05, look: 'thin-tube', model: 'machine-gun', collides: true },
   muzzles: [{ right: 0 }],
   damage: 2,
@@ -32,6 +33,7 @@ export const MACHINE_GUN: WeaponDef = {
 export const INSURGENT_CANNON: WeaponDef = {
   name: 'Insurgent cannon',
   size: 'medium',
+  recoil: 'medium',
   barrel: { length: 0.95, radius: 0.06, look: 'tube-brake', model: 'cannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 12,
@@ -54,6 +56,7 @@ export const INSURGENT_CANNON: WeaponDef = {
 export const HEAVY_TANK_CANNON: WeaponDef = {
   name: 'Heavy tank cannon',
   size: 'large',
+  recoil: 'high',
   barrel: { length: 1.35, radius: 0.12, look: 'tube-brake', model: 'cannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 30,
@@ -75,6 +78,7 @@ export const HEAVY_TANK_CANNON: WeaponDef = {
 export const HEAVY_TANK_MG: WeaponDef = {
   name: 'Heavy tank machine gun',
   size: 'small',
+  recoil: 'low',
   barrel: { length: 0.55, radius: 0.05, look: 'thin-tube', model: 'machine-gun', collides: true },
   muzzles: [{ right: 0 }],
   damage: 1,
@@ -92,6 +96,7 @@ export const HEAVY_TANK_MG: WeaponDef = {
 export const SCOUT_MG: WeaponDef = {
   name: 'Scout machine gun',
   size: 'small',
+  recoil: 'low',
   barrel: { length: 0.5, radius: 0.05, look: 'thin-tube', model: 'machine-gun', collides: true },
   muzzles: [{ right: 0 }],
   damage: 1,
@@ -113,6 +118,7 @@ export const SCOUT_MG: WeaponDef = {
 export const HEAVY_MG: WeaponDef = {
   name: 'Heavy machine gun',
   size: 'medium',
+  recoil: 'low',
   barrel: { length: 0.7, radius: 0.07, look: 'thin-tube', model: 'heavy-mg', collides: true },
   muzzles: [{ right: 0 }],
   damage: 4, // P27; was 6, when a heat bar killed two insurgents through the front
@@ -135,6 +141,7 @@ export const HEAVY_MG: WeaponDef = {
 export const CHAIN_GUN: WeaponDef = {
   name: 'Chain gun',
   size: 'medium',
+  recoil: 'low',
   barrel: { length: 0.65, radius: 0.08, look: 'thin-tube', model: 'rotary', collides: true },
   muzzles: [{ right: 0 }],
   damage: 2, // P27; was 3, see the heavy MG
@@ -166,9 +173,10 @@ export const CHAIN_GUN: WeaponDef = {
 export const MISSILE_POD: WeaponDef = {
   name: 'Missile pod',
   size: 'medium',
+  recoil: 'low',
   barrel: { length: 0.35, radius: 0.12, look: 'tube-brake', model: 'missile-pod', collides: false },
   muzzles: [{ right: -0.1 }, { right: 0.1 }],
-  damage: 10,
+  damage: 14, // P45 (Brendan: needs more); was 10, with 8 splash
   projectile: {
     speed: 38,
     launchSpeed: 5,
@@ -178,7 +186,7 @@ export const MISSILE_POD: WeaponDef = {
     lifetime: 1.5,
     look: 'missile',
   },
-  splash: { radius: 1.5, damage: 8 },
+  splash: { radius: 1.5, damage: 10 },
   spread: degToRad(6),
   breaksCover: true,
   limiters: [
@@ -194,6 +202,33 @@ export const MISSILE_POD: WeaponDef = {
 };
 
 /**
+ * The missile pod's little brother for small hardpoints (P42, Brendan): two
+ * tubes, the same tap or hold, weaker rockets. A quick punch beside a machine
+ * gun's steady stream, and it breaks crates. Starting numbers.
+ */
+export const LIGHT_MISSILE_POD: WeaponDef = {
+  ...MISSILE_POD,
+  name: 'Light missile pod',
+  size: 'small',
+  barrel: { ...MISSILE_POD.barrel, length: 0.3, radius: 0.08, model: 'light-missile-pod' },
+  muzzles: [{ right: -0.06 }, { right: 0.06 }],
+  damage: 9,
+  splash: { radius: 1.2, damage: 7 },
+  spread: degToRad(3),
+  limiters: [
+    {
+      kind: 'charge',
+      magazine: 2,
+      reloadSeconds: 2.5,
+      chargePerRound: 0.5,
+      volleyInterval: 5 / 60,
+      gap: 0.25,
+    },
+  ],
+  visualScale: 0.8,
+};
+
+/**
  * Rockets family, heavy (weapons design §10): one slow, devastating rocket you
  * steer in yourself. While the trigger stays held it turns toward the
  * crosshair at up to 2 rad/s; let go and it flies straight for good (no
@@ -205,6 +240,7 @@ export const MISSILE_POD: WeaponDef = {
 export const HEAVY_ROCKET: WeaponDef = {
   name: 'Heavy rocket',
   size: 'large',
+  recoil: 'low',
   barrel: { length: 0.6, radius: 0.15, look: 'tube-brake', model: 'heavy-rocket', collides: false },
   muzzles: [{ right: 0 }],
   damage: 48,
@@ -245,6 +281,7 @@ export const HEAVY_ROCKET: WeaponDef = {
 export const SWARM_LAUNCHER: WeaponDef = {
   name: 'Swarm launcher',
   size: 'large',
+  recoil: 'low',
   barrel: {
     length: 0.35,
     radius: 0.14,
@@ -293,6 +330,7 @@ export const SWARM_LAUNCHER: WeaponDef = {
 export const LASER: WeaponDef = {
   name: 'Laser',
   size: 'large',
+  recoil: 'low',
   barrel: { length: 0.75, radius: 0.06, look: 'thin-tube', model: 'laser', collides: true },
   muzzles: [{ right: 0 }],
   // Per second, to the tank the beam touches.
@@ -322,6 +360,7 @@ export const LASER: WeaponDef = {
 export const PLASMA_CASTER: WeaponDef = {
   name: 'Plasma caster',
   size: 'large',
+  recoil: 'low',
   barrel: { length: 0.7, radius: 0.09, look: 'thin-tube', model: 'plasma', collides: true },
   muzzles: [{ right: 0 }],
   damage: 30,
@@ -343,6 +382,7 @@ export const PLASMA_CASTER: WeaponDef = {
 export const LIGHT_CANNON: WeaponDef = {
   name: 'Light cannon',
   size: 'medium',
+  recoil: 'medium',
   barrel: { length: 0.85, radius: 0.08, look: 'tube-brake', model: 'cannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 25,
@@ -362,6 +402,7 @@ export const LIGHT_CANNON: WeaponDef = {
 export const HEAVY_CANNON: WeaponDef = {
   name: 'Heavy cannon',
   size: 'large',
+  recoil: 'high',
   barrel: { length: 1.25, radius: 0.12, look: 'tube-brake', model: 'heavy-cannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 55,
@@ -383,6 +424,7 @@ export const HEAVY_CANNON: WeaponDef = {
 export const AUTOCANNON: WeaponDef = {
   name: 'Autocannon',
   size: 'medium',
+  recoil: 'medium',
   barrel: { length: 0.95, radius: 0.07, look: 'tube-brake', model: 'autocannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 12,
@@ -403,7 +445,8 @@ export const AUTOCANNON: WeaponDef = {
  */
 export const GRENADE_LAUNCHER: WeaponDef = {
   name: 'Grenade launcher',
-  size: 'medium',
+  size: 'small',
+  recoil: 'low',
   barrel: {
     length: 0.6,
     radius: 0.11,
@@ -450,6 +493,7 @@ export const GRENADE_LAUNCHER: WeaponDef = {
 export const MORTAR: WeaponDef = {
   name: 'Mortar',
   size: 'large',
+  recoil: 'high',
   barrel: { length: 0.8, radius: 0.13, look: 'tube-brake', model: 'mortar', collides: true },
   muzzles: [{ right: 0 }],
   // All splash: the shell lands and goes off. Kept equal for the record.
@@ -492,7 +536,8 @@ export const MORTAR: WeaponDef = {
  */
 export const GAUSS_GUN: WeaponDef = {
   name: 'Gauss gun',
-  size: 'large',
+  size: 'medium',
+  recoil: 'medium',
   barrel: { length: 1.15, radius: 0.07, look: 'thin-tube', model: 'gauss', collides: true },
   muzzles: [{ right: 0 }],
   damage: 22,
@@ -521,6 +566,7 @@ export const GAUSS_GUN: WeaponDef = {
 export const RAILGUN: WeaponDef = {
   name: 'Railgun',
   size: 'large',
+  recoil: 'high',
   barrel: { length: 1.4, radius: 0.07, look: 'thin-tube', model: 'railgun', collides: true },
   muzzles: [{ right: 0 }],
   damage: 70,
@@ -554,6 +600,7 @@ export const RAILGUN: WeaponDef = {
 export const FLAMETHROWER: WeaponDef = {
   name: 'Flamethrower',
   size: 'medium',
+  recoil: 'low',
   barrel: { length: 0.7, radius: 0.09, look: 'tube-brake', model: 'flamethrower', collides: true },
   muzzles: [{ right: 0 }],
   // Per second (`cone`): 0.5 a tick.
@@ -582,6 +629,7 @@ export const FLAMETHROWER: WeaponDef = {
 export const FLAME_PROJECTOR: WeaponDef = {
   name: 'Flame projector',
   size: 'large',
+  recoil: 'low',
   barrel: {
     length: 1.0,
     radius: 0.08,
@@ -643,7 +691,8 @@ export const FLAME_PROJECTOR: WeaponDef = {
 export const MINE_LAYER: WeaponDef = {
   name: 'Mine layer',
   size: 'small',
-  barrel: { length: 0, radius: 0.1, look: 'none', model: 'mine-rack', collides: false },
+  recoil: 'low',
+  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
   muzzles: [{ right: 0 }],
   // The blast is the splash; there is no direct hit.
   damage: 0,
@@ -669,7 +718,8 @@ export const MINE_LAYER: WeaponDef = {
 export const EMP_LAUNCHER: WeaponDef = {
   name: 'EMP launcher',
   size: 'small',
-  barrel: { length: 0, radius: 0.1, look: 'none', model: 'emp-emitter', collides: false },
+  recoil: 'low',
+  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
   muzzles: [{ right: 0 }],
   damage: 0,
   projectile: {
@@ -709,7 +759,8 @@ export const EMP_LAUNCHER: WeaponDef = {
 export const SMOKE_LAUNCHER: WeaponDef = {
   name: 'Smoke launcher',
   size: 'small',
-  barrel: { length: 0, radius: 0.1, look: 'none', model: 'smoke-banks', collides: false },
+  recoil: 'low',
+  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
   muzzles: [{ right: 0 }],
   damage: 0,
   // Unused (a smoke screen is no projectile) except `look`, for the render layer.
@@ -744,6 +795,7 @@ export const SENTRY: VehicleDef = {
     minAimDistance: 0.8,
     pivotForward: 0,
   },
+  maxRecoil: 'low',
   hardpoints: [
     {
       id: 'gun',
@@ -768,7 +820,8 @@ export const SENTRY: VehicleDef = {
 export const SENTRY_DEPLOYER: WeaponDef = {
   name: 'Sentry turret',
   size: 'small',
-  barrel: { length: 0, radius: 0.1, look: 'none', model: 'stowed-sentry', collides: false },
+  recoil: 'low',
+  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
   muzzles: [{ right: 0 }],
   damage: 0,
   // Unused (a sentry is no projectile) except `look`, for the render layer.
@@ -788,7 +841,8 @@ export const SENTRY_DEPLOYER: WeaponDef = {
 export const BARRICADE_DEPLOYER: WeaponDef = {
   name: 'Barricade',
   size: 'small',
-  barrel: { length: 0, radius: 0.1, look: 'none', model: 'plate-stack', collides: false },
+  recoil: 'low',
+  barrel: { length: 0, radius: 0.1, look: 'none', collides: false },
   muzzles: [{ right: 0 }],
   damage: 0,
   // Unused (a barricade is no projectile) except `look`, for the render layer.
@@ -812,6 +866,7 @@ export const WEAPONS: Readonly<Record<string, WeaponDef>> = {
   'machine-gun': MACHINE_GUN,
   'heavy-mg': HEAVY_MG,
   'chain-gun': CHAIN_GUN,
+  'light-missile-pod': LIGHT_MISSILE_POD,
   'missile-pod': MISSILE_POD,
   'heavy-rocket': HEAVY_ROCKET,
   'swarm-launcher': SWARM_LAUNCHER,

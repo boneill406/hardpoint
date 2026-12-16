@@ -10,6 +10,8 @@ export interface WeaponStats {
   readonly hit: number;
   /** Shots that hit at least one tank: accuracy is `landed / fired`, never above 100%. */
   readonly landed: number;
+  /** Health its shots took off enemies (P43). Afterburn isn't in it: burning is no weapon's shot. */
+  readonly damage: number;
 }
 
 /**
@@ -43,6 +45,7 @@ interface Counts {
   fired: number;
   hit: number;
   landed: number;
+  damage: number;
 }
 
 /**
@@ -183,6 +186,7 @@ export class RunStats {
       return;
     }
     const entry = this.weaponEntry(weapon);
+    entry.damage += damage;
     const shot =
       burst !== undefined
         ? `burst ${burst}`
@@ -255,7 +259,7 @@ export class RunStats {
     if (existing !== undefined) {
       return existing;
     }
-    const entry = { fired: 0, hit: 0, landed: 0 };
+    const entry = { fired: 0, hit: 0, landed: 0, damage: 0 };
     this.weapons.set(weapon, entry);
     return entry;
   }
@@ -267,13 +271,13 @@ export function formatRunTime(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-/** "12 / 20 shots landed (60%)"; "no shots" when the weapon wasn't fired. */
-export function formatAccuracy({ fired, landed }: WeaponStats): string {
+/** Shots landed out of shots fired, and damage: "12 / 20 (60%) · 285 damage" (P43); "no shots" if never fired. */
+export function formatAccuracy({ fired, landed, damage }: WeaponStats): string {
   if (fired === 0) {
     return 'no shots';
   }
   const percent = Math.round((landed / fired) * 100);
-  return `${landed} / ${fired} shots landed (${percent}%)`;
+  return `${landed} / ${fired} (${percent}%) · ${Math.round(damage)} damage`;
 }
 
 /** "3 used · 64 damage · 1 kill"; damage once it has done some, kills always (Brendan); "not used" otherwise. */

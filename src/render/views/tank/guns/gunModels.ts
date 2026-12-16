@@ -1,9 +1,15 @@
 import type { GunModel } from '../../../../sim/combat/WeaponDef';
 import type { GunContext } from './GunContext';
-import { empEmitter, mineRack, plateStack, smokeBanks, stowedSentry } from './deployers';
 import { flameProjector, flamethrower, gauss, laser, plasma, railgun } from './energyGuns';
 import { autocannon, cannon, heavyCannon, heavyMg, machineGun, rotary } from './kineticGuns';
-import { grenadeLauncher, heavyRocket, missilePod, mortar, swarmLauncher } from './launchers';
+import {
+  grenadeLauncher,
+  heavyRocket,
+  lightMissilePod,
+  missilePod,
+  mortar,
+  swarmLauncher,
+} from './launchers';
 
 /** Every gun's shape (P32): a new one is a builder here and a name in `GunModel`. */
 export const GUN_MODELS: Readonly<Record<GunModel, (gun: GunContext) => void>> = {
@@ -16,6 +22,7 @@ export const GUN_MODELS: Readonly<Record<GunModel, (gun: GunContext) => void>> =
   'grenade-launcher': grenadeLauncher,
   mortar,
   'missile-pod': missilePod,
+  'light-missile-pod': lightMissilePod,
   'heavy-rocket': heavyRocket,
   'swarm-launcher': swarmLauncher,
   gauss,
@@ -24,9 +31,4 @@ export const GUN_MODELS: Readonly<Record<GunModel, (gun: GunContext) => void>> =
   plasma,
   flamethrower,
   'flame-projector': flameProjector,
-  'mine-rack': mineRack,
-  'emp-emitter': empEmitter,
-  'smoke-banks': smokeBanks,
-  'stowed-sentry': stowedSentry,
-  'plate-stack': plateStack,
 };

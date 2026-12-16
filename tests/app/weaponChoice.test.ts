@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  blockedSlots,
   fittedWeaponId,
   nextWeaponId,
   refitsFor,
@@ -60,9 +61,9 @@ describe('weapon picker choices (walker spike)', () => {
 
   it('replays the whole choice on a fresh vehicle, and reads back what is fitted', () => {
     const tank = build(PLAYER_TANK);
-    expect(refitsForChoice(tank, { primary: 'heavy-mg', secondary: 'light-cannon' })).toHaveLength(
-      2,
-    );
+    expect(
+      refitsForChoice(tank, { primary: 'heavy-mg', secondary: 'light-missile-pod' }),
+    ).toHaveLength(2);
     expect(fittedWeaponId(tank, 'primary')).toBe('light-cannon');
     expect(fittedWeaponId(tank, 'secondary')).toBe('machine-gun');
   });
@@ -98,12 +99,42 @@ describe('weapon picker choices (walker spike)', () => {
       throw new Error('missing weapon');
     }
     expect(slotsOn(PLAYER_TANK, mortar)).toEqual(['primary']);
-    expect(slotsOn(WALKER, railgun)).toEqual(['secondary']);
-    expect(slotsOn(PLAYER_TANK, MISSILE_POD)).toEqual(['primary', 'secondary']);
+    expect(slotsOn(WALKER, railgun)).toEqual([]);
+    expect(slotsOn(PLAYER_TANK, MISSILE_POD)).toEqual(['primary']);
+    expect(slotsOn(WALKER, MISSILE_POD)).toEqual(['primary', 'secondary']);
     expect(slotsOn(SCOUT, mortar)).toEqual([]);
     expect(slotsOn(SCOUT, MINE_LAYER)).toEqual([]);
     expect(refitsFor(build(PLAYER_TANK), 'secondary', 'mortar')).toEqual([]);
     expect(refitsFor(build(HEAVY_TANK), 'secondary', 'heavy-mg')).toEqual([]);
+  });
+
+  it('a scout takes medium guns, but none that kicks like a cannon (P42)', () => {
+    const scout = Object.entries(WEAPONS)
+      .filter(([, weapon]) => slotsOn(SCOUT, weapon).includes('primary'))
+      .map(([id]) => id);
+    expect(new Set(scout)).toEqual(
+      new Set([
+        'machine-gun',
+        'heavy-mg',
+        'chain-gun',
+        'light-missile-pod',
+        'missile-pod',
+        'grenade-launcher',
+        'flamethrower',
+      ]),
+    );
+    expect(refitsFor(build(SCOUT), 'primary', 'light-cannon')).toEqual([]);
+  });
+
+  it('says why a weapon is kept off a slot, size first (P42)', () => {
+    const { mortar } = WEAPONS;
+    if (mortar === undefined) {
+      throw new Error('missing weapon');
+    }
+    expect(blockedSlots(SCOUT, LIGHT_CANNON)).toEqual({ primary: 'too much recoil' });
+    expect(blockedSlots(SCOUT, mortar)).toEqual({ primary: 'too big' });
+    expect(blockedSlots(PLAYER_TANK, LIGHT_CANNON)).toEqual({ secondary: 'too big' });
+    expect(blockedSlots(PLAYER_TANK, MINE_LAYER)).toEqual({});
   });
 
   it('never steps onto a weapon that does not fit, and gives nothing for a missing slot', () => {
@@ -111,7 +142,7 @@ describe('weapon picker choices (walker spike)', () => {
     let id = start;
     do {
       id = nextWeaponId(PLAYER_TANK, 'secondary', id, 1) ?? '';
-      expect(WEAPONS[id]?.size).not.toBe('large');
+      expect(WEAPONS[id]?.size).toBe('small');
     } while (id !== start);
     expect(nextWeaponId(SCOUT, 'utility', undefined, 1)).toBeUndefined();
     expect(slotSize(PLAYER_TANK, 'primary')).toBe('large');

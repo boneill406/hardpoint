@@ -55,6 +55,7 @@ import {
   shownWeapons,
   slotSize,
   slotsOn,
+  blockedSlots,
   type WeaponChoice,
 } from './weaponChoice';
 import { HitStop } from './HitStop';
@@ -330,6 +331,7 @@ async function start(): Promise<void> {
           id,
           name: def.name,
           slots: slotsOn(session.playerTank.def, def),
+          blocked: blockedSlots(session.playerTank.def, def),
         })),
         (slot, weaponId) => {
           weaponChoice[slot] = weaponId;

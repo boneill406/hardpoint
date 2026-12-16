@@ -45,6 +45,17 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P40–P45: clean rear deck, longer enemy range, hardpoints by size and recoil, damage per gun — 2026-12-16
+From Brendan's playtest and questionnaire.
+- **P40:** the stowed deployables (P39) are gone: they hid the engine vents and stayed after use. The models are in the history (85cd85d).
+- **P41:** tanks never fired past 16 u, while the player can shoot across the arena. Heavy 26 u, light 20 u, scout unchanged at 11.
+- **P42:** the player's second mount and the grenade launcher are small, the gauss gun is medium, the walker has two medium arms. New **light missile pod**: two tubes, the missile pod's tap or hold, 9 + 7 splash each, back in 2.5 s. Each weapon has a recoil level and each vehicle a limit (T-171); `createVehicle` enforces it, and the picker lists what a slot can't take, grayed out, with the reason.
+- **P43:** the summary's gun lines read "25 / 31 (81%) · 412 damage". Afterburn isn't in a gun's damage, since a burning tank isn't tied to the weapon that lit it.
+- **P44:** the dev panel's vehicle list says "player tank" instead of "tank"; the URL value is still `tank`.
+- **P45:** the missile pod's rockets do 14 + 10 splash, up a third from 10 + 8 (Brendan: needs more damage). A light tank hit head-on now takes four of the six, not six. The light pod is unchanged until he has tried it.
+- **Measured (60 wave runs each, AI pilot):** shots from over 16 u went from 0 to 13% for both tanks; 5% of the heavy's came from off screen, none of the light's. The pilot's wins went from 8 to 0 of 60, with about the same damage taken per run. It only shoots within 16 u itself, so a person who shoots back from afar should do better, but the game is harder.
+- **Process:** Claude's edits were hot-reloading the dev server Brendan was playing on. Work now happens in a separate copy while he's testing.
+
 ### P39: deployables show on the tank — 2026-12-16
 - **Built:** whatever the utility slot carries is now stowed on the rear deck: two racks of mines, an EMP coil with a blue core, two banks of smoke tubes, a folded sentry, or a stack of striped barricade plates (`guns/deployers.ts`; new `GunModel` names). They use the same builders as the guns (P32).
 - Everything sits inside the hull's outline, so nothing pokes through a wall the tank is backed against. It covers part of the engine vents.

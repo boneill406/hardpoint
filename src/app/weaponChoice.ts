@@ -2,7 +2,7 @@ import type { SimDebugAction } from '../sim/core/SimDebugAction';
 import { WEAPONS } from '../sim/defs/weapons';
 import type { WeaponDef } from '../sim/combat/WeaponDef';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
-import { fitsHardpoint } from '../sim/vehicles/hardpointSize';
+import { fitsHardpoint, withstandsRecoil } from '../sim/vehicles/hardpointSize';
 import type { HardpointSize, VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
 
 /** The player's picked weapon per trigger (weapon ids from `WEAPONS`), kept across restarts. */
@@ -11,11 +11,11 @@ export type WeaponChoice = Partial<Record<WeaponSlot, string>>;
 /**
  * The debug refits that put weapon `weaponId` on every hardpoint of
  * `vehicle` fired by `slot` (walker spike weapon picker). Empty for an
- * unknown id, or a weapon that doesn't go in that slot (`slotsFor`) or is too big for its hardpoint (P36).
+ * unknown id, or a weapon that slot can't carry (`slotsOn`).
  */
 export function refitsFor(vehicle: Vehicle, slot: WeaponSlot, weaponId: string): SimDebugAction[] {
   const weapon = WEAPONS[weaponId];
-  if (weapon === undefined || !slotsFor(weapon).includes(slot)) {
+  if (weapon === undefined || !slotsOn(vehicle.def, weapon).includes(slot)) {
     return [];
   }
   return vehicle.def.hardpoints
@@ -38,15 +38,46 @@ export function slotsFor(weapon: WeaponDef): readonly WeaponSlot[] {
   return deployable ? ['utility'] : ['primary', 'secondary'];
 }
 
-/** The slots of `vehicle` that can carry `weapon`: the right kind (`slotsFor`), on a hardpoint big enough (P36). */
+/** The slots of `vehicle` that can carry `weapon`: the right kind (`slotsFor`), a hardpoint big enough (P36), recoil it can take (P42). */
 export function slotsOn(
-  vehicle: Pick<VehicleDef, 'hardpoints'>,
+  vehicle: Pick<VehicleDef, 'hardpoints' | 'maxRecoil'>,
   weapon: WeaponDef,
 ): readonly WeaponSlot[] {
-  return slotsFor(weapon).filter((slot) =>
-    vehicle.hardpoints.some(
-      (hardpoint) => hardpoint.trigger === slot && fitsHardpoint(weapon, hardpoint),
-    ),
+  return slotsFor(weapon).filter(
+    (slot) =>
+      vehicle.hardpoints.some((hardpoint) => hardpoint.trigger === slot) &&
+      whyNot(vehicle, slot, weapon) === undefined,
+  );
+}
+
+/**
+ * Why `vehicle` can't carry `weapon` in `slot`, for the picker to show (P42);
+ * undefined if it can. Only for slots it has and weapons of the right kind.
+ */
+export function whyNot(
+  vehicle: Pick<VehicleDef, 'hardpoints' | 'maxRecoil'>,
+  slot: WeaponSlot,
+  weapon: WeaponDef,
+): 'too big' | 'too much recoil' | undefined {
+  const mounts = vehicle.hardpoints.filter((hardpoint) => hardpoint.trigger === slot);
+  if (!mounts.some((hardpoint) => fitsHardpoint(weapon, hardpoint))) {
+    return 'too big';
+  }
+  return withstandsRecoil(weapon, vehicle) ? undefined : 'too much recoil';
+}
+
+/** The slots `weapon` is the right kind for but `vehicle` can't carry it in, and why (P42). */
+export function blockedSlots(
+  vehicle: Pick<VehicleDef, 'hardpoints' | 'maxRecoil'>,
+  weapon: WeaponDef,
+): Partial<Record<WeaponSlot, string>> {
+  return Object.fromEntries(
+    slotsFor(weapon)
+      .filter((slot) => vehicle.hardpoints.some((hardpoint) => hardpoint.trigger === slot))
+      .flatMap((slot) => {
+        const reason = whyNot(vehicle, slot, weapon);
+        return reason === undefined ? [] : [[slot, reason]];
+      }),
   );
 }
 
@@ -98,7 +129,7 @@ export function shownWeapons(vehicle: Vehicle, choice: WeaponChoice): WeaponChoi
  * `slot`, wrapping round (loadout screen, P26); undefined if it has no such slot.
  */
 export function nextWeaponId(
-  vehicle: Pick<VehicleDef, 'hardpoints'>,
+  vehicle: Pick<VehicleDef, 'hardpoints' | 'maxRecoil'>,
   slot: WeaponSlot,
   current: string | undefined,
   step: 1 | -1,

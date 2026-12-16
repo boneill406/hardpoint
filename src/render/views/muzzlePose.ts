@@ -20,7 +20,7 @@ export interface MuzzlePose {
 
 /** Pods ride this much (u) above the gun's axis, so the turret's front doesn't hide them from above. */
 export const POD_LIFT = 0.1;
-const LIFTED: readonly GunModel[] = ['missile-pod', 'swarm-launcher'];
+const LIFTED: readonly GunModel[] = ['missile-pod', 'light-missile-pod', 'swarm-launcher'];
 
 /** Height (u) of a walker's arm guns, and of a sentry's one. */
 export const WALKER_GUN_HEIGHT = 0.85;

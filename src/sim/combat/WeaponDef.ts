@@ -3,7 +3,7 @@ import type { MineDef } from '../hazards/Mine';
 import type { SmokeDef } from '../hazards/Smoke';
 import type { BurnDef } from '../vehicles/Burning';
 import type { SentryAiDef } from '../ai/SentryAiDef';
-import type { HardpointSize, VehicleDef } from '../vehicles/VehicleDef';
+import type { HardpointSize, RecoilLevel, VehicleDef } from '../vehicles/VehicleDef';
 /**
  * A weapon as plain data (CLAUDE.md rule 8), in designer terms: seconds,
  * rounds, rates. Per-shot numbers are derived from these by the limiters.
@@ -13,6 +13,8 @@ export interface WeaponDef {
   readonly name: string;
   /** Fits hardpoints of this size or bigger (M3 plan D14; P36). */
   readonly size: HardpointSize;
+  /** How hard it kicks (P42): a vehicle only carries guns within its `maxRecoil`. */
+  readonly recoil: RecoilLevel;
   readonly barrel: BarrelDef;
   /**
    * Muzzle offsets across the barrel's end (u, to the right). One for a single
@@ -300,6 +302,7 @@ export type GunModel =
   | 'grenade-launcher'
   | 'mortar'
   | 'missile-pod'
+  | 'light-missile-pod'
   | 'heavy-rocket'
   | 'swarm-launcher'
   | 'gauss'
@@ -307,12 +310,7 @@ export type GunModel =
   | 'laser'
   | 'plasma'
   | 'flamethrower'
-  | 'flame-projector'
-  | 'mine-rack'
-  | 'emp-emitter'
-  | 'smoke-banks'
-  | 'stowed-sentry'
-  | 'plate-stack';
+  | 'flame-projector';
 
 export interface BarrelDef {
   /** From the hardpoint to the muzzle (u). */
@@ -320,7 +318,7 @@ export interface BarrelDef {
   /** Half the barrel's widest point, muzzle brake included (u): its collision and clearance radius. */
   readonly radius: number;
   /** How the render layer draws it. */
-  /** `none`: no barrel (deployables): nothing recoils; `model` is what is stowed on the deck. */
+  /** `none`: nothing drawn (a mine layer's chute is part of the hull). */
   readonly look: 'tube-brake' | 'thin-tube' | 'none';
   /** The gun's shape (P32); `look` is how it behaves when fired (recoil). Nothing is drawn without one. */
   readonly model?: GunModel;

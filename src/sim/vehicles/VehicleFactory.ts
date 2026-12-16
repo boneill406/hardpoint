@@ -1,4 +1,4 @@
-import { fitsHardpoint } from './hardpointSize';
+import { fitsHardpoint, withstandsRecoil } from './hardpointSize';
 import type { Transform } from '../core/Transform';
 import type { Controller } from './controllers/Controller';
 import type { Faction } from './Faction';
@@ -48,7 +48,8 @@ function createLocomotion(def: LocomotionDef): Locomotion {
 
 /**
  * A loadout must fit its chassis (M3 plan D14): every fitted weapon goes on a
- * hardpoint that exists and is big enough for it (`fitsHardpoint`). Throws on a bad def, like
+ * hardpoint that exists and is big enough for it (`fitsHardpoint`), with no
+ * more recoil than the vehicle can take (`withstandsRecoil`). Throws on a bad def, like
  * other caller bugs (T-35); later, custom builds are checked the same way.
  */
 function validateLoadout(def: VehicleDef): void {
@@ -65,6 +66,9 @@ function validateLoadout(def: VehicleDef): void {
       throw new RangeError(
         `${def.name}: ${weapon.name} (${weapon.size}) doesn't fit hardpoint "${id}" (${hardpoint.size})`,
       );
+    }
+    if (!withstandsRecoil(weapon, def)) {
+      throw new RangeError(`${def.name}: ${weapon.name} has too much recoil (${weapon.recoil})`);
     }
   }
 }

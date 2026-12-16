@@ -102,6 +102,8 @@ export type DebugParamSpec =
       readonly kind: 'choice';
       /** Allowed values; `''` means "not set" (the default behavior). */
       readonly options: readonly string[];
+      /** What the panel calls an option, where its URL value alone would be unclear. */
+      readonly optionLabels?: Readonly<Record<string, string>>;
       readonly default: string;
       readonly help: string;
     }
@@ -154,6 +156,7 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     group: 'Game',
     kind: 'choice',
     options: CHASSIS,
+    optionLabels: { tank: 'player tank' },
     default: 'tank',
     help: "Light, heavy, scout: the enemies' own (sandbox only). Walker: needs Playground",
   },

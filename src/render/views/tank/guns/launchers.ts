@@ -49,6 +49,18 @@ export function missilePod(gun: GunContext): void {
   }
 }
 
+/** The small pod (P42): two tubes side by side in a slim box. */
+export function lightMissilePod(gun: GunContext): void {
+  const { length } = gun;
+  const depth = length + 0.1;
+  gun.box([0.25, 0.14, depth], -0.02, gun.dark, { y: POD_LIFT });
+  gun.box([0.27, 0.16, 0.05], 0, gun.hot, { y: POD_LIFT });
+  for (const x of [-0.06, 0.06]) {
+    gun.tube(0.1, 0.05, 0.008, gun.bore, { x, y: POD_LIFT });
+    warhead(gun, x, POD_LIFT, 0.06);
+  }
+}
+
 /** One big launch tube with bands, a sight box and its rocket's nose sticking out. */
 export function heavyRocket(gun: GunContext): void {
   const { length } = gun;

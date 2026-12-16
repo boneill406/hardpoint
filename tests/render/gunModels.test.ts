@@ -3,9 +3,10 @@ import { GUN_MODELS } from '../../src/render/views/tank/guns/gunModels';
 import { HEAVY_TANK_CANNON, HEAVY_TANK_MG, SCOUT_MG, WEAPONS } from '../../src/sim/defs/weapons';
 
 const ALL = [...Object.values(WEAPONS), HEAVY_TANK_CANNON, HEAVY_TANK_MG, SCOUT_MG];
+const DRAWN = ALL.filter((weapon) => weapon.barrel.look !== 'none');
 
 describe('gun models (P32)', () => {
-  it.each(ALL.map((weapon) => [weapon.name, weapon] as const))('%s has one', (_name, weapon) => {
+  it.each(DRAWN.map((weapon) => [weapon.name, weapon] as const))('%s has one', (_name, weapon) => {
     expect(weapon.barrel.model).toBeDefined();
   });
 

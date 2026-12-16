@@ -29,12 +29,12 @@ const MAIN_GUN: HardpointDef = {
   height: 0.16,
 };
 
-/** The coaxial hardpoint, left of the main gun and lower (as in the prototype). */
+/** The coaxial hardpoint, left of the main gun and lower (as in the prototype). Small: the secondary is a sidekick (P42, Brendan). */
 const COAX: HardpointDef = {
   id: 'coax',
   on: 'turret',
   at: { forward: 0.43, right: -0.2 },
-  size: 'medium',
+  size: 'small',
   trigger: 'secondary',
   height: 0.11,
 };
@@ -76,6 +76,7 @@ export const PLAYER_TANK: VehicleDef = {
     minAimDistance: 1.2,
     pivotForward: TURRET_PIVOT_FORWARD,
   },
+  maxRecoil: 'high',
   hardpoints: [MAIN_GUN, COAX, REAR],
   loadout: { main: LIGHT_CANNON, coax: MACHINE_GUN, rear: MINE_LAYER },
 };
@@ -112,6 +113,7 @@ export const INSURGENT_TANK: VehicleDef = {
     // Set back, behind the long nose (M7-2b2).
     pivotForward: -0.35,
   },
+  maxRecoil: 'medium',
   hardpoints: [{ ...MAIN_GUN, at: { forward: 0.36, right: 0 }, size: 'medium' }],
   loadout: { main: INSURGENT_CANNON },
 };
@@ -147,10 +149,11 @@ export const HEAVY_TANK: VehicleDef = {
     minAimDistance: 1.4,
     pivotForward: -0.1,
   },
+  maxRecoil: 'high',
   hardpoints: [
     { ...MAIN_GUN, at: { forward: 0.76, right: 0 } },
     // On the roof, by the commander's hatch (M7-2b2, Brendan); long enough to fire past the turret's front.
-    { ...COAX, at: { forward: 0.3, right: 0.3 }, size: 'small', height: 0.46 },
+    { ...COAX, at: { forward: 0.3, right: 0.3 }, height: 0.46 },
   ],
   loadout: { main: HEAVY_TANK_CANNON, coax: HEAVY_TANK_MG },
 };
@@ -185,6 +188,7 @@ export const SCOUT: VehicleDef = {
     minAimDistance: 1,
     pivotForward: -0.15,
   },
+  maxRecoil: 'low',
   hardpoints: [
     {
       id: 'roof',
@@ -213,7 +217,7 @@ const LEFT_ARM: HardpointDef = {
   id: 'left-arm',
   on: 'turret',
   at: { forward: 0.35, right: -0.85 },
-  size: 'large',
+  size: 'medium',
   trigger: 'secondary',
   height: 0.1,
 };
@@ -245,6 +249,7 @@ export const WALKER: VehicleDef = {
     minAimDistance: 1.5,
     pivotForward: 0,
   },
+  maxRecoil: 'medium',
   hardpoints: [RIGHT_ARM, LEFT_ARM],
   loadout: { 'right-arm': HEAVY_MG, 'left-arm': MISSILE_POD },
 };

@@ -53,5 +53,11 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P37 | Broken crates throw more debris: 80 pieces (was 26), some of them small chips that fly far, lying 4–7 s (was 2.5) (Brendan, 2026-12-16) | Done |
 | P38 | The Humvee's damage smoke comes from its engine, in front (Brendan, 2026-12-16) | Done |
 | P39 | Deployables show on the tank: what the utility slot carries, stowed on the rear deck (follow-up to P32, 2026-12-16) | Done |
+| P40 | Rear-deck models removed until Brendan has a look he likes: they hid the vents and stayed after use (2026-12-16) | Done |
+| P41 | Enemies fire from further out: heavy 26 u, light 20 u (were 16); scout stays 11 (2026-12-16) | Done, to playtest |
+| P42 | Second mount small; grenade launcher small; new light missile pod; gauss gun medium; walker two medium; a recoil limit per vehicle (2026-12-16) | Done, to playtest |
+| P43 | Summary: each gun's line is "25 / 31 (81%) · N damage", without the "shots landed" label (2026-12-16) | Done |
+| P44 | Dev panel: the player vehicle "tank" reads "player tank" (the URL value stays `tank`) (2026-12-16) | Done |
+| P45 | Missile pod: 14 direct + 10 splash per rocket (was 10 + 8); the light pod stays 9 + 7 (2026-12-16) | Done, to playtest |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

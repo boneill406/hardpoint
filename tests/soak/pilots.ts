@@ -57,6 +57,7 @@ const HUNTER_AI: AiDef = {
   ...INSURGENT_AI,
   engage: {
     ...INSURGENT_AI.engage,
+    maxRange: 16,
     hide: { ...INSURGENT_AI.engage.hide, chance: 0 },
     flank: { ...INSURGENT_AI.engage.flank, penalty: 0 },
   },

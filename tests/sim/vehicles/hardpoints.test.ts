@@ -123,4 +123,9 @@ describe('hardpoints and loadouts', () => {
     const def: VehicleDef = { ...PLAYER_TANK, hardpoints: [main, main] };
     expect(() => createVehicle(def, spawn)).toThrow('unique');
   });
+
+  it('rejects a gun that kicks harder than the vehicle can take, though it fits the hardpoint (P42)', () => {
+    const def: VehicleDef = { ...PLAYER_TANK, maxRecoil: 'low' };
+    expect(() => createVehicle(def, spawn)).toThrow(/too much recoil/);
+  });
 });

@@ -179,7 +179,7 @@ The light and heavy tanks; the scout only circles.
 - ~~Placeholder sound effects~~: moved to the post-slice backlog (Brendan, 2026-12-14); the slice signs off without sound.
 
 ## 9. Run summary
-Victory or defeat banner · waves cleared · time · kills · shots fired / hit / accuracy (per weapon) · damage taken. Buttons: **Restart** (default) and **Title**.
+Victory or defeat banner · waves cleared · time · kills · shots landed / fired, accuracy and damage (per weapon) · damage taken. Buttons: **Restart** (default) and **Title**.
 
 While playtesting, also a "Performance" table: the run's lowest fps and worst frame (P23; `?perf=off` hides it).
 

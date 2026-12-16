@@ -49,21 +49,21 @@ Answered for the first version (§10 Energy): weapons lock at zero until 30%; si
 
 - **Today:** hardpoints have a size (small or large), sit on the turret or the hull, and are fired by a trigger (primary or secondary). `createVehicle` rejects weapons that don't fit.
 - **Decided:** a third trigger, **utility** (E / pad X): mines, smoke, later a sentry; the walker's stomp could go here.
-- **Built (P36):** small, **medium** and large. A weapon fits a hardpoint of its size **or bigger** (`fitsHardpoint`), so a big mount can always carry a small gun.
+- **Built (P36, P42):** small, **medium** and large. A weapon fits a hardpoint of its size **or bigger** (`fitsHardpoint`), so a big mount can always carry a small gun. Each weapon also has a **recoil** level, and each vehicle a limit (`maxRecoil`, `withstandsRecoil`), which keeps cannons off a scout. Brendan: revisit if he doesn't like the recoil limit.
 
-| Size | Weapons |
-|---|---|
-| Small | Machine gun, every deployable |
-| Medium | Light cannon, autocannon, grenade launcher, heavy MG, chain gun, missile pod, flamethrower |
-| Large | Heavy cannon, mortar, gauss gun, railgun, heavy rocket, swarm launcher, laser, plasma caster, flame projector |
+| Size | Low recoil | Medium recoil | High recoil |
+|---|---|---|---|
+| Small | Machine gun, light missile pod, grenade launcher, every deployable | | |
+| Medium | Heavy MG, chain gun, missile pod, flamethrower | Light cannon, autocannon, gauss gun | |
+| Large | Heavy rocket, swarm launcher, laser, plasma caster, flame projector | | Heavy cannon, mortar, railgun |
 
-| Vehicle | Hardpoints |
-|---|---|
-| Player's medium tank | Main **large**, coax **medium**, rear **small** (utility) |
-| Light tank | Main **medium** |
-| Heavy tank | Main **large**, roof **small** |
-| Scout | Roof **medium** |
-| Walker | Right arm **medium** (primary), left arm **large** (secondary) |
+| Vehicle | Hardpoints | Recoil limit |
+|---|---|---|
+| Player's medium tank | Main **large**, coax **small** (the secondary is a sidekick, Brendan), rear **small** (utility) | High |
+| Light tank | Main **medium** | Medium |
+| Heavy tank | Main **large**, roof **small** | High |
+| Scout | Roof **medium** | Low |
+| Walker | Both arms **medium** | Medium |
 
 - **Later:** which weapons are allowed as primary or secondary (Brendan: "eventually it will be constrained"). The picker and loadout screen keep to sizes and triggers; the sim's debug `refit` doesn't check.
 

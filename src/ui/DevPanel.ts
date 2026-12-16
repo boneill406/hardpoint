@@ -156,7 +156,7 @@ export class DevPanel {
         for (const option of spec.options) {
           const item = document.createElement('option');
           item.value = option;
-          item.textContent = option === '' ? '(default)' : option;
+          item.textContent = spec.optionLabels?.[option] ?? (option === '' ? '(default)' : option);
           item.selected = option === current;
           select.append(item);
         }

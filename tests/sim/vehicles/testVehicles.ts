@@ -37,6 +37,7 @@ export const TEST_TANK: VehicleDef = {
     minAimDistance: 1,
     pivotForward: 0,
   },
+  maxRecoil: 'high',
   hardpoints: [],
   loadout: {},
 };
@@ -49,6 +50,7 @@ export const TEST_TANK: VehicleDef = {
 export const TEST_CANNON: WeaponDef = {
   name: 'Cannon',
   size: 'large',
+  recoil: 'medium',
   barrel: { length: 1.05, radius: 0.1, look: 'tube-brake', collides: true },
   muzzles: [{ right: 0 }],
   damage: 50,

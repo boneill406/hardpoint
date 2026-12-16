@@ -27,18 +27,23 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 ## To discuss: where the game goes next (2026-12-16)
 [`design/expansion.md`](design/expansion.md) has options and trade-offs for the end game, modes, enemies, art and the rest, with five questions at its end.
 
+## To discuss: enemy medium tanks and enemy utilities (Brendan, 2026-12-16)
+Should enemies include medium tanks? Who carries a utility: every medium and heavy, only heavies, or only the player? Today only the player's tank has a utility mount, and the enemy AI can't use one. Claude's suggestion, not decided: a medium as a rare rival to the player, after the slice; utilities given per enemy type where they give it a trick (rival: smoke; scout: mines), not by weight.
+
 ## To discuss, now the scout is in (Brendan, 2026-12-15)
 - **Difficulty:** about 15 runs, a handful won. Easing it depends on what the broader game should be, so talk about that first.
 - **Your tank's body:** refine it so it holds up beside the new enemy bodies.
 - **Walker, keep or drop:** it has its Mantis body and walking legs now (2026-12-16). Play it: `?arsenal=on&chassis=walker`.
 
 ## Questions to ask again once Brendan has played (2026-12-16)
+Range, mounts and recoil (P41, P42): follow [`playtest-plan.md`](playtest-plan.md).
+
 He hadn't tested any of these yet.
 - **Scout:** good as is, too dangerous, or too weak?
 - **Gun models (P32) and driving the enemies' vehicles (P31):** does any gun look off, or any vehicle drive badly?
 - **Walker:** keep, keep but fix the look, or drop?
 - **Rooms mode (`?mode=rooms`, [plan](plans/rooms.md)):** is it fun enough to grow? Is the floor too long or short (7 rooms), the room size right, the map useful? Which decision in the plan would you change first? An AI pilot won 6 of 40 and usually fell in the last room (wave 5's enemies), so easing wave 5 helps both modes.
-- **Crate debris (P37), tilting guns (P35), hardpoint sizes (P36), Humvee smoke from the hood (P38), deployables on the rear deck (P39):** anything that looks or feels wrong?
+- **Crate debris (P37), tilting guns (P35), hardpoint sizes (P36), Humvee smoke from the hood (P38):** anything that looks or feels wrong?
 - **Difficulty:** an AI pilot at full health, 40 fights per lineup, lost 100+ armor in wave 5 in 17 (lineup A), 22 (B) and 40 (C, two heavies) of 40, and never in waves 1–4. Suggest easing C first.
 
 ## Needs a quick playtest

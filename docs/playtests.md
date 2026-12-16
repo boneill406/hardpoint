@@ -2,6 +2,16 @@
 
 _Notes from full runs of the slice (M7-1). Newest first._
 
+## 2026-12-16 · Brendan, rooms mode: first floor cleared
+
+| Result | Time | Kills | Plasma caster | Flamethrower | EMP | Damage taken | Lowest fps | Worst frame | Seed |
+|---|---|---|---|---|---|---|---|---|---|
+| Won, 6 / 6 rooms | 2:18 | 21 | 25 / 31 (81%) | 9 / 10 (90%) | 2 used | 142.5 | 52 | 34.3 ms | 897847665 |
+
+- His first win in rooms mode, probably before P41 and P42 (Claude's edits were reaching his dev server for part of the session). The flamethrower no longer fits the second mount.
+- Plasma again. The frame rate isn't a fair reading: Claude was running simulations on the same Mac.
+- **Brendan, same session:** the secondary feels like a sidekick, not an equal partner. Enemies, the heavy above all, wait until you're too close before they fire. The mines drawn on the rear deck look wrong.
+
 ## 2026-12-15, evening: about 15 rounds, different weapons (Brendan)
 
 - Won "only a handful". Not yet known whether the losses felt fair, or which rounds were played after the smarter enemies (M7-2b1b) were merged.

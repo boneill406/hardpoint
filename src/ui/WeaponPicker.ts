@@ -28,6 +28,8 @@ export interface WeaponOption {
   readonly name: string;
   /** The slots of this vehicle that can carry it (`slotsOn`): right kind, and a hardpoint big enough (P36). */
   readonly slots: readonly WeaponSlot[];
+  /** Slots of the right kind that can't carry it, and why: listed there, grayed out (P42). */
+  readonly blocked: Partial<Record<WeaponSlot, string>>;
 }
 
 /**
@@ -109,6 +111,15 @@ export class WeaponPicker {
         element.textContent = option.name;
         select.append(element);
       }
+      for (const option of options) {
+        const reason = option.blocked[slot];
+        if (reason !== undefined) {
+          const element = document.createElement('option');
+          element.disabled = true;
+          element.textContent = `${option.name} (${reason})`;
+          select.append(element);
+        }
+      }
       select.addEventListener('change', () => {
         this.onPick(slot, select.value);
         select.blur(); // hand the keyboard back to the game
@@ -120,7 +131,7 @@ export class WeaponPicker {
     const note = document.createElement('div');
     note.className = 'weapon-picker-note';
     note.textContent =
-      'Debug: swaps at once, kept on restart. Only weapons that fit this vehicle’s hardpoints are listed.';
+      'Debug: swaps at once, kept on restart. Grayed-out weapons don’t suit this vehicle.';
     this.root.append(note);
   }
 

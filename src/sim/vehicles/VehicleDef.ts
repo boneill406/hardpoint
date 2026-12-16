@@ -31,6 +31,8 @@ export interface VehicleDef {
   readonly turret: TurretDef;
   /** Where weapons can attach, in the order they are updated and fire (M3 plan D14). */
   readonly hardpoints: readonly HardpointDef[];
+  /** The hardest-kicking gun it can carry on any hardpoint (P42). */
+  readonly maxRecoil: RecoilLevel;
   /** Which weapon is fitted to which hardpoint (by id). Hardpoints may be left empty. */
   readonly loadout: Readonly<Record<string, WeaponDef>>;
   /** Energy pool for energy weapons (walker spike); `DEFAULT_REACTOR` when left out. */
@@ -53,6 +55,13 @@ export type WeaponSlot = 'primary' | 'secondary' | 'utility';
 
 /** A weapon fits hardpoints of its size or bigger (`fitsHardpoint`, P36; validated when a vehicle is built). */
 export type HardpointSize = 'small' | 'medium' | 'large';
+
+/**
+ * How hard a gun kicks, and how much a vehicle can take (P42, Brendan: a light
+ * cannon is for tanks, a walker would fall over firing a heavy one). Low:
+ * machine guns, rockets, grenades, flamers, beams, deployables.
+ */
+export type RecoilLevel = 'low' | 'medium' | 'high';
 
 /**
  * A place on the chassis where a weapon can be fitted (D14). The weapon

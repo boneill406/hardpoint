@@ -70,7 +70,8 @@ export const INSURGENT_AI: AiDef = {
     standWithin: 0,
     behindAngle: degToRad(135),
     behindDistance: 8,
-    maxRange: 16,
+    // P41 (Brendan: they wait until you're close, while you can shoot across the map); was 16.
+    maxRange: 20,
     // M7-2 (Brendan: "too easy"): shoots on the way in, and leads you enough that driving straight gets you hit.
     fireOnMove: true,
     aimLead: 0.5,
@@ -114,6 +115,8 @@ export const HEAVY_AI: AiDef = {
   },
   engage: {
     ...INSURGENT_AI.engage,
+    // Its big gun reaches furthest (P41): it shells you on the way in, 1 s of warning each time.
+    maxRange: 26,
     standWithin: 12,
     behindDistance: 0,
     hide: { ...INSURGENT_AI.engage.hide, chance: 0 },
@@ -162,7 +165,7 @@ export const SCOUT_AI: ScoutAiDef = {
 
 /**
  * A deployed sentry (walker spike; Brendan's picks): shoots the nearest enemy
- * it can see within 16 u (the insurgents' own reach), once its gun is within
+ * it can see within 16 u (the insurgents' own reach until P41), once its gun is within
  * 3° of it, after 1 s to unfold. Starting numbers.
  */
 export const SENTRY_AI: SentryAiDef = {
