@@ -202,6 +202,9 @@ export const SCOUT: VehicleDef = {
   loadout: { roof: SCOUT_MG },
 };
 
+/** How far (rad) a walker's arms swing in to meet at the aim point (P48): they can from about 2.5 u out. */
+const ARM_SWING = 0.4;
+
 /** Walker spike: heavy MG on the right arm (primary), fixed to the torso, which turns with the aim. */
 const RIGHT_ARM: HardpointDef = {
   id: 'right-arm',
@@ -209,6 +212,7 @@ const RIGHT_ARM: HardpointDef = {
   at: { forward: 0.35, right: 0.85 },
   size: 'medium',
   trigger: 'primary',
+  swing: ARM_SWING,
   height: 0,
 };
 
@@ -219,6 +223,7 @@ const LEFT_ARM: HardpointDef = {
   at: { forward: 0.35, right: -0.85 },
   size: 'medium',
   trigger: 'secondary',
+  swing: ARM_SWING,
   height: 0.1,
 };
 

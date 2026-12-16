@@ -606,6 +606,7 @@ async function start(): Promise<void> {
           slot: mount.hardpoint.trigger,
           places: PLACES.some((key) => def[key] !== undefined),
           lobbed: def.projectile.arc !== undefined,
+          apart: mount.hardpoint.swing !== undefined,
         };
       }),
     );
@@ -657,13 +658,15 @@ async function start(): Promise<void> {
     if (from === undefined) {
       return undefined;
     }
-    const pivot = tank.turretPivot();
+    // A gun out on an arm has its own line of fire (P48); the others share the turret's.
+    const apart = mount.hardpoint.swing !== undefined;
+    const start = apart ? tank.clearMuzzlePosition(mount) : tank.turretPivot();
     const { queries } = simulation;
-    const hit = queries.firstHitPoint(pivot, pad.point, CROSSHAIR_RAY_RADIUS, tank.id);
+    const hit = queries.firstHitPoint(start, pad.point, CROSSHAIR_RAY_RADIUS, tank.id);
     const struck =
       hit === undefined
         ? undefined
-        : queries.firstVehicleHit(pivot, pad.point, CROSSHAIR_RAY_RADIUS, tank.id);
+        : queries.firstVehicleHit(start, pad.point, CROSSHAIR_RAY_RADIUS, tank.id);
     const stopped =
       hit !== undefined &&
       hit.distanceTo(pad.point) > OBSTACLE_SLACK &&

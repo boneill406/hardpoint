@@ -139,7 +139,7 @@ export class WalkerView implements EntityView {
     const aim = lerpAngle(turret.previousHeading, turret.heading, frame.alpha);
     model.torso.rotation.y = toBabylonRotationY(wrapAngle(aim - heading));
     this.leanIntoWalk(heading, frame.seconds);
-    this.animateGuns(frame.seconds);
+    this.animateGuns(frame);
     this.flashAge += frame.seconds;
     model.setGlow(HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration));
   }
@@ -157,12 +157,14 @@ export class WalkerView implements EntityView {
     this.model.pelvis.rotation.x = this.lean.angle;
   }
 
-  private animateGuns(seconds: number): void {
+  private animateGuns({ seconds, alpha }: FrameTiming): void {
     for (const gun of this.guns.values()) {
       gun.age += seconds;
       const { kick, returnTime } = gun.recoil;
       gun.pitch = stepPitch(gun.pitch, wantedPitch(this.vehicle, gun.mount), seconds);
-      gun.model.place(recoilOffset(gun.age, kick, returnTime), gun.pitch);
+      const { previousSwing, swing } = gun.mount;
+      const drawnSwing = previousSwing + (swing - previousSwing) * alpha;
+      gun.model.place(recoilOffset(gun.age, kick, returnTime), gun.pitch, drawnSwing);
       gun.glow = gunGlow(gun.mount, gun.glow);
       gun.model.setHeat(gun.glow);
       const status = gun.mount.weapon.describe().find((entry) => entry.kind === 'spin');

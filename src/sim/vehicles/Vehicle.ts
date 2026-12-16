@@ -152,7 +152,7 @@ export class Vehicle extends Entity implements VehicleView {
     this.previousLinear = this.linear;
     this.turret.saveHeading();
     for (const mount of this.mounts) {
-      mount.saveClearance();
+      mount.savePose();
     }
   }
 
@@ -224,7 +224,16 @@ export class Vehicle extends Entity implements VehicleView {
     }
     // A spun-up chain gun slows the whole turret: the slowest weapon sets the pace.
     const factor = Math.min(1, ...this.mounts.map((mount) => mount.weapon.traverseFactor()));
-    this.turret.step(this.activeCommand.aimPoint, this.turretPivot(), dt, canFace, factor);
+    const { aimPoint } = this.activeCommand;
+    const pivot = this.turretPivot();
+    this.turret.step(aimPoint, pivot, dt, canFace, factor);
+    const distance = aimPoint?.distanceTo(pivot);
+    // As for the turret, an aim point on top of the vehicle is no aim: the arms hold.
+    if (distance !== undefined && distance >= this.def.turret.minAimDistance) {
+      for (const mount of this.mounts) {
+        mount.swingToward(distance, dt);
+      }
+    }
   }
 
   /**
@@ -233,14 +242,11 @@ export class Vehicle extends Entity implements VehicleView {
    * Used to place barrel colliders and to test whether the turret can turn.
    */
   barrelSegment(mount: WeaponMount, turretHeading = this.turret.heading): Segment {
-    const facing = mount.hardpoint.on === 'turret' ? turretHeading : this.transform.heading;
-    const forward = Vec2.fromHeading(facing);
-    const right = Vec2.fromHeading(facing + Math.PI / 2);
-    const { at } = mount.hardpoint;
-    const base = this.mountOrigin(mount).add(forward.scale(at.forward)).add(right.scale(at.right));
+    const frame = mount.hardpoint.on === 'turret' ? turretHeading : this.transform.heading;
+    const base = this.mountBase(mount, frame);
     return {
       from: base,
-      to: base.add(forward.scale(mount.weapon.def.barrel.length)),
+      to: base.add(Vec2.fromHeading(frame + mount.swing).scale(mount.weapon.def.barrel.length)),
       radius: mount.weapon.def.barrel.radius,
     };
   }
@@ -311,18 +317,32 @@ export class Vehicle extends Entity implements VehicleView {
     return mount.hardpoint.on === 'turret' ? this.turretPivot() : this.transform.position;
   }
 
-  /** Which way a hardpoint faces: with the turret's aim, or straight along the hull. */
+  /** Which way the gun on a hardpoint points: with the turret's aim or along the hull, plus its own swing. */
   mountFacing(mount: WeaponMount): number {
+    return this.frameHeading(mount) + mount.swing;
+  }
+
+  /** Where a hardpoint is: the back end of its gun, which swings about it. */
+  mountBase(mount: WeaponMount, frame = this.frameHeading(mount)): Vec2 {
+    const { forward, right } = mount.hardpoint.at;
+    return offsetBy(this.mountOrigin(mount), frame, forward, right);
+  }
+
+  /** The heading a hardpoint's place is measured along: the turret's or the hull's. */
+  private frameHeading(mount: WeaponMount): number {
     return mount.hardpoint.on === 'turret' ? this.turret.heading : this.transform.heading;
   }
 
-  /** Where `mount`'s (next) muzzle is now: its frame origin plus the muzzle offset along its facing. */
+  /** Where `mount`'s (next) muzzle is now: along the barrel from its hardpoint. */
   muzzlePosition(mount: WeaponMount): Vec2 {
-    const facing = this.mountFacing(mount);
+    const { at } = mount.hardpoint;
     const { forward, right } = mount.muzzleOffset;
-    return this.mountOrigin(mount)
-      .add(Vec2.fromHeading(facing).scale(forward))
-      .add(Vec2.fromHeading(facing + Math.PI / 2).scale(right));
+    return offsetBy(
+      this.mountBase(mount),
+      this.mountFacing(mount),
+      forward - at.forward,
+      right - at.right,
+    );
   }
 
   /**
@@ -359,4 +379,11 @@ export class Vehicle extends Entity implements VehicleView {
       lifetime: this.lifetime.snapshot(),
     };
   }
+}
+
+/** The point `forward` u along `heading` from `from` and `right` u to its right. */
+function offsetBy(from: Vec2, heading: number, forward: number, right: number): Vec2 {
+  return from
+    .add(Vec2.fromHeading(heading).scale(forward))
+    .add(Vec2.fromHeading(heading + Math.PI / 2).scale(right));
 }

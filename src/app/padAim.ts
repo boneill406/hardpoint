@@ -50,6 +50,8 @@ export interface AimWeapon {
   readonly places: boolean;
   /** Lobbed (`projectile.arc`): drawn as its own arc. */
   readonly lobbed: boolean;
+  /** Carried apart from the others (a walker's arm, `HardpointDef.swing`): gets a line of its own. */
+  readonly apart?: boolean;
 }
 
 /** One line to draw: a straight one shared by every direct-fire weapon, or one lobbed weapon's arc. */
@@ -63,16 +65,19 @@ export interface AimLinePlan {
  * Which aim lines the pad draws (P6b, Brendan): one per lobbed weapon (each
  * flies its own arc), plus one straight line for all the direct-fire ones
  * (their muzzles sit side by side, so separate lines would lie on top of each
- * other). Placing weapons get none. At most one line per trigger, so never
+ * other), except guns carried wide apart, which get their own (P48). Placing
+ * weapons get none. At most one line per trigger, so never
  * more than three, whatever is fitted.
  */
 export function aimLinePlan(weapons: readonly AimWeapon[]): AimLinePlan[] {
   const aiming = weapons.filter((weapon) => !weapon.places);
-  const direct = aiming.filter((weapon) => !weapon.lobbed).map((weapon) => weapon.slot);
+  const direct = aiming
+    .filter((weapon) => !weapon.lobbed && weapon.apart !== true)
+    .map((weapon) => weapon.slot);
   const lines: AimLinePlan[] = direct.length > 0 ? [{ lobbed: false, slots: direct }] : [];
   for (const weapon of aiming) {
-    if (weapon.lobbed) {
-      lines.push({ lobbed: true, slots: [weapon.slot] });
+    if (weapon.lobbed || weapon.apart === true) {
+      lines.push({ lobbed: weapon.lobbed, slots: [weapon.slot] });
     }
   }
   return lines;

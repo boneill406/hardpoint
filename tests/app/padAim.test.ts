@@ -45,6 +45,17 @@ describe('aimLinePlan', () => {
     ]);
     expect(plan).toEqual([{ lobbed: false, slots: ['primary', 'secondary'] }]);
   });
+
+  it("a walker's two arms each get a line, straight or lobbed (P48)", () => {
+    const plan = aimLinePlan([
+      { slot: 'primary', places: false, lobbed: false, apart: true },
+      { slot: 'secondary', places: false, lobbed: false, apart: true },
+    ]);
+    expect(plan).toEqual([
+      { lobbed: false, slots: ['primary'] },
+      { lobbed: false, slots: ['secondary'] },
+    ]);
+  });
 });
 
 describe('arcPoints', () => {

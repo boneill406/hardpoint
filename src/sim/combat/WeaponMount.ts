@@ -1,9 +1,13 @@
+import { clamp } from '../core/scalar';
 import type { Vec2 } from '../core/Vec2';
 import type { HardpointDef } from '../vehicles/VehicleDef';
 import { Painter } from './Painter';
 import type { Reactor } from '../vehicles/Reactor';
 import { Weapon } from './Weapon';
 import type { WeaponDef } from './WeaponDef';
+
+/** How fast a gun with `HardpointDef.swing` turns on its arm (rad/s): quick, but never a jump. */
+const SWING_RATE = 3;
 
 /** A shot a vehicle fired this tick: where it leaves the muzzle and which way it goes. */
 export interface Shot {
@@ -27,6 +31,8 @@ export class WeaponMount {
   readonly painter: Painter | undefined;
   private clear = 1;
   private previousClear = 1;
+  private swung = 0;
+  private previousSwung = 0;
   private muzzleIndex = 0;
   /** Seconds the vehicle has been slower than this weapon's `stationary.maxSpeed`. */
   private stillFor = 0;
@@ -76,8 +82,33 @@ export class WeaponMount {
   }
 
   /** Called with the vehicle's `saveTransform` at the start of each tick. */
-  saveClearance(): void {
+  savePose(): void {
     this.previousClear = this.clear;
+    this.previousSwung = this.swung;
+  }
+
+  /** How far (rad, positive = right) the gun is turned from its frame's facing (P48). */
+  get swing(): number {
+    return this.swung;
+  }
+
+  /** `swing` at the end of the previous tick, for render interpolation. */
+  get previousSwing(): number {
+    return this.previousSwung;
+  }
+
+  /**
+   * Turns the gun in toward a point `distance` u straight ahead of the turret's
+   * pivot, as far as its hardpoint lets it, so guns on both sides meet there.
+   */
+  swingToward(distance: number, dt: number): void {
+    const { swing: limit, at } = this.hardpoint;
+    if (limit === undefined) {
+      return;
+    }
+    const wanted = clamp(Math.atan2(-at.right, distance - at.forward), -limit, limit);
+    const step = SWING_RATE * dt;
+    this.swung += clamp(wanted - this.swung, -step, step);
   }
 
   /** Once per tick with the vehicle's speed (u/s): how long it has been still enough for this weapon. */
@@ -96,7 +127,12 @@ export class WeaponMount {
   snapshot(): Readonly<Record<string, number>>[] {
     return [
       ...this.weapon.snapshot(),
-      { clearance: this.clear, muzzle: this.muzzleIndex, stillFor: this.stillFor },
+      {
+        clearance: this.clear,
+        muzzle: this.muzzleIndex,
+        stillFor: this.stillFor,
+        swing: this.swung,
+      },
       ...(this.painter === undefined ? [] : [this.painter.snapshot()]),
     ];
   }

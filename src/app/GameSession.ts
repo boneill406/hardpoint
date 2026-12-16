@@ -19,7 +19,7 @@ import { Prop } from '../sim/arena/Prop';
 import type { EntityId } from '../sim/core/Entity';
 import { Hazard } from '../sim/hazards/Hazard';
 import { Simulation } from '../sim/core/Simulation';
-import { Vec2 } from '../sim/core/Vec2';
+import type { Vec2 } from '../sim/core/Vec2';
 import { SLICE_ARENA } from '../sim/defs/arenas';
 import type { FloorDef } from '../sim/arena/FloorDef';
 import { generateFloor } from '../sim/arena/generateFloor';
@@ -524,16 +524,7 @@ export class GameSession {
    */
   private breechOf(shot: ShotRef): Vec2 | undefined {
     const found = this.mountOf(shot);
-    if (found === undefined) {
-      return undefined;
-    }
-    const { vehicle, mount } = found;
-    const facing = vehicle.mountFacing(mount);
-    const { forward, right } = mount.hardpoint.at;
-    return vehicle
-      .mountOrigin(mount)
-      .add(Vec2.fromHeading(facing).scale(forward))
-      .add(Vec2.fromHeading(facing + Math.PI / 2).scale(right));
+    return found?.vehicle.mountBase(found.mount);
   }
 
   private mountOf(shot: ShotRef): { vehicle: Vehicle; mount: WeaponMount } | undefined {

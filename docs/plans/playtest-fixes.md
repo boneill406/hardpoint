@@ -61,5 +61,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P45 | Missile pod: 14 direct + 10 splash per rocket (was 10 + 8); the light pod stays 9 + 7 (2026-12-16) | Done, to playtest |
 | P46 | Muzzle bursts of lobbing guns (flame projector, mortar, grenade launcher) leave along the raised barrel, not level (2026-12-16) | Done |
 | P47 | Summary: kills by kind of vehicle with side silhouettes, and "Defeated by" (2026-12-16) | Done |
+| P48 | Walker: both arms swing in so their shots meet at the crosshair, and each gun gets its own aim line (2026-12-16) | Done, to playtest |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

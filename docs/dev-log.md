@@ -45,6 +45,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P48: the walker's arms converge on the crosshair — 2026-12-16
+- **Built:** a hardpoint can have a `swing` (rad): its gun turns in toward the aim point, at up to 3 rad/s and 0.4 rad, so both arms' shots meet there from about 2.5 u out. Closer than that they stop at the limit and cross beyond the target. It's in the sim, so barrels, shots and lobs agree. Tanks have no `swing` and fire as before.
+- **Aim lines:** guns carried apart each get their own line, stopped by what is in that gun's way, not the turret's.
+
 ### P47: the summary shows what you destroyed, and what destroyed you — 2026-12-16
 - **Built:** kills show the total, then a side silhouette and count for each kind of vehicle. A defeat starts with "Defeated by" and that vehicle.
 - **Pictures come from the game's models** (`render/VehicleProfiles`): each is built once, flattened side-on and filled in, all at one scale. So they stay accurate when a model changes. They show the vehicle's own guns, with sentries folded as they land.

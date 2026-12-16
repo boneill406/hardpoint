@@ -50,13 +50,20 @@ export class FittedGun {
 
   /**
    * Poses the gun: slid `recoil` u along its barrel (negative = back) and
-   * tipped up by `pitch` rad about its hardpoint (a lobbing gun, P35).
+   * tipped up by `pitch` rad (a lobbing gun, P35) and turned `swing` rad to the
+   * right (a walker's arm, P48), both about its hardpoint.
    */
-  place(recoil: number, pitch: number): void {
+  place(recoil: number, pitch: number, swing = 0): void {
     const [x, y, z] = this.mount;
     const along = this.length + recoil;
-    this.node.position.set(x, y + along * Math.sin(pitch), z + along * Math.cos(pitch));
+    const ahead = along * Math.cos(pitch);
+    this.node.position.set(
+      x + ahead * Math.sin(swing),
+      y + along * Math.sin(pitch),
+      z + ahead * Math.cos(swing),
+    );
     this.node.rotation.x = -pitch;
+    this.node.rotation.y = swing;
   }
 
   /** Turns its spinning barrels, if it has any, to `angle` (rad). */

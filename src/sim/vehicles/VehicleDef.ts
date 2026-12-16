@@ -81,6 +81,12 @@ export interface HardpointDef {
   };
   readonly size: HardpointSize;
   readonly trigger: WeaponSlot;
+  /**
+   * For guns carried wide apart (a walker's arms, P48): how far (rad) the gun
+   * may swing in from straight ahead so its shots meet at the aim point.
+   * Turret hardpoints only; without it, guns fire parallel.
+   */
+  readonly swing?: number;
   /** Barrel height above the frame's origin (turret pivot or hull center), u. Cosmetic: the sim is planar. */
   readonly height: number;
 }
