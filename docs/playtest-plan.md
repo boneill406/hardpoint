@@ -28,7 +28,7 @@ Light cannon every time. Second weapon: **machine gun**, then **light missile po
 ## 3. The recoil limit (10 minutes, no need to win)
 | Open | Try | Ask yourself |
 |---|---|---|
-| `?mode=sandbox&arsenal=on&chassis=scout` | Look through the list, then use the missile pod and the grenade launcher | Did you want something it wouldn't let you have? Did "too much recoil" make sense without explaining? |
+| `?mode=sandbox&arsenal=on&chassis=scout` | Look through the list, then use the light missile pod and the grenade launcher | Did you want something it wouldn't let you have? |
 | `?arsenal=on&chassis=walker` | Two chain guns, then gauss gun and missile pod | Does it feel different from the tank, or like a tank with legs? Do you miss the big guns? |
 
 **The limit has failed if** it blocks something you think should work, or you have to look up why.

@@ -194,7 +194,7 @@ export const SCOUT: VehicleDef = {
       id: 'roof',
       on: 'turret',
       at: { forward: 0.25, right: 0 },
-      size: 'medium',
+      size: 'small',
       trigger: 'primary',
       height: 0.24,
     },

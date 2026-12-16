@@ -15,7 +15,13 @@ import { EventBus } from '../../src/sim/core/EventBus';
 import type { SimEvents } from '../../src/sim/core/SimEvents';
 import { World } from '../../src/sim/core/World';
 import { ScriptedController } from '../../src/sim/debug/ScriptedController';
-import { HEAVY_TANK, PLAYER_TANK, SCOUT, WALKER } from '../../src/sim/defs/vehicles';
+import {
+  HEAVY_TANK,
+  INSURGENT_TANK,
+  PLAYER_TANK,
+  SCOUT,
+  WALKER,
+} from '../../src/sim/defs/vehicles';
 import { LIGHT_CANNON, MINE_LAYER, MISSILE_POD, WEAPONS } from '../../src/sim/defs/weapons';
 import { IDLE_COMMAND } from '../../src/sim/vehicles/VehicleCommand';
 import type { Vehicle } from '../../src/sim/vehicles/Vehicle';
@@ -108,20 +114,12 @@ describe('weapon picker choices (walker spike)', () => {
     expect(refitsFor(build(HEAVY_TANK), 'secondary', 'heavy-mg')).toEqual([]);
   });
 
-  it('a scout takes medium guns, but none that kicks like a cannon (P42)', () => {
+  it('a scout takes only small guns (P56)', () => {
     const scout = Object.entries(WEAPONS)
       .filter(([, weapon]) => slotsOn(SCOUT, weapon).includes('primary'))
       .map(([id]) => id);
     expect(new Set(scout)).toEqual(
-      new Set([
-        'machine-gun',
-        'heavy-mg',
-        'chain-gun',
-        'light-missile-pod',
-        'missile-pod',
-        'grenade-launcher',
-        'flamethrower',
-      ]),
+      new Set(['machine-gun', 'light-missile-pod', 'grenade-launcher']),
     );
     expect(refitsFor(build(SCOUT), 'primary', 'light-cannon')).toEqual([]);
   });
@@ -131,7 +129,8 @@ describe('weapon picker choices (walker spike)', () => {
     if (mortar === undefined) {
       throw new Error('missing weapon');
     }
-    expect(blockedSlots(SCOUT, LIGHT_CANNON)).toEqual({ primary: 'too much recoil' });
+    const lightFrame = { ...INSURGENT_TANK, maxRecoil: 'low' } as const;
+    expect(blockedSlots(lightFrame, LIGHT_CANNON)).toEqual({ primary: 'too much recoil' });
     expect(blockedSlots(SCOUT, mortar)).toEqual({ primary: 'too big' });
     expect(blockedSlots(PLAYER_TANK, LIGHT_CANNON)).toEqual({ secondary: 'too big' });
     expect(blockedSlots(PLAYER_TANK, MINE_LAYER)).toEqual({});

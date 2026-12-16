@@ -42,6 +42,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P56: the scout's roof mount is small — 2026-12-16
+- **Brendan:** shouldn't the scout have only a small hardpoint? Yes: its own machine gun is small, and it's the lightest vehicle. The enemy scout is unchanged.
+- **Driving one in the playground**, it now takes the machine gun, light missile pod or grenade launcher, and no longer the heavy MG, chain gun, missile pod or flamethrower.
+- **Recoil limits (T-171)** now block nothing that size doesn't already. Kept for now, for a later vehicle with a big mount on a light frame.
+
 ### P54: the chain gun spins up before its first round — 2026-12-16
 - **Brendan's idea:** a threshold of 20–30% before a shot. At 30%, since that is the speed of the first shots (6 rounds/s). The barrels used to jump there from still; now they take 0.25 s (`startSeconds`), and the HUD counts from 0.
 - **Simpler release:** the barrels no longer need to stop with one at the top (that was so a press from rest could fire at once), so they just run down over 0.8 s. T-172 rewritten.

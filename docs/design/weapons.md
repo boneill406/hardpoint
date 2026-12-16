@@ -49,7 +49,7 @@ Answered for the first version (§10 Energy): weapons lock at zero until 30%; si
 
 - **Today:** hardpoints have a size (small or large), sit on the turret or the hull, and are fired by a trigger (primary or secondary). `createVehicle` rejects weapons that don't fit.
 - **Decided:** a third trigger, **utility** (E / pad X): mines, smoke, later a sentry; the walker's stomp could go here.
-- **Built (P36, P42):** small, **medium** and large. A weapon fits a hardpoint of its size **or bigger** (`fitsHardpoint`), so a big mount can always carry a small gun. Each weapon also has a **recoil** level, and each vehicle a limit (`maxRecoil`, `withstandsRecoil`), which keeps cannons off a scout. Brendan: revisit if he doesn't like the recoil limit.
+- **Built (P36, P42):** small, **medium** and large. A weapon fits a hardpoint of its size **or bigger** (`fitsHardpoint`), so a big mount can always carry a small gun. Each weapon also has a **recoil** level, and each vehicle a limit (`maxRecoil`, `withstandsRecoil`), which kept cannons off a scout while its mount was medium. Since P56 sizes alone do that, so no vehicle needs the limit at present. Brendan: revisit if he doesn't like the recoil limit.
 
 | Size | Low recoil | Medium recoil | High recoil |
 |---|---|---|---|
@@ -62,7 +62,7 @@ Answered for the first version (§10 Energy): weapons lock at zero until 30%; si
 | Player's medium tank | Main **large**, coax **small** (the secondary is a sidekick, Brendan), rear **small** (utility) | High |
 | Light tank | Main **medium** | Medium |
 | Heavy tank | Main **large**, roof **small** | High |
-| Scout | Roof **medium** | Low |
+| Scout | Roof **small** (P56) | Low |
 | Walker | Both arms **medium** | Medium |
 
 - **Later:** which weapons are allowed as primary or secondary (Brendan: "eventually it will be constrained"). The picker and loadout screen keep to sizes and triggers; the sim's debug `refit` doesn't check.
