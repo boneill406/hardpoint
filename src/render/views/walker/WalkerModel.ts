@@ -4,14 +4,13 @@ import type { WeaponMount } from '../../../sim/combat/WeaponMount';
 import type { Faction } from '../../../sim/vehicles/Faction';
 import { RENDER_GROUP } from '../../renderGroups';
 import { castShadow } from '../../shadows';
+import { WALKER_GUN_HEIGHT } from '../muzzlePose';
 import { FittedGun } from '../tank/guns/FittedGun';
 import { mergeByMaterial } from '../tank/mergeByMaterial';
 import { PALETTES, type Palette } from '../tank/palettes';
 import { TankParts } from '../tank/TankParts';
 import { LEG, LegRig } from './LegRig';
 
-/** Height (u) the arm guns hang at: where shots are drawn flying (T-128). */
-const GUN_HEIGHT = 0.85;
 /** The torso's floor above the pelvis. */
 const WAIST = 0.14;
 const CANOPY = Color3.FromHexString('#e0963c');
@@ -199,7 +198,7 @@ export class WalkerModel {
     const { hardpoint, weapon } = mount;
     const { parts, torso: parent } = this;
     const { right, forward } = hardpoint.at;
-    const height = GUN_HEIGHT - LEG.standing - WAIST;
+    const height = WALKER_GUN_HEIGHT - LEG.standing - WAIST;
     const dark = parts.material('armor-dark', palette.armorDark);
     const steel = parts.material('steel', palette.steel);
     const top = 0.3;

@@ -17,10 +17,11 @@ interface Tracked {
   carry: number;
 }
 
-/** One shell to trail this frame: its id, where it is drawn, and how big its puffs are (its gun's `visualScale`). */
+/** One shell to trail this frame: its id, where and how high (u) it is drawn, and how big its puffs are (its gun's `visualScale`). */
 export interface TrailedShell {
   readonly id: EntityId;
   readonly position: Vec2;
+  readonly height: number;
   readonly scale: number;
 }
 
@@ -52,7 +53,6 @@ export class ShellTrails {
     scene: Scene,
     texture: Texture,
     private readonly def: TrailDef,
-    private readonly height: number,
   ) {
     const system = new ParticleSystem('vfx-shell-trail', CAPACITY, scene);
     system.particleTexture = texture;
@@ -108,7 +108,7 @@ export class ShellTrails {
       );
       for (const point of points) {
         this.pending.push({
-          position: toBabylonPosition(new Vec2(point.x, point.z), this.height),
+          position: toBabylonPosition(new Vec2(point.x, point.z), shell.height),
           scale: shell.scale,
         });
       }

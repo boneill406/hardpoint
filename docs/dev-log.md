@@ -45,6 +45,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-16 · P34, P35: shots leave the drawn muzzle; lobbing guns tip up (branch `p34-muzzles-and-tilt`)
+
+- Brendan: make sure bullets fire from the right place on each gun, and tip lobbing guns to match their arc.
+- **The cause:** the drawn height of a shot came from what it *was* (tracer 0.82 u, shell 0.87), not from the gun. So the heavy tank's roof gun (1.17) and the scout's (0.95) fired from well below their barrels, and missiles from under their pods (0.97).
+- **`render/views/muzzlePose.ts`** (pure, tested) works out where each gun's muzzle is drawn: hardpoint height on that vehicle, pod lift, tilt. Flashes, smoke, lights, casings, telegraph signs and aim lines use it. A straight shot eases from there to its usual height over 5 u, so impacts stay as they were.
+- **Tilt:** a lobbing gun points along the slope its arc has as it leaves the tube (`launchPitch`), so it tips up for near targets and down for far ones, at most 69°. The drawn shot and the dotted arc both start at the raised tip.
+- The EMP grenade now leaves the turret's roof instead of appearing inside it.
+- Render only; `lobApex` came out of `Simulation` so both layers share it. T-166.
+- Checked in headless Chrome with each lobbing gun, the pod, the swarm rack and both machine guns: 60 fps.
+
 ## 2026-12-16 · Walker steps 2 and 3: a Mantis with walking legs (branch `p33-walker-legs`)
 
 - Brendan: fix the biped walker, after Halo's Mantis. These are the two steps left in [`plans/spike-walker.md`](plans/spike-walker.md); still playground only (`?arsenal=on&chassis=walker`), and play is unchanged.

@@ -57,7 +57,8 @@ import { BARRICADE_WEAR, wearStage } from './views/barricadeMotion';
 import { damageEffects, steadyPuffs } from './views/tank/damageLook';
 import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
-import { FLIGHT_HEIGHT } from './views/ProjectileView';
+import type { MuzzlePose } from './views/muzzlePose';
+import { FLIGHT_HEIGHT, ProjectileView } from './views/ProjectileView';
 
 /** Sentry effects (walker spike): sizes relative to each effect's defaults, and the turret's height (u). */
 const SENTRY_EFFECTS = {
@@ -156,6 +157,9 @@ const CRACKLE_RATE = 14;
 const FUEL_STREAM = { between: 1, maxGap: 0.8 };
 /** Where EMP bolts meet what they struck (u up): a tank's hull, a mine's lid. */
 const BOLT_HEIGHT = { tank: 0.65, other: 0.14 };
+/** Shots that aren't fired from a muzzle but put down on the floor, whatever carries them. */
+const DEPLOYED: readonly ImpactLook[] = ['mine', 'smoke', 'sentry', 'barricade'];
+
 /** Spark bursts a second on a mine an EMP has knocked out. */
 const MINE_CRACKLE_RATE = 2;
 
@@ -211,7 +215,7 @@ export class Renderer {
     }
 
     this.bridge = new RenderBridge(this.scene, options);
-    this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.shell, FLIGHT_HEIGHT.missile, FLIGHT_HEIGHT.slug);
+    this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.slug);
     this.instrumentation = new SceneInstrumentation(this.scene);
     // Groups after the arena keep its depth buffer: silhouettes test against it,
     // tanks and effects depth-sort against everything before them (RENDER_GROUP).
@@ -312,11 +316,12 @@ export class Renderer {
       ) {
         continue;
       }
-      const drawn = this.bridge.drawnTransform(entity.id);
-      if (drawn !== undefined) {
+      const view = this.bridge.viewOf(entity.id);
+      if (view instanceof ProjectileView) {
         shells.push({
           id: entity.id,
-          position: drawn.position,
+          position: view.position,
+          height: view.height,
           scale: visualScaleOf(entity.weapon),
         });
       }
@@ -621,14 +626,13 @@ export class Renderer {
       if (!(entity instanceof Projectile) || entity.weapon.projectile.look !== 'fuel') {
         continue;
       }
-      const drawn = this.bridge.drawnTransform(entity.id);
-      const height = entity.airHeight;
-      if (drawn !== undefined && height !== undefined) {
+      const view = this.bridge.viewOf(entity.id);
+      if (view instanceof ProjectileView && entity.airHeight !== undefined) {
         droplets.push({
           id: entity.id,
           owner: entity.owner,
-          position: drawn.position,
-          height,
+          position: view.position,
+          height: view.height,
         });
       }
     }
@@ -641,6 +645,7 @@ export class Renderer {
       if (!(entity instanceof Vehicle)) {
         continue;
       }
+      const view = this.bridge.viewOf(entity.id);
       for (const mount of entity.mounts) {
         const prime = mount.weapon.describe().find((status) => status.kind === 'prime');
         if (prime?.kind === 'prime' && prime.phase === 'charging') {
@@ -648,7 +653,7 @@ export class Renderer {
           this.vfx.burst(
             'laserCharge',
             muzzle,
-            FLIGHT_HEIGHT.laser,
+            view?.muzzlePose?.(mount.hardpoint.id)?.height ?? FLIGHT_HEIGHT.laser,
             Vec2.ZERO,
             0.4 + prime.progress,
           );
@@ -838,7 +843,7 @@ export class Renderer {
   shotFired(
     shooter: EntityId,
     hardpoint: string,
-    origin: Vec2,
+    simOrigin: Vec2,
     heading: number,
     look: ImpactLook,
     scale = 1,
@@ -854,8 +859,11 @@ export class Renderer {
     if (view instanceof SentryView) {
       view.recoil();
     }
-    const height = FLIGHT_HEIGHT[look];
+    // At the muzzle as drawn (P34): the gun's own height, and where a tilted one's tip is.
+    const pose = DEPLOYED.includes(look) ? undefined : view?.muzzlePose?.(hardpoint);
+    const height = pose?.height ?? FLIGHT_HEIGHT[look];
     const forward = Vec2.fromHeading(heading);
+    const origin = simOrigin.sub(forward.scale(pose?.setback ?? 0));
     if (look === 'shell') {
       this.vfx.burst('muzzleCannon', origin, height, forward, scale);
       this.vfx.burst('muzzleSmoke', origin, height, forward, scale);
@@ -910,13 +918,21 @@ export class Renderer {
    * (M6-2b): MG brass from the breech, the cannon's case out of the back of the
    * turret. The session decides when (the cannon's comes during the reload).
    */
-  ejectCasing(kind: CasingKind, breech: Vec2, heading: number, scale = 1): void {
+  ejectCasing(
+    shooter: EntityId,
+    hardpoint: string,
+    kind: CasingKind,
+    breech: Vec2,
+    heading: number,
+    scale = 1,
+  ): void {
     const look = kind === 'cannon' ? 'shell' : 'tracer';
     const from =
       kind === 'cannon'
         ? breech.sub(Vec2.fromHeading(heading).scale(CANNON_CASE_BEHIND_BREECH))
         : breech;
-    this.vfx.eject(kind, from, FLIGHT_HEIGHT[look], heading, scale);
+    const pose = this.bridge.viewOf(shooter)?.muzzlePose?.(hardpoint);
+    this.vfx.eject(kind, from, pose?.height ?? FLIGHT_HEIGHT[look], heading, scale);
   }
 
   /**
@@ -931,23 +947,25 @@ export class Renderer {
   }
 
   /**
-   * Where `vehicle`'s muzzle on `hardpoint` is on screen this frame, `height` u
-   * up: the sim's muzzle offset applied to the vehicle's drawn (interpolated)
+   * Where `vehicle`'s muzzle on `hardpoint` is on screen this frame, or a spot
+   * `above` u over it: the sim's muzzle offset applied to the vehicle's drawn (interpolated)
    * position, so overlays stay glued to the tank between ticks. Undefined if the
    * vehicle isn't drawn, has no such hardpoint, or is off-screen.
    */
-  muzzleScreenPosition(
-    vehicle: Vehicle,
-    hardpoint: string,
-    height: number,
-  ): ScreenPoint | undefined {
+  muzzleScreenPosition(vehicle: Vehicle, hardpoint: string, above = 0): ScreenPoint | undefined {
     const drawn = this.bridge.drawnTransform(vehicle.id);
     const mount = vehicle.mounts.find((candidate) => candidate.hardpoint.id === hardpoint);
     if (drawn === undefined || mount === undefined) {
       return undefined;
     }
     const offset = vehicle.muzzlePosition(mount).sub(vehicle.transform.position);
-    return this.groundToScreen(drawn.position.add(offset), height);
+    const height = this.muzzlePose(vehicle.id, hardpoint)?.height ?? FLIGHT_HEIGHT.tracer;
+    return this.groundToScreen(drawn.position.add(offset), height + above);
+  }
+
+  /** Where `vehicle`'s gun on `hardpoint` has its muzzle drawn (P34); undefined before its first frame. */
+  muzzlePose(vehicle: EntityId, hardpoint: string): MuzzlePose | undefined {
+    return this.bridge.viewOf(vehicle)?.muzzlePose?.(hardpoint);
   }
 
   /** A spawn group is due out of `gate` (`GateWarning`, M5-2): blink that gate for `seconds`. */

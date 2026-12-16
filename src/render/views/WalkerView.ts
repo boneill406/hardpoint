@@ -9,6 +9,7 @@ import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import { gunRecoil, HIT_FLASH } from '../vfx/effects';
 import { hitFlash, recoilOffset } from '../vfx/firingMotion';
 import type { EntityView, FrameTiming } from './EntityView';
+import { gunHeight, stepPitch, tiltedMuzzle, wantedPitch, type MuzzlePose } from './muzzlePose';
 import type { FittedGun } from './tank/guns/FittedGun';
 import { TankSilhouette, type SilhouetteStyle } from './tank/TankSilhouette';
 import { pitchTarget, spinAngle, stepPitchSpring, type SpringState } from './tank/tankMotion';
@@ -43,7 +44,10 @@ interface Gun {
   readonly mount: WeaponMount;
   /** Last frame's glow (the pod holds it through a salvo). */
   glow: number;
-  readonly rest: number;
+  /** Height (u) of its axis when level. */
+  readonly height: number;
+  /** How far up it is tipped (rad): a lobbing gun, P35. */
+  pitch: number;
   readonly recoil: { readonly kick: number; readonly returnTime: number };
   age: number;
   /** How far its barrels have turned (rad), on a gun that spins up. */
@@ -78,7 +82,8 @@ export class WalkerView implements EntityView {
           model,
           mount,
           glow: 0,
-          rest: model.node.position.z,
+          height: gunHeight(vehicle.def, mount.hardpoint, mount.weapon.def),
+          pitch: wantedPitch(vehicle, mount),
           recoil: gunRecoil(mount.weapon.def),
           age: Number.POSITIVE_INFINITY,
           spun: 0,
@@ -100,6 +105,11 @@ export class WalkerView implements EntityView {
     if (gun !== undefined) {
       gun.age = 0;
     }
+  }
+
+  muzzlePose(hardpoint: string): MuzzlePose | undefined {
+    const gun = this.guns.get(hardpoint);
+    return gun && tiltedMuzzle(gun.height, gun.mount.weapon.def.barrel.length, gun.pitch);
   }
 
   setSilhouetteVisible(visible: boolean, inSmoke = 0): void {
@@ -151,7 +161,8 @@ export class WalkerView implements EntityView {
     for (const gun of this.guns.values()) {
       gun.age += seconds;
       const { kick, returnTime } = gun.recoil;
-      gun.model.node.position.z = gun.rest + recoilOffset(gun.age, kick, returnTime);
+      gun.pitch = stepPitch(gun.pitch, wantedPitch(this.vehicle, gun.mount), seconds);
+      gun.model.place(recoilOffset(gun.age, kick, returnTime), gun.pitch);
       gun.glow = gunGlow(gun.mount, gun.glow);
       gun.model.setHeat(gun.glow);
       const status = gun.mount.weapon.describe().find((entry) => entry.kind === 'spin');

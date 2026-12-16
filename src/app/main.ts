@@ -578,13 +578,15 @@ async function start(): Promise<void> {
         return undefined;
       }
       // The arc ends where the shell comes down (Brendan, P12: nothing past an obstruction).
-      const points = arcPoints(preview).flatMap((point) => {
-        const at = onScreen(point.point, point.height);
-        return at === undefined ? [] : [at];
-      });
+      const points = arcPoints(preview, renderer.muzzlePose(tank.id, mount.hardpoint.id)).flatMap(
+        (point) => {
+          const at = onScreen(point.point, point.height);
+          return at === undefined ? [] : [at];
+        },
+      );
       return { points };
     }
-    const from = renderer.muzzleScreenPosition(tank, mount.hardpoint.id, CROSSHAIR_HEIGHT);
+    const from = renderer.muzzleScreenPosition(tank, mount.hardpoint.id);
     if (from === undefined) {
       return undefined;
     }

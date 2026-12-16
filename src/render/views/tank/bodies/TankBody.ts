@@ -4,9 +4,6 @@ import type { Palette } from '../palettes';
 import type { TankParts } from '../TankParts';
 import type { WheelSetDef } from '../WheelSet';
 
-/** Heights (u) every body is built around, so guns, shots and effects line up on all of them. */
-export const HULL = { bodyHeight: 0.42, bodyBottom: 0.15, deckThickness: 0.14 };
-
 /** What a body builder gets: empty nodes to fill, and the hull footprint it must stay inside. */
 export interface BodyContext {
   readonly parts: TankParts;

@@ -92,21 +92,11 @@ export class Vfx {
   /** Where lasers fly (u): the main gun's height, as for gauss slugs. */
   private readonly laserHeight: number;
 
-  /** Trail heights: where cannon shells and missiles fly (u), where their smoke is laid. */
-  constructor(
-    scene: Scene,
-    trailHeight: number,
-    missileTrailHeight: number,
-    slugTrailHeight: number,
-  ) {
+  /** `slugTrailHeight`: where slugs and beams fly (u), and their light is laid. */
+  constructor(scene: Scene, slugTrailHeight: number) {
     this.textures = createParticleTextures(scene);
-    this.trails = new ShellTrails(scene, this.textures.smoke, SHELL_TRAIL, trailHeight);
-    this.missileTrails = new ShellTrails(
-      scene,
-      this.textures.smoke,
-      MISSILE_TRAIL,
-      missileTrailHeight,
-    );
+    this.trails = new ShellTrails(scene, this.textures.smoke, SHELL_TRAIL);
+    this.missileTrails = new ShellTrails(scene, this.textures.smoke, MISSILE_TRAIL);
     this.lights = new MuzzleLights(scene);
     this.columns = new SmokeColumns(scene, this.textures.smoke, SMOKE_COLUMN);
     this.scorches = new Scorches(scene, this.textures.soft);

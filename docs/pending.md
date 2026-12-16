@@ -29,6 +29,13 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 - **Your tank's body:** refine it so it holds up beside the new enemy bodies.
 - **Walker, keep or drop:** it has its Mantis body and walking legs now (2026-12-16). Play it: `?arsenal=on&chassis=walker`.
 
+## Questions to ask again once Brendan has played (2026-12-16)
+He hadn't tested any of these yet.
+- **Scout:** good as is, too dangerous, or too weak?
+- **Gun models (P32) and driving the enemies' vehicles (P31):** does any gun look off, or any vehicle drive badly?
+- **Walker:** keep, keep but fix the look, or drop?
+- **Difficulty:** an AI pilot at full health, 40 fights per lineup, lost 100+ armor in wave 5 in 17 (lineup A), 22 (B) and 40 (C, two heavies) of 40, and never in waves 1–4. Suggest easing C first.
+
 ## Needs a quick playtest
 | # | Item | What to report | Blocks |
 |---|---|---|---|

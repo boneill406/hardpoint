@@ -4,7 +4,13 @@ import { Prop } from '../arena/Prop';
 import type { FaceRule } from '../combat/ArmorDef';
 import { DamageResolver } from '../combat/DamageResolver';
 import { Projectile, type ArcLaunch } from '../combat/Projectile';
-import { firstBlockingBox, insideFloor, lobLanding, type ArcShape } from '../combat/landing';
+import {
+  firstBlockingBox,
+  insideFloor,
+  lobApex,
+  lobLanding,
+  type ArcShape,
+} from '../combat/landing';
 import { PROP_HEIGHT } from '../defs/arenas';
 import type { Shot, WeaponMount } from '../combat/WeaponMount';
 import { closestPointOnHull, splashDamage } from '../combat/splash';
@@ -932,7 +938,7 @@ export class Simulation {
     }
     const flightTime =
       arc.flightTime + ((arc.flightTimeAtMax ?? arc.flightTime) - arc.flightTime) * reach;
-    const apex = arc.apex + ((arc.apexAtMax ?? arc.apex) - arc.apex) * reach;
+    const apex = lobApex(arc, range);
     const cover = this.world.ofType(Prop).map((prop) => ({
       center: prop.transform.position,
       heading: prop.transform.heading,

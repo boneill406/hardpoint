@@ -57,8 +57,8 @@ const FULL_SHAKE_DAMAGE = 7.5;
 /** Hits on the player below this are summed into one damage number (a heavy tank's machine gun). */
 const SMALL_HIT = 2;
 
-/** Height (u) of the point the fire-telegraph sign sits on: just above the barrel tip. */
-const MUZZLE_SIGN_HEIGHT = 1.0;
+/** How far (u) above the barrel tip the fire-telegraph sign sits. */
+const MUZZLE_SIGN_LIFT = 0.13;
 /** Height (u) measured for edge arrows: about a hull's middle. */
 const EDGE_HEIGHT = 0.8;
 /**
@@ -276,7 +276,7 @@ export class GameSession {
     );
     this.telegraphs.update((shooter, hardpoint) => {
       const vehicle = vehicles.find((candidate) => candidate.id === shooter);
-      return vehicle && renderer.muzzleScreenPosition(vehicle, hardpoint, MUZZLE_SIGN_HEIGHT);
+      return vehicle && renderer.muzzleScreenPosition(vehicle, hardpoint, MUZZLE_SIGN_LIFT);
     }, frameSeconds);
     this.edges.update(
       this.edgeTargets(vehicles),
@@ -456,6 +456,8 @@ export class GameSession {
       const breech = this.breechOf(due);
       if (found !== undefined && breech !== undefined) {
         this.deps.renderer.ejectCasing(
+          due.shooter,
+          due.hardpoint,
           due.kind,
           breech,
           found.vehicle.mountFacing(found.mount),

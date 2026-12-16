@@ -15,7 +15,7 @@ import { RENDER_GROUP } from '../renderGroups';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { EntityView } from './EntityView';
 import { visualScaleOf } from '../vfx/effects';
-import { arcHeight } from '../../sim/combat/landing';
+import { MUZZLE_EASE, muzzleGap, type MuzzlePose } from './muzzlePose';
 
 type Look = WeaponDef['projectile']['look'];
 
@@ -290,6 +290,8 @@ export class ProjectileView implements EntityView {
   private readonly look: Look;
   /** The tracer's rod (or a slug's core and glow), clipped so it never reaches back past the muzzle. */
   private readonly rods: Mesh[] = [];
+  private drawnAt = Vec2.ZERO;
+  private drawnHeight = 0;
   /** Full length of those rods (u). */
   private rodLength = TRACER.length;
   /** A missile's motor flame, shown once the motor lights. */
@@ -301,6 +303,8 @@ export class ProjectileView implements EntityView {
     scene: Scene,
     name: string,
     private readonly projectile: Projectile,
+    /** Where its gun's muzzle was drawn as it fired; without one it starts at its usual height. */
+    private readonly muzzle?: MuzzlePose,
   ) {
     this.materials = materialsFor(scene);
     this.root = new TransformNode(name, scene);
@@ -330,15 +334,16 @@ export class ProjectileView implements EntityView {
   }
 
   update(transform: Transform): void {
+    this.place(transform);
     if (this.look === 'fuel') {
       return;
     }
     if (this.look === 'grenade' || this.look === 'emp') {
-      this.placeGrenade(transform);
+      this.placeGrenade();
       return;
     }
     const tip = this.tipAt(transform.position, transform.heading);
-    this.root.position = toBabylonPosition(tip, FLIGHT_HEIGHT[this.look]);
+    this.root.position = toBabylonPosition(tip, this.height);
     this.root.rotation.y = toBabylonRotationY(transform.heading);
     const sinceMuzzle = tip.distanceTo(this.tipAt(this.projectile.origin, transform.heading));
     this.clipRod(sinceMuzzle);
@@ -354,6 +359,43 @@ export class ProjectileView implements EntityView {
         this.streak.isVisible &&= lit;
       }
     }
+  }
+
+  /** Where it is drawn now: above this point of the floor, at this height (u). */
+  get position(): Vec2 {
+    return this.drawnAt;
+  }
+
+  get height(): number {
+    return this.drawnHeight;
+  }
+
+  /**
+   * On the sim's path at its usual height (a lobbed shot on its arc, the
+   * sim's own curve, so what you see clears what the sim says it clears),
+   * except just out of the gun: it starts at the drawn muzzle and eases onto
+   * that path (`MUZZLE_EASE`).
+   */
+  private place(transform: Transform): void {
+    const { projectile, muzzle } = this;
+    const { position, heading } = transform;
+    const { radius, arc } = projectile.weapon.projectile;
+    const usual = arc === undefined ? FLIGHT_HEIGHT[this.look] : (projectile.airHeight ?? radius);
+    this.drawnAt = position;
+    this.drawnHeight = usual;
+    if (muzzle === undefined || (arc !== undefined && projectile.airHeight === undefined)) {
+      return;
+    }
+    const lobbed = projectile.arc;
+    const traveled = position.distanceTo(projectile.origin);
+    const meets =
+      lobbed === undefined
+        ? MUZZLE_EASE.straight
+        : lobbed.landing.distanceTo(projectile.origin) * MUZZLE_EASE.lobbed;
+    const gap = muzzleGap(meets > 0 ? traveled / meets : 1);
+    const from = arc?.launchHeight ?? usual;
+    this.drawnHeight = usual + (muzzle.height - from) * gap;
+    this.drawnAt = position.sub(Vec2.fromHeading(heading).scale(muzzle.setback * gap));
   }
 
   private buildStreak(scene: Scene, name: string, look: Look): Mesh {
@@ -394,29 +436,15 @@ export class ProjectileView implements EntityView {
    * the tube down to the floor, with its shadow on the floor below; once
    * landed it sits on the floor (`arcProgress` undefined) and the shadow goes.
    */
-  private placeGrenade(transform: Transform): void {
-    const radius = this.projectile.weapon.projectile.radius;
+  private placeGrenade(): void {
     const progress = this.projectile.arcProgress;
-    const arc = this.projectile.weapon.projectile.arc;
-    // The sim's own curve (`arcHeight`), so what you see clears exactly what the sim says it clears.
-    const height =
-      progress === undefined || arc === undefined
-        ? radius
-        : arcHeight(
-            {
-              launchHeight: arc.launchHeight,
-              landHeight: radius,
-              apex: this.projectile.arc?.apex ?? arc.apex,
-            },
-            progress,
-          );
-    this.root.position = toBabylonPosition(transform.position, height);
+    this.root.position = toBabylonPosition(this.position, this.height);
     if (this.streak !== undefined) {
       this.streak.isVisible = false;
     }
     if (this.shadow !== undefined) {
       this.shadow.isVisible = progress !== undefined;
-      this.shadow.position = toBabylonPosition(transform.position, 0.02);
+      this.shadow.position = toBabylonPosition(this.position, 0.02);
     }
   }
 

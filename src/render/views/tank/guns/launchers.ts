@@ -1,8 +1,6 @@
 import { Color3 } from '@babylonjs/core';
+import { POD_LIFT } from '../../muzzlePose';
 import type { GunContext } from './GunContext';
-
-/** Pods ride this much (u) above the gun's axis, so the turret's front doesn't hide them from above. */
-const POD_LIFT = 0.1;
 
 const WARHEAD = Color3.FromHexString('#b8472e');
 

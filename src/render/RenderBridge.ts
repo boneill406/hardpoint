@@ -8,6 +8,7 @@ import { Vehicle } from '../sim/vehicles/Vehicle';
 import { Hazard } from '../sim/hazards/Hazard';
 import type { EntityView } from './views/EntityView';
 import { HazardView } from './views/HazardView';
+import type { MuzzlePose } from './views/muzzlePose';
 import { MineView } from './views/MineView';
 import { ProjectileView } from './views/ProjectileView';
 import { PropView } from './views/PropView';
@@ -107,7 +108,8 @@ export class RenderBridge {
   /** Throws for an entity type with no view: every entity must be visible, so this is a bug. */
   private createView(entity: Entity): EntityView {
     if (entity instanceof Projectile) {
-      return new ProjectileView(this.scene, `projectile-${entity.id}`, entity);
+      const muzzle = this.muzzleOf(entity);
+      return new ProjectileView(this.scene, `projectile-${entity.id}`, entity, muzzle);
     }
     if (entity instanceof Hazard && entity.mine !== undefined) {
       return new MineView(this.scene, `mine-${entity.id}`, entity, () => this.vehicles);
@@ -131,6 +133,19 @@ export class RenderBridge {
       return new TankView(this.scene, `tank-${entity.id}`, entity, this.options.silhouette);
     }
     throw new Error(`No view for entity ${entity.id} (${entity.constructor.name})`);
+  }
+
+  /** The drawn muzzle `shot` just left, if its shooter is still here and has a view with guns. */
+  private muzzleOf(shot: Projectile): MuzzlePose | undefined {
+    const shooter = this.vehicles.find((vehicle) => vehicle.id === shot.owner);
+    const mount = shooter?.mounts.find(
+      ({ weapon, hardpoint: { trigger } }) =>
+        weapon.def === shot.weapon && (shot.trigger === undefined || shot.trigger === trigger),
+    );
+    const hardpoint = mount?.hardpoint.id;
+    return hardpoint === undefined
+      ? undefined
+      : this.views.get(shot.owner)?.muzzlePose?.(hardpoint);
   }
 
   private transformToDraw(entity: Entity, alpha: number): Transform {

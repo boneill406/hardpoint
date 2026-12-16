@@ -11,6 +11,7 @@ import { castShadow } from '../shadows';
 import { gunRecoil, HIT_FLASH } from '../vfx/effects';
 import { hitFlash, recoilOffset } from '../vfx/firingMotion';
 import type { EntityView, FrameTiming } from './EntityView';
+import { SENTRY_GUN_HEIGHT } from './muzzlePose';
 import { LEG_LENGTH, SENTRY_LEGS, sentryPose } from './sentryMotion';
 import { SentryController } from '../../sim/vehicles/controllers/SentryController';
 import { SentryLamp } from './SentryLamp';
@@ -28,7 +29,7 @@ const BODY = {
   foot: { diameter: 0.16, height: SENTRY_LEGS.footHeight },
   hub: { diameter: 0.42, height: 0.2, y: 0.52 },
   turret: { width: 0.36, height: 0.22, depth: 0.42, y: 0.74 },
-  gunHeight: 0.82,
+  gunHeight: SENTRY_GUN_HEIGHT,
   lamp: { diameter: 0.07, y: 0.87, back: -0.12 },
 } as const;
 

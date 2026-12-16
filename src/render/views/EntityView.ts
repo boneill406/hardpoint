@@ -1,4 +1,5 @@
 import type { Transform } from '../../sim/core/Transform';
+import type { MuzzlePose } from './muzzlePose';
 
 /** Timing for one rendered frame. */
 export interface FrameTiming {
@@ -19,6 +20,8 @@ export interface FrameTiming {
 export interface EntityView {
   /** Places the view at an (already interpolated) transform for this frame. */
   update(transform: Transform, frame: FrameTiming): void;
+  /** Where the gun on `hardpoint` has its muzzle drawn, on a view with guns that move (P34). */
+  muzzlePose?(hardpoint: string): MuzzlePose | undefined;
   /** Frees the view's meshes and materials. */
   dispose(): void;
 }

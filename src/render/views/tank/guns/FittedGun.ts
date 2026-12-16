@@ -22,6 +22,7 @@ export class FittedGun {
   private readonly hot: StandardMaterial;
   private readonly steel: Color3;
   private heat = 0;
+  private readonly length: number;
 
   /** `mount` is the hardpoint's place on `parent`; the muzzle is a barrel's length ahead of it. */
   constructor(
@@ -29,14 +30,15 @@ export class FittedGun {
     id: string,
     weapon: WeaponDef,
     parent: TransformNode,
-    mount: Point3,
+    private readonly mount: Point3,
     palette: Palette,
     bodyTube: TankBody['tube'],
   ) {
     const { length, model } = weapon.barrel;
     this.node = new TransformNode(`${parts.name}-gun-${id}`, parts.scene);
     this.node.parent = parent;
-    this.node.position.set(mount[0], mount[1], mount[2] + length);
+    this.length = length;
+    this.place(0, 0);
     this.hot = parts.material(`barrel-${id}`, palette.steel.clone());
     this.steel = palette.steel;
     const context = new GunContext(parts, this.node, length, this.hot, palette, bodyTube);
@@ -44,6 +46,17 @@ export class FittedGun {
       GUN_MODELS[model](context);
     }
     this.spinners = context.spinners;
+  }
+
+  /**
+   * Poses the gun: slid `recoil` u along its barrel (negative = back) and
+   * tipped up by `pitch` rad about its hardpoint (a lobbing gun, P35).
+   */
+  place(recoil: number, pitch: number): void {
+    const [x, y, z] = this.mount;
+    const along = this.length + recoil;
+    this.node.position.set(x, y + along * Math.sin(pitch), z + along * Math.cos(pitch));
+    this.node.rotation.x = -pitch;
   }
 
   /** Turns its spinning barrels, if it has any, to `angle` (rad). */

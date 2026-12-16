@@ -69,6 +69,21 @@ export function arcHeight(arc: ArcShape, t: number): number {
   return arc.launchHeight + (arc.landHeight - arc.launchHeight) * t + arc.apex * 4 * t * (1 - t);
 }
 
+/** How high a lobbed shot's arc peaks (u) at `range`: `apex` at the shortest, growing to `apexAtMax`. */
+export function lobApex(
+  arc: {
+    readonly minRange: number;
+    readonly maxRange: number;
+    readonly apex: number;
+    readonly apexAtMax?: number;
+  },
+  range: number,
+): number {
+  const reach =
+    arc.maxRange > arc.minRange ? (range - arc.minRange) / (arc.maxRange - arc.minRange) : 0;
+  return arc.apex + ((arc.apexAtMax ?? arc.apex) - arc.apex) * reach;
+}
+
 /**
  * The first cover that stops a lobbed shot flying `from` → `to`, if any. A
  * box stops it where the path enters it (grown by `margin`) when the arc is

@@ -1,3 +1,4 @@
+import { MUZZLE_EASE, muzzleGap, type MuzzlePose } from '../render/views/muzzlePose';
 import { arcHeight } from '../sim/combat/landing';
 import type { LobPreview } from '../sim/core/Simulation';
 import type { WeaponSlot } from '../sim/vehicles/VehicleDef';
@@ -85,15 +86,21 @@ export interface ArcPoint {
 
 /**
  * A lobbed shot's drawn arc (P6b): `samples` + 1 points along the sim's own
- * flight (`Simulation.lobPreview` and `arcHeight`), so it matches the shell.
+ * flight (`Simulation.lobPreview` and `arcHeight`), so it matches the shell,
+ * starting like it from the gun's muzzle as drawn (`muzzle`, P35).
  */
-export function arcPoints(preview: LobPreview, samples = 16): ArcPoint[] {
+export function arcPoints(preview: LobPreview, muzzle?: MuzzlePose, samples = 16): ArcPoint[] {
   const points: ArcPoint[] = [];
+  const rise = muzzle === undefined ? 0 : muzzle.height - preview.shape.launchHeight;
+  const flight = preview.landing.sub(preview.origin);
+  const back =
+    flight.length() > 0 ? flight.scale(-(muzzle?.setback ?? 0) / flight.length()) : flight;
   for (let i = 0; i <= samples; i++) {
     const t = i / samples;
+    const gap = muzzleGap(t / MUZZLE_EASE.lobbed);
     points.push({
-      point: preview.origin.lerp(preview.landing, t),
-      height: arcHeight(preview.shape, t),
+      point: preview.origin.lerp(preview.landing, t).add(back.scale(gap)),
+      height: arcHeight(preview.shape, t) + rise * gap,
     });
   }
   return points;

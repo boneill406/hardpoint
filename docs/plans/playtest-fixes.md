@@ -47,5 +47,7 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P30 | Plasma caster: a bolt every 0.5 s (was 0.4) for 30 reactor (was 20), so 3 from full, not 5: the most effective weapon against every tank (Brendan, 2026-12-16) | Done |
 | P31 | Drive any vehicle in the sandbox: `?mode=sandbox&chassis=light`, `heavy` or `scout` (Brendan, 2026-12-16) | Done |
 | P32 | A model of its own for every gun; the chain gun's six barrels spin (Brendan, 2026-12-16) | Done |
+| P34 | Shots, flashes, smoke and casings start at each gun's drawn muzzle, whatever gun is on whatever hardpoint (Brendan, 2026-12-16) | Done |
+| P35 | Lobbing guns (grenade launcher, mortar, flame projector) tip up to match their arc (Brendan, 2026-12-16) | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

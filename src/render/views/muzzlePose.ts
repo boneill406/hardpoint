@@ -1,0 +1,108 @@
+import { clamp } from '../../sim/core/scalar';
+import { lobApex } from '../../sim/combat/landing';
+import type { GunModel, WeaponDef } from '../../sim/combat/WeaponDef';
+import type { WeaponMount } from '../../sim/combat/WeaponMount';
+import type { Vehicle } from '../../sim/vehicles/Vehicle';
+import type { HardpointDef, VehicleDef } from '../../sim/vehicles/VehicleDef';
+import { HULL } from './tank/bodies/hullHeights';
+
+/**
+ * Where a gun's muzzle is drawn (P34, P35), against where the sim's shots
+ * start. The sim is flat and its barrels are level, so it knows neither the
+ * height nor the tilt; flashes, shots and trails start here instead.
+ */
+export interface MuzzlePose {
+  /** Above the floor (u). */
+  readonly height: number;
+  /** How far (u) a tilted gun's tip is drawn behind the sim's muzzle. */
+  readonly setback: number;
+}
+
+/** Pods ride this much (u) above the gun's axis, so the turret's front doesn't hide them from above. */
+export const POD_LIFT = 0.1;
+const LIFTED: readonly GunModel[] = ['missile-pod', 'swarm-launcher'];
+
+/** Height (u) of a walker's arm guns, and of a sentry's one. */
+export const WALKER_GUN_HEIGHT = 0.85;
+export const SENTRY_GUN_HEIGHT = 0.82;
+
+/** Above the floor (u): the hull's and the turret's origins, as `PrimitiveTankModel` places them. */
+const HULL_ORIGIN = HULL.bodyBottom + HULL.bodyHeight / 2;
+const TURRET_ORIGIN = HULL.bodyBottom + HULL.bodyHeight + HULL.deckThickness;
+/** Where something thrown from the turret leaves it (`launchFrom: 'turret'`, the EMP): the roof. */
+const ROOF = { tank: 1.05, walker: 1.6 };
+
+/**
+ * How far from the gun a shot leaves its drawn muzzle for the sim's path
+ * (P34): u for a straight shot, a fraction of the flight for a lobbed one.
+ */
+export const MUZZLE_EASE = { straight: 5, lobbed: 0.5 };
+
+/** Steepest a gun tips up (rad); past it a mortar would stand on its own breech. */
+const MAX_PITCH = 1.2;
+/** How fast a gun tips to a new pitch (per s): quick, but not a snap when the aim jumps. */
+const PITCH_RATE = 14;
+
+/** The height (u) the axis of `weapon`'s shots is drawn at, with the gun level. */
+export function gunHeight(
+  vehicle: Pick<VehicleDef, 'locomotion'>,
+  hardpoint: Pick<HardpointDef, 'on' | 'height'>,
+  weapon: Pick<WeaponDef, 'barrel' | 'launchFrom'>,
+): number {
+  const { kind } = vehicle.locomotion;
+  if (weapon.launchFrom === 'turret') {
+    return kind === 'legged' ? ROOF.walker : ROOF.tank;
+  }
+  if (kind === 'static') {
+    return SENTRY_GUN_HEIGHT;
+  }
+  const { model } = weapon.barrel;
+  const lift = model !== undefined && LIFTED.includes(model) ? POD_LIFT : 0;
+  if (kind === 'legged') {
+    return WALKER_GUN_HEIGHT + lift;
+  }
+  return (hardpoint.on === 'turret' ? TURRET_ORIGIN : HULL_ORIGIN) + hardpoint.height + lift;
+}
+
+/**
+ * How far up (rad) a lobbing gun points to send its shot along its arc to
+ * `distance` u away: the arc's own slope as it leaves the tube. 0 for guns
+ * that fire straight.
+ */
+export function launchPitch(weapon: WeaponDef, distance: number | undefined): number {
+  const { arc, radius } = weapon.projectile;
+  if (arc === undefined || weapon.barrel.length === 0) {
+    return 0;
+  }
+  const range = clamp(distance ?? arc.maxRange, arc.minRange, arc.maxRange);
+  const rise = 4 * lobApex(arc, range) + radius - arc.launchHeight;
+  return clamp(Math.atan2(rise, range), 0, MAX_PITCH);
+}
+
+/** How far up the gun on `mount` should point for where its vehicle is aiming. */
+export function wantedPitch(vehicle: Vehicle, mount: WeaponMount): number {
+  const { aimPoint } = vehicle.command;
+  return launchPitch(mount.weapon.def, aimPoint?.distanceTo(vehicle.launchPoint(mount)));
+}
+
+/** One frame of a gun tipping from `pitch` toward `target`. */
+export function stepPitch(pitch: number, target: number, seconds: number): number {
+  return pitch + (target - pitch) * (1 - Math.exp(-PITCH_RATE * seconds));
+}
+
+/** The drawn muzzle of a gun `length` u long, tipped up by `pitch` about its hardpoint. */
+export function tiltedMuzzle(height: number, length: number, pitch: number): MuzzlePose {
+  return {
+    height: height + length * Math.sin(pitch),
+    setback: length * (1 - Math.cos(pitch)),
+  };
+}
+
+/**
+ * How much of the gap between the drawn muzzle and the sim's path is left
+ * once a shot is `progress` (0 … 1) of the way to where they meet: all of it
+ * at the muzzle, none from 1 on, arriving smoothly.
+ */
+export function muzzleGap(progress: number): number {
+  return (1 - clamp(progress, 0, 1)) ** 2;
+}

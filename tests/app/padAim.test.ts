@@ -55,7 +55,7 @@ describe('arcPoints', () => {
   };
 
   it('leaves the tube at launch height and comes down at the landing', () => {
-    const arc = arcPoints(preview, 8);
+    const arc = arcPoints(preview, undefined, 8);
     expect(arc).toHaveLength(9);
     expect(arc[0]?.height).toBeCloseTo(1, 9);
     expect(arc[8]?.point.z).toBeCloseTo(12, 9);
@@ -63,6 +63,14 @@ describe('arcPoints', () => {
   });
 
   it('rises by the apex midway', () => {
-    expect(arcPoints(preview, 8)[4]?.height).toBeCloseTo(0.6 + 4, 9);
+    expect(arcPoints(preview, undefined, 8)[4]?.height).toBeCloseTo(0.6 + 4, 9);
+  });
+
+  it("starts at a tilted gun's drawn muzzle and joins the sim's arc by half way", () => {
+    const arc = arcPoints(preview, { height: 1.5, setback: 0.4 }, 8);
+    expect(arc[0]?.height).toBeCloseTo(1.5, 9);
+    expect(arc[0]?.point.z).toBeCloseTo(-0.4, 9);
+    expect(arc[4]?.point.z).toBeCloseTo(6, 9);
+    expect(arc[4]?.height).toBeCloseTo(0.6 + 4, 9);
   });
 });

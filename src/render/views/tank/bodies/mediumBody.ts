@@ -1,4 +1,5 @@
-import { HULL, type BodyContext, type TankBody } from './TankBody';
+import { HULL } from './hullHeights';
+import type { BodyContext, TankBody } from './TankBody';
 
 const TRACK_WIDTH = 0.36;
 const TURRET = { radius: 0.48, height: 0.3, stretch: 1.25 };

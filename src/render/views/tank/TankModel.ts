@@ -26,8 +26,7 @@ export interface TankModel {
   /**
    * One node per fitted hardpoint (by id), origin at its muzzle tip (+z forward along the turret);
    * the barrel geometry extends backwards from it, so the drawn tip is the
-   * sim's muzzle. Barrels are rigid (Brendan); sliding a node back is for
-   * firing recoil (M6).
+   * sim's muzzle (a lobbing gun tipped up is the exception: `muzzlePose`). `poseGun` moves them.
    */
   readonly guns: Readonly<Record<string, TransformNode>>;
   readonly leftTread: TreadSurface;
@@ -42,6 +41,8 @@ export interface TankModel {
   setFlash(amount: number): void;
   /** 0 cold … 1 full: that gun's barrel glows with heat (M6-4). Adds to the hit flash. */
   setGunHeat(hardpoint: string, heat: number): void;
+  /** Slides that gun `recoil` u along its barrel (negative = back) and tips it up by `pitch` rad. */
+  poseGun(hardpoint: string, recoil: number, pitch: number): void;
   /** Turns that gun's spinning barrels to `angle` (rad), if it has any (the chain gun). */
   spinGun(hardpoint: string, angle: number): void;
   dispose(): void;

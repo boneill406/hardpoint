@@ -7,18 +7,20 @@ import type { Vehicle } from '../../sim/vehicles/Vehicle';
 import type { VehicleDef } from '../../sim/vehicles/VehicleDef';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { EntityView, FrameTiming } from './EntityView';
+import { gunHeight, stepPitch, tiltedMuzzle, wantedPitch, type MuzzlePose } from './muzzlePose';
 import { PrimitiveTankModel } from './tank/PrimitiveTankModel';
 import type { TankModel } from './tank/TankModel';
 import { TankSilhouette, type SilhouetteStyle } from './tank/TankSilhouette';
 import { gunRecoil, HIT_FLASH, HULL_KICK, visualScaleOf } from '../vfx/effects';
 import type { WeaponMount } from '../../sim/combat/WeaponMount';
 import { hitFlash, recoilOffset } from '../vfx/firingMotion';
-import type { TransformNode } from '@babylonjs/core';
 
 interface GunRecoil {
-  readonly node: TransformNode;
   readonly mount: WeaponMount;
-  readonly rest: number;
+  /** Height (u) of its axis when level. */
+  readonly height: number;
+  /** How far up it is tipped (rad): a lobbing gun, P35. */
+  pitch: number;
   readonly recoil: { readonly kick: number; readonly returnTime: number };
   age: number;
   /** How far its barrels have turned (rad), on a gun that spins up. */
@@ -69,12 +71,11 @@ export class TankView implements EntityView {
         ? undefined
         : new TankSilhouette(scene, this.model.root, silhouette, vehicle.faction);
     for (const mount of vehicle.mounts) {
-      const node = this.model.guns[mount.hardpoint.id];
-      if (node !== undefined) {
+      if (this.model.guns[mount.hardpoint.id] !== undefined) {
         this.guns.set(mount.hardpoint.id, {
-          node,
           mount,
-          rest: node.position.z,
+          height: gunHeight(vehicle.def, mount.hardpoint, mount.weapon.def),
+          pitch: wantedPitch(vehicle, mount),
           recoil: gunRecoil(mount.weapon.def),
           age: Number.POSITIVE_INFINITY,
           spun: 0,
@@ -117,7 +118,7 @@ export class TankView implements EntityView {
     this.aimTurret(transform.heading, frame.alpha);
     this.animateTreads(frame.seconds);
     this.animatePitch(frame.seconds);
-    this.animateRecoil(frame.seconds);
+    this.animateGuns(frame.seconds);
     this.animateFlash(frame.seconds);
     this.showHeat();
     this.animateSpin(frame.seconds);
@@ -155,13 +156,23 @@ export class TankView implements EntityView {
     this.model.setFlash(HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration));
   }
 
-  /** Each gun slides back along its barrel after a shot and eases home (render-only; barrels stay rigid in the sim). */
-  private animateRecoil(frameSeconds: number): void {
-    for (const gun of this.guns.values()) {
+  /**
+   * Each gun slides back along its barrel after a shot and eases home, and a
+   * lobbing one tips up to its arc (render-only; barrels stay rigid and level
+   * in the sim).
+   */
+  private animateGuns(frameSeconds: number): void {
+    for (const [hardpoint, gun] of this.guns) {
       gun.age += frameSeconds;
-      gun.node.position.z =
-        gun.rest + recoilOffset(gun.age, gun.recoil.kick, gun.recoil.returnTime);
+      gun.pitch = stepPitch(gun.pitch, wantedPitch(this.vehicle, gun.mount), frameSeconds);
+      const recoil = recoilOffset(gun.age, gun.recoil.kick, gun.recoil.returnTime);
+      this.model.poseGun(hardpoint, recoil, gun.pitch);
     }
+  }
+
+  muzzlePose(hardpoint: string): MuzzlePose | undefined {
+    const gun = this.guns.get(hardpoint);
+    return gun && tiltedMuzzle(gun.height, gun.mount.weapon.def.barrel.length, gun.pitch);
   }
 
   /** Show this tank through cover this frame (M6-7b): the player always, enemies in the player's sight. */

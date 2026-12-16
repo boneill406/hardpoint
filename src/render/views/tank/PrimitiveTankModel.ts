@@ -17,7 +17,8 @@ import { MEDIUM_BODY } from './bodies/mediumBody';
 import { SCOUT_BODY } from './bodies/scoutBody';
 import { FittedGun } from './guns/FittedGun';
 import { mergeByMaterial } from './mergeByMaterial';
-import { HULL, type TankBody } from './bodies/TankBody';
+import { HULL } from './bodies/hullHeights';
+import type { TankBody } from './bodies/TankBody';
 import { PALETTES, type Palette } from './palettes';
 import type { TankModel, TreadSurface } from './TankModel';
 import { TankParts } from './TankParts';
@@ -139,6 +140,10 @@ export class PrimitiveTankModel implements TankModel {
 
   steer(curvature: number): void {
     this.wheels?.steer(curvature);
+  }
+
+  poseGun(hardpoint: string, recoil: number, pitch: number): void {
+    this.fitted.get(hardpoint)?.place(recoil, pitch);
   }
 
   spinGun(hardpoint: string, angle: number): void {
