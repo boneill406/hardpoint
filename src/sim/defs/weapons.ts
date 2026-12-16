@@ -31,7 +31,7 @@ export const MACHINE_GUN: WeaponDef = {
 /** The light tank's gun: a light cannon, weaker and less accurate than the player's (GDD §5). */
 export const INSURGENT_CANNON: WeaponDef = {
   name: 'Insurgent cannon',
-  size: 'large',
+  size: 'medium',
   barrel: { length: 0.95, radius: 0.06, look: 'tube-brake', model: 'cannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 12,
@@ -112,7 +112,7 @@ export const SCOUT_MG: WeaponDef = {
  */
 export const HEAVY_MG: WeaponDef = {
   name: 'Heavy machine gun',
-  size: 'small',
+  size: 'medium',
   barrel: { length: 0.7, radius: 0.07, look: 'thin-tube', model: 'heavy-mg', collides: true },
   muzzles: [{ right: 0 }],
   damage: 4, // P27; was 6, when a heat bar killed two insurgents through the front
@@ -134,7 +134,7 @@ export const HEAVY_MG: WeaponDef = {
  */
 export const CHAIN_GUN: WeaponDef = {
   name: 'Chain gun',
-  size: 'small',
+  size: 'medium',
   barrel: { length: 0.65, radius: 0.08, look: 'thin-tube', model: 'rotary', collides: true },
   muzzles: [{ right: 0 }],
   damage: 2, // P27; was 3, see the heavy MG
@@ -165,7 +165,7 @@ export const CHAIN_GUN: WeaponDef = {
  */
 export const MISSILE_POD: WeaponDef = {
   name: 'Missile pod',
-  size: 'large',
+  size: 'medium',
   barrel: { length: 0.35, radius: 0.12, look: 'tube-brake', model: 'missile-pod', collides: false },
   muzzles: [{ right: -0.1 }, { right: 0.1 }],
   damage: 10,
@@ -342,7 +342,7 @@ export const PLASMA_CASTER: WeaponDef = {
  */
 export const LIGHT_CANNON: WeaponDef = {
   name: 'Light cannon',
-  size: 'large',
+  size: 'medium',
   barrel: { length: 0.85, radius: 0.08, look: 'tube-brake', model: 'cannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 25,
@@ -382,7 +382,7 @@ export const HEAVY_CANNON: WeaponDef = {
  */
 export const AUTOCANNON: WeaponDef = {
   name: 'Autocannon',
-  size: 'large',
+  size: 'medium',
   barrel: { length: 0.95, radius: 0.07, look: 'tube-brake', model: 'autocannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 12,
@@ -403,7 +403,7 @@ export const AUTOCANNON: WeaponDef = {
  */
 export const GRENADE_LAUNCHER: WeaponDef = {
   name: 'Grenade launcher',
-  size: 'large',
+  size: 'medium',
   barrel: {
     length: 0.6,
     radius: 0.11,
@@ -553,8 +553,7 @@ export const RAILGUN: WeaponDef = {
  */
 export const FLAMETHROWER: WeaponDef = {
   name: 'Flamethrower',
-  // The design's medium hardpoint doesn't exist yet; the picker ignores sizes.
-  size: 'large',
+  size: 'medium',
   barrel: { length: 0.7, radius: 0.09, look: 'tube-brake', model: 'flamethrower', collides: true },
   muzzles: [{ right: 0 }],
   // Per second (`cone`): 0.5 a tick.

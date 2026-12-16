@@ -49,8 +49,23 @@ Answered for the first version (§10 Energy): weapons lock at zero until 30%; si
 
 - **Today:** hardpoints have a size (small or large), sit on the turret or the hull, and are fired by a trigger (primary or secondary). `createVehicle` rejects weapons that don't fit.
 - **Decided:** a third trigger, **utility** (E / pad X): mines, smoke, later a sentry; the walker's stomp could go here.
-- **Proposed:** a **medium** size between small and large, so that autocannons, heavy MGs and missile pods have a home and swaps can be constrained.
-- **Later:** which weapons are allowed as primary or secondary (Brendan: "eventually it will be constrained"). The debug picker ignores both sizes and triggers for now.
+- **Built (P36):** small, **medium** and large. A weapon fits a hardpoint of its size **or bigger** (`fitsHardpoint`), so a big mount can always carry a small gun.
+
+| Size | Weapons |
+|---|---|
+| Small | Machine gun, every deployable |
+| Medium | Light cannon, autocannon, grenade launcher, heavy MG, chain gun, missile pod, flamethrower |
+| Large | Heavy cannon, mortar, gauss gun, railgun, heavy rocket, swarm launcher, laser, plasma caster, flame projector |
+
+| Vehicle | Hardpoints |
+|---|---|
+| Player's medium tank | Main **large**, coax **medium**, rear **small** (utility) |
+| Light tank | Main **medium** |
+| Heavy tank | Main **large**, roof **small** |
+| Scout | Roof **medium** |
+| Walker | Right arm **medium** (primary), left arm **large** (secondary) |
+
+- **Later:** which weapons are allowed as primary or secondary (Brendan: "eventually it will be constrained"). The picker and loadout screen keep to sizes and triggers; the sim's debug `refit` doesn't check.
 
 ## 5. Upgrades
 
@@ -109,7 +124,7 @@ Crosshair indicators and face-colored hit markers can come earlier: they help th
 
 - Reactor: other draws (§3).
 - Finite ammo and fuel: every weapon reloads or recovers forever today. A fuel limiter for flamers (and ammo for others) may come later.
-- Medium hardpoint size; which weapons are primary-only and which secondary-only.
+- Which weapons are primary-only and which secondary-only.
 - How enemies use the new weapons (which insurgent variants get which families).
 - How strong in-run picks are, and whether a run's picks carry over to anything.
 - Where card choices come from: fully random, or weighted by what you already have?
@@ -179,7 +194,6 @@ To build:
   - **Spread from the limiter:** the weapon asks its limiters for the current spread (the same hook as tap vs volley spread).
   - **Turret slow:** the weapon reports a traverse factor while spun up, and the turret's traverse rate is multiplied by the lowest factor among the vehicle's weapons.
   - Render: a barrel cluster spinning at the sim's spin rate.
-- Medium hardpoint size (§4).
 
 Mods that fit (upgrade cards):
 - **Incendiary rounds:** targets burn (needs flamers' burning status).

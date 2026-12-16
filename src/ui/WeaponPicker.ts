@@ -26,7 +26,7 @@ const SLOTS: readonly { readonly slot: WeaponSlot; readonly label: string }[] = 
 export interface WeaponOption {
   readonly id: string;
   readonly name: string;
-  /** The slots it may go in (`slotsFor`): deployables only in utility, the rest only in primary and secondary. */
+  /** The slots of this vehicle that can carry it (`slotsOn`): right kind, and a hardpoint big enough (P36). */
   readonly slots: readonly WeaponSlot[];
 }
 
@@ -35,8 +35,8 @@ export interface WeaponOption {
  * and secondary weapon from every weapon def, mid-run, no restart. Open and
  * close with L. A change is reported at once; the app turns it into a refit
  * the simulation applies on its next tick. Keys and clicks inside it never
- * reach the game. Any gun in primary or secondary; utility takes only
- * deployables (Brendan).
+ * reach the game. Each slot lists what its hardpoint can carry; utility takes
+ * only deployables (Brendan).
  */
 export class WeaponPicker {
   private readonly root: HTMLDivElement;
@@ -95,11 +95,15 @@ export class WeaponPicker {
       '<span class="weapon-picker-title">WEAPONS</span><span class="weapon-picker-hint">L to close</span>';
     this.root.append(head);
     for (const { slot, label } of SLOTS) {
+      const fitting = options.filter((candidate) => candidate.slots.includes(slot));
+      if (fitting.length === 0) {
+        continue; // this vehicle has no such hardpoint
+      }
       const row = document.createElement('label');
       const name = document.createElement('span');
       name.textContent = label;
       const select = document.createElement('select');
-      for (const option of options.filter((candidate) => candidate.slots.includes(slot))) {
+      for (const option of fitting) {
         const element = document.createElement('option');
         element.value = option.id;
         element.textContent = option.name;
@@ -116,7 +120,7 @@ export class WeaponPicker {
     const note = document.createElement('div');
     note.className = 'weapon-picker-note';
     note.textContent =
-      'Debug: swaps at once, kept on restart. Any gun in primary or secondary; utility: deployables.';
+      'Debug: swaps at once, kept on restart. Only weapons that fit this vehicle’s hardpoints are listed.';
     this.root.append(note);
   }
 

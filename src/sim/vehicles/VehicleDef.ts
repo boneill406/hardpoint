@@ -51,8 +51,8 @@ export type TankLook = 'medium' | 'light' | 'heavy' | 'scout';
  */
 export type WeaponSlot = 'primary' | 'secondary' | 'utility';
 
-/** Weapons only fit hardpoints of their size (validated when a vehicle is built). */
-export type HardpointSize = 'small' | 'large';
+/** A weapon fits hardpoints of its size or bigger (`fitsHardpoint`, P36; validated when a vehicle is built). */
+export type HardpointSize = 'small' | 'medium' | 'large';
 
 /**
  * A place on the chassis where a weapon can be fitted (D14). The weapon

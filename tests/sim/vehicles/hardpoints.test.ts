@@ -5,9 +5,10 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
-import { LIGHT_CANNON, MACHINE_GUN } from '../../../src/sim/defs/weapons';
+import { HEAVY_CANNON, LIGHT_CANNON, MACHINE_GUN } from '../../../src/sim/defs/weapons';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
 import type { HardpointDef, VehicleDef } from '../../../src/sim/vehicles/VehicleDef';
+import { fitsHardpoint } from '../../../src/sim/vehicles/hardpointSize';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { FakePhysicsWorld } from '../physics/FakePhysicsWorld';
 
@@ -93,9 +94,22 @@ describe('hardpoints and loadouts', () => {
     expect(shots[0]?.origin.x).toBeCloseTo(0.3, 9);
   });
 
-  it('rejects a weapon on a hardpoint of the wrong size', () => {
-    const def: VehicleDef = { ...PLAYER_TANK, loadout: { coax: LIGHT_CANNON } };
-    expect(() => createVehicle(def, spawn)).toThrow('doesn’t fit'.replace('’', "'"));
+  it('rejects a weapon too big for its hardpoint', () => {
+    const def: VehicleDef = { ...PLAYER_TANK, loadout: { coax: HEAVY_CANNON } };
+    expect(() => createVehicle(def, spawn)).toThrow("doesn't fit");
+  });
+
+  it('takes a weapon smaller than its hardpoint', () => {
+    const def: VehicleDef = { ...PLAYER_TANK, loadout: { main: MACHINE_GUN } };
+    expect(createVehicle(def, spawn).mounts).toHaveLength(1);
+  });
+
+  it('fits by size: small goes anywhere, large only on large', () => {
+    const sizes = ['small', 'medium', 'large'] as const;
+    const fits = sizes.map((weapon) =>
+      sizes.filter((mount) => fitsHardpoint({ size: weapon }, { size: mount })),
+    );
+    expect(fits).toEqual([['small', 'medium', 'large'], ['medium', 'large'], ['large']]);
   });
 
   it('rejects a loadout naming a hardpoint the chassis does not have', () => {

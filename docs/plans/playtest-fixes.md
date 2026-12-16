@@ -49,5 +49,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P32 | A model of its own for every gun; the chain gun's six barrels spin (Brendan, 2026-12-16) | Done |
 | P34 | Shots, flashes, smoke and casings start at each gun's drawn muzzle, whatever gun is on whatever hardpoint (Brendan, 2026-12-16) | Done |
 | P35 | Lobbing guns (grenade launcher, mortar, flame projector) tip up to match their arc (Brendan, 2026-12-16) | Done |
+| P36 | Small, medium and large hardpoints: a weapon fits its own size or bigger, and each vehicle offers only what fits (Brendan, 2026-12-16) | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

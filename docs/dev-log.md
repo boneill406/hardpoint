@@ -45,6 +45,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-16 · P36: small, medium and large hardpoints (branch `p36-hardpoint-sizes`)
+
+- Brendan: designate kinds of hardpoints that limit which weapons each vehicle can carry.
+- Sizes are data on each hardpoint and weapon; a weapon fits its own size or bigger (`vehicles/hardpointSize.ts`). `createVehicle` used to demand an exact match.
+- The weapon picker and loadout screen list only what fits the vehicle you drive, and the loadout rows name the size ("Primary (large)"). A slot a vehicle doesn't have (the scout's secondary) isn't offered.
+- The player's coax became medium, or the machine gun would have been its only choice. The tables are in [`design/weapons.md`](design/weapons.md) §4.
+- The slice's loadouts are unchanged. `Vehicle.refit` still skips the check: it is a debug tool and tests use it.
+- T-167: sizes are first picks, not tuned.
+
 ## 2026-12-16 · P34, P35: shots leave the drawn muzzle; lobbing guns tip up (branch `p34-muzzles-and-tilt`)
 
 - Brendan: make sure bullets fire from the right place on each gun, and tip lobbing guns to match their arc.

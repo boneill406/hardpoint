@@ -34,7 +34,7 @@ const COAX: HardpointDef = {
   id: 'coax',
   on: 'turret',
   at: { forward: 0.43, right: -0.2 },
-  size: 'small',
+  size: 'medium',
   trigger: 'secondary',
   height: 0.11,
 };
@@ -112,7 +112,7 @@ export const INSURGENT_TANK: VehicleDef = {
     // Set back, behind the long nose (M7-2b2).
     pivotForward: -0.35,
   },
-  hardpoints: [{ ...MAIN_GUN, at: { forward: 0.36, right: 0 } }],
+  hardpoints: [{ ...MAIN_GUN, at: { forward: 0.36, right: 0 }, size: 'medium' }],
   loadout: { main: INSURGENT_CANNON },
 };
 
@@ -150,7 +150,7 @@ export const HEAVY_TANK: VehicleDef = {
   hardpoints: [
     { ...MAIN_GUN, at: { forward: 0.76, right: 0 } },
     // On the roof, by the commander's hatch (M7-2b2, Brendan); long enough to fire past the turret's front.
-    { ...COAX, at: { forward: 0.3, right: 0.3 }, height: 0.46 },
+    { ...COAX, at: { forward: 0.3, right: 0.3 }, size: 'small', height: 0.46 },
   ],
   loadout: { main: HEAVY_TANK_CANNON, coax: HEAVY_TANK_MG },
 };
@@ -190,7 +190,7 @@ export const SCOUT: VehicleDef = {
       id: 'roof',
       on: 'turret',
       at: { forward: 0.25, right: 0 },
-      size: 'small',
+      size: 'medium',
       trigger: 'primary',
       height: 0.24,
     },
@@ -203,7 +203,7 @@ const RIGHT_ARM: HardpointDef = {
   id: 'right-arm',
   on: 'turret',
   at: { forward: 0.35, right: 0.85 },
-  size: 'small',
+  size: 'medium',
   trigger: 'primary',
   height: 0,
 };

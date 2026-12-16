@@ -5,15 +5,17 @@ import {
   refitsFor,
   refitsForChoice,
   shownWeapons,
+  slotSize,
   slotsFor,
+  slotsOn,
 } from '../../src/app/weaponChoice';
 import { Vec2 } from '../../src/sim/core/Vec2';
 import { EventBus } from '../../src/sim/core/EventBus';
 import type { SimEvents } from '../../src/sim/core/SimEvents';
 import { World } from '../../src/sim/core/World';
 import { ScriptedController } from '../../src/sim/debug/ScriptedController';
-import { PLAYER_TANK, WALKER } from '../../src/sim/defs/vehicles';
-import { LIGHT_CANNON, MINE_LAYER, MISSILE_POD } from '../../src/sim/defs/weapons';
+import { HEAVY_TANK, PLAYER_TANK, SCOUT, WALKER } from '../../src/sim/defs/vehicles';
+import { LIGHT_CANNON, MINE_LAYER, MISSILE_POD, WEAPONS } from '../../src/sim/defs/weapons';
 import { IDLE_COMMAND } from '../../src/sim/vehicles/VehicleCommand';
 import type { Vehicle } from '../../src/sim/vehicles/Vehicle';
 import type { VehicleDef } from '../../src/sim/vehicles/VehicleDef';
@@ -70,15 +72,15 @@ describe('weapon picker choices (walker spike)', () => {
     let id = 'mine-layer';
     do {
       seen.add(id);
-      const next = nextWeaponId('utility', id, 1);
-      expect(nextWeaponId('utility', next, -1)).toBe(id);
+      const next = nextWeaponId(PLAYER_TANK, 'utility', id, 1) ?? '';
+      expect(nextWeaponId(PLAYER_TANK, 'utility', next, -1)).toBe(id);
       id = next;
     } while (!seen.has(id));
     expect(id).toBe('mine-layer');
     expect(seen).toEqual(
       new Set(['mine-layer', 'emp-launcher', 'smoke-launcher', 'sentry-turret', 'barricade']),
     );
-    expect(seen.has(nextWeaponId('primary', 'light-cannon', -1))).toBe(false);
+    expect(seen.has(nextWeaponId(PLAYER_TANK, 'primary', 'light-cannon', -1) ?? '')).toBe(false);
   });
 
   it('shows the picks on a restarted tank that still carries its default loadout (P24)', () => {
@@ -88,5 +90,31 @@ describe('weapon picker choices (walker spike)', () => {
       secondary: 'machine-gun',
       utility: fittedWeaponId(tank, 'utility'),
     });
+  });
+
+  it('offers each vehicle only what its hardpoints are big enough for (P36)', () => {
+    const { mortar, railgun } = WEAPONS;
+    if (mortar === undefined || railgun === undefined) {
+      throw new Error('missing weapon');
+    }
+    expect(slotsOn(PLAYER_TANK, mortar)).toEqual(['primary']);
+    expect(slotsOn(WALKER, railgun)).toEqual(['secondary']);
+    expect(slotsOn(PLAYER_TANK, MISSILE_POD)).toEqual(['primary', 'secondary']);
+    expect(slotsOn(SCOUT, mortar)).toEqual([]);
+    expect(slotsOn(SCOUT, MINE_LAYER)).toEqual([]);
+    expect(refitsFor(build(PLAYER_TANK), 'secondary', 'mortar')).toEqual([]);
+    expect(refitsFor(build(HEAVY_TANK), 'secondary', 'heavy-mg')).toEqual([]);
+  });
+
+  it('never steps onto a weapon that does not fit, and gives nothing for a missing slot', () => {
+    const start = 'machine-gun';
+    let id = start;
+    do {
+      id = nextWeaponId(PLAYER_TANK, 'secondary', id, 1) ?? '';
+      expect(WEAPONS[id]?.size).not.toBe('large');
+    } while (id !== start);
+    expect(nextWeaponId(SCOUT, 'utility', undefined, 1)).toBeUndefined();
+    expect(slotSize(PLAYER_TANK, 'primary')).toBe('large');
+    expect(slotSize(SCOUT, 'utility')).toBeUndefined();
   });
 });

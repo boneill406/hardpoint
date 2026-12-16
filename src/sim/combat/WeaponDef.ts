@@ -3,7 +3,7 @@ import type { MineDef } from '../hazards/Mine';
 import type { SmokeDef } from '../hazards/Smoke';
 import type { BurnDef } from '../vehicles/Burning';
 import type { SentryAiDef } from '../ai/SentryAiDef';
-import type { VehicleDef } from '../vehicles/VehicleDef';
+import type { HardpointSize, VehicleDef } from '../vehicles/VehicleDef';
 /**
  * A weapon as plain data (CLAUDE.md rule 8), in designer terms: seconds,
  * rounds, rates. Per-shot numbers are derived from these by the limiters.
@@ -11,8 +11,8 @@ import type { VehicleDef } from '../vehicles/VehicleDef';
  */
 export interface WeaponDef {
   readonly name: string;
-  /** Fits only hardpoints of this size (M3 plan D14). */
-  readonly size: 'small' | 'large';
+  /** Fits hardpoints of this size or bigger (M3 plan D14; P36). */
+  readonly size: HardpointSize;
   readonly barrel: BarrelDef;
   /**
    * Muzzle offsets across the barrel's end (u, to the right). One for a single

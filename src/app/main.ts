@@ -20,7 +20,7 @@ import { Vec2 } from '../sim/core/Vec2';
 import type { EntityId } from '../sim/core/Entity';
 import { aimLinePlan, arcPoints, rangedAimPoint, type FloorBounds } from './padAim';
 import type { WeaponMount } from '../sim/combat/WeaponMount';
-import type { WeaponSlot } from '../sim/vehicles/VehicleDef';
+import type { HardpointSize, VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
 import { SLICE_ARENA } from '../sim/defs/arenas';
 import { SLICE_WAVES } from '../sim/defs/waves';
 import { WEAPONS } from '../sim/defs/weapons';
@@ -52,7 +52,8 @@ import {
   refitsFor,
   refitsForChoice,
   shownWeapons,
-  slotsFor,
+  slotSize,
+  slotsOn,
   type WeaponChoice,
 } from './weaponChoice';
 import { HitStop } from './HitStop';
@@ -192,10 +193,19 @@ function performanceTable(summary: PerformanceSummary | undefined): MenuTable {
   return { heading: 'Performance', rows };
 }
 
+/** A slot with the size of its hardpoint (P36): "Primary (large)". */
+function slotLabel(label: string, size: HardpointSize | undefined): string {
+  return size === undefined ? label : `${label} (${size})`;
+}
+
 /** The weapons to take into the run, then Start, which is highlighted first so Enter twice still starts at once. */
-function loadoutMenu(weapons: WeaponChoice, selected = LOADOUT_SLOTS.length): MenuContent {
+function loadoutMenu(
+  vehicle: VehicleDef,
+  weapons: WeaponChoice,
+  selected = LOADOUT_SLOTS.length,
+): MenuContent {
   const rows = LOADOUT_SLOTS.map(({ slot, label }) => ({
-    label,
+    label: slotLabel(label, slotSize(vehicle, slot)),
     value: WEAPONS[weapons[slot] ?? '']?.name ?? '—',
   }));
   return {
@@ -219,7 +229,7 @@ function menuFor(
     case 'title':
       return { title: 'HARDPOINT', lines: ['Press any key / A to start'], items: [] };
     case 'loadout':
-      return loadoutMenu(weapons);
+      return loadoutMenu(session.playerTank.def, weapons);
     case 'paused':
       return { title: 'PAUSED', items: PAUSE_ITEMS };
     case 'summary':
@@ -304,12 +314,18 @@ async function start(): Promise<void> {
   const weaponPicker = debug.arsenal
     ? new WeaponPicker(
         document.body,
-        Object.entries(WEAPONS).map(([id, def]) => ({ id, name: def.name, slots: slotsFor(def) })),
+        Object.entries(WEAPONS).map(([id, def]) => ({
+          id,
+          name: def.name,
+          slots: slotsOn(session.playerTank.def, def),
+        })),
         (slot, weaponId) => {
           weaponChoice[slot] = weaponId;
           pendingDebug.push(...refitsFor(session.playerTank, slot, weaponId));
           if (flow.state === 'loadout') {
-            menu.show(loadoutMenu(shownWeapons(session.playerTank, weaponChoice)));
+            menu.show(
+              loadoutMenu(session.playerTank.def, shownWeapons(session.playerTank, weaponChoice)),
+            );
           }
         },
       )
@@ -351,10 +367,16 @@ async function start(): Promise<void> {
       return;
     }
     const current = shownWeapons(session.playerTank, weaponChoice)[slot];
-    weaponChoice[slot] = nextWeaponId(slot, current, step);
+    const next = nextWeaponId(session.playerTank.def, slot, current, step);
+    if (next === undefined) {
+      return; // this vehicle has no such hardpoint
+    }
+    weaponChoice[slot] = next;
     queueChoice();
     showWeapons();
-    menu.show(loadoutMenu(shownWeapons(session.playerTank, weaponChoice), row));
+    menu.show(
+      loadoutMenu(session.playerTank.def, shownWeapons(session.playerTank, weaponChoice), row),
+    );
   };
 
   const chooseItem = (index: number): void => {
