@@ -130,3 +130,15 @@ export function heatGlow(heat: number): readonly [number, number, number] {
 export function heatDim(heat: number): number {
   return 1 - 0.8 * Math.min(1, Math.max(0, heat));
 }
+
+/**
+ * The chain gun's barrels at full spin (rad/s): 4 turns a second. Six barrels
+ * look the same every 60°, so turning more than 30° a frame would look like
+ * standing still or running backwards; at 60 fps this is 24°.
+ */
+export const FULL_SPIN = 8 * Math.PI;
+
+/** The barrels' next angle, `seconds` on, at the sim's `spin` (0 still … 1 full). */
+export function spinAngle(angle: number, spin: number, seconds: number): number {
+  return (angle + FULL_SPIN * spin * seconds) % (2 * Math.PI);
+}

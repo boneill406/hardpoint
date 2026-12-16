@@ -45,6 +45,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-16 · P32: a gun model for every weapon (branch `p32-gun-models`)
+
+- Brendan: new models for each weapon type, with a rotary barrel for the chain gun. 17 shapes, where there were two (a tube with a brake, and a thin tube): `barrel.model` names one, `render/views/tank/guns/` builds it. Length, muzzle and collision are unchanged, so play is too.
+- **Chain gun:** six barrels that turn at the sim's spin, winding up and down with it. Capped at 4 turns a second: six barrels repeat every 60°, and faster would look like running backwards at 60 fps.
+- Shapes are made to be told apart from above. The turret's front hides the back third of a gun, so drums and ammunition boxes sit forward and the pods ride 0.1 u higher.
+- **Found on the way:** the tank drew its default guns, not the ones picked. With two barrel shapes nobody could tell; `TankView` now builds from what is fitted.
+- The enemies' cannons keep their tank's own tube. Deployables still have no model on the tank.
+- Checked in headless Chrome: 60 fps firing six of the guns with nine dummies on screen.
+
 ## 2026-12-16 · P31: drive any vehicle in the sandbox (branch `p31-play-any-vehicle`)
 
 - Brendan: play as any of the vehicles in the sandbox. `?chassis=` now also takes `light`, `heavy` and `scout` ("Player vehicle" in the dev panel), with `?mode=sandbox` only; a wave run falls back to the tank with a console warning. The walker still needs the playground.

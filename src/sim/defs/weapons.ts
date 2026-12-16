@@ -16,7 +16,7 @@ import { SENTRY_AI } from './ai';
 export const MACHINE_GUN: WeaponDef = {
   name: 'Machine gun',
   size: 'small',
-  barrel: { length: 0.47, radius: 0.05, look: 'thin-tube', collides: true },
+  barrel: { length: 0.47, radius: 0.05, look: 'thin-tube', model: 'machine-gun', collides: true },
   muzzles: [{ right: 0 }],
   damage: 2,
   projectile: { speed: 100, radius: 0.04, lifetime: 2, look: 'tracer' },
@@ -32,7 +32,7 @@ export const MACHINE_GUN: WeaponDef = {
 export const INSURGENT_CANNON: WeaponDef = {
   name: 'Insurgent cannon',
   size: 'large',
-  barrel: { length: 0.95, radius: 0.06, look: 'tube-brake', collides: true },
+  barrel: { length: 0.95, radius: 0.06, look: 'tube-brake', model: 'cannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 12,
   projectile: { speed: 70, radius: 0.07, lifetime: 2, look: 'shell' },
@@ -54,7 +54,7 @@ export const INSURGENT_CANNON: WeaponDef = {
 export const HEAVY_TANK_CANNON: WeaponDef = {
   name: 'Heavy tank cannon',
   size: 'large',
-  barrel: { length: 1.35, radius: 0.12, look: 'tube-brake', collides: true },
+  barrel: { length: 1.35, radius: 0.12, look: 'tube-brake', model: 'cannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 30,
   projectile: { speed: 70, radius: 0.08, lifetime: 2, look: 'shell' },
@@ -75,7 +75,7 @@ export const HEAVY_TANK_CANNON: WeaponDef = {
 export const HEAVY_TANK_MG: WeaponDef = {
   name: 'Heavy tank machine gun',
   size: 'small',
-  barrel: { length: 0.55, radius: 0.05, look: 'thin-tube', collides: true },
+  barrel: { length: 0.55, radius: 0.05, look: 'thin-tube', model: 'machine-gun', collides: true },
   muzzles: [{ right: 0 }],
   damage: 1,
   projectile: { speed: 90, radius: 0.04, lifetime: 2, look: 'tracer' },
@@ -92,7 +92,7 @@ export const HEAVY_TANK_MG: WeaponDef = {
 export const SCOUT_MG: WeaponDef = {
   name: 'Scout machine gun',
   size: 'small',
-  barrel: { length: 0.5, radius: 0.05, look: 'thin-tube', collides: true },
+  barrel: { length: 0.5, radius: 0.05, look: 'thin-tube', model: 'machine-gun', collides: true },
   muzzles: [{ right: 0 }],
   damage: 1,
   projectile: { speed: 90, radius: 0.04, lifetime: 2, look: 'tracer' },
@@ -113,7 +113,7 @@ export const SCOUT_MG: WeaponDef = {
 export const HEAVY_MG: WeaponDef = {
   name: 'Heavy machine gun',
   size: 'small',
-  barrel: { length: 0.7, radius: 0.07, look: 'thin-tube', collides: true },
+  barrel: { length: 0.7, radius: 0.07, look: 'thin-tube', model: 'heavy-mg', collides: true },
   muzzles: [{ right: 0 }],
   damage: 4, // P27; was 6, when a heat bar killed two insurgents through the front
   projectile: { speed: 95, radius: 0.05, lifetime: 2, look: 'tracer' },
@@ -135,7 +135,7 @@ export const HEAVY_MG: WeaponDef = {
 export const CHAIN_GUN: WeaponDef = {
   name: 'Chain gun',
   size: 'small',
-  barrel: { length: 0.65, radius: 0.08, look: 'thin-tube', collides: true },
+  barrel: { length: 0.65, radius: 0.08, look: 'thin-tube', model: 'rotary', collides: true },
   muzzles: [{ right: 0 }],
   damage: 2, // P27; was 3, see the heavy MG
   projectile: { speed: 100, radius: 0.04, lifetime: 2, look: 'tracer' },
@@ -166,7 +166,7 @@ export const CHAIN_GUN: WeaponDef = {
 export const MISSILE_POD: WeaponDef = {
   name: 'Missile pod',
   size: 'large',
-  barrel: { length: 0.35, radius: 0.12, look: 'tube-brake', collides: false },
+  barrel: { length: 0.35, radius: 0.12, look: 'tube-brake', model: 'missile-pod', collides: false },
   muzzles: [{ right: -0.1 }, { right: 0.1 }],
   damage: 10,
   projectile: {
@@ -205,7 +205,7 @@ export const MISSILE_POD: WeaponDef = {
 export const HEAVY_ROCKET: WeaponDef = {
   name: 'Heavy rocket',
   size: 'large',
-  barrel: { length: 0.6, radius: 0.15, look: 'tube-brake', collides: false },
+  barrel: { length: 0.6, radius: 0.15, look: 'tube-brake', model: 'heavy-rocket', collides: false },
   muzzles: [{ right: 0 }],
   damage: 48,
   projectile: {
@@ -245,7 +245,13 @@ export const HEAVY_ROCKET: WeaponDef = {
 export const SWARM_LAUNCHER: WeaponDef = {
   name: 'Swarm launcher',
   size: 'large',
-  barrel: { length: 0.35, radius: 0.14, look: 'tube-brake', collides: false },
+  barrel: {
+    length: 0.35,
+    radius: 0.14,
+    look: 'tube-brake',
+    model: 'swarm-launcher',
+    collides: false,
+  },
   muzzles: [{ right: -0.12 }, { right: 0 }, { right: 0.12 }],
   damage: 5,
   projectile: {
@@ -287,7 +293,7 @@ export const SWARM_LAUNCHER: WeaponDef = {
 export const LASER: WeaponDef = {
   name: 'Laser',
   size: 'large',
-  barrel: { length: 0.75, radius: 0.06, look: 'thin-tube', collides: true },
+  barrel: { length: 0.75, radius: 0.06, look: 'thin-tube', model: 'laser', collides: true },
   muzzles: [{ right: 0 }],
   // Per second, to the tank the beam touches.
   damage: 40,
@@ -316,7 +322,7 @@ export const LASER: WeaponDef = {
 export const PLASMA_CASTER: WeaponDef = {
   name: 'Plasma caster',
   size: 'large',
-  barrel: { length: 0.7, radius: 0.09, look: 'thin-tube', collides: true },
+  barrel: { length: 0.7, radius: 0.09, look: 'thin-tube', model: 'plasma', collides: true },
   muzzles: [{ right: 0 }],
   damage: 30,
   projectile: { speed: 40, radius: 0.22, lifetime: 1.2, look: 'plasma' },
@@ -337,7 +343,7 @@ export const PLASMA_CASTER: WeaponDef = {
 export const LIGHT_CANNON: WeaponDef = {
   name: 'Light cannon',
   size: 'large',
-  barrel: { length: 0.85, radius: 0.08, look: 'tube-brake', collides: true },
+  barrel: { length: 0.85, radius: 0.08, look: 'tube-brake', model: 'cannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 25,
   projectile: { speed: 80, radius: 0.06, lifetime: 2, look: 'shell' },
@@ -356,7 +362,7 @@ export const LIGHT_CANNON: WeaponDef = {
 export const HEAVY_CANNON: WeaponDef = {
   name: 'Heavy cannon',
   size: 'large',
-  barrel: { length: 1.25, radius: 0.12, look: 'tube-brake', collides: true },
+  barrel: { length: 1.25, radius: 0.12, look: 'tube-brake', model: 'heavy-cannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 55,
   projectile: { speed: 110, radius: 0.08, lifetime: 2, look: 'shell' },
@@ -377,7 +383,7 @@ export const HEAVY_CANNON: WeaponDef = {
 export const AUTOCANNON: WeaponDef = {
   name: 'Autocannon',
   size: 'large',
-  barrel: { length: 0.95, radius: 0.07, look: 'tube-brake', collides: true },
+  barrel: { length: 0.95, radius: 0.07, look: 'tube-brake', model: 'autocannon', collides: true },
   muzzles: [{ right: 0 }],
   damage: 12,
   projectile: { speed: 85, radius: 0.06, lifetime: 2, look: 'shell' },
@@ -398,7 +404,13 @@ export const AUTOCANNON: WeaponDef = {
 export const GRENADE_LAUNCHER: WeaponDef = {
   name: 'Grenade launcher',
   size: 'large',
-  barrel: { length: 0.6, radius: 0.11, look: 'tube-brake', collides: true },
+  barrel: {
+    length: 0.6,
+    radius: 0.11,
+    look: 'tube-brake',
+    model: 'grenade-launcher',
+    collides: true,
+  },
   muzzles: [{ right: 0 }],
   // Grenades never hit directly; all their damage is splash. Kept equal for the record.
   damage: 18,
@@ -438,7 +450,7 @@ export const GRENADE_LAUNCHER: WeaponDef = {
 export const MORTAR: WeaponDef = {
   name: 'Mortar',
   size: 'large',
-  barrel: { length: 0.8, radius: 0.13, look: 'tube-brake', collides: true },
+  barrel: { length: 0.8, radius: 0.13, look: 'tube-brake', model: 'mortar', collides: true },
   muzzles: [{ right: 0 }],
   // All splash: the shell lands and goes off. Kept equal for the record.
   damage: 42,
@@ -481,7 +493,7 @@ export const MORTAR: WeaponDef = {
 export const GAUSS_GUN: WeaponDef = {
   name: 'Gauss gun',
   size: 'large',
-  barrel: { length: 1.15, radius: 0.07, look: 'thin-tube', collides: true },
+  barrel: { length: 1.15, radius: 0.07, look: 'thin-tube', model: 'gauss', collides: true },
   muzzles: [{ right: 0 }],
   damage: 22,
   // 0.6 s at 160 u/s: ~96 u, past any wall in the arena.
@@ -509,7 +521,7 @@ export const GAUSS_GUN: WeaponDef = {
 export const RAILGUN: WeaponDef = {
   name: 'Railgun',
   size: 'large',
-  barrel: { length: 1.4, radius: 0.07, look: 'thin-tube', collides: true },
+  barrel: { length: 1.4, radius: 0.07, look: 'thin-tube', model: 'railgun', collides: true },
   muzzles: [{ right: 0 }],
   damage: 70,
   // Hitscan: its 60 u range (3600 u/s × one tick) in the tick it fires.
@@ -543,7 +555,7 @@ export const FLAMETHROWER: WeaponDef = {
   name: 'Flamethrower',
   // The design's medium hardpoint doesn't exist yet; the picker ignores sizes.
   size: 'large',
-  barrel: { length: 0.7, radius: 0.09, look: 'tube-brake', collides: true },
+  barrel: { length: 0.7, radius: 0.09, look: 'tube-brake', model: 'flamethrower', collides: true },
   muzzles: [{ right: 0 }],
   // Per second (`cone`): 0.5 a tick.
   damage: 30,
@@ -571,7 +583,13 @@ export const FLAMETHROWER: WeaponDef = {
 export const FLAME_PROJECTOR: WeaponDef = {
   name: 'Flame projector',
   size: 'large',
-  barrel: { length: 1.0, radius: 0.08, look: 'thin-tube', collides: true },
+  barrel: {
+    length: 1.0,
+    radius: 0.08,
+    look: 'thin-tube',
+    model: 'flame-projector',
+    collides: true,
+  },
   muzzles: [{ right: 0 }],
   // Per second, to tanks a droplet lands on (`napalm.douseRadius`).
   damage: 22,

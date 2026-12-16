@@ -18,6 +18,8 @@ import { HEAVY_BODY } from './bodies/heavyBody';
 import { LIGHT_BODY } from './bodies/lightBody';
 import { MEDIUM_BODY } from './bodies/mediumBody';
 import { SCOUT_BODY } from './bodies/scoutBody';
+import { GunContext } from './guns/GunContext';
+import { GUN_MODELS } from './guns/gunModels';
 import { HULL, type TankBody } from './bodies/TankBody';
 import { PALETTES, type Palette } from './palettes';
 import type { TankModel, TreadSurface } from './TankModel';
@@ -31,10 +33,6 @@ import { WheelSet } from './WheelSet';
 const TRACK_HEIGHT = 0.42;
 /** Tread pad repeat (u). Long enough not to strobe at full speed (see `treadBlur`). */
 const TREAD_PERIOD = 0.4;
-/** The cannon's box muzzle brake (u); the gun node's origin is its front face. */
-const BRAKE = { width: 0.2, height: 0.17, depth: 0.14 };
-/** The thick sleeve half way along a heavy's tube (its bore evacuator): length (u) and width relative to the tube. */
-const SLEEVE = { length: 0.3, width: 1.5 };
 
 /** Which shape each `VehicleDef.look` gets (M7-2b2). */
 const BODIES: Readonly<Record<TankLook, TankBody>> = {
@@ -43,8 +41,6 @@ const BODIES: Readonly<Record<TankLook, TankBody>> = {
   heavy: HEAVY_BODY,
   scout: SCOUT_BODY,
 };
-/** `thin-tube` barrels (the coax MG): tube diameter and a small round brake (u). */
-const THIN_TUBE = { diameter: 0.07, brake: { diameter: 0.1, depth: 0.07 } };
 
 /**
  * A tank built from Babylon primitives: side tracks with rounded ends and
@@ -68,6 +64,8 @@ export class PrimitiveTankModel implements TankModel {
   private readonly gunHeat = new Map<string, number>();
   /** Each gun's cold steel color, which dims as it heats (`heatDim`). */
   private readonly gunSteel = new Map<string, Color3>();
+  /** Each gun's turning parts (the chain gun's barrels). */
+  private readonly spinners = new Map<string, readonly TransformNode[]>();
   private flash = 0;
   private readonly treadMaterials: StandardMaterial[] = [];
   private readonly textures: DynamicTexture[] = [];
@@ -131,6 +129,7 @@ export class PrimitiveTankModel implements TankModel {
       this.turret,
       ...Object.values(this.guns),
       ...wheels,
+      ...[...this.spinners.values()].flat(),
     ]) {
       this.mergeByMaterial(node);
     }
@@ -176,6 +175,12 @@ export class PrimitiveTankModel implements TankModel {
 
   steer(curvature: number): void {
     this.wheels?.steer(curvature);
+  }
+
+  spinGun(hardpoint: string, angle: number): void {
+    for (const node of this.spinners.get(hardpoint) ?? []) {
+      node.rotation.z = angle;
+    }
   }
 
   setFlash(amount: number): void {
@@ -302,8 +307,8 @@ export class PrimitiveTankModel implements TankModel {
 
   /**
    * A gun node at the muzzle tip, on the turret or the hull, with the weapon's
-   * barrel built backwards from there to the hardpoint. Barrel looks are
-   * interchangeable: a new look is a new builder here (or a model, later).
+   * barrel built backwards from there to the hardpoint by its `GUN_MODELS`
+   * builder (P32).
    */
   private buildGun(hardpoint: HardpointDef, weapon: WeaponDef, palette: Palette): TransformNode {
     const gun = new TransformNode(`${this.name}-gun-${hardpoint.id}`, this.scene);
@@ -319,85 +324,12 @@ export class PrimitiveTankModel implements TankModel {
     // Its own color object: the palette's is shared, and this one dims with heat.
     this.gunSteel.set(hardpoint.id, tube.diffuseColor.clone());
     tube.diffuseColor = tube.diffuseColor.clone();
-    switch (weapon.barrel.look) {
-      case 'tube-brake':
-        this.buildTubeBrake(gun, weapon.barrel.length, palette, tube);
-        break;
-      case 'thin-tube':
-        this.buildThinTube(gun, weapon.barrel.length, palette, tube);
-        break;
+    const { length, model } = weapon.barrel;
+    if (model !== undefined) {
+      const context = new GunContext(this.parts, gun, length, tube, palette, this.body.tube);
+      GUN_MODELS[model](context);
+      this.spinners.set(hardpoint.id, context.spinners);
     }
     return gun;
-  }
-
-  /** The cannon: a tube from the hardpoint, in its body's style (box brake, plain, or sleeved). */
-  private buildTubeBrake(
-    gun: TransformNode,
-    length: number,
-    palette: Palette,
-    tubeMaterial: StandardMaterial,
-  ): void {
-    const { diameter, brake, sleeve } = this.body.tube;
-    const dark = this.parts.material('armor-dark', palette.armorDark);
-    const front = brake ? BRAKE.depth / 2 : 0;
-    this.tube(gun, diameter, length - front, -front, tubeMaterial);
-    if (brake) {
-      this.parts.box('barrel-brake', [BRAKE.width, BRAKE.height, BRAKE.depth], dark, {
-        parent: gun,
-        at: [0, 0, -BRAKE.depth / 2],
-      });
-    } else {
-      // A thin collar, so a plain tube still ends in something.
-      this.tube(gun, diameter * 1.25, 0.06, 0, dark);
-    }
-    if (sleeve) {
-      const start = -(length - SLEEVE.length) / 2;
-      this.tube(gun, diameter * SLEEVE.width, SLEEVE.length, start, tubeMaterial);
-    }
-  }
-
-  /** A cylinder along the gun, `length` back from `front` (0 = the muzzle). */
-  private tube(
-    gun: TransformNode,
-    diameter: number,
-    length: number,
-    front: number,
-    material: StandardMaterial,
-  ): void {
-    const tube = this.parts.disc('barrel', { diameter, height: length, sides: 12 }, material, {
-      parent: gun,
-      at: [0, 0, front - length / 2],
-    });
-    tube.rotation.x = Math.PI / 2;
-  }
-
-  /** A thin tube with a small round brake (the coaxial MG; Brendan asked for the brake). */
-  private buildThinTube(
-    gun: TransformNode,
-    length: number,
-    palette: Palette,
-    tubeMaterial: StandardMaterial,
-  ): void {
-    const { brake } = THIN_TUBE;
-    const tubeLength = length - brake.depth;
-    const tube = MeshBuilder.CreateCylinder(
-      `${this.name}-thin-tube`,
-      { diameter: THIN_TUBE.diameter, height: tubeLength, tessellation: 8 },
-      this.scene,
-    );
-    tube.material = tubeMaterial;
-    tube.parent = gun;
-    tube.rotation.x = Math.PI / 2;
-    tube.position.z = -brake.depth - tubeLength / 2;
-
-    const brakeRing = MeshBuilder.CreateCylinder(
-      `${this.name}-thin-tube-brake`,
-      { diameter: brake.diameter, height: brake.depth, tessellation: 10 },
-      this.scene,
-    );
-    brakeRing.material = this.parts.material('armor-dark', palette.armorDark);
-    brakeRing.parent = gun;
-    brakeRing.rotation.x = Math.PI / 2;
-    brakeRing.position.z = -brake.depth / 2;
   }
 }

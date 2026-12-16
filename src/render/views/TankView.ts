@@ -4,6 +4,7 @@ import { TICK_SECONDS } from '../../sim/core/time';
 import type { Transform } from '../../sim/core/Transform';
 import { Vec2 } from '../../sim/core/Vec2';
 import type { Vehicle } from '../../sim/vehicles/Vehicle';
+import type { VehicleDef } from '../../sim/vehicles/VehicleDef';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { EntityView, FrameTiming } from './EntityView';
 import { PrimitiveTankModel } from './tank/PrimitiveTankModel';
@@ -20,9 +21,12 @@ interface GunRecoil {
   readonly rest: number;
   readonly recoil: { readonly kick: number; readonly returnTime: number };
   age: number;
+  /** How far its barrels have turned (rad), on a gun that spins up. */
+  spun: number;
 }
 import {
   pitchTarget,
+  spinAngle,
   stepPitchSpring,
   treadBlur,
   treadSpeeds,
@@ -59,7 +63,7 @@ export class TankView implements EntityView {
     private readonly vehicle: Vehicle,
     silhouette: SilhouetteStyle = 'off',
   ) {
-    this.model = new PrimitiveTankModel(scene, name, vehicle.def, vehicle.faction);
+    this.model = new PrimitiveTankModel(scene, name, fittedDef(vehicle), vehicle.faction);
     this.silhouette =
       silhouette === 'off'
         ? undefined
@@ -73,6 +77,7 @@ export class TankView implements EntityView {
           rest: node.position.z,
           recoil: gunRecoil(mount.weapon.def),
           age: Number.POSITIVE_INFINITY,
+          spun: 0,
         });
       }
     }
@@ -115,6 +120,18 @@ export class TankView implements EntityView {
     this.animateRecoil(frame.seconds);
     this.animateFlash(frame.seconds);
     this.showHeat();
+    this.animateSpin(frame.seconds);
+  }
+
+  /** Barrels turn at the sim's spin (the chain gun, P32), winding up and down with it. */
+  private animateSpin(frameSeconds: number): void {
+    for (const [hardpoint, gun] of this.guns) {
+      const status = gun.mount.weapon.describe().find((entry) => entry.kind === 'spin');
+      if (status?.kind === 'spin' && status.spin > 0) {
+        gun.spun = spinAngle(gun.spun, status.spin, frameSeconds);
+        this.model.spinGun(hardpoint, gun.spun);
+      }
+    }
   }
 
   /** Barrels glow with their weapon's heat (the MG, M6-4); weapons without heat stay cold. */
@@ -206,4 +223,10 @@ export class TankView implements EntityView {
     this.roll = stepPitchSpring(this.roll, 0, frameSeconds);
     this.model.hull.rotation.z = this.roll.angle;
   }
+}
+
+/** The vehicle's def with the guns it carries now, which the weapon picker may have changed. */
+function fittedDef(vehicle: Vehicle): VehicleDef {
+  const loadout = vehicle.mounts.map((mount) => [mount.hardpoint.id, mount.weapon.def] as const);
+  return { ...vehicle.def, loadout: Object.fromEntries(loadout) };
 }

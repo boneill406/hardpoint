@@ -289,6 +289,26 @@ export interface WeaponDef {
 }
 
 /** The physical gun barrel: what collides (M3-8b) and what the view draws. */
+/** Every gun shape the render layer can build (P32). `cannon` takes its tube from the tank's body. */
+export type GunModel =
+  | 'cannon'
+  | 'heavy-cannon'
+  | 'autocannon'
+  | 'machine-gun'
+  | 'heavy-mg'
+  | 'rotary'
+  | 'grenade-launcher'
+  | 'mortar'
+  | 'missile-pod'
+  | 'heavy-rocket'
+  | 'swarm-launcher'
+  | 'gauss'
+  | 'railgun'
+  | 'laser'
+  | 'plasma'
+  | 'flamethrower'
+  | 'flame-projector';
+
 export interface BarrelDef {
   /** From the hardpoint to the muzzle (u). */
   readonly length: number;
@@ -297,6 +317,8 @@ export interface BarrelDef {
   /** How the render layer draws it. */
   /** `none`: nothing drawn (a mine layer's chute is part of the hull). */
   readonly look: 'tube-brake' | 'thin-tube' | 'none';
+  /** The gun's shape (P32); `look` is how it behaves when fired (recoil). Nothing is drawn without one. */
+  readonly model?: GunModel;
   /** Whether the barrel is solid against walls, cover and tanks (M3-8b). */
   readonly collides: boolean;
 }

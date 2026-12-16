@@ -42,5 +42,7 @@ export interface TankModel {
   setFlash(amount: number): void;
   /** 0 cold … 1 full: that gun's barrel glows with heat (M6-4). Adds to the hit flash. */
   setGunHeat(hardpoint: string, heat: number): void;
+  /** Turns that gun's spinning barrels to `angle` (rad), if it has any (the chain gun). */
+  spinGun(hardpoint: string, angle: number): void;
   dispose(): void;
 }

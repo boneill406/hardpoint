@@ -174,7 +174,7 @@ Shared: a stream of bullets, heat-gated, tracers, damage by armor face. Stopped 
 
 To build:
 - ~~Heavy MG def~~ Done on `spike/walker`: 6 damage (4 since P27), 36 rounds, 7.5/s (8/s isn't a whole number of ticks), visual scale 1.4 with a slight firing shake. Chipping waits for crate health.
-- Chain gun (in the picker on `spike/walker`: `SpinLimiter`, spread and turret-slow hooks built; spinning barrel render still to do):
+- Chain gun (in the picker on `spike/walker`: `SpinLimiter`, spread and turret-slow hooks built; spinning barrels drawn since P32):
   - **`SpinLimiter`:** spin rises while held and falls after release; the gap between rounds shrinks as spin rises; no fire below a minimum spin.
   - **Spread from the limiter:** the weapon asks its limiters for the current spread (the same hook as tap vs volley spread).
   - **Turret slow:** the weapon reports a traverse factor while spun up, and the turret's traverse rate is multiplied by the lowest factor among the vehicle's weapons.

@@ -1,3 +1,4 @@
+import { ROTARY_BARRELS } from '../../src/render/views/tank/guns/kineticGuns';
 import { describe, expect, it } from 'vitest';
 import {
   pitchTarget,
@@ -5,6 +6,7 @@ import {
   treadBlur,
   treadSpeeds,
   type SpringState,
+  spinAngle,
 } from '../../src/render/views/tank/tankMotion';
 
 const HALF_SPACING = 0.6;
@@ -88,5 +90,16 @@ describe('hull pitch', () => {
   it('a long frame (a stall) cannot make the spring blow up', () => {
     const state = stepPitchSpring({ angle: 0, velocity: 0 }, 0.05, 2);
     expect(Math.abs(state.angle - 0.05)).toBeLessThan(0.01);
+  });
+});
+
+describe('spinAngle: the chain gun (P32)', () => {
+  it('stands still unspun, and turns in step with the spin', () => {
+    expect(spinAngle(1, 0, 0.5)).toBe(1);
+    expect(spinAngle(0, 0.5, 0.01)).toBeCloseTo(spinAngle(0, 1, 0.01) / 2, 9);
+  });
+
+  it('never turns past half a barrel gap in a 60 fps frame, which would look like running backwards', () => {
+    expect(spinAngle(0, 1, 1 / 60)).toBeLessThan(Math.PI / ROTARY_BARRELS);
   });
 });
