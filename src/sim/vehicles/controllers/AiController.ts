@@ -106,7 +106,30 @@ export class AiController implements Controller {
         this.startReposition();
       }
     }
+    if (step.status === 'idle' && this.spot !== undefined) {
+      this.withoutRoute(self, target, world, due);
+    }
     return this.drive(step);
+  }
+
+  /**
+   * A spot but no route to it: it is already about there (the same nav cell),
+   * or the spot can't be reached. Fight from here if it can, else pick another
+   * spot at the next planning tick. It used to wait for a route that never
+   * came, frozen until the target moved (M7-4a, found by a soak run).
+   */
+  private withoutRoute(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+    due: boolean,
+  ): void {
+    const distance = self.transform.position.distanceTo(target.transform.position);
+    if (distance <= this.def.engage.maxRange && this.canSee(self, target, world)) {
+      this.startEngage();
+    } else if (due) {
+      this.startReposition();
+    }
   }
 
   /**
@@ -302,6 +325,7 @@ export class AiController implements Controller {
 
   private startEngage(): void {
     this.mode = 'engage';
+    this.follower.stop();
     this.ticksWithoutSight = 0;
   }
 

@@ -2,6 +2,7 @@ import type { ScreenXY } from './edgeArrow';
 import {
   chargeBrightness,
   chargeColor,
+  gaugeKey,
   heatColor,
   type CrosshairGauge,
   type GaugeSide,
@@ -95,6 +96,8 @@ export class Crosshair {
   private layout: RingLayout;
   private sides: Record<GaugeSide, SideNodes>;
   private gauges: readonly CrosshairGauge[] = [];
+  /** What each side last drew (`gaugeKey`), so an unchanged gauge costs nothing (M7-3b). */
+  private readonly drawn = new Map<GaugeSide, string>();
   private flash: HitFlash | undefined;
   private hitMarker: SVGGElement = document.createElementNS(SVG_NS, 'g');
   private seconds = 0;
@@ -149,7 +152,11 @@ export class Crosshair {
     this.drawHitMarker();
     for (const side of ['left', 'right', 'bottom'] as const) {
       const gauge = gauges.find((candidate) => candidate.side === side);
-      this.drawSide(this.sides[side], side, gauge);
+      const key = gaugeKey(gauge, this.blinkOn());
+      if (this.drawn.get(side) !== key) {
+        this.drawn.set(side, key);
+        this.drawSide(this.sides[side], side, gauge);
+      }
     }
   }
 
@@ -169,6 +176,7 @@ export class Crosshair {
     const { style } = this.layout;
     const svg = this.aimSvg;
     svg.replaceChildren();
+    this.drawn.clear();
     svg.append(...strokeParts(shapeParts(style.reticle), style.reticle.thickness));
     this.hitMarker = document.createElementNS(SVG_NS, 'g');
     svg.append(this.hitMarker);
@@ -266,7 +274,9 @@ export class Crosshair {
   private drawHitMarker(): void {
     const flash = this.flash;
     if (flash === undefined) {
-      this.hitMarker.replaceChildren();
+      if (this.hitMarker.hasChildNodes()) {
+        this.hitMarker.replaceChildren();
+      }
       return;
     }
     const room = shapeInnerEdge(this.layout.style.reticle) - 1;
@@ -311,7 +321,11 @@ export class Crosshair {
 
   /** The alert blink's opacity now (overheated, reactor locked). */
   private blinkAlpha(): number {
-    return Math.floor(this.seconds * BLINK_RATE * 2) % 2 === 0 ? 1 : 0.35;
+    return this.blinkOn() ? 1 : 0.35;
+  }
+
+  private blinkOn(): boolean {
+    return Math.floor(this.seconds * BLINK_RATE * 2) % 2 === 0;
   }
 }
 

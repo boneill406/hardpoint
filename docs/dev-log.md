@@ -45,6 +45,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-15 · M7-4a, M7-3b: soak runs, frozen enemies fixed, cheaper crosshair (branch `m7-4a-soak`)
+
+- M7 plan approved. Brendan: Chrome runs at a smooth 60 fps, Safari drops; **Chrome is the target**. After M7, look at raising graphics quality without losing speed: what was lowered is listed in the plan.
+- **Soak runs** (`tests/soak/`, `npm run soak`, a few in `npm test`): the real slice with an AI pilot in the player's seat, no graphics, ~1.2 s per run, checked every tick (T-163). The first version proved little: perfect aim won every run in 90 s, with enemies dead seconds after arriving. `patient` runs, which mostly hold fire, made enemies live long enough to show problems.
+- **Bug: wedged tanks never backed off.** The stuck check needs 1 s without headway, but the AI replans every 0.5 s and each new path restarted it. It now runs on across replans, and is cleared only when the tank stops on purpose (`PathFollower.stop`). Before the fix, 24 patient runs had 23 reports of an enemy making no headway for 5 s. The unit tests missed it because none replanned as often as the AI does.
+- **Bug: enemies froze next to their firing spot.** A spot in the same nav cell gives an empty route, which `AiController` took for "no route yet": it sat silent until the player moved. One froze in its spawn gate. It now fights from there, or picks another spot (`withoutRoute`).
+- **Bug: misplaced impact.** A shell that ended a tick ~5 mm short of a wall could show its impact units away along the wall: Rapier had the hit and its time right but the contact point wrong. `RapierPhysicsWorld.castCircle` now works the point out from where the shell stopped when Rapier's can't be right. Seen once in 240 runs. My first guess at the cause (shots starting inside a wall) was wrong: that case already worked, and has a test now.
+- **Crosshair** (M7-3b): each side redraws only when what it shows changes (`gaugeKey`, tested) instead of rebuilding its SVG every frame.
+- Follow-up: enemies can dither between two equal routes round a crate, and the corner of a tank can catch on cover (it backs off). Clumsy, not stuck; see how it looks in the playtests.
+
 ## 2026-12-15 · P22: railgun recharge 3.5 s (branch `p22-railgun-recharge`)
 
 - Brendan (P21 check-in): blue charge and blinks good; the railgun is powerful, so recharge slower, 3 or 4 s. Set to 3.5 s (was 2.5); a full cycle is 4.7 s.

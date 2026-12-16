@@ -52,17 +52,23 @@ export class PathFollower {
 
   /**
    * Follows `path` from `from`. A new path to the same goal keeps the stuck
-   * count (so repeated failures add up); a different goal resets it.
+   * count (so repeated failures add up); a different goal resets it. Neither
+   * restarts the stuck check: the AI replans more often than its window, so a
+   * wedged tank would never be noticed (M7-4a, found by a soak run).
    */
   setPath(path: readonly Vec2[], from: Vec2, sameGoal: boolean): void {
     this.path = path;
     this.legStart = from;
     this.next = 0;
-    this.windowTicks = 0;
-    this.windowStart = undefined;
     if (!sameGoal) {
       this.attempts = 0;
     }
+  }
+
+  /** The tank is stopping on purpose (to fight): time spent standing there isn't time stuck. */
+  stop(): void {
+    this.windowTicks = 0;
+    this.windowStart = undefined;
   }
 
   /** The waypoints still ahead (for the debug view). */
@@ -79,12 +85,14 @@ export class PathFollower {
       return { throttle: 0, turn: 0, status: 'idle' };
     }
     if (pose.position.distanceTo(goal) <= this.def.arriveRadius) {
+      this.stop();
       return { throttle: 0, turn: 0, status: 'arrived' };
     }
     if (this.isStuck(pose)) {
       this.attempts++;
       if (this.attempts > this.def.stuck.maxAttempts) {
         this.path = [];
+        this.stop();
         return { throttle: 0, turn: 0, status: 'gave-up' };
       }
       this.reversing = Math.round(this.def.stuck.reverseTime / this.tickSeconds);
@@ -115,8 +123,7 @@ export class PathFollower {
       const turn = this.attempts % 2 === 1 ? 1 : -1;
       return { throttle: -1, turn, status: 'unsticking' };
     }
-    this.windowTicks = 0;
-    this.windowStart = undefined;
+    this.stop();
     return { throttle: 0, turn: 0, status: 'replan' };
   }
 

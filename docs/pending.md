@@ -29,7 +29,7 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 |---|---|---|---|
 | 1 | ~~**Gamepad run-through**~~ | Done 2026-12-13: a win and a loss on the pad | — |
 | 2 | **Pad aim settings**: stick aim speed (`STICK_AIM`: follows past half push, 3 rad/s) and aim assist (`AIM_ASSIST`: 8° cone, 22 u, 1 rad/s pull) | Too slow / fast, too sticky / weak | — |
-| 3 | **Frame rate**: 47 fps, worst frame 20 ms, in wave 5 (2026-12-13; target 60) on Brendan's M1 MacBook Air (2020, 16 GB, macOS Tahoe 26.6.2) | Readings with each switch and a Safari profile (`plans/m7-signoff.md`, M7-3a): Timelines → record ~5 s of wave 5 → JavaScript & Events → Call Trees → Bottom Up → screenshot the top ~15 rows | M7-3 |
+| 3 | **Frame rate**: Chrome holds a smooth 60 (Brendan, 2026-12-15) and is the target browser. Safari drops (47 fps in wave 5, 2026-12-13, before the crosshair fix) | One Safari reading at wave 5 (fps and cpu, top left) | — |
 
 ## Needs a decision or a look in play
 | # | Item | Options / current state |
@@ -65,4 +65,4 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 
 ## Still to do after those
 - M6 follow-up and readability pass (plan D18–D19), then M6 done-when.
-- M7: plan proposed in `plans/m7-signoff.md` (2026-12-15), waiting on Brendan's approval.
+- M7: plan approved, in progress (`plans/m7-signoff.md`). **Waiting on Brendan:** playtests (3+ full runs, one on keyboard and mouse), and one Safari fps reading at wave 5.

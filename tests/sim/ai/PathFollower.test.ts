@@ -117,4 +117,28 @@ describe('PathFollower stuck recovery', () => {
     const steps = holdStill(follower, pose(0, 0), windowTicks + 1);
     expect(steps.at(-1)?.status).toBe('unsticking');
   });
+
+  it('replanning more often than the window never hides being stuck, whatever the goal (M7-4a)', () => {
+    // As the AI does while advancing: a fresh path every half second.
+    for (const sameGoal of [true, false]) {
+      const follower = following([new Vec2(0, 20)]);
+      const statuses: string[] = [];
+      for (let tick = 0; tick < windowTicks + 2; tick++) {
+        if (tick % (windowTicks / 2) === 0) {
+          follower.setPath([new Vec2(0, 20)], Vec2.ZERO, sameGoal);
+        }
+        statuses.push(follower.update(pose(0, 0)).status);
+      }
+      expect(statuses).toContain('unsticking');
+    }
+  });
+
+  it('time spent stopped on purpose is not time stuck', () => {
+    const follower = following([new Vec2(0, 20)]);
+    holdStill(follower, pose(0, 0), windowTicks - 1);
+    follower.stop();
+    follower.setPath([new Vec2(0, 20)], Vec2.ZERO, false);
+    const steps = holdStill(follower, pose(0, 0), windowTicks);
+    expect(steps.every((step) => step.status === 'driving')).toBe(true);
+  });
 });

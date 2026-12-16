@@ -240,12 +240,15 @@ export class RapierPhysicsWorld implements PhysicsWorld {
     if (body === null) {
       return undefined;
     }
+    const normal = new Vec2(hit.normal1.x, hit.normal1.y);
+    const fraction = hit.time_of_impact;
+    const witness = new Vec2(hit.witness1.x, hit.witness1.y);
     return {
       body: body.handle,
       collider: hit.collider.handle,
-      point: new Vec2(hit.witness1.x, hit.witness1.y),
-      normal: new Vec2(hit.normal1.x, hit.normal1.y),
-      fraction: hit.time_of_impact,
+      point: contactPoint(witness, from.lerp(to, fraction), normal, radius, fraction),
+      normal,
+      fraction,
     };
   }
 
@@ -274,4 +277,26 @@ export class RapierPhysicsWorld implements PhysicsWorld {
     }
     return body;
   }
+}
+
+/** How far (u) Rapier's contact may be from the circle's edge before it can't be right. */
+const CONTACT_SLACK = 0.01;
+
+/**
+ * Where a swept circle touched. Rapier's own contact is used unless it can't
+ * be right: for a cast starting a hair (~5 mm) short of a long wall, the time
+ * of impact is correct but the contact can be units away along the wall, which
+ * drew the impact away from the shot (M7-4a). Then it is the edge of the
+ * circle, where it stopped, facing the surface. A cast that starts inside a
+ * body (`fraction` 0) keeps Rapier's: the nearest point on the surface.
+ */
+function contactPoint(
+  witness: Vec2,
+  center: Vec2,
+  normal: Vec2,
+  radius: number,
+  fraction: number,
+): Vec2 {
+  const plausible = Math.abs(witness.distanceTo(center) - radius) <= CONTACT_SLACK;
+  return plausible || fraction === 0 ? witness : center.sub(normal.scale(radius));
 }

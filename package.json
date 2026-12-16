@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "soak": "SOAK_SEEDS=${SOAK_SEEDS:-40} vitest run tests/soak"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

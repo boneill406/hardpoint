@@ -77,6 +77,19 @@ export function crosshairGauges(weapons: readonly WeaponGauge[]): CrosshairGauge
   return gauges;
 }
 
+/**
+ * Everything a gauge's drawing depends on, as one string: the crosshair
+ * redraws a side only when this changes (M7-3b). An alert blinks, so it also
+ * depends on the blink (`blinkOn`); the railgun's blink follows its `fill`.
+ */
+export function gaugeKey(gauge: CrosshairGauge | undefined, blinkOn: boolean): string {
+  if (gauge === undefined) {
+    return '';
+  }
+  const alert = gauge.kind === 'arc' && gauge.alert;
+  return JSON.stringify(gauge) + (alert && blinkOn ? '*' : '');
+}
+
 function gaugeFor(weapon: WeaponGauge, side: GaugeSide): CrosshairGauge {
   switch (weapon.kind) {
     case 'heat': {

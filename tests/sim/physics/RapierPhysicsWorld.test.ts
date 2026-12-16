@@ -126,6 +126,35 @@ describe('RapierPhysicsWorld', () => {
       world.dispose();
     });
 
+    it('starting already touching or inside a box: the hit is on the nearest face, facing out', async () => {
+      const world = await RapierPhysicsWorld.create();
+      // The slice's left wall: 1 u thick, 46 u long, its inner face at x = -23.
+      world.addStaticBox({ center: new Vec2(-23.5, 0), width: 1, depth: 46, heading: 0 });
+      world.step(DT);
+      for (const x of [-22.95, -23, -23.1]) {
+        const hit = world.castCircle(new Vec2(x, 9), new Vec2(x - 1, 9), 0.07);
+        expect(hit?.fraction).toBe(0);
+        expect(hit?.point.x).toBeCloseTo(-23, 3);
+        expect(hit?.point.z).toBeCloseTo(9, 3);
+        expect(hit?.normal.x).toBeCloseTo(1, 3);
+        expect(hit?.normal.z).toBeCloseTo(0, 3);
+      }
+      world.dispose();
+    });
+
+    it('a shot starting a hair short of a wall lands where it stopped, not metres along it (M7-4a)', async () => {
+      const world = await RapierPhysicsWorld.create();
+      world.addStaticBox({ center: new Vec2(-23.5, 0), width: 1, depth: 46, heading: 0 });
+      world.step(DT);
+      // The exact cast a soak run caught: Rapier puts the contact at (-23.505, 0.005).
+      const from = new Vec2(-22.93526399013677, 4.225914745835555);
+      const to = new Vec2(-23.967798668719816, 5.06950819963969);
+      const hit = world.castCircle(from, to, 0.06);
+      expect(hit?.point.x).toBeCloseTo(-23, 2);
+      expect(hit?.point.z).toBeCloseTo(4.23, 2);
+      world.dispose();
+    });
+
     it('ignores the given body', async () => {
       const world = await RapierPhysicsWorld.create();
       const box = world.addStaticBox({ center: new Vec2(0, 5), width: 2, depth: 2, heading: 0 });

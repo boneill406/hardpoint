@@ -4,6 +4,7 @@ import {
   chargeColor,
   crosshairGauges,
   heatColor,
+  gaugeKey,
 } from '../../src/ui/crosshairGauges';
 import type { ChargeGauge, EnergyGauge, HeatGauge, ReloadGauge } from '../../src/ui/hudState';
 
@@ -144,6 +145,23 @@ describe('crosshairGauges', () => {
 
   it('only the first weapon on each trigger gets a gauge', () => {
     expect(crosshairGauges([cannon(1), cannon(0.5)])).toHaveLength(1);
+  });
+});
+
+describe('gaugeKey', () => {
+  const key = (weapon: Parameters<typeof crosshairGauges>[0][number], blinkOn = true): string =>
+    gaugeKey(crosshairGauges([weapon])[0], blinkOn);
+
+  it('stays the same while nothing to draw changes, whatever the blink (M7-3b)', () => {
+    expect(key(cannon(1), true)).toBe(key(cannon(1), false));
+    expect(key(pips('stock', [1, 1, 0]))).toBe(key(pips('stock', [1, 1, 0])));
+  });
+
+  it('changes with the fill, the rounds, and the blink of an overheated gun', () => {
+    expect(key(cannon(0.5))).not.toBe(key(cannon(0.51)));
+    expect(key(pips('stock', [1, 1, 0]))).not.toBe(key(pips('stock', [1, 0, 0])));
+    expect(key(mg(1, true), true)).not.toBe(key(mg(1, true), false));
+    expect(gaugeKey(undefined, true)).not.toBe(key(cannon(1)));
   });
 });
 

@@ -1,0 +1,330 @@
+import type { Entity, EntityId } from '../../src/sim/core/Entity';
+import { capsuleAxis, segmentDistance } from '../../src/sim/core/segments';
+import { Simulation } from '../../src/sim/core/Simulation';
+import type { SimEvents } from '../../src/sim/core/SimEvents';
+import { Vec2 } from '../../src/sim/core/Vec2';
+import { SLICE_ARENA } from '../../src/sim/defs/arenas';
+import { PLAYER_TANK } from '../../src/sim/defs/vehicles';
+import { SLICE_WAVES } from '../../src/sim/defs/waves';
+import { Prop } from '../../src/sim/arena/Prop';
+import { WaveSurvivalMode } from '../../src/sim/modes/WaveSurvivalMode';
+import { RapierPhysicsWorld } from '../../src/sim/physics/RapierPhysicsWorld';
+import { AiController } from '../../src/sim/vehicles/controllers/AiController';
+import { Vehicle } from '../../src/sim/vehicles/Vehicle';
+import type { VehicleCommand } from '../../src/sim/vehicles/VehicleCommand';
+import { hullBox, obstacleBox, penetration, seconds, type Box } from '../sim/physics/overlap';
+import { createPilot, type PilotKind } from './pilots';
+
+export type { PilotKind };
+
+/**
+ * Soak runs (M7-4a): whole runs of the real slice (its arena, waves and
+ * physics) with a pilot in the player's seat and no graphics, checking rules
+ * every tick that must hold in any run. Same options, same run, so a failure
+ * is replayed by running its seed and pilot again.
+ */
+export interface SoakOptions {
+  readonly seed: number;
+  readonly pilot: PilotKind;
+  /**
+   * Holds fire most of the time, in a tank that can't be destroyed: enemies
+   * live long enough to drive about, crowd and get in each other's way. An
+   * ordinary run's perfect aim kills them seconds after they arrive.
+   */
+  readonly patient: boolean;
+}
+
+export interface SoakProblem {
+  readonly tick: number;
+  readonly wave: number;
+  readonly kind: 'overlap' | 'outside' | 'not-a-number' | 'stuck' | 'phantom-hit' | 'endless';
+  readonly detail: string;
+}
+
+export interface SoakResult {
+  readonly options: SoakOptions;
+  readonly outcome: 'victory' | 'defeat' | 'unfinished';
+  readonly wave: number;
+  readonly seconds: number;
+  readonly problems: readonly SoakProblem[];
+  /** Enemy shells that hurt another enemy, and times an enemy held fire for an ally (GDD §11). */
+  readonly friendlyHits: number;
+  readonly heldForAlly: number;
+  /** Deepest hull overlap and furthest impact from a surface seen (u), even when within tolerance. */
+  readonly deepestOverlap: number;
+  readonly furthestImpact: number;
+}
+
+/** How a run is judged. Distances in u, times in seconds. */
+export const LIMITS = {
+  /**
+   * A hull may sink this far into anything for any length of time: about 3 px
+   * on screen. The solver lets a full-speed ram in by up to ~0.07 (T-66).
+   */
+  overlap: 0.1,
+  /** Shoving a tank that is pinned against cover can go deeper, but not this deep… */
+  squeeze: 0.25,
+  /** …nor past `overlap` for this long. */
+  squeezeTime: 0.5,
+  /** An impact may be this far off the hull, crate or wall it hit. */
+  impact: 0.05,
+  /** Barrels turn after physics posed them, so a barrel impact may lag by a tick's swing. */
+  barrelImpact: 0.2,
+  /** An enemy on its way somewhere must leave a circle this big… */
+  stuckRadius: 0.5,
+  /** …within this long: a wedged tank's three back-offs and replans take about 6 s. */
+  stuckTime: 10,
+  runTime: 15 * 60,
+} as const;
+
+/** A patient pilot shoots for `spell` s out of `every` s. */
+const PATIENCE = { every: 30, spell: 3 } as const;
+
+interface Anchor {
+  position: Vec2;
+  tick: number;
+  reported: boolean;
+}
+
+/** `watch` is called after every tick, to look into a failing run. */
+export async function soakRun(
+  options: SoakOptions,
+  watch?: (simulation: Simulation, tick: number) => void,
+): Promise<SoakResult> {
+  const player = options.patient ? { ...PLAYER_TANK, health: 1e9 } : PLAYER_TANK;
+  const mode = new WaveSurvivalMode({ ...SLICE_WAVES, player }, { playerId: 1 });
+  const simulation = new Simulation({
+    seed: options.seed,
+    physics: await RapierPhysicsWorld.create(),
+    arena: SLICE_ARENA,
+    mode,
+  });
+  try {
+    return new SoakRun(options, simulation, mode).play(watch);
+  } finally {
+    simulation.dispose();
+  }
+}
+
+class SoakRun {
+  private tick = 0;
+  private readonly problems: SoakProblem[] = [];
+  private readonly walls: readonly Box[];
+  /** Everything seen this tick or last, so an impact on something just destroyed can still be checked. */
+  private known = new Map<EntityId, Entity>();
+  private readonly anchors = new Map<EntityId, Anchor>();
+  private readonly holding = new Set<EntityId>();
+  /** Contacts now deeper than `overlap` → since when, and whether reported. */
+  private readonly overlapping = new Map<string, { since: number; reported: boolean }>();
+  private friendlyHits = 0;
+  private heldForAlly = 0;
+  private deepestOverlap = 0;
+  private furthestImpact = 0;
+
+  constructor(
+    private readonly options: SoakOptions,
+    private readonly simulation: Simulation,
+    private readonly mode: WaveSurvivalMode,
+  ) {
+    this.walls = (simulation.arena?.walls ?? []).map(obstacleBox);
+    simulation.events.on('ProjectileImpact', (impact) => this.checkImpact(impact));
+    simulation.events.on('Hit', (hit) => {
+      if (this.isInsurgent(hit.attacker) && this.isInsurgent(hit.target)) {
+        this.friendlyHits++;
+      }
+    });
+  }
+
+  play(watch?: (simulation: Simulation, tick: number) => void): SoakResult {
+    const pilot = createPilot(this.options.pilot, this.options.seed);
+    const { simulation, mode } = this;
+    while (mode.outcome === undefined && this.tick < seconds(LIMITS.runTime)) {
+      this.known = new Map(simulation.world.all().map((entity) => [entity.id, entity]));
+      const tank = mode.playerId === undefined ? undefined : simulation.world.get(mode.playerId);
+      const commands =
+        tank instanceof Vehicle
+          ? new Map([[1, this.triggers(pilot.decide(this.tick, tank, simulation.queries))]])
+          : new Map();
+      simulation.tick(commands);
+      this.tick++;
+      for (const entity of simulation.world.all()) {
+        this.known.set(entity.id, entity);
+      }
+      simulation.events.flush();
+      this.checkVehicles();
+      watch?.(simulation, this.tick);
+    }
+    if (mode.outcome === undefined) {
+      this.report('endless', `still in ${mode.status.phase}, ${mode.status.enemiesLeft} left`);
+    }
+    return {
+      options: this.options,
+      outcome: mode.outcome ?? 'unfinished',
+      wave: mode.status.wave,
+      seconds: this.tick / 60,
+      problems: this.problems,
+      friendlyHits: this.friendlyHits,
+      heldForAlly: this.heldForAlly,
+      deepestOverlap: this.deepestOverlap,
+      furthestImpact: this.furthestImpact,
+    };
+  }
+
+  /** A patient pilot fires for a short spell, then holds fire for a long one. */
+  private triggers(command: VehicleCommand): VehicleCommand {
+    const { every, spell } = PATIENCE;
+    if (!this.options.patient || this.tick % seconds(every) >= seconds(every - spell)) {
+      return command;
+    }
+    return { ...command, firePrimary: false, fireSecondary: false, fireUtility: false };
+  }
+
+  private checkVehicles(): void {
+    const { world, arena } = this.simulation;
+    const vehicles = world.ofType(Vehicle);
+    const props = world
+      .ofType(Prop)
+      .map((prop) => ({ name: `${prop.kind} ${prop.id}`, box: propBox(prop) }));
+    const walls = this.walls.map((box, i) => ({ name: `wall ${i}`, box }));
+    vehicles.forEach((vehicle, i) => {
+      const { position, heading } = vehicle.transform;
+      const numbers = [
+        position.x,
+        position.z,
+        heading,
+        vehicle.turret.heading,
+        vehicle.health.current,
+      ];
+      if (!numbers.every(Number.isFinite)) {
+        this.report('not-a-number', `${label(vehicle)}: ${numbers.join(', ')}`);
+        return;
+      }
+      if (arena?.contains(position) === false) {
+        this.report('outside', `${label(vehicle)} at ${at(position)}`);
+      }
+      const box = hullBox(vehicle.transform, vehicle.def.hull);
+      const others = vehicles
+        .slice(i + 1)
+        .map((other) => ({ name: label(other), box: hullBox(other.transform, other.def.hull) }));
+      for (const obstacle of [...walls, ...props, ...others]) {
+        this.checkOverlap(vehicle, box, obstacle);
+      }
+      this.checkProgress(vehicle);
+    });
+  }
+
+  /** One report per contact, once it is too deep or has lasted too long. */
+  private checkOverlap(vehicle: Vehicle, box: Box, obstacle: { name: string; box: Box }): void {
+    const depth = penetration(box, obstacle.box);
+    const key = `${vehicle.id} ${obstacle.name}`;
+    this.deepestOverlap = Math.max(this.deepestOverlap, depth);
+    if (depth <= LIMITS.overlap) {
+      this.overlapping.delete(key);
+      return;
+    }
+    const contact = this.overlapping.get(key) ?? { since: this.tick, reported: false };
+    this.overlapping.set(key, contact);
+    const lasting = this.tick - contact.since >= seconds(LIMITS.squeezeTime);
+    if (!contact.reported && (depth > LIMITS.squeeze || lasting)) {
+      contact.reported = true;
+      this.report(
+        'overlap',
+        `${label(vehicle)} ${depth.toFixed(3)} u into ${obstacle.name} at ${at(box.center)}`,
+      );
+    }
+  }
+
+  /** An enemy that is on its way somewhere has to get somewhere. Engaging, it may stand still. */
+  private checkProgress(vehicle: Vehicle): void {
+    if (!(vehicle.controller instanceof AiController)) {
+      return;
+    }
+    const { state, allyInLine } = vehicle.controller.debug;
+    if (allyInLine && !this.holding.has(vehicle.id)) {
+      this.heldForAlly++;
+    }
+    if (allyInLine) {
+      this.holding.add(vehicle.id);
+    } else {
+      this.holding.delete(vehicle.id);
+    }
+    const { position } = vehicle.transform;
+    const anchor = this.anchors.get(vehicle.id);
+    const travelling = state === 'advance' || state === 'reposition';
+    if (
+      !travelling ||
+      anchor === undefined ||
+      anchor.position.distanceTo(position) > LIMITS.stuckRadius
+    ) {
+      this.anchors.set(vehicle.id, { position, tick: this.tick, reported: false });
+      return;
+    }
+    if (!anchor.reported && this.tick - anchor.tick > seconds(LIMITS.stuckTime)) {
+      anchor.reported = true;
+      this.report('stuck', `${label(vehicle)} (${state}) at ${at(position)}`);
+    }
+  }
+
+  /** A shot only ever stops on something: its impact must lie on what it says it hit. */
+  private checkImpact(impact: SimEvents['ProjectileImpact']): void {
+    const { point, part } = impact;
+    const target = impact.target === undefined ? undefined : this.known.get(impact.target);
+    const gap =
+      target === undefined
+        ? Math.min(...this.walls.map((box) => distanceToBox(point, box)))
+        : distanceTo(point, target, part);
+    this.furthestImpact = Math.max(this.furthestImpact, part === 'barrel' ? 0 : gap);
+    if (gap > (part === 'barrel' ? LIMITS.barrelImpact : LIMITS.impact)) {
+      const name = target === undefined ? 'a wall' : `${part} of ${label(target)}`;
+      this.report(
+        'phantom-hit',
+        `${impact.weapon} at ${at(point)}, ${gap.toFixed(3)} u from ${name}`,
+      );
+    }
+  }
+
+  private isInsurgent(id: EntityId): boolean {
+    const entity = this.known.get(id);
+    return entity instanceof Vehicle && entity.faction === 'insurgent';
+  }
+
+  private report(kind: SoakProblem['kind'], detail: string): void {
+    this.problems.push({ tick: this.tick, wave: this.mode.status.wave, kind, detail });
+  }
+}
+
+function propBox(prop: Prop): Box {
+  const { position, heading } = prop.transform;
+  return { center: position, halfX: prop.size.width / 2, halfZ: prop.size.depth / 2, heading };
+}
+
+function distanceTo(point: Vec2, target: Entity, part: 'body' | 'barrel'): number {
+  if (target instanceof Vehicle) {
+    if (part === 'body') {
+      return distanceToBox(point, hullBox(target.transform, target.def.hull));
+    }
+    const gaps = target.mounts.map((mount) => {
+      const barrel = target.barrelSegment(mount);
+      const axis = capsuleAxis(barrel.from, barrel.to, barrel.radius);
+      return Math.abs(segmentDistance(point, point, axis.from, axis.to) - barrel.radius);
+    });
+    return Math.min(...gaps);
+  }
+  return target instanceof Prop ? distanceToBox(point, propBox(target)) : 0;
+}
+
+/** Distance from a point to a box's outline, from inside or outside. */
+function distanceToBox(point: Vec2, box: Box): number {
+  const offset = point.sub(box.center);
+  const x = Math.abs(offset.dot(Vec2.fromHeading(box.heading + Math.PI / 2))) - box.halfX;
+  const z = Math.abs(offset.dot(Vec2.fromHeading(box.heading))) - box.halfZ;
+  return x <= 0 && z <= 0 ? -Math.max(x, z) : Math.hypot(Math.max(0, x), Math.max(0, z));
+}
+
+const at = (point: Vec2): string => `(${point.x.toFixed(2)}, ${point.z.toFixed(2)})`;
+
+function label(entity: Entity): string {
+  const name =
+    entity instanceof Vehicle ? entity.def.name : entity instanceof Prop ? entity.kind : 'entity';
+  return `${name} ${entity.id}`;
+}

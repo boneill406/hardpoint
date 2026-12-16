@@ -29,6 +29,7 @@ _(Update this list if they change; README.md has the same table.)_
 - `npm run dev`: dev server; `npm run preview`: serve the production build
 - `npm run build`: production build
 - `npm test`: Vitest (single run); `npm run test:watch` re-runs on save
+- `npm run soak`: whole runs of the slice played by AI pilots with no graphics, checked every tick (160 runs, ~3 min; `SOAK_SEEDS=`, `SOAK_FROM=`); a few of them also run in `npm test`
 - `npm run lint` / `npm run typecheck` / `npm run format` (`format:check` in CI; Prettier skips `*.md`)
 
 ## Hard architecture rules

@@ -85,6 +85,25 @@ describe('AiController: Advance', () => {
     expect(s.ai.debug.state).toBe('reposition');
   });
 
+  it('with no route because it is already about where it wants to be, it fights from there (M7-4a)', () => {
+    // Just short of its spot, in the same nav cell: no waypoints between them.
+    const s = scene(new Vec2(0.4, 12.4));
+    s.world.findPath = () => [];
+    s.decide();
+    s.decide();
+    expect(s.ai.debug.state).toBe('engage');
+  });
+
+  it('with no route and no sight of the player, it keeps looking for another spot (M7-4a)', () => {
+    const s = scene(new Vec2(0.4, 12.4));
+    s.decide();
+    const first = s.ai.debug.spot;
+    s.world.findPath = () => [];
+    s.world.sight = (from) => from.distanceTo(new Vec2(0, 12)) > 3;
+    for (let i = 0; i < 60; i++) s.decide();
+    expect(s.ai.debug.spot).not.toEqual(first);
+  });
+
   it('with nobody to fight it idles', () => {
     const s = scene();
     s.player.health.depleted = true;
