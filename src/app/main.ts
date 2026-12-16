@@ -42,7 +42,8 @@ import { DevPanel } from '../ui/DevPanel';
 import { Hud } from '../ui/Hud';
 import { WeaponPicker } from '../ui/WeaponPicker';
 import { MenuScreen, type MenuContent, type MenuTable } from '../ui/MenuScreen';
-import { waveHudState } from '../ui/waveHud';
+import { RoomMap } from '../ui/RoomMap';
+import { runHudState, type RunStatus } from '../ui/waveHud';
 import { DEBUG_PARAM_SPECS, readDebugParams, type DebugParams } from './debugParams';
 import { currentDevValues, devQuery } from './devQuery';
 import { GameFlow, type FlowState } from './GameFlow';
@@ -173,9 +174,11 @@ function logDebug(debug: DebugParams): void {
 }
 
 /** The summary's stats as label–value rows (GDD §9). */
-function summaryRows(stats: RunStatsSummary): [string, string][] {
+function summaryRows(stats: RunStatsSummary, run: RunStatus | undefined): [string, string][] {
   return [
-    ['Waves cleared', `${stats.wavesCleared} / ${SLICE_WAVES.waves.length}`],
+    run !== undefined && 'kind' in run
+      ? ['Rooms cleared', `${stats.wavesCleared} / ${run.fights}`]
+      : ['Waves cleared', `${stats.wavesCleared} / ${SLICE_WAVES.waves.length}`],
     ['Time', formatRunTime(stats.seconds)],
     ['Kills', String(stats.kills)],
     ...stats.weapons.map((weapon): [string, string] => [weapon.weapon, formatAccuracy(weapon)]),
@@ -237,7 +240,7 @@ function menuFor(
         title: flow.outcome === 'victory' ? 'VICTORY' : 'DEFEAT',
         tone: flow.outcome === 'victory' ? 'good' : 'bad',
         tables: [
-          { rows: summaryRows(session.stats.summary()) },
+          { rows: summaryRows(session.stats.summary(), session.status) },
           ...(performanceShown === undefined ? [] : [performanceShown]),
         ],
         lines: [`Seed ${session.seed}`],
@@ -290,9 +293,10 @@ async function start(): Promise<void> {
   );
   const hud = new Hud(document.body);
   const banner = new Banner(document.body);
+  const roomMap = debug.mode === 'rooms' ? new RoomMap(document.body) : undefined;
   // The sandbox has no run to start or end: straight into play.
   const hitStop = new HitStop(debug.hitstop);
-  const flow = new GameFlow(debug.mode === 'waves' ? 'title' : 'playing');
+  const flow = new GameFlow(debug.mode === 'sandbox' ? 'playing' : 'title');
 
   const deps = {
     debug,
@@ -305,6 +309,14 @@ async function start(): Promise<void> {
   };
   // Physics loads asynchronously; the first session must exist before the first frame.
   let session = await GameSession.create(seedFor(debug), deps);
+  /** A generated floor is the session's own, so each run brings its arena. */
+  const showArena = (): void => {
+    const { arena } = session.simulation;
+    if (arena !== undefined) {
+      renderer.setArena(arena);
+    }
+  };
+  showArena();
   let clock = new FixedClock();
   let runPerformance = new RunPerformance();
   // Debug weapon picker (playground): picks become refits, applied on the next tick and kept on restart.
@@ -348,6 +360,7 @@ async function start(): Promise<void> {
     session.dispose();
     renderer.resetWorld();
     session = await GameSession.create(seedFor(debug), deps);
+    showArena();
     clock = new FixedClock();
     runPerformance = new RunPerformance();
     queueChoice();
@@ -793,7 +806,11 @@ async function start(): Promise<void> {
       HUD_TANK_REACH,
     );
     const inPlay = flow.state === 'playing' || flow.state === 'ending';
-    banner.update(run === undefined || !inPlay ? undefined : waveHudState(run).banner);
+    if (session.roomRun !== undefined) {
+      roomMap?.update(session.roomRun.floor, session.roomRun.status);
+    }
+    roomMap?.setVisible(inPlay || flow.state === 'paused');
+    banner.update(run === undefined || !inPlay ? undefined : runHudState(run).banner);
     session.updateOverlays(elapsedSeconds);
     showCrosshair(steadyPlay ? command.aimPoint : undefined);
     lastCpuSeconds = (performance.now() - cpuStarted) / 1000;

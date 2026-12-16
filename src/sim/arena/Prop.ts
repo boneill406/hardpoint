@@ -3,7 +3,7 @@ import type { EntityId } from '../core/Entity';
 import type { Transform } from '../core/Transform';
 import type { Health } from '../combat/Health';
 
-export type PropKind = 'pillar' | 'crate' | 'barricade';
+export type PropKind = 'pillar' | 'crate' | 'barricade' | 'door';
 
 /** What a placed prop (walker spike: a barricade) carries beyond arena cover. */
 export interface PropExtras {
@@ -17,6 +17,7 @@ export interface PropExtras {
  * Static cover: pillars and crates (architecture.md §3, M2 plan D5). An entity,
  * unlike walls, so a crate can be destroyed in M3 through the normal
  * `World.remove` → `EntityDestroyed` path and the renderer drops its view.
+ * A door (room-clearing mode) stands in its doorway while shut and is removed to open it.
  * A barricade (walker spike) is cover a tank places, with `health`.
  */
 export class Prop extends Entity {

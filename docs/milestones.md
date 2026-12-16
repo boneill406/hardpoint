@@ -144,7 +144,7 @@ _Hardpoint (working title). Created 2026-11-18._
 - Multiple player chassis and insurgent variants: more defs keyed by id (`VEHICLES`), referenced by waves and a chassis-select screen; new code only for new behavior
 - `AmmoLimiter` and resupply
 - Machine gun pushes light crates (physics-driven cover)
-- Room-clearing mode (Robokill-style)
+- Room-clearing mode (Robokill-style): first playable version built 2026-12-16 behind `?mode=rooms` ([`plans/rooms.md`](plans/rooms.md)); not part of the slice
 - Co-op: couch first, then LAN (networking ADR)
 - More enemy types (infantry, technicals), aliens faction
 - Settings, key rebinding, save data, music

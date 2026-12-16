@@ -9,11 +9,11 @@ import { Prop } from './Prop';
  * the world. From M2-3 the walls and props get static colliders.
  */
 export class Arena {
-  /** Four wall boxes just outside the playable floor; corners overlap so there are no gaps. */
+  /** Four wall boxes just outside the playable floor (corners overlap so there are no gaps), then any inner walls. */
   readonly walls: readonly BoxDef[];
 
   constructor(readonly def: ArenaDef) {
-    this.walls = wallBoxes(def);
+    this.walls = [...wallBoxes(def), ...(def.innerWalls ?? [])];
   }
 
   /** Half the playable width (x) and depth (z): the floor spans ±halfWidth, ±halfDepth. */

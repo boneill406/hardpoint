@@ -34,6 +34,8 @@ He hadn't tested any of these yet.
 - **Scout:** good as is, too dangerous, or too weak?
 - **Gun models (P32) and driving the enemies' vehicles (P31):** does any gun look off, or any vehicle drive badly?
 - **Walker:** keep, keep but fix the look, or drop?
+- **Rooms mode (`?mode=rooms`, [plan](plans/rooms.md)):** is it fun enough to grow? Is the floor too long or short (7 rooms), the room size right, the map useful? Which decision in the plan would you change first? An AI pilot won 6 of 40 and usually fell in the last room (wave 5's enemies), so easing wave 5 helps both modes.
+- **Crate debris (P37), tilting guns (P35), hardpoint sizes (P36), Humvee smoke from the hood (P38):** anything that looks or feels wrong?
 - **Difficulty:** an AI pilot at full health, 40 fights per lineup, lost 100+ armor in wave 5 in 17 (lineup A), 22 (B) and 40 (C, two heavies) of 40, and never in waves 1–4. Suggest easing C first.
 
 ## Needs a quick playtest

@@ -21,9 +21,17 @@ import { Hazard } from '../sim/hazards/Hazard';
 import { Simulation } from '../sim/core/Simulation';
 import { Vec2 } from '../sim/core/Vec2';
 import { SLICE_ARENA } from '../sim/defs/arenas';
+import type { FloorDef } from '../sim/arena/FloorDef';
+import { generateFloor } from '../sim/arena/generateFloor';
+import { Rng } from '../sim/core/Rng';
+import { NAV_GRID } from '../sim/defs/ai';
+import { ROOM_FLOOR, ROOM_RUN } from '../sim/defs/rooms';
+import { RoomClearMode, type RoomStatus } from '../sim/modes/RoomClearMode';
+import type { VehicleDef } from '../sim/vehicles/VehicleDef';
+import type { RunStatus } from '../ui/waveHud';
 import { SLICE_WAVES } from '../sim/defs/waves';
 import type { RunOutcome } from '../sim/modes/GameMode';
-import { WaveSurvivalMode, type WaveStatus } from '../sim/modes/WaveSurvivalMode';
+import { WaveSurvivalMode } from '../sim/modes/WaveSurvivalMode';
 import { RapierPhysicsWorld } from '../sim/physics/RapierPhysicsWorld';
 import { PlayerController } from '../sim/vehicles/controllers/PlayerController';
 import type { WeaponMount } from '../sim/combat/WeaponMount';
@@ -72,6 +80,9 @@ const DEPLOY_BLOCKED_MESSAGE = {
   sentry: 'Sentry deployment obstructed',
   barricade: 'Barricade deployment obstructed',
 } as const;
+
+/** Doors shut in a run's first second were shut from the start: no dust. */
+const DOORS_SETTLED_TICKS = TICK_RATE;
 
 /** Where a barricade stands, kept from `BarricadeDeployed` for its effects once it's gone. */
 interface BarricadePlace {
@@ -129,6 +140,7 @@ export class GameSession {
   /** The run's numbers for the summary (M5-5), counted from events. */
   readonly stats: RunStats;
   private readonly waves: WaveSurvivalMode | undefined;
+  private readonly rooms: RoomClearMode | undefined;
   private readonly telegraphs: TelegraphSigns;
   private readonly overlay: HealthOverlay | undefined;
   /** Flame and burn damage summed into a few numbers a second. */
@@ -148,6 +160,8 @@ export class GameSession {
   /** Sentries on the field (walker spike): they blow up small and shut down with sparks. */
   private readonly sentries = new Set<EntityId>();
   private readonly barricades = new Map<EntityId, BarricadePlace>();
+  /** Shut doors (room clearing), for the dust when one opens. */
+  private readonly doors = new Map<EntityId, BarricadePlace>();
   /** What each tank and prop is made of, for impact effects. */
   private readonly surfaces = new Map<EntityId, ImpactSurface>();
 
@@ -167,11 +181,13 @@ export class GameSession {
       debug.mode === 'waves'
         ? new WaveSurvivalMode({ ...SLICE_WAVES, player }, { playerId, startWave: debug.wave })
         : undefined;
+    this.rooms = debug.mode === 'rooms' ? roomRun(seed, player, playerId) : undefined;
+    const run = this.waves ?? this.rooms;
     this.simulation = new Simulation({
       seed,
       physics,
-      arena: SLICE_ARENA,
-      ...(this.waves === undefined
+      arena: this.rooms?.floor.arena ?? SLICE_ARENA,
+      ...(run === undefined
         ? {
             populate: (sim: Simulation) =>
               populateDebugScene(sim, {
@@ -193,7 +209,7 @@ export class GameSession {
                 : []),
             ]),
           }
-        : { mode: this.waves }),
+        : { mode: run }),
       ...(debug.armor === undefined ? {} : { armorRule: debug.armor }),
     });
     this.tank = findPlayerTank(this.simulation, playerId);
@@ -248,9 +264,14 @@ export class GameSession {
     return new Map<EntityId, number>(amount > 0 ? [[tank.id, amount]] : []);
   }
 
-  /** The wave run's status for the HUD; undefined in the sandbox. */
-  get status(): WaveStatus | undefined {
-    return this.waves?.status;
+  /** The run's status for the HUD; undefined in the sandbox. */
+  get status(): RunStatus | undefined {
+    return this.waves?.status ?? this.rooms?.status;
+  }
+
+  /** The floor of rooms and where the run is on it, for the map; undefined in other modes. */
+  get roomRun(): { readonly floor: FloorDef; readonly status: RoomStatus } | undefined {
+    return this.rooms && { floor: this.rooms.floor, status: this.rooms.status };
   }
 
   /** Once per frame after rendering: overlays that follow entities on screen. */
@@ -297,7 +318,7 @@ export class GameSession {
         at: renderer.screenPositionOf(vehicle.id, EDGE_HEIGHT),
       }));
     const gates = this.edges.warnedGates.map((name): EdgeTarget => {
-      const gate = SLICE_ARENA.gates.find((candidate) => candidate.name === name);
+      const gate = this.simulation.arena?.def.gates.find((candidate) => candidate.name === name);
       return {
         key: `gate-${name}`,
         kind: 'gate',
@@ -328,11 +349,37 @@ export class GameSession {
       this.surfaces.set(id, 'metal');
     } else if (entity instanceof Prop && entity.kind === 'barricade') {
       this.surfaces.set(id, 'metal');
+    } else if (entity instanceof Prop && entity.kind === 'door') {
+      this.surfaces.set(id, 'metal');
+      this.noteDoor(id, entity);
     } else if (entity instanceof Prop) {
       this.surfaces.set(id, entity.destructible ? 'wood' : 'stone');
       if (entity.destructible) {
         this.crates.set(id, { position: entity.transform.position, ...entity.size });
       }
+    }
+  }
+
+  /** A door shut: remembered for when it opens, with dust if it just slammed (not the ones shut from the start). */
+  private noteDoor(id: EntityId, { transform, size }: Prop): void {
+    const across = size.width >= size.depth;
+    const place = {
+      point: transform.position,
+      heading: across ? 0 : Math.PI / 2,
+      width: Math.max(size.width, size.depth),
+    };
+    this.doors.set(id, place);
+    if (this.simulation.tickCount > DOORS_SETTLED_TICKS) {
+      this.deps.renderer.barricadeDeployed(place.point, place.heading, place.width);
+    }
+  }
+
+  /** A door opened: dust where it stood. */
+  private doorOpened(id: EntityId): void {
+    const place = this.doors.get(id);
+    if (place !== undefined) {
+      this.deps.renderer.barricadeLowered(place.point, place.heading, place.width);
+      this.doors.delete(id);
     }
   }
 
@@ -505,6 +552,7 @@ export class GameSession {
     const { renderer, hud, onRunEnded } = this.deps;
     events.on('EntitySpawned', ({ id }) => this.noteSurface(id));
     events.on('EntityDestroyed', ({ id }) => {
+      this.doorOpened(id);
       // A crate is gone from the world by now; break it where we saw it (props don't move).
       const crate = this.crates.get(id);
       if (crate !== undefined) {
@@ -646,6 +694,12 @@ function findPlayerTankIn(simulation: Simulation, playerId: PlayerId): Vehicle |
       (vehicle) =>
         vehicle.controller instanceof PlayerController && vehicle.controller.playerId === playerId,
     );
+}
+
+/** A room-clearing run on the floor `seed` makes: the same seed is the same floor and fights. */
+function roomRun(seed: number, player: VehicleDef, playerId: PlayerId): RoomClearMode {
+  const floor = generateFloor(new Rng(seed), ROOM_FLOOR, NAV_GRID);
+  return new RoomClearMode({ ...ROOM_RUN, player }, floor, { playerId });
 }
 
 /** A beam's reach and def (for its falloff); undefined for other shots. */

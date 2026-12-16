@@ -125,6 +125,8 @@ export class Simulation {
   private nav: NavGrid | undefined;
   /** Set when cover is destroyed; the grid is rebuilt once at the end of the tick. */
   private navStale = false;
+  /** Props the grid was built round. */
+  private navProps = 0;
   /** Each continuous weapon's current burst (`vehicle:hardpoint` → burst number and the last tick it fired). */
   private readonly bursts = new Map<string, { burst: number; tick: number }>();
   private burstCount = 0;
@@ -286,7 +288,9 @@ export class Simulation {
       this.events.emit('VehiclesCollided', impact);
     }
     this.world.applyRemovals();
-    if (this.navStale && this.arena !== undefined) {
+    // A game mode opens and shuts doors (props) after this point of the tick: seen here on the next.
+    const standing = this.world.ofType(Prop).length;
+    if ((this.navStale || standing !== this.navProps) && this.arena !== undefined) {
       this.nav = this.buildNavGrid(this.arena);
       this.navStale = false;
     }
@@ -945,13 +949,15 @@ export class Simulation {
       ...prop.size,
       height: PROP_HEIGHT[prop.kind],
     }));
+    const { innerWalls = [], wall } = this.arena?.def ?? {};
+    const walls = innerWalls.map((box) => ({ ...box, heading: 0, height: wall?.height ?? 0 }));
     const shape = {
       launchHeight: arc.launchHeight,
       landHeight: def.projectile.radius,
       apex,
     };
     // Over cover its arc clears; down at the near face of the first it can't (or would land in).
-    const blocked = firstBlockingBox(origin, landing, cover, shape, margin);
+    const blocked = firstBlockingBox(origin, landing, [...cover, ...walls], shape, margin);
     const trigger = mount.hardpoint.trigger;
     if (blocked === undefined) {
       return { landing, trigger, flightTime, apex };
@@ -1667,6 +1673,7 @@ export class Simulation {
       width: prop.size.width,
       depth: prop.size.depth,
     }));
+    this.navProps = cover.length;
     const bounds = {
       minX: -arena.halfWidth,
       maxX: arena.halfWidth,

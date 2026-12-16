@@ -21,6 +21,8 @@ export interface ArenaDef {
   readonly pillars: readonly BoxDef[];
   /** Breakable cover (props, `destructible: true`; the cannon destroys them from M3). */
   readonly crates: readonly BoxDef[];
+  /** Walls inside the floor, between rooms (room-clearing mode). As solid and as tall as the outer ones. */
+  readonly innerWalls?: readonly BoxDef[];
 }
 
 /**

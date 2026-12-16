@@ -27,6 +27,8 @@ export const PROP_HEIGHT: Readonly<Record<PropKind, number>> = {
   crate: 1.1,
   // Walker spike: a placed barricade is crate height (Brendan): you shoot over it, lobs clear it.
   barricade: 1.1,
+  // As tall as the walls it stands between.
+  door: 2,
 };
 
 export const SLICE_ARENA: ArenaDef = {

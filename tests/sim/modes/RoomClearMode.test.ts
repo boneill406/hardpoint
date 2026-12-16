@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { generateFloor } from '../../../src/sim/arena/generateFloor';
+import type { FloorDef } from '../../../src/sim/arena/FloorDef';
+import { Prop } from '../../../src/sim/arena/Prop';
+import { Rng } from '../../../src/sim/core/Rng';
+import { Simulation } from '../../../src/sim/core/Simulation';
+import type { Vec2 } from '../../../src/sim/core/Vec2';
+import { NAV_GRID } from '../../../src/sim/defs/ai';
+import { ROOM_FLOOR, ROOM_RUN } from '../../../src/sim/defs/rooms';
+import { RoomClearMode } from '../../../src/sim/modes/RoomClearMode';
+import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
+import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
+import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
+
+interface Run {
+  readonly sim: Simulation;
+  readonly mode: RoomClearMode;
+  readonly floor: FloorDef;
+}
+
+async function setUp(seed = 3): Promise<Run> {
+  const floor = generateFloor(new Rng(seed), ROOM_FLOOR, NAV_GRID);
+  const mode = new RoomClearMode(ROOM_RUN, floor, { playerId: 1 });
+  const physics = await RapierPhysicsWorld.create();
+  return { sim: new Simulation({ seed, physics, arena: floor.arena, mode }), mode, floor };
+}
+
+function playerOf({ sim }: Run): Vehicle {
+  const player = sim.world.ofType(Vehicle).find((vehicle) => vehicle.faction === 'player');
+  if (player === undefined) {
+    throw new Error('no player');
+  }
+  return player;
+}
+
+function tick(run: Run, ticks: number, command: VehicleCommand = IDLE_COMMAND): void {
+  for (let i = 0; i < ticks; i++) {
+    run.sim.tick(new Map([[1, command]]));
+  }
+}
+
+const doorsShut = ({ sim }: Run): Prop[] =>
+  sim.world.ofType(Prop).filter((prop) => prop.kind === 'door');
+
+/** Drives along the nav grid to `goal`, or gives up after `seconds`. */
+function driveTo(run: Run, goal: Vec2, seconds = 30): void {
+  const player = playerOf(run);
+  for (let i = 0; i < seconds * 60 && run.mode.status.phase === 'exploring'; i++) {
+    const path = run.sim.queries.findPath(player.transform.position, goal, player.id);
+    const next = path?.find((point) => point.distanceTo(player.transform.position) > 1.2) ?? goal;
+    const turn = next.sub(player.transform.position).heading() - player.transform.heading;
+    const off = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const throttle = Math.abs(off) < 0.5 ? 0.7 : 0;
+    tick(run, 1, { ...IDLE_COMMAND, throttle, turn: Math.max(-1, Math.min(1, off * 3)) });
+  }
+}
+
+function firstFight(run: Run): Vec2 {
+  const next = run.floor.doors.find((door) => door.rooms.includes(0));
+  const room = run.floor.rooms.find(
+    (candidate) => candidate.id !== 0 && next?.rooms.includes(candidate.id),
+  );
+  if (room === undefined) {
+    throw new Error('no room beside the start');
+  }
+  return room.center;
+}
+
+describe('RoomClearMode', () => {
+  it('starts in an empty room with its doors open and the rest shut', async () => {
+    const run = await setUp();
+    tick(run, 60);
+    expect(run.mode.status).toMatchObject({ phase: 'exploring', cleared: 0, fights: 6, room: 0 });
+    const open = run.floor.doors.filter((door) => door.rooms.includes(0)).length;
+    expect(doorsShut(run)).toHaveLength(run.floor.doors.length - open);
+  });
+
+  it('shuts you in when you enter a room, then its enemies come', async () => {
+    const run = await setUp();
+    driveTo(run, firstFight(run));
+    expect(run.mode.status.phase).toBe('locked');
+    const here = run.mode.status.room;
+    for (const door of run.floor.doors.filter((candidate) => candidate.rooms.includes(here))) {
+      const shut = doorsShut(run).some(
+        (prop) => prop.transform.position.distanceTo(door.box.center) < 0.01,
+      );
+      expect(shut).toBe(true);
+    }
+    expect(run.mode.status.enemiesLeft).toBeGreaterThan(0);
+    tick(run, 180);
+    expect(run.mode.status.phase).toBe('fighting');
+    expect(run.sim.world.ofType(Vehicle).length).toBeGreaterThan(1);
+  });
+
+  it('opens the doors and repairs you once every enemy is gone', async () => {
+    const run = await setUp();
+    const player = playerOf(run);
+    driveTo(run, firstFight(run));
+    tick(run, 180);
+    player.health.damage(60);
+    const hurt = player.health.current;
+    for (let i = 0; i < 1200 && run.mode.status.cleared === 0; i++) {
+      for (const vehicle of run.sim.world.ofType(Vehicle)) {
+        if (vehicle.faction !== 'player') {
+          run.sim.world.remove(vehicle.id);
+        }
+      }
+      tick(run, 1);
+    }
+    expect(run.mode.status).toMatchObject({ phase: 'exploring', cleared: 1, justCleared: true });
+    expect(player.health.current).toBeGreaterThan(hurt);
+    tick(run, 2);
+    const here = run.mode.status.room;
+    const beside = run.floor.doors.filter((door) => door.rooms.includes(here));
+    const left = doorsShut(run).map((prop) => prop.transform.position);
+    expect(beside.every((door) => !left.some((at) => at.distanceTo(door.box.center) < 0.01))).toBe(
+      true,
+    );
+  });
+
+  it('losing the tank ends the run', async () => {
+    const run = await setUp();
+    run.sim.world.remove(playerOf(run).id);
+    tick(run, 2);
+    expect(run.mode.outcome).toBe('defeat');
+  });
+
+  it('routes run through open doors and stop at shut ones', async () => {
+    const run = await setUp();
+    const { position } = playerOf(run).transform;
+    tick(run, 1);
+    const last = run.floor.rooms.at(-1);
+    if (last === undefined) {
+      throw new Error('no rooms');
+    }
+    const ends = (goal: Vec2): number =>
+      run.sim.queries.findPath(position, goal)?.at(-1)?.distanceTo(goal) ?? Infinity;
+    expect(ends(firstFight(run))).toBeLessThan(4);
+    expect(ends(last.center)).toBeGreaterThan(4);
+  });
+});

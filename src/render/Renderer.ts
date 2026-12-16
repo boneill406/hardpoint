@@ -11,13 +11,15 @@ import {
   Scene,
   Vector3,
 } from '@babylonjs/core';
+import type { AbstractMesh } from '@babylonjs/core';
 import type { NavGrid } from '../sim/ai/NavGrid';
 import type { Arena } from '../sim/arena/Arena';
+import type { ArenaDef } from '../sim/arena/ArenaDef';
 import type { Entity, EntityId } from '../sim/core/Entity';
 import type { Transform } from '../sim/core/Transform';
 import { Vec2 } from '../sim/core/Vec2';
 import { Vehicle } from '../sim/vehicles/Vehicle';
-import { SliceCamera, type CameraPreset } from './camera/SliceCamera';
+import { SliceCamera, type CameraPreset, type GroundBounds } from './camera/SliceCamera';
 import { fromBabylonPosition, toBabylonPosition } from './coords';
 import { RenderBridge, type RenderBridgeOptions } from './RenderBridge';
 import { AiDebugView } from './debug/AiDebugView';
@@ -127,6 +129,9 @@ const SUN = {
   mapSize: 1024,
   bias: 0.004,
   normalBias: 0.02,
+  /** Arenas up to this big (u) are shadowed whole; on bigger ones, only what is within `nearView` of the view's middle. */
+  wholeArena: 60,
+  nearView: 24,
   /** 0 = black shadows, 1 = none: keep them soft so tanks in shade stay readable. */
   darkness: 0.28,
 };
@@ -157,6 +162,14 @@ const DEPLOYED: readonly ImpactLook[] = ['mine', 'smoke', 'sentry', 'barricade']
 /** Spark bursts a second on a mine an EMP has knocked out. */
 const MINE_CRACKLE_RATE = 2;
 
+/** The ground the camera may frame: the arena out to its walls' outer edges. */
+function groundBounds(arena: Arena): GroundBounds {
+  const edgeX = arena.halfWidth + arena.def.wall.thickness;
+  const edgeZ = arena.halfDepth + arena.def.wall.thickness;
+  const edgeHeight = arena.def.wall.height;
+  return { minX: -edgeX, maxX: edgeX, minZ: -edgeZ, maxZ: edgeZ, edgeHeight };
+}
+
 export class Renderer {
   private readonly engine: Engine;
   private readonly scene: Scene;
@@ -168,7 +181,9 @@ export class Renderer {
   private readonly coverStages = new Map<EntityId, number>();
   /** Each damaged tank's fraction of a smoke puff owed (`steadyPuffs`); dropped when it's gone. */
   private readonly smokeOwed = new Map<EntityId, number>();
-  private readonly arenaView: ArenaView;
+  private arenaView: ArenaView;
+  private arenaDef: ArenaDef;
+  private readonly showGrid: boolean;
   private readonly vfx: Vfx;
   private readonly shaker = new CameraShake(SHAKE);
   private readonly instrumentation: SceneInstrumentation;
@@ -192,17 +207,10 @@ export class Renderer {
 
     this.createLights(options.shadows);
     this.arenaView = new ArenaView(this.scene, options.arena, options.grid);
+    this.showGrid = options.grid;
 
-    const { arena } = options;
-    const edgeX = arena.halfWidth + arena.def.wall.thickness;
-    const edgeZ = arena.halfDepth + arena.def.wall.thickness;
-    this.sliceCamera = new SliceCamera(this.scene, options.camera, {
-      minX: -edgeX,
-      maxX: edgeX,
-      minZ: -edgeZ,
-      maxZ: edgeZ,
-      edgeHeight: arena.def.wall.height,
-    });
+    this.arenaDef = options.arena.def;
+    this.sliceCamera = new SliceCamera(this.scene, options.camera, groundBounds(options.arena));
     this.measureCameraView();
     if (options.bloom) {
       createBloom(this.scene, this.sliceCamera.camera);
@@ -697,6 +705,18 @@ export class Renderer {
     this.sliceCamera.reset();
   }
 
+  /** Draws another arena from now on (a run on a generated floor); nothing to do for the one already up. */
+  setArena(arena: Arena): void {
+    if (arena.def === this.arenaDef) {
+      return;
+    }
+    this.arenaDef = arena.def;
+    this.arenaView.dispose();
+    this.arenaView = new ArenaView(this.scene, arena, this.showGrid);
+    this.sliceCamera.setBounds(groundBounds(arena));
+    this.measureCameraView();
+  }
+
   /** Updates the debug views (`?nav=on`, `?ai=on`) before `render()`. Cheap when they are off. */
   updateDebug(state: DebugState): void {
     this.navView?.show(state.navGrid);
@@ -1013,6 +1033,23 @@ export class Renderer {
    * The map's caster list is rebuilt each frame from the registry, so new and
    * removed views need no wiring.
    */
+  /**
+   * Whether a mesh is close enough to the view to matter to its shadows. The
+   * shadow map stretches over everything in it, so a whole floor of rooms
+   * would blur every shadow. An arena the size of the slice's is always all in.
+   */
+  private nearView(mesh: AbstractMesh): boolean {
+    const { width, depth } = this.arenaDef;
+    if (Math.max(width, depth) <= SUN.wholeArena) {
+      return true;
+    }
+    const { target } = this.sliceCamera.camera;
+    const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
+    const dx = Math.max(low.x - target.x, target.x - high.x, 0);
+    const dz = Math.max(low.z - target.z, target.z - high.z, 0);
+    return Math.hypot(dx, dz) < SUN.nearView;
+  }
+
   private createShadows(sun: DirectionalLight): void {
     // A directional light's shadow camera sits back along its direction.
     sun.position = SUN.direction.scale(-SUN.distance);
@@ -1024,7 +1061,7 @@ export class Renderer {
     generator.darkness = SUN.darkness;
     const map = generator.getShadowMap();
     if (map !== null) {
-      map.renderListPredicate = (mesh): boolean => castsShadow(mesh);
+      map.renderListPredicate = (mesh): boolean => castsShadow(mesh) && this.nearView(mesh);
     }
   }
 }

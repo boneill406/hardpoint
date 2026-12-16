@@ -38,7 +38,7 @@ One tracked chassis, one loadout (cannon primary + machine gun secondary), three
 ## Game modes (future)
 Modes share the same vehicles, combat and AI; they differ in spawning and win conditions.
 - **Wave survival** (slice): one arena, escalating waves.
-- **Room clearing** (Robokill-style): connected rooms, each with a fixed set of enemies; clear every room to win.
+- **Room clearing** (Robokill-style): connected rooms, each with a fixed set of enemies; clear every room to win. A first version with generated floors is playable at `?mode=rooms` (2026-12-16).
 - Others later (e.g., expeditions tied to the garage loop).
 
 ## Non-goals (for now)

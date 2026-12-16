@@ -35,8 +35,9 @@ export class GateSpawner {
   /** Gates used so far this wave, so later units prefer the others. */
   private readonly usedGates = new Set<string>();
   private readonly warningTicks: number;
+  private gates: readonly GateDef[] | undefined;
 
-  constructor(private readonly def: WaveSurvivalDef) {
+  constructor(private readonly def: Pick<WaveSurvivalDef, 'timing' | 'slots'>) {
     this.warningTicks = secondsToTicks(def.timing.warning);
   }
 
@@ -47,9 +48,11 @@ export class GateSpawner {
 
   /**
    * Schedules a wave's groups: each emerges `at` after `startTick` (the end of
-   * the banner), its gate warning `warning` before that.
+   * the banner), its gate warning `warning` before that. Only `gates` are
+   * used, when given (a room's own); otherwise all the arena's.
    */
-  beginWave(groups: readonly SpawnGroupDef[], startTick: number): void {
+  beginWave(groups: readonly SpawnGroupDef[], startTick: number, gates?: readonly GateDef[]): void {
+    this.gates = gates;
     this.usedGates.clear();
     this.units = groups.flatMap((group) => {
       const emerge = startTick + secondsToTicks(group.at);
@@ -95,7 +98,7 @@ export class GateSpawner {
 
   /** Picks a free gate and starts its warning; with none free, waits. */
   private announce(context: ModeContext, unit: SpawnUnit, waveTick: number): void {
-    const free = context.arena.def.gates.filter((gate) =>
+    const free = (this.gates ?? context.arena.def.gates).filter((gate) =>
       this.isClear(context, gate, unit.enemies.length),
     );
     const named = free.find((gate) => gate.name === unit.gateName);

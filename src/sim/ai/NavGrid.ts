@@ -47,10 +47,19 @@ export class NavGrid {
     // Test from the center with the clearance grown by half the cell's diagonal, so the
     // whole cell (not just its center) is clear: paths can run anywhere inside open cells.
     const reach = options.clearance + (cellSize * Math.SQRT2) / 2;
-    for (let row = 0; row < this.rows; row++) {
-      for (let col = 0; col < this.cols; col++) {
-        const center = this.centerOf({ col, row });
-        if (obstacles.some((box) => distanceToBox(center, box) < reach)) {
+    for (const box of obstacles) {
+      this.block(box, reach);
+    }
+  }
+
+  /** Blocks the cells whose centers are within `reach` of `box`, looking only at those near it: floors can be big. */
+  private block(box: BoxDef, reach: number): void {
+    const across = new Vec2(box.width / 2 + reach, box.depth / 2 + reach);
+    const from = this.clampedCell(box.center.sub(across));
+    const to = this.clampedCell(box.center.add(across));
+    for (let row = from.row; row <= to.row; row++) {
+      for (let col = from.col; col <= to.col; col++) {
+        if (distanceToBox(this.centerOf({ col, row }), box) < reach) {
           this.blocked[this.index(col, row)] = 1;
         }
       }

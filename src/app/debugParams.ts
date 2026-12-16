@@ -29,6 +29,7 @@ export interface DebugParams {
   /**
    * `waves` (default): the real run, wave survival (M5). `sandbox`: the debug
    * scene from M4 (player plus `?enemies=` hunters, `?dummies=`), no waves.
+   * `rooms` (post-slice, its first version): clear a generated floor room by room.
    */
   readonly mode: GameModeName;
   /** `?wave=N` starts the run at wave N (1–5), for testing later waves. */
@@ -78,7 +79,7 @@ export interface DebugParams {
   readonly warnings: readonly string[];
 }
 
-export type GameModeName = 'waves' | 'sandbox';
+export type GameModeName = 'waves' | 'sandbox' | 'rooms';
 
 /** Brendan's pick after trying all three in play (M2 close). */
 const DEFAULT_PAD_SCHEME: PadSchemeName = 'triggers';
@@ -126,9 +127,9 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     label: 'Mode',
     group: 'Game',
     kind: 'choice',
-    options: ['waves', 'sandbox'],
+    options: ['waves', 'rooms', 'sandbox'],
     default: 'waves',
-    help: 'Wave run, or the test scene (sandbox)',
+    help: 'Wave run, a floor of connected rooms (after Robokill), or the test scene (sandbox)',
   },
   {
     name: 'wave',
@@ -335,7 +336,7 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
 ];
 
 const KNOWN = DEBUG_PARAM_SPECS.map((spec) => spec.name);
-const MODES: readonly GameModeName[] = ['waves', 'sandbox'];
+const MODES: readonly GameModeName[] = ['waves', 'sandbox', 'rooms'];
 /** Must match the number of waves in `defs/waves.ts` (a test checks). */
 export const MAX_WAVE = 5;
 const DEFAULT_ENEMIES = 1;

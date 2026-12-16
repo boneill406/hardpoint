@@ -45,6 +45,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Rooms: clear a generated floor, room by room (`?mode=rooms`) — 2026-12-16
+Asked for by Brendan while away ("like Robokill, you defeat one room and then it unlocks the doors to the other room"). Post-slice, behind its own URL option; plan and decisions: [`plans/rooms.md`](plans/rooms.md).
+
+- **Built:** `generateFloor` (seed → seven connected rooms with mirrored cover; every door, gate and room center checked reachable on the enemies' routing grid, else it tries again), `RoomClearMode` (doors shut behind you, the slice's waves by distance from the start, 25% repair per room), the room map and HUD text, `Renderer.setArena` (the arena and camera bounds now belong to the run, not the page).
+- **Reused as is:** enemies, gate warnings, stats, banners, off-screen arrows. Doors are `Prop`s, so shots, sight and routes needed no new code.
+- **Changed for everyone:** `NavGrid` only tests cells near each obstacle (same result, faster, since a floor's grid covers up to ~5× the arena), and the routing grid is rebuilt whenever props come *or go*, not only when cover is destroyed.
+- **Issues:** the center pillar could land on the player's start (the start is now treated as an entry, kept clear). Shadows went blurry because one shadow map stretched over the floor (T-169). In the floor soak, seed 51 never finished: the test's own driver hung on a crate corner, not the floor; it now drives with the enemies' `PathFollower`, which backs off when stuck.
+- **Trade-offs:** T-168, T-169, T-170.
+- **Checked:** 60 floors played to the end by a pilot who can't be destroyed: all cleared, nobody left the room being fought over. With a normal tank the same pilot won 6 of 40; 29 fell in the last room, which is the slice's wave 5 (the difficulty question in `pending.md`). Headless Chrome: 60 fps, start room and first fight only; opening doors after a win wasn't looked at on screen.
+
 ## 2026-12-16 · P37, P38: more crate debris; the Humvee smokes from its hood (branch `p37-crate-debris`)
 
 - **Crates (Brendan: more debris):** 80 pieces a crate (was 26): boards, broken slats, and small chips that fly farthest. They bounce twice and each lies 4–7 s of its own before fading, so the pile thins out.

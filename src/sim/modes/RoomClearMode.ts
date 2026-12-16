@@ -1,0 +1,287 @@
+import type { DoorDef, FloorDef, RoomDef } from '../arena/FloorDef';
+import { Prop } from '../arena/Prop';
+import type { EntityId } from '../core/Entity';
+import { secondsToTicks } from '../core/time';
+import { PlayerController } from '../vehicles/controllers/PlayerController';
+import { Vehicle } from '../vehicles/Vehicle';
+import type { VehicleDef } from '../vehicles/VehicleDef';
+import type { PlayerId } from '../vehicles/VehicleCommand';
+import { createVehicle } from '../vehicles/VehicleFactory';
+import { GateSpawner } from './GateSpawner';
+import type { GameMode, ModeContext, RunOutcome } from './GameMode';
+import type { SpawnSlotsDef, WaveDef, WaveTimingDef } from './WaveDef';
+
+/** Everything a room-clearing run is made of, besides its floor (rule 8: content is data). */
+export interface RoomClearDef {
+  readonly player: VehicleDef;
+  /** `banner`: from the doors shutting to the first enemies. `cleared`: how long "ROOM CLEARED" shows. */
+  readonly timing: WaveTimingDef;
+  readonly slots: SpawnSlotsDef;
+  /** The fights by room tier (1-based): a room picks one of its tier's lineups. */
+  readonly fights: readonly WaveDef[];
+  /** Fraction of max armor repaired when a room is cleared. */
+  readonly repair: number;
+  /** How far (u) inside a room the player must be before its doors shut behind it. */
+  readonly enterDepth: number;
+  /** Enemies come out of gates at least this far (u) from the player, if any are. */
+  readonly gateDistance: number;
+}
+
+/** `exploring`: no fight on, doors open. `locked`: the doors just shut. `fighting`: enemies are coming. */
+export type RoomPhase = 'exploring' | 'locked' | 'fighting' | 'victory' | 'defeat';
+
+/** What the HUD and the map show. Plain, read-only. */
+export interface RoomStatus {
+  readonly kind: 'rooms';
+  readonly phase: RoomPhase;
+  /** Fights won, of how many. */
+  readonly cleared: number;
+  readonly fights: number;
+  readonly enemiesLeft: number;
+  /** For a moment after a room is won. */
+  readonly justCleared: boolean;
+  /** The room the player is in, by id. */
+  readonly room: number;
+  readonly clearedRooms: readonly number[];
+}
+
+/**
+ * Room clearing, after Robokill (vision.md): a floor of connected rooms. Going
+ * into an uncleared room shuts its doors and brings in its enemies; beating
+ * them all opens every door on it, repairs some armor, and lets you into the
+ * rooms beyond. Win by clearing every room, in any order; lose when your tank
+ * is destroyed.
+ *
+ * Doors are `Prop`s: shut, one stands in the doorway; open, it is gone. So
+ * shots, sight and enemy routes need nothing new. A room's fight is told as a
+ * wave (`WaveStarted`, `WaveCleared`), so stats and the HUD work as they are.
+ */
+export class RoomClearMode implements GameMode {
+  private phase: RoomPhase = 'exploring';
+  private phaseTicks = 0;
+  private room: RoomDef;
+  private readonly cleared = new Set<number>();
+  /** Shut doors by door id: the prop standing in each. */
+  private readonly shut = new Map<number, EntityId>();
+  private readonly enemies = new Set<EntityId>();
+  private readonly spawner: GateSpawner;
+  private playerVehicle: EntityId | undefined;
+  private ended: RunOutcome | undefined;
+  private readonly fights: number;
+
+  constructor(
+    private readonly def: RoomClearDef,
+    readonly floor: FloorDef,
+    private readonly options: { readonly playerId: PlayerId },
+  ) {
+    const [start] = floor.rooms;
+    if (start === undefined) {
+      throw new RangeError('A floor needs at least one room');
+    }
+    for (const room of floor.rooms) {
+      if (room.tier > def.fights.length) {
+        throw new RangeError(`Room ${room.id} has tier ${room.tier} of ${def.fights.length}`);
+      }
+    }
+    this.room = start;
+    this.fights = floor.rooms.filter((room) => room.tier > 0).length;
+    this.spawner = new GateSpawner(def);
+  }
+
+  get outcome(): RunOutcome | undefined {
+    return this.ended;
+  }
+
+  get status(): RoomStatus {
+    const clearedTicks = secondsToTicks(this.def.timing.cleared);
+    return {
+      kind: 'rooms',
+      phase: this.phase,
+      cleared: this.clearedFights,
+      fights: this.fights,
+      enemiesLeft: this.spawner.remaining + this.enemies.size,
+      justCleared:
+        this.phase === 'exploring' && this.clearedFights > 0 && this.phaseTicks < clearedTicks,
+      room: this.room.id,
+      clearedRooms: [...this.cleared],
+    };
+  }
+
+  start(context: ModeContext): void {
+    const player = context.world.add(
+      createVehicle(this.def.player, {
+        transform: context.arena.def.playerStart,
+        faction: 'player',
+        controller: new PlayerController(this.options.playerId),
+      }),
+    );
+    this.playerVehicle = player.id;
+    for (const room of this.floor.rooms) {
+      if (room.tier === 0) {
+        this.cleared.add(room.id);
+      }
+    }
+    for (const door of this.floor.doors) {
+      if (!this.leadsOn(door)) {
+        this.shutDoor(context, door);
+      }
+    }
+  }
+
+  update(context: ModeContext): void {
+    if (this.ended !== undefined) {
+      return;
+    }
+    const player = this.player(context);
+    if (player === undefined) {
+      this.end(context, 'defeat');
+      return;
+    }
+    this.phaseTicks++;
+    if (this.phase === 'exploring') {
+      this.explore(context, player);
+    } else {
+      this.fight(context, player);
+    }
+  }
+
+  private get clearedFights(): number {
+    return this.floor.rooms.filter((room) => room.tier > 0 && this.cleared.has(room.id)).length;
+  }
+
+  private player(context: ModeContext): Vehicle | undefined {
+    const found =
+      this.playerVehicle === undefined ? undefined : context.world.get(this.playerVehicle);
+    return found instanceof Vehicle ? found : undefined;
+  }
+
+  /** A door stands open while either side is cleared: that is how you get into the next room. */
+  private leadsOn(door: DoorDef): boolean {
+    return door.rooms.some((id) => this.cleared.has(id));
+  }
+
+  /** No fight on: notes which room the player is in, and starts an uncleared one's fight once well inside. */
+  private explore(context: ModeContext, player: Vehicle): void {
+    const { position } = player.transform;
+    const inside = this.floor.rooms.find((room) => {
+      const margin = this.cleared.has(room.id) ? 0 : this.def.enterDepth;
+      const { x, z } = position.sub(room.center);
+      return Math.abs(x) <= room.width / 2 - margin && Math.abs(z) <= room.depth / 2 - margin;
+    });
+    if (inside === undefined) {
+      return;
+    }
+    this.room = inside;
+    if (!this.cleared.has(inside.id)) {
+      this.lock(context, player);
+    }
+  }
+
+  private lock(context: ModeContext, player: Vehicle): void {
+    this.enter('locked');
+    for (const door of this.doorsOf(this.room)) {
+      this.shutDoor(context, door);
+    }
+    const fight = this.def.fights[this.room.tier - 1];
+    if (fight === undefined) {
+      throw new Error(`No fight for tier ${this.room.tier}`);
+    }
+    const lineup = context.rng.pick(fight.lineups);
+    const gates = context.arena.def.gates.filter((gate) => this.room.gates.includes(gate.name));
+    const far = gates.filter(
+      (gate) => gate.position.distanceTo(player.transform.position) >= this.def.gateDistance,
+    );
+    this.enemies.clear();
+    // Spread groups need a gate each, so only leave the near ones out when enough are left.
+    this.spawner.beginWave(
+      lineup,
+      secondsToTicks(this.def.timing.banner),
+      far.length >= 2 ? far : gates,
+    );
+    context.events.emit('WaveStarted', {
+      wave: this.clearedFights + 1,
+      waves: this.fights,
+      enemies: this.spawner.remaining,
+    });
+  }
+
+  private fight(context: ModeContext, player: Vehicle): void {
+    if (this.phase === 'locked' && this.phaseTicks >= secondsToTicks(this.def.timing.banner)) {
+      this.phase = 'fighting'; // the spawner's clock runs on from the doors shutting
+    }
+    for (const id of this.spawner.update(context, this.phaseTicks)) {
+      this.enemies.add(id);
+    }
+    for (const id of [...this.enemies]) {
+      if (context.world.get(id) === undefined) {
+        this.enemies.delete(id);
+      }
+    }
+    if (this.phase === 'fighting' && this.spawner.remaining === 0 && this.enemies.size === 0) {
+      this.clearRoom(context, player);
+    }
+  }
+
+  private clearRoom(context: ModeContext, player: Vehicle): void {
+    this.cleared.add(this.room.id);
+    context.events.emit('WaveCleared', { wave: this.clearedFights });
+    if (this.clearedFights === this.fights) {
+      this.end(context, 'victory');
+      return;
+    }
+    this.enter('exploring');
+    for (const door of this.doorsOf(this.room)) {
+      this.openDoor(context, door);
+    }
+    context.events.emit('BreatherStarted', {
+      wave: this.clearedFights,
+      seconds: 0,
+      repaired: player.health.repair(this.def.repair * player.health.max),
+      healthNow: player.health.current,
+    });
+  }
+
+  private doorsOf(room: RoomDef): DoorDef[] {
+    return this.floor.doors.filter((door) => door.rooms.includes(room.id));
+  }
+
+  /** Shuts a door, unless something stands in it (your own sentry): it must never close on a tank. */
+  private shutDoor(context: ModeContext, door: DoorDef): void {
+    if (this.shut.has(door.id)) {
+      return;
+    }
+    const { center, width, depth } = door.box;
+    const blocked = context.world.ofType(Vehicle).some((vehicle) => {
+      const reach = Math.hypot(vehicle.def.hull.length, vehicle.def.hull.width) / 2;
+      const { x, z } = vehicle.transform.position.sub(center);
+      return Math.abs(x) < width / 2 + reach && Math.abs(z) < depth / 2 + reach;
+    });
+    if (!blocked) {
+      const transform = { position: center, heading: 0 };
+      this.shut.set(
+        door.id,
+        context.world.add(new Prop(transform, 'door', { width, depth }, false)).id,
+      );
+    }
+  }
+
+  private openDoor(context: ModeContext, door: DoorDef): void {
+    const prop = this.shut.get(door.id);
+    if (prop !== undefined) {
+      context.world.remove(prop);
+      this.shut.delete(door.id);
+    }
+  }
+
+  private enter(phase: RoomPhase): void {
+    this.phase = phase;
+    this.phaseTicks = 0;
+  }
+
+  private end(context: ModeContext, outcome: RunOutcome): void {
+    this.ended = outcome;
+    this.enter(outcome);
+    this.spawner.cancel();
+    context.events.emit('RunEnded', { outcome, wave: this.clearedFights });
+  }
+}

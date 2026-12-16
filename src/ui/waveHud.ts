@@ -1,4 +1,14 @@
+import type { RoomStatus } from '../sim/modes/RoomClearMode';
 import type { WaveStatus } from '../sim/modes/WaveSurvivalMode';
+import { roomHudState } from './roomHud';
+
+/** Where a run is, whichever mode it is. */
+export type RunStatus = WaveStatus | RoomStatus;
+
+/** The run line and banner for either mode. */
+export function runHudState(status: RunStatus): WaveHudState {
+  return 'kind' in status ? roomHudState(status) : waveHudState(status);
+}
 
 /** The big center text, and how it should look. */
 export interface BannerState {

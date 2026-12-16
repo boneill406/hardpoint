@@ -74,7 +74,7 @@ export class SliceCamera {
   constructor(
     scene: Scene,
     private readonly preset: CameraPreset,
-    private readonly bounds: GroundBounds,
+    private bounds: GroundBounds,
   ) {
     this.camera = new TargetCamera('slice-camera', Vector3.Zero(), scene);
     this.camera.fov = preset.fov;
@@ -106,6 +106,11 @@ export class SliceCamera {
     if (this.focus !== undefined) {
       this.place(this.focus);
     }
+  }
+
+  /** Frames another arena from now on; call `measureView` after if its walls are another height. */
+  setBounds(bounds: GroundBounds): void {
+    this.bounds = bounds;
   }
 
   /** The next `follow` snaps instead of easing (a new run: don't pan across the arena). */

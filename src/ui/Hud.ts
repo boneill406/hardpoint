@@ -1,4 +1,3 @@
-import type { WaveStatus } from '../sim/modes/WaveSurvivalMode';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
 import { amountLabel } from './amountLabel';
 import { chargeBrightness, chargeColor } from './crosshairGauges';
@@ -9,7 +8,7 @@ import {
   type ReloadGauge,
   type WeaponGauge,
 } from './hudState';
-import { waveHudState } from './waveHud';
+import { runHudState, type RunStatus } from './waveHud';
 import { coversPoint } from './coversPoint';
 import type { ScreenXY } from './edgeArrow';
 
@@ -104,10 +103,10 @@ export class Hud {
 
   /**
    * Once per frame. The player's tank object stays readable after it is
-   * destroyed (health 0). `run` is the wave mode's status; omitted in the
+   * destroyed (health 0). `run` is the mode's status; omitted in the
    * sandbox, which hides the wave line.
    */
-  update(player: Vehicle, run?: WaveStatus): void {
+  update(player: Vehicle, run?: RunStatus): void {
     this.showRun(run);
     const state = hudState(player);
     const { armor } = state;
@@ -162,12 +161,12 @@ export class Hud {
     this.style.remove();
   }
 
-  private showRun(run: WaveStatus | undefined): void {
+  private showRun(run: RunStatus | undefined): void {
     this.run.root.hidden = run === undefined;
     if (run === undefined) {
       return;
     }
-    const state = waveHudState(run);
+    const state = runHudState(run);
     this.run.wave.textContent = state.wave;
     this.run.right.textContent =
       state.countdown ?? (state.enemies === undefined ? '' : `Enemies ${state.enemies}`);
