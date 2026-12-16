@@ -27,15 +27,17 @@ Summary → Restart (instant, same arena) | Title
 
 ### Waves
 
-| Wave | Enemy tanks | Spawn groups (seconds after the banner) | Notes |
-|---|---|---|---|
-| 1 | 1 | 1 at 0 | Teaches the basics |
-| 2 | 2 | 1 at 0 · 1 at 4, other gate | First flanking pressure |
-| 3 | 3 | 2 together from one gate at 0 · 1 at 5, other gate | A pair, then a flank; cover starts to break |
-| 4 | 4 | 3 at 0, one per gate · 1 at 6 | Multiple angles at once |
-| 5 | 5 | 2 together at 0 · 2 together from another gate at 3 · 1 at 7 | Final test |
+L = light tank, H = heavy tank; times are seconds after the banner. Each run picks one lineup per wave (M7-2b). Scouts join when they are built.
 
-Escalation uses **count, timing (staggered or together), clustering (one gate or spread) and repair**, all set per wave in `defs/waves.ts` (M5 plan D2; was count only). All enemies use the same definition.
+| Wave | Lineup A | Lineup B | Notes |
+|---|---|---|---|
+| 1 | L at 0 | — | Teaches the basics |
+| 2 | L at 0 · L at 4, other gate | — | First flanking pressure |
+| 3 | L L from one gate at 0 · L at 5 | H at 0 · L at 8 | A pair then a flank, or the first heavy |
+| 4 | L L L at 0, one per gate · L at 6 | H at 0 · L L from one gate at 4 | Many angles at once, or a heavy that holds you while two come round |
+| 5 | L L at 0 · L L at 3 · H at 7 | H H at 0, different gates · L L at 7 | Final test |
+
+Escalation uses **count, enemy type, timing (staggered or together), clustering (one gate or spread) and repair**, all set per wave in `defs/waves.ts` (M5 plan D2; was count only).
 
 ## 3. Player tank
 
@@ -88,20 +90,35 @@ Front = within ±45° of hull forward; rear = within ±45° of hull back; otherw
 
 **Between-wave repair:** +20% of max armor (+20), capped at max.
 
-## 5. Enemy: insurgent tank
+## 5. Enemies: the insurgents
+Three types (M7-2b, 2026-12-15; one before that): the **light tank** below, the **heavy tank** after it, and a **scout** still to come ([plan](plans/m7-2b-variety.md)).
+
+### Light tank
 Weaker than the player by design, so numbers carry the threat.
 
 | Property | Starting value |
 |---|---|
 | Armor (health) | 60 (50 tried 2026-12-13, too weak) |
 | Directional armor | front ×0.65, side ×1.0, rear ×1.5; barrel ×0.65 (shared with the player) |
-| Drive speed / turn | 4.0 u/s / 1.4 rad/s; reverse 60%; 0.5 s to top speed, 0.15 s to stop, 0.2 s gear change; same footprint as the player |
+| Drive speed / turn | 4.0 u/s / 1.4 rad/s; reverse 60%; 0.5 s to top speed, 0.15 s to stop, 0.2 s gear change; smaller than the player: 2.0 × 1.35 u (M7-2b; was the same 2.4 × 1.6) |
 | Mass / track grip | 20 / 50 u/s² (lighter than the player, so it can be shoved; grip 50 means a full-speed ram knocks it ~1 u sideways rather than skating ~6 u) |
 | Turret traverse | 1.8 rad/s |
 | Weapon | Cannon: 12 base damage, 2 s reload (M7-2; was 2.4), 3° aim spread, aims half way toward where you're heading (M7-2; was straight at you), 0.5 s windup (telegraph) before each shot |
 | Visual | Same primitive tank, insurgent colors, distinct silhouette detail |
 
 Kills to expect with the light cannon: front = 4 hits (16.25 each), side = 3 hits (25 each), rear = 2 hits (37.5 each). Rear is ×1.5 (Brendan, 2026-12-13; was ×1.25, which with the old 50-damage cannon gave a one-shot rear kill): flanking saves one or two hits. Machine gun alone needs 30 side hits, a whole heat bar, or 47 front hits, so it finishes and flanks rather than winning head-on (M7-2; was 20 and 31). A mine at its center deals 40 (no armor faces).
+
+### Heavy tank (M7-2b)
+Slow and tough in front: go round it, or lure it over mines. First appears in wave 3.
+
+| Property | Starting value |
+|---|---|
+| Armor (health) | 120: front ×0.55, side ×1.0, rear ×1.5. Light cannon: 9 front hits, 5 side, 4 rear |
+| Drive speed / turn | 2.5 u/s / 0.8 rad/s; 2.9 × 1.8 u; mass 60 |
+| Turret traverse | 1.0 rad/s |
+| Cannon | 30 damage, 4 s reload, 2° spread, **1 s warning** before each shot |
+| Machine gun | 1 damage, 12 rounds in 1 s, then 1.5 s; no warning sign. On the turret, so it points where the cannon does |
+| Behavior | As below, but within 9 u of you it stops and turns to face you, and never drives off because you got behind it |
 
 ### AI behavior
 
@@ -129,7 +146,7 @@ Kills to expect with the light cannon: front = 4 hits (16.25 each), side = 3 hit
 - **Crosshair gauges** (P7, 2026-12-14; P8–P21): two imaginary circles. The inner one holds the reticle (by default four arcs and a gap cross, Brendan's look; the center mark is also the barrel marker: while the turret catches up it sits where the barrel points, and snaps back once that is inside the inner circle; P10); the outer one holds every weapon indicator, by trigger: the secondary's (MG) as an arc on the left, the primary's (cannon) on the right, the utility's (mines) at the bottom, on the same circle, between two short ticks. Heat fills its arc with the heat bar's gradient fixed along it (green at the cold end to red at the full end, as on the HUD, P16) with a re-arm tick and blinks red when overheated; a reload empties on firing and refills in the reloading color (one color for reloading everywhere, HUD included: #8a7a55), cream once ready (gray when it can't fire while moving); rounds are dashes (P13): a magazine's or the rocket pod's arc is cut into one dash per round, the swarm's into three (one per salvo), deployable charges are dashes filling the bottom stretch; the gaps round the ticks are the same (arc end, tick, first mine), and a side weapon's dashes sit closer (a round gap of 1.5 px, so six rounds stay readable); mines empty left to right, on the crosshair and the HUD (P16), each pip in a fixed place: the first spent refills where it is while the others wait (P18); a reloading magazine's rounds stay the reloading color until the whole magazine is back, then turn cream together (P18); a dash is a faint track until loaded, then cream (orange while armed). Hit feedback (P13): your weapons' hits flash a hitmarker (four short diagonal ticks round the center) cream for 0.2 s, a kill larger and red for 0.4 s; your deployables' hits show nothing (P14, Brendan: not needed for readability). The indicators are slightly faded next to the reticle (opacity 0.7, adjustable), no fading over time. The railgun's arc recharges like a reload, then fills again as it charges, in its beam's blue, dull at first and bright cyan when full, blinking twice just before it fires, as on the HUD (P20–P21); an energy weapon's shows the shared reactor in the HUD bar's color, with a tick where a locked reactor frees up, blinking red while it is locked (P19). Each side's gauge stays within its own sub-arc (40–120°), never reaching the top or the utility's stretch; dashes that don't fit close their gaps and become dots. In the playground the weapon picker (L) has a fold-out crosshair editor: reticle presets, or an outer shape (ring, four arcs, corner brackets, gap cross, T-cross, none) and a center mark (dot, cross, gap cross, gap cross with a square, caret, chevron, diamond, none) kept a set distance apart; inner and outer circle sizes, gauge and mark sizes, barrel marker (center follows the barrel, or none) and its snap distance, slashes, tick and round gaps, indicator opacity; saved in the browser (T-161), with "Set as default" / "Reset to default" for your own default and "Built-in look".
 - **Off-screen indicators:** edge-of-screen arrows for enemies outside the view (the arena is larger than one screen).
 - **Spawn warnings:** gate glow plus an edge arrow if the gate is off-screen.
-- **Damage feedback:** hit flash on any damaged vehicle; the player's armor bar pulses when critical (≤30%). **Enemy health** (P5, 2026-12-13): damage stages on the tank (light gray engine smoke below half health; below a quarter thick black smoke, sparks from all over the hull and a smolder of embers; P6c) and a thin health bar over it for ~2 s after each hit, with the damage numbers.
+- **Damage feedback:** hit flash on any damaged vehicle; the player's armor bar pulses when critical (≤30%). **Health on the tank** (P5, 2026-12-13; the player's too since P28): damage stages (light gray engine smoke below half health; below a quarter thick black smoke, sparks from all over the hull and a smolder of embers; P6c) and a thin health bar over it for ~2 s after each hit, with the damage numbers.
 - **Occlusion silhouettes** (built in M6-7b; Brendan picked the `flat` see-through color over the `outline` rim): when a pillar, crate or wall hides a tank from the camera, its silhouette (flat color or outline) shows through. The **player's tank always**; **enemy tanks only while the player's tank has line of sight to them**, so cover still hides enemies from the player (no wallhack) and flanking keeps its value. Line of sight comes from the sim (the M3/M4 ray casts); the render layer only reads it.
 - **Shadows:** one directional light (the sun); tanks and props cast, the floor receives. Grounds objects and makes heights readable (crate vs. pillar). Behind `?shadows=off` for the M7-3 performance check.
 
@@ -151,7 +168,7 @@ Victory or defeat banner · waves cleared · time · kills · shots fired / hit 
 While playtesting, also a "Performance" table: the run's lowest fps and worst frame (P23; `?perf=off` hides it).
 
 ## 10. Out of scope for the slice
-Credits/pickups, garage/upgrades, ammo limits, multiple chassis, walker legs, the weapons playground beyond the light cannon, MG and mines (`?arsenal=on`, ADR-0007), additional enemy types, MG pushing crates (physics cover), room-clearing mode, co-op, settings menu, key rebinding, save data, Blender assets, music.
+Credits/pickups, garage/upgrades, ammo limits, multiple chassis, walker legs, the weapons playground beyond the light cannon, MG and mines (`?arsenal=on`, ADR-0007), enemy types beyond the scout, light tank and heavy tank (M7-2b), MG pushing crates (physics cover), room-clearing mode, co-op, settings menu, key rebinding, save data, Blender assets, music.
 
 ## 11. Acceptance criteria
 - [ ] A full run (win or lose) plays start to finish with no page refresh.

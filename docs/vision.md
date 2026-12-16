@@ -30,7 +30,7 @@ Grounded, stylized military sci-fi. Not grimdark, not cartoonish. Stylized but d
 Desktop browsers, keyboard + mouse or Xbox controller. A personal project, possibly shared on itch.io. Single player first; co-op later (ADR-0001).
 
 ## Vertical slice
-One tracked chassis, one loadout (cannon primary + machine gun secondary), one enemy type (insurgent tank with pathfinding AI), one arena.
+One tracked chassis, one loadout (cannon primary + machine gun secondary), three enemy types (scout, light tank and heavy tank, with pathfinding AI; one until 2026-12-15, when playtests found it repetitive), one arena.
 
 - **Mode:** wave survival. Escalating waves of enemy tanks; **win** by clearing the final wave; **lose** when your tank is destroyed; instant restart.
 - **Success test:** a 3–5 minute run that is fun to replay.

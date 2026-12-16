@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { angleDelta, degToRad } from '../../../../src/sim/core/angles';
 import { Vec2 } from '../../../../src/sim/core/Vec2';
 import type { AiDef } from '../../../../src/sim/ai/AiDef';
-import { INSURGENT_AI } from '../../../../src/sim/defs/ai';
+import { HEAVY_AI, INSURGENT_AI } from '../../../../src/sim/defs/ai';
 import { INSURGENT_CANNON } from '../../../../src/sim/defs/weapons';
 import { AiController } from '../../../../src/sim/vehicles/controllers/AiController';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../../src/sim/vehicles/VehicleCommand';
@@ -67,6 +67,7 @@ describe('AiController: Advance', () => {
     expect(command.throttle).toBeGreaterThan(0);
     expect(command.aimPoint).toEqual(s.player.transform.position);
     expect(command.firePrimary).toBe(true);
+    expect(command.fireSecondary).toBe(true); // a heavy's machine gun follows the same turret
   });
 
   it('on the way in, it holds fire out of range, out of sight or with an ally in the way', () => {
@@ -145,6 +146,29 @@ describe('AiController: Advance', () => {
     s.player.health.depleted = true;
     expect(s.decide()).toEqual(IDLE_COMMAND);
     expect(s.ai.debug.state).toBe('idle');
+  });
+});
+
+describe('AiController: a heavy stands its ground (M7-2b)', () => {
+  it('with the player close and in sight, stops and turns to face them instead of driving to a spot', () => {
+    const s = scene(new Vec2(0, 6), HEAVY_AI);
+    s.me.transform = { ...s.me.transform, heading: 0 }; // the player is right behind it
+    for (let i = 0; i < 60; i++) {
+      const command = s.decide();
+      expect(s.ai.debug.state).toBe('engage');
+      expect(command.throttle).toBe(0);
+      expect(Math.abs(command.turn)).toBe(1);
+    }
+  });
+
+  it('close but out of sight, it goes looking; a light tank always picks a spot', () => {
+    const blind = scene(new Vec2(0, 6), HEAVY_AI);
+    blind.world.sight = (from) => from.distanceTo(new Vec2(0, 6)) > 1;
+    blind.decide();
+    expect(blind.ai.debug.state).toBe('advance');
+    const light = scene(new Vec2(0, 6));
+    light.decide();
+    expect(light.ai.debug.state).toBe('advance');
   });
 });
 

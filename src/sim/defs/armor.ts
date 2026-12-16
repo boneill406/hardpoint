@@ -32,3 +32,14 @@ export const TANK_ARMOR: ArmorDef = {
   // Brendan's pick at the M3 check: the face the shell hit. `?armor=direction` still switches back.
   faceRule: 'struck',
 };
+
+/**
+ * The heavy tank (M7-2b): thick in front, ordinary sides, weak behind. With
+ * the light cannon (25) and 120 health: 9 front hits, 5 side, 4 rear, so
+ * going round it halves the work (Brendan asked for 8–10 in front, not 14).
+ */
+export const HEAVY_ARMOR: ArmorDef = {
+  ...TANK_ARMOR,
+  front: 0.55,
+  barrel: 0.55,
+};

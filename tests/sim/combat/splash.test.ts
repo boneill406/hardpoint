@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FULL_SIZE_INSURGENT } from '../vehicles/testVehicles';
 import type { ArenaDef } from '../../../src/sim/arena/ArenaDef';
 import { Projectile } from '../../../src/sim/combat/Projectile';
 import { closestPointOnHull, splashDamage } from '../../../src/sim/combat/splash';
@@ -7,7 +8,7 @@ import { Simulation } from '../../../src/sim/core/Simulation';
 import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { MISSILE_POD } from '../../../src/sim/defs/weapons';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { IDLE_COMMAND } from '../../../src/sim/vehicles/VehicleCommand';
@@ -88,7 +89,7 @@ async function launch(targets: Vec2[], arena = room()): Promise<Blast> {
       );
       for (const position of targets) {
         sim.world.add(
-          createVehicle(INSURGENT_TANK, {
+          createVehicle(FULL_SIZE_INSURGENT, {
             transform: { position, heading: 0 },
             faction: 'insurgent',
             controller: new ScriptedController(() => IDLE_COMMAND),

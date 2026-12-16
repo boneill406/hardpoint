@@ -6,7 +6,6 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import type { Transform } from '../../../src/sim/core/Transform';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
 import { MISSILE_POD } from '../../../src/sim/defs/weapons';
 import type { CastHit } from '../../../src/sim/physics/PhysicsWorld';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
@@ -14,7 +13,7 @@ import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/Veh
 import type { VehicleDef } from '../../../src/sim/vehicles/VehicleDef';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { seconds } from '../physics/overlap';
-import { CANNON_TANK, TEST_CANNON } from '../vehicles/testVehicles';
+import { FULL_SIZE_INSURGENT, CANNON_TANK, TEST_CANNON } from '../vehicles/testVehicles';
 
 // M3-3, against real Rapier: shots travel, stop on what they hit, and never
 // register in empty space.
@@ -128,7 +127,7 @@ describe('Projectile', () => {
   it('hits another tank and names it as the target; the shot is removed', async () => {
     const target: TankSpec = {
       // Sturdy enough to survive the shot: this checks the hit, not the kill.
-      def: { ...INSURGENT_TANK, health: 1000 },
+      def: { ...FULL_SIZE_INSURGENT, health: 1000 },
       transform: { position: new Vec2(0, 12), heading: Math.PI / 2 },
       command: IDLE_COMMAND,
     };
@@ -144,7 +143,7 @@ describe('Projectile', () => {
     // Tank at (2.1, 12) turned 45°: its axis-aligned bounds reach x ≈ 0.69, but its real hull
     // edge along the shot's line (x = 0) is well clear. The prototype's box test would hit here.
     const diagonal: TankSpec = {
-      def: INSURGENT_TANK,
+      def: FULL_SIZE_INSURGENT,
       transform: { position: new Vec2(2.1, 12), heading: Math.PI / 4 },
       command: IDLE_COMMAND,
     };

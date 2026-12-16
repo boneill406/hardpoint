@@ -36,7 +36,8 @@ export interface WaveSurvivalOptions {
 /**
  * The slice's game mode (GDD §2): survive five waves of insurgents. Each wave
  * is a list of timed spawn groups (M5 plan D2); the wave is cleared when every
- * enemy it spawned has been destroyed, by anyone. The player losing all armor
+ * enemy it spawned has been destroyed, by anyone. Which of a wave's lineups
+ * comes is picked per run (M7-2b). The player losing all armor
  * ends the run at once, in any phase.
  *
  * Time is counted in ticks and gates are picked with the simulation's `Rng`,
@@ -62,6 +63,9 @@ export class WaveSurvivalMode implements GameMode {
     private readonly def: WaveSurvivalDef,
     private readonly options: WaveSurvivalOptions,
   ) {
+    if (def.waves.some((wave) => wave.lineups.length === 0)) {
+      throw new RangeError('Every wave needs at least one lineup');
+    }
     if (def.waves.length === 0) {
       throw new RangeError('A wave-survival run needs at least one wave');
     }
@@ -151,11 +155,12 @@ export class WaveSurvivalMode implements GameMode {
   private beginWave(context: ModeContext): void {
     this.enter('banner');
     this.enemies.clear();
-    this.spawner.beginWave(this.wave.groups, this.ticks.banner);
+    const lineup = context.rng.pick(this.wave.lineups);
+    this.spawner.beginWave(lineup, this.ticks.banner);
     context.events.emit('WaveStarted', {
       wave: this.waveIndex + 1,
       waves: this.def.waves.length,
-      enemies: this.wave.groups.reduce((sum, group) => sum + group.count, 0),
+      enemies: lineup.reduce((sum, group) => sum + group.enemies.length, 0),
     });
   }
 

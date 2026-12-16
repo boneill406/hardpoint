@@ -1,9 +1,11 @@
 import { degToRad } from '../core/angles';
 import type { HardpointDef, VehicleDef } from '../vehicles/VehicleDef';
-import { TANK_ARMOR } from './armor';
+import { HEAVY_ARMOR, TANK_ARMOR } from './armor';
 import {
   LIGHT_CANNON,
   HEAVY_MG,
+  HEAVY_TANK_CANNON,
+  HEAVY_TANK_MG,
   INSURGENT_CANNON,
   MACHINE_GUN,
   MINE_LAYER,
@@ -77,10 +79,14 @@ export const PLAYER_TANK: VehicleDef = {
   loadout: { main: LIGHT_CANNON, coax: MACHINE_GUN, rear: MINE_LAYER },
 };
 
+/**
+ * The light tank (M7-2b), the insurgents' standard vehicle: smaller than the
+ * player's medium, so the two no longer look alike.
+ */
 export const INSURGENT_TANK: VehicleDef = {
-  name: 'Insurgent tank',
+  name: 'Light tank',
   mass: 20,
-  hull: { length: 2.4, width: 1.6 },
+  hull: { length: 2, width: 1.35 },
   // Brendan 2026-12-13: 60 (50 felt too weak with the light cannon), rear ×1.5 (GDD §5).
   health: 60,
   armor: TANK_ARMOR,
@@ -103,8 +109,44 @@ export const INSURGENT_TANK: VehicleDef = {
     minAimDistance: 1.2,
     pivotForward: TURRET_PIVOT_FORWARD,
   },
-  hardpoints: [MAIN_GUN],
+  hardpoints: [{ ...MAIN_GUN, at: { forward: 0.5, right: 0 } }],
   loadout: { main: INSURGENT_CANNON },
+};
+
+/**
+ * The heavy tank (M7-2b): slow to drive, slow to turn its hull and its turret,
+ * so the answer is to get round it. Under 2 u wide because enemy routes keep
+ * 1 u from cover (`NAV_GRID.clearance`).
+ */
+export const HEAVY_TANK: VehicleDef = {
+  name: 'Heavy tank',
+  mass: 60,
+  hull: { length: 2.9, width: 1.8 },
+  health: 120,
+  armor: HEAVY_ARMOR,
+  locomotion: {
+    kind: 'tracked',
+    topSpeed: 2.5,
+    reverseFactor: 0.6,
+    accelTime: 0.8,
+    stopTime: 0.25,
+    shiftTime: 0.3,
+    turnRate: 0.8,
+    turnAccelTime: 0.2,
+    grip: 50,
+  },
+  turret: {
+    traverseRate: 1,
+    spinUpTime: 0.1,
+    snapAngle: degToRad(1),
+    minAimDistance: 1.4,
+    pivotForward: TURRET_PIVOT_FORWARD,
+  },
+  hardpoints: [
+    { ...MAIN_GUN, at: { forward: 0.68, right: 0 } },
+    { ...COAX, at: { forward: 0.5, right: -0.28 } },
+  ],
+  loadout: { main: HEAVY_TANK_CANNON, coax: HEAVY_TANK_MG },
 };
 
 /** Walker spike: heavy MG on the right arm (primary), fixed to the torso, which turns with the aim. */

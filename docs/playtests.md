@@ -2,6 +2,21 @@
 
 _Notes from full runs of the slice (M7-1). Newest first._
 
+## 2026-12-15 · Brendan, three runs after M7-2a (insurgents fire on the move, machine gun at 2 damage)
+
+| Run | Result | Time | Light cannon | Machine gun | Mines (damage, kills) | Damage taken | Lowest fps | Worst frame | Seed |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Lost in wave 5, 14 kills | 1:56 | 32 / 38 (84%) | 147 / 211 (70%) | 3 (113, 0) | 175.6 | 60 | 17.8 ms | 1780551451 |
+| 2 | Won | 1:55 | 32 / 40 (80%) | 129 / 227 (57%) | 4 (137, 0) | 113.4 | 60 | 17.8 ms | not captured |
+| 3 | Won | 1:50 | 30 / 32 (94%) | 162 / 218 (74%) | 3 (120, 1) | 90.6 | 60 | 17.8 ms | 1770616194 |
+
+**Brendan:** still too easy, but a step in the right direction: it took some cover and flanking instead of just run and shoot. Lost the first, then adapted. The enemies don't seem to use cover or flank.
+
+**What the numbers say**
+- Damage taken rose from 72 a run to 127, and the cannon now does more of the work.
+- Runs are still under 2 minutes against a target of 3–5, so difficulty alone isn't adding length.
+- Right about the enemies: cover only nudges where they go when they change spots, and nothing makes them flank.
+
 ## 2026-12-15 · Brendan, four runs, default weapons
 
 Keyboard and mouse, M1 MacBook Air, Chrome except run 4.

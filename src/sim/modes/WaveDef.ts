@@ -1,6 +1,12 @@
 import type { AiDef } from '../ai/AiDef';
 import type { VehicleDef } from '../vehicles/VehicleDef';
 
+/** One kind of enemy: what it drives and how it fights (M7-2b). */
+export interface EnemyDef {
+  readonly vehicle: VehicleDef;
+  readonly ai: AiDef;
+}
+
 /**
  * A batch of enemies that arrives together (M5 plan D2). Which gate is picked
  * by the simulation's `Rng` each run, preferring gates not used yet this wave,
@@ -9,16 +15,24 @@ import type { VehicleDef } from '../vehicles/VehicleDef';
 export interface SpawnGroupDef {
   /** Seconds after the wave's banner ends. */
   readonly at: number;
-  /** Tanks that come out at once. */
-  readonly count: number;
+  /** What comes out at once: one entry per vehicle. */
+  readonly enemies: readonly EnemyDef[];
   /** `one-gate`: side by side at one gate (at most 2, its slots). `spread`: each from a different gate. */
   readonly from: 'one-gate' | 'spread';
   /** Use this gate instead of picking one (tutorial-style waves). Only with `one-gate`. */
   readonly gate?: string;
 }
 
+/** One version of a wave: its groups, in order of arrival. */
+export type LineupDef = readonly SpawnGroupDef[];
+
 export interface WaveDef {
-  readonly groups: readonly SpawnGroupDef[];
+  /**
+   * The fights this wave can be (M7-2b): each run picks one with the
+   * simulation's `Rng`, so runs differ and a seed still replays. Meant to be
+   * about equally hard.
+   */
+  readonly lineups: readonly LineupDef[];
   /** Fraction of max armor repaired in the breather after this wave (GDD §4). */
   readonly repair: number;
 }
@@ -48,7 +62,6 @@ export interface SpawnSlotsDef {
 /** Everything a wave-survival run is made of (rule 8: content is data). */
 export interface WaveSurvivalDef {
   readonly player: VehicleDef;
-  readonly enemy: { readonly vehicle: VehicleDef; readonly ai: AiDef };
   readonly timing: WaveTimingDef;
   readonly slots: SpawnSlotsDef;
   readonly waves: readonly WaveDef[];

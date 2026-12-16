@@ -52,6 +52,11 @@ import { DummyRange } from '../sim/debug/DummyRange';
 import { ModeGroup } from '../sim/debug/ModeGroup';
 import { PlayerRespawn } from '../sim/debug/PlayerRespawn';
 
+/** A hit on the player this hard or harder shakes the camera in full (an insurgent shell on the front: 7.8). */
+const FULL_SHAKE_DAMAGE = 7.5;
+/** Hits on the player below this are summed into one damage number (a heavy tank's machine gun). */
+const SMALL_HIT = 2;
+
 /** Height (u) of the point the fire-telegraph sign sits on: just above the barrel tip. */
 const MUZZLE_SIGN_HEIGHT = 1.0;
 /** Height (u) measured for edge arrows: about a hull's middle. */
@@ -361,7 +366,8 @@ export class GameSession {
     }
     const player = this.playerTank.id;
     if (hit.target === player) {
-      renderer.shake(SHAKE_TRAUMA.playerHit);
+      // A machine gun's dozen hits a second must not shake like a dozen shells (M7-2b).
+      renderer.shake(SHAKE_TRAUMA.playerHit * Math.min(1, hit.damage / FULL_SHAKE_DAMAGE));
     }
     if (!hit.destroyed) {
       return;
@@ -589,8 +595,9 @@ export class GameSession {
       this.stats.onShotFired(shot);
     });
     events.on('Hit', (hit) => {
-      if (hit.continuous === true) {
-        // Flames and burning: one number a few times a second, no flash or shake per tick.
+      const small = hit.target === this.playerTank.id && hit.damage < SMALL_HIT;
+      if (hit.continuous === true || small) {
+        // Flames, burning and machine gun hits on you: one number a few times a second.
         this.tally.add(hit.target, hit.point, hit.damage);
       } else {
         this.overlay?.recordHit(hit.point, hit.damage);

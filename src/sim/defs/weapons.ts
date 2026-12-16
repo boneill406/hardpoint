@@ -28,11 +28,11 @@ export const MACHINE_GUN: WeaponDef = {
   ],
 };
 
-/** The insurgent tank's gun: weaker and less accurate than the player's (GDD §5). */
+/** The light tank's gun: a light cannon, weaker and less accurate than the player's (GDD §5). */
 export const INSURGENT_CANNON: WeaponDef = {
   name: 'Insurgent cannon',
   size: 'large',
-  barrel: { length: 1.05, radius: 0.1, look: 'tube-brake', collides: true },
+  barrel: { length: 0.8, radius: 0.08, look: 'tube-brake', collides: true },
   muzzles: [{ right: 0 }],
   damage: 12,
   projectile: { speed: 70, radius: 0.07, lifetime: 2, look: 'shell' },
@@ -43,6 +43,45 @@ export const INSURGENT_CANNON: WeaponDef = {
     // Fire telegraph (GDD §5): 0.5 s hazard sign over the barrel before each shot (M4 plan D11).
     { kind: 'windup', seconds: 0.5 },
   ],
+  visualScale: 0.8,
+};
+
+/**
+ * The heavy tank's main gun (M7-2b): a third of the player's armor on a side
+ * hit, so it warns for twice as long as a light tank does. Dodge it or be
+ * behind something.
+ */
+export const HEAVY_TANK_CANNON: WeaponDef = {
+  name: 'Heavy tank cannon',
+  size: 'large',
+  barrel: { length: 1.35, radius: 0.12, look: 'tube-brake', collides: true },
+  muzzles: [{ right: 0 }],
+  damage: 30,
+  projectile: { speed: 70, radius: 0.08, lifetime: 2, look: 'shell' },
+  spread: degToRad(2),
+  breaksCover: true,
+  limiters: [
+    { kind: 'reload', seconds: 4 },
+    { kind: 'windup', seconds: 1 },
+  ],
+  visualScale: 1.3,
+};
+
+/**
+ * The heavy tank's coaxial gun (M7-2b): 1 s bursts of chip damage between
+ * cannon shots, so sitting in front of it costs something. No warning sign of
+ * its own: it would sit on top of the cannon's, which is the one that matters.
+ */
+export const HEAVY_TANK_MG: WeaponDef = {
+  name: 'Heavy tank machine gun',
+  size: 'small',
+  barrel: { length: 0.5, radius: 0.05, look: 'thin-tube', collides: true },
+  muzzles: [{ right: 0 }],
+  damage: 1,
+  projectile: { speed: 90, radius: 0.04, lifetime: 2, look: 'tracer' },
+  spread: degToRad(2.5),
+  breaksCover: false,
+  limiters: [{ kind: 'magazine', rounds: 12, interval: 5 / 60, reloadSeconds: 1.5 }],
 };
 
 /**

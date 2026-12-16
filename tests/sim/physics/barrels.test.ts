@@ -5,14 +5,13 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import type { Transform } from '../../../src/sim/core/Transform';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
 import type { VehicleDef } from '../../../src/sim/vehicles/VehicleDef';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { capsuleAxis, segmentDistance } from '../../../src/sim/core/segments';
-import { CANNON_TANK, drive } from '../vehicles/testVehicles';
+import { FULL_SIZE_INSURGENT, CANNON_TANK, drive } from '../vehicles/testVehicles';
 import { seconds } from './overlap';
 import { movingLocomotion } from '../vehicles/movingLocomotion';
 
@@ -178,7 +177,7 @@ describe('solid barrels (real Rapier)', () => {
         script: () => drive(1),
       },
       {
-        def: INSURGENT_TANK,
+        def: FULL_SIZE_INSURGENT,
         transform: { position: new Vec2(0, 6), heading: Math.PI / 2 },
         script: () => IDLE_COMMAND,
       },
@@ -188,7 +187,7 @@ describe('solid barrels (real Rapier)', () => {
     // The ram knocks the lighter target back, so measure against where it ended up:
     // the barrel tip is at its near side, and the shooter's hull stays clear of it.
     const target = tankAt(run, 1);
-    const nearSide = target.transform.position.z - INSURGENT_TANK.hull.width / 2;
+    const nearSide = target.transform.position.z - FULL_SIZE_INSURGENT.hull.width / 2;
     expect(cannonReachZ(tankAt(run, 0))).toBeLessThan(nearSide + 0.05);
     expect(tankAt(run, 0).transform.position.z + CANNON_TANK.hull.length / 2).toBeLessThan(
       nearSide - 0.3,
@@ -336,7 +335,7 @@ describe('shots and barrels (real Rapier)', () => {
    * and its barrel reaches west to x ≈ 0, across the shooter's line of fire (x = 0).
    */
   const target: Tank = {
-    def: INSURGENT_TANK,
+    def: FULL_SIZE_INSURGENT,
     transform: { position: new Vec2(1.6, 8), heading: -Math.PI / 2 },
     script: () => IDLE_COMMAND,
   };

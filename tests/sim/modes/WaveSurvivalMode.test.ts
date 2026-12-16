@@ -8,6 +8,7 @@ import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { SLICE_ARENA } from '../../../src/sim/defs/arenas';
 import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { SLICE_WAVES } from '../../../src/sim/defs/waves';
+import type { WaveSurvivalDef } from '../../../src/sim/modes/WaveDef';
 import { WaveSurvivalMode } from '../../../src/sim/modes/WaveSurvivalMode';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
@@ -15,6 +16,12 @@ import { seconds } from '../physics/overlap';
 
 // M5-1 against real Rapier on the slice arena. The player is made unkillable;
 // tests destroy enemies by removing them, the same path a fatal hit takes.
+
+/** Every wave's first lineup only, so these tests know what comes: 1, 2, 3, 4, 5 tanks. */
+const FIRST_LINEUPS: WaveSurvivalDef = {
+  ...SLICE_WAVES,
+  waves: SLICE_WAVES.waves.map((wave) => ({ ...wave, lineups: wave.lineups.slice(0, 1) })),
+};
 
 const BANNER = seconds(SLICE_WAVES.timing.banner);
 
@@ -84,10 +91,13 @@ class Run {
 }
 
 async function startRun(
-  options: { seed?: number; startWave?: number; playerHealth?: number } = {},
+  options: { def?: WaveSurvivalDef; seed?: number; startWave?: number; playerHealth?: number } = {},
 ): Promise<Run> {
   const mode = new WaveSurvivalMode(
-    { ...SLICE_WAVES, player: { ...PLAYER_TANK, health: options.playerHealth ?? 1e9 } },
+    {
+      ...(options.def ?? FIRST_LINEUPS),
+      player: { ...PLAYER_TANK, health: options.playerHealth ?? 1e9 },
+    },
     { playerId: 1, ...(options.startWave === undefined ? {} : { startWave: options.startWave }) },
   );
   const simulation = new Simulation({
@@ -210,6 +220,27 @@ describe('WaveSurvivalMode: spawn groups and gates', () => {
       gates.add(await firstGate(seed));
     }
     expect(gates.size).toBeGreaterThan(1);
+  });
+});
+
+describe('WaveSurvivalMode: lineups (M7-2b)', () => {
+  const fightOf = async (seed: number): Promise<string> => {
+    const run = await startRun({ def: SLICE_WAVES, seed, startWave: 3 });
+    const announced = run.mode.status.enemiesLeft;
+    run.step(BANNER + seconds(9));
+    const names = run.enemies().map((enemy) => enemy.def.name);
+    run.simulation.dispose();
+    expect(names).toHaveLength(announced);
+    return names.join(', ');
+  };
+
+  it('runs differ, each fielding one whole lineup; the same seed repeats it', async () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      seen.add(await fightOf(seed));
+    }
+    expect(seen).toEqual(new Set(['Light tank, Light tank, Light tank', 'Heavy tank, Light tank']));
+    expect(await fightOf(5)).toBe(await fightOf(5));
   });
 });
 

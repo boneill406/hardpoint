@@ -1,7 +1,7 @@
 import type { Transform } from '../../../src/sim/core/Transform';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { TANK_ARMOR } from '../../../src/sim/defs/armor';
-import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { MACHINE_GUN } from '../../../src/sim/defs/weapons';
 import type { WeaponDef } from '../../../src/sim/combat/WeaponDef';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
@@ -95,3 +95,14 @@ export function nonCollidingBarrels(def: VehicleDef): VehicleDef {
   );
   return { ...def, loadout };
 }
+
+/**
+ * An insurgent with the hull and gun the physics tests were written for, so
+ * retuning the real one (M7-2b made it smaller) doesn't change what they check.
+ */
+export const FULL_SIZE_INSURGENT: VehicleDef = {
+  ...INSURGENT_TANK,
+  hull: { length: 2.4, width: 1.6 },
+  hardpoints: PLAYER_TANK.hardpoints.filter((hardpoint) => hardpoint.id === 'main'),
+  loadout: { main: TEST_CANNON },
+};

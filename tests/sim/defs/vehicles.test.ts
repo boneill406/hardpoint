@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { TICK_SECONDS } from '../../../src/sim/core/time';
-import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { HEAVY_TANK, INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { NAV_GRID } from '../../../src/sim/defs/ai';
+import { LIGHT_CANNON } from '../../../src/sim/defs/weapons';
 import { CONTACT_PREDICTION_DISTANCE } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { MAX_VEHICLE_SPEED } from '../../../src/sim/vehicles/VehicleDef';
 
 // Invariants any tuning must keep, not the tuning values themselves (those change in playtests).
-describe.each([PLAYER_TANK, INSURGENT_TANK])('$name def', (def) => {
+describe.each([PLAYER_TANK, INSURGENT_TANK, HEAVY_TANK])('$name def', (def) => {
   const { locomotion } = def;
   if (locomotion.kind !== 'tracked') {
     throw new Error(`${def.name} is expected to be tracked`);
@@ -59,7 +61,20 @@ describe.each([PLAYER_TANK, INSURGENT_TANK])('$name def', (def) => {
     }
   });
 
+  it('fits the enemy routes, which keep a set distance from cover', () => {
+    expect(def.hull.width / 2).toBeLessThan(NAV_GRID.clearance);
+  });
+
   it('is longer than it is wide, so the nose reads as the front', () => {
     expect(def.hull.length).toBeGreaterThan(def.hull.width);
+  });
+});
+
+describe('the heavy tank against the light cannon (M7-2b)', () => {
+  it('takes 9 front hits, 5 side or 4 rear: going round it halves the work', () => {
+    const hits = (face: number): number =>
+      Math.ceil(HEAVY_TANK.health / (LIGHT_CANNON.damage * face));
+    const { front, side, rear } = HEAVY_TANK.armor;
+    expect([hits(front), hits(side), hits(rear)]).toEqual([9, 5, 4]);
   });
 });

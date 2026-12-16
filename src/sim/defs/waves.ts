@@ -1,14 +1,13 @@
 import type { WaveSurvivalDef } from '../modes/WaveDef';
-import { INSURGENT_AI } from './ai';
-import { INSURGENT_TANK, PLAYER_TANK } from './vehicles';
+import { HEAVY, LIGHT } from './enemies';
+import { PLAYER_TANK } from './vehicles';
 
-// GDD §2 and M5 plan D2: five waves, 1 → 5 tanks, escalating by count, timing
-// (together or staggered) and clustering (one gate or spread). Gates are
-// picked per run. Starting values for tuning in play.
+// GDD §2, M5 plan D2 and M7-2b: five waves, escalating by count, kind, timing
+// (together or staggered) and clustering (one gate or spread). Lineups and
+// gates are picked per run. Starting values for tuning in play.
 
 export const SLICE_WAVES: WaveSurvivalDef = {
   player: PLAYER_TANK,
-  enemy: { vehicle: INSURGENT_TANK, ai: INSURGENT_AI },
   timing: { banner: 2, warning: 1, cleared: 1.5, breather: 5 },
   // Slots 2.4 u apart: two 1.6 u-wide hulls with 0.8 u between them.
   // A gate is skipped while any tank is within 3 u of a spot (M5 plan D3).
@@ -16,39 +15,62 @@ export const SLICE_WAVES: WaveSurvivalDef = {
   waves: [
     {
       // Basics.
-      groups: [{ at: 0, count: 1, from: 'one-gate' }],
+      lineups: [[{ at: 0, enemies: [LIGHT], from: 'one-gate' }]],
       repair: 0.2,
     },
     {
       // A second angle, with time to deal with the first.
-      groups: [
-        { at: 0, count: 1, from: 'one-gate' },
-        { at: 4, count: 1, from: 'one-gate' },
+      lineups: [
+        [
+          { at: 0, enemies: [LIGHT], from: 'one-gate' },
+          { at: 4, enemies: [LIGHT], from: 'one-gate' },
+        ],
       ],
       repair: 0.2,
     },
     {
-      // A pair, then a flank.
-      groups: [
-        { at: 0, count: 2, from: 'one-gate' },
-        { at: 5, count: 1, from: 'one-gate' },
+      lineups: [
+        // A pair, then a flank.
+        [
+          { at: 0, enemies: [LIGHT, LIGHT], from: 'one-gate' },
+          { at: 5, enemies: [LIGHT], from: 'one-gate' },
+        ],
+        // The first heavy, alone to learn on, then company.
+        [
+          { at: 0, enemies: [HEAVY], from: 'one-gate' },
+          { at: 8, enemies: [LIGHT], from: 'one-gate' },
+        ],
       ],
       repair: 0.2,
     },
     {
-      // Surrounded, then one more.
-      groups: [
-        { at: 0, count: 3, from: 'spread' },
-        { at: 6, count: 1, from: 'one-gate' },
+      lineups: [
+        // Surrounded, then one more.
+        [
+          { at: 0, enemies: [LIGHT, LIGHT, LIGHT], from: 'spread' },
+          { at: 6, enemies: [LIGHT], from: 'one-gate' },
+        ],
+        // A heavy to hold you in place while two come round.
+        [
+          { at: 0, enemies: [HEAVY], from: 'one-gate' },
+          { at: 4, enemies: [LIGHT, LIGHT], from: 'one-gate' },
+        ],
       ],
       repair: 0.2,
     },
     {
-      // Two pushes and a straggler.
-      groups: [
-        { at: 0, count: 2, from: 'one-gate' },
-        { at: 3, count: 2, from: 'one-gate' },
-        { at: 7, count: 1, from: 'one-gate' },
+      lineups: [
+        // Two pushes, then a heavy.
+        [
+          { at: 0, enemies: [LIGHT, LIGHT], from: 'one-gate' },
+          { at: 3, enemies: [LIGHT, LIGHT], from: 'one-gate' },
+          { at: 7, enemies: [HEAVY], from: 'one-gate' },
+        ],
+        // Two heavies from different sides, then a pair.
+        [
+          { at: 0, enemies: [HEAVY, HEAVY], from: 'spread' },
+          { at: 7, enemies: [LIGHT, LIGHT], from: 'one-gate' },
+        ],
       ],
       repair: 0,
     },

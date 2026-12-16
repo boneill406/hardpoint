@@ -10,6 +10,9 @@ import { IDLE_COMMAND, type VehicleCommand } from '../VehicleCommand';
 import type { VehicleView } from '../VehicleView';
 import type { Controller, ControllerContext } from './Controller';
 
+/** How far ahead of the hull the gun aims while driving (u): past any turret's `minAimDistance`. */
+const STOW_DISTANCE = 10;
+
 /** GDD §5 behavior states, plus `idle` when there is nobody to fight. */
 export type AiState = 'advance' | 'engage' | 'reposition' | 'idle';
 
@@ -84,6 +87,12 @@ export class AiController implements Controller {
     world: SimQueries,
     tick: number,
   ): VehicleCommand {
+    const { standWithin } = this.def.engage;
+    const distance = self.transform.position.distanceTo(target.transform.position);
+    if (distance <= standWithin && this.canSee(self, target, world)) {
+      this.startEngage();
+      return this.engage(self, target, world, tick);
+    }
     const replanTicks = Math.round(this.def.engage.replanInterval / TICK_SECONDS);
     // Staggered by id, so several enemies don't all plan on the same tick (plan D3).
     const due = (tick + self.id * 7) % replanTicks === 0;
@@ -109,13 +118,13 @@ export class AiController implements Controller {
     if (step.status === 'idle' && this.spot !== undefined) {
       this.withoutRoute(self, target, world, due);
     }
-    return { ...this.drive(step), ...this.shootOnTheMove(self, target, world) };
+    return { ...this.drive(self, step), ...this.shootOnTheMove(self, target, world) };
   }
 
   /**
    * Fights on the way to its spot (M7-2): before, an insurgent in plain view
    * never fired until it had parked, and died first. Empty when it can't see
-   * or reach the target: then the turret looks along the path.
+   * or reach the target: then the gun points straight ahead.
    */
   private shootOnTheMove(
     self: VehicleView,
@@ -192,7 +201,7 @@ export class AiController implements Controller {
     target: VehicleView,
     world: SimQueries,
     seen: boolean,
-  ): { readonly aimPoint: Vec2; readonly firePrimary: boolean } {
+  ): Pick<VehicleCommand, 'aimPoint' | 'firePrimary' | 'fireSecondary'> {
     const { engage } = this.def;
     const aimPoint = this.aimPoint(self, target);
     const pivot = self.turretPivot();
@@ -207,7 +216,8 @@ export class AiController implements Controller {
     if (seen) {
       this.lastSeen = aimPoint;
     }
-    return { aimPoint, firePrimary: fire };
+    // Every gun it has: a heavy tank's machine gun follows the same turret (M7-2b).
+    return { aimPoint, firePrimary: fire, fireSecondary: fire };
   }
 
   /**
@@ -368,10 +378,16 @@ export class AiController implements Controller {
     this.sawTarget = false;
   }
 
-  /** While moving with nobody to shoot, the turret looks along the path (T-108). */
-  private drive(step: FollowStep): VehicleCommand {
-    const aim = step.toward === undefined ? {} : { aimPoint: step.toward };
-    return { ...IDLE_COMMAND, throttle: step.throttle, turn: step.turn, ...aim };
+  /**
+   * Driving with nobody to shoot, the gun points straight ahead over the hull
+   * (T-108), so it turns with the tank. It used to point at the next bit of
+   * the path, which could swing a heavy's long barrel the short way round into
+   * a pillar and wedge the whole tank there (M7-2b, found by a soak run).
+   */
+  private drive(self: VehicleView, step: FollowStep): VehicleCommand {
+    const { position, heading } = self.transform;
+    const aimPoint = position.add(Vec2.fromHeading(heading).scale(STOW_DISTANCE));
+    return { ...IDLE_COMMAND, throttle: step.throttle, turn: step.turn, aimPoint };
   }
 }
 

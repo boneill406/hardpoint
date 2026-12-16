@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { FULL_SIZE_INSURGENT } from '../vehicles/testVehicles';
 import type { ArenaDef } from '../../../src/sim/arena/ArenaDef';
 import type { SimQueries } from '../../../src/sim/core/SimQueries';
 import { Simulation } from '../../../src/sim/core/Simulation';
 import type { Transform } from '../../../src/sim/core/Transform';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { VEHICLE_AVOIDANCE } from '../../../src/sim/defs/ai';
-import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import type { ControllerContext } from '../../../src/sim/vehicles/controllers/Controller';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
@@ -45,7 +46,7 @@ async function queriesFor(setup: Setup): Promise<{ world: SimQueries; simulation
     populate: (sim) => {
       setup.tanks.forEach((transform, i) => {
         sim.world.add(
-          createVehicle(i === 0 ? PLAYER_TANK : INSURGENT_TANK, {
+          createVehicle(i === 0 ? PLAYER_TANK : FULL_SIZE_INSURGENT, {
             transform,
             faction: i === 0 ? 'player' : 'insurgent',
             controller: {

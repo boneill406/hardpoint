@@ -33,6 +33,12 @@ export interface EngageDef {
   readonly allyCheckRadius: number;
   /** Reposition after this long without line of sight (s). */
   readonly lostSightTime: number;
+  /**
+   * With the target in sight and this close (u), stop and face it rather than
+   * drive to a spot (M7-2b): a heavy turns too slowly to keep choosing new
+   * ones while someone circles it. 0 = never.
+   */
+  readonly standWithin: number;
   /** The target counts as "behind" beyond this angle off the nose (rad)... */
   readonly behindAngle: number;
   /** ...when closer than this (u). */

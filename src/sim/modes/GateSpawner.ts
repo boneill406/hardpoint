@@ -7,7 +7,7 @@ import { AiController } from '../vehicles/controllers/AiController';
 import { Vehicle } from '../vehicles/Vehicle';
 import { createVehicle } from '../vehicles/VehicleFactory';
 import type { ModeContext } from './GameMode';
-import type { SpawnGroupDef, WaveSurvivalDef } from './WaveDef';
+import type { EnemyDef, SpawnGroupDef, WaveSurvivalDef } from './WaveDef';
 
 /**
  * Tanks that come out of one gate together: a `one-gate` group, or one tank of
@@ -15,7 +15,7 @@ import type { SpawnGroupDef, WaveSurvivalDef } from './WaveDef';
  * waiting while every gate is blocked.
  */
 interface SpawnUnit {
-  readonly count: number;
+  readonly enemies: readonly EnemyDef[];
   readonly gateName: string | undefined;
   state: 'scheduled' | 'warned' | 'waiting';
   /** Scheduled: when to warn. Warned: when to emerge. (Ticks since the wave began.) */
@@ -42,7 +42,7 @@ export class GateSpawner {
 
   /** Tanks this wave that haven't come out yet. */
   get remaining(): number {
-    return this.units.reduce((sum, unit) => sum + unit.count, 0);
+    return this.units.reduce((sum, unit) => sum + unit.enemies.length, 0);
   }
 
   /**
@@ -54,16 +54,16 @@ export class GateSpawner {
     this.units = groups.flatMap((group) => {
       const emerge = startTick + secondsToTicks(group.at);
       const dueTick = Math.max(0, emerge - this.warningTicks);
-      const unit = (count: number): SpawnUnit => ({
-        count,
+      const unit = (enemies: readonly EnemyDef[]): SpawnUnit => ({
+        enemies,
         gateName: group.gate,
         state: 'scheduled',
         dueTick,
         gate: undefined,
       });
       return group.from === 'spread'
-        ? Array.from({ length: group.count }, () => unit(1))
-        : [unit(group.count)];
+        ? group.enemies.map((enemy) => unit([enemy]))
+        : [unit(group.enemies)];
     });
   }
 
@@ -82,8 +82,8 @@ export class GateSpawner {
         this.announce(context, unit, waveTick);
       } else if (unit.state === 'warned' && waveTick >= unit.dueTick) {
         const gate = unit.gate;
-        if (gate !== undefined && this.isClear(context, gate, unit.count)) {
-          spawned.push(...this.spawn(context, gate, unit.count));
+        if (gate !== undefined && this.isClear(context, gate, unit.enemies.length)) {
+          spawned.push(...this.spawn(context, gate, unit.enemies));
           this.units = this.units.filter((other) => other !== unit);
         } else {
           this.announce(context, unit, waveTick);
@@ -95,7 +95,9 @@ export class GateSpawner {
 
   /** Picks a free gate and starts its warning; with none free, waits. */
   private announce(context: ModeContext, unit: SpawnUnit, waveTick: number): void {
-    const free = context.arena.def.gates.filter((gate) => this.isClear(context, gate, unit.count));
+    const free = context.arena.def.gates.filter((gate) =>
+      this.isClear(context, gate, unit.enemies.length),
+    );
     const named = free.find((gate) => gate.name === unit.gateName);
     const gate = named ?? this.pickGate(context, free);
     if (gate === undefined) {
@@ -109,7 +111,7 @@ export class GateSpawner {
     unit.dueTick = waveTick + this.warningTicks;
     context.events.emit('GateWarning', {
       gate: gate.name,
-      count: unit.count,
+      count: unit.enemies.length,
       seconds: this.def.timing.warning,
     });
   }
@@ -132,17 +134,17 @@ export class GateSpawner {
     );
   }
 
-  private spawn(context: ModeContext, gate: GateDef, count: number): EntityId[] {
-    return this.spots(gate, count).map(
-      (transform) =>
-        context.world.add(
-          createVehicle(this.def.enemy.vehicle, {
-            transform,
-            faction: 'insurgent',
-            controller: new AiController(this.def.enemy.ai),
-          }),
-        ).id,
-    );
+  private spawn(context: ModeContext, gate: GateDef, enemies: readonly EnemyDef[]): EntityId[] {
+    const spots = this.spots(gate, enemies.length);
+    return enemies.flatMap(({ vehicle, ai }, i) => {
+      const transform = spots[i];
+      if (transform === undefined) {
+        return [];
+      }
+      const controller = new AiController(ai);
+      const tank = createVehicle(vehicle, { transform, faction: 'insurgent', controller });
+      return [context.world.add(tank).id];
+    });
   }
 
   /**

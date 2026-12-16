@@ -64,6 +64,7 @@ export const INSURGENT_AI: AiDef = {
     // Shell 0.07 + ~0.25 for the 3° spread cone at 10 u.
     allyCheckRadius: 0.3,
     lostSightTime: 1.5,
+    standWithin: 0,
     behindAngle: degToRad(135),
     behindDistance: 8,
     maxRange: 16,
@@ -78,6 +79,21 @@ export const INSURGENT_AI: AiDef = {
     // Walker spike starting values: half the time, for 1.5 s, ±1.5 u.
     blindFire: { chance: 0.5, seconds: 1.5, scatter: 1.5 },
   },
+};
+
+/**
+ * The heavy tank (M7-2b): stands its ground. Close up it turns to face you
+ * instead of driving off to a better spot, even with you behind it: it can't
+ * outrun or outturn you, so getting round it is your reward.
+ */
+export const HEAVY_AI: AiDef = {
+  ...INSURGENT_AI,
+  driving: {
+    ...INSURGENT_AI.driving,
+    // Half of the light tank's 0.6 s would go on its gear change: it never got clear of a corner.
+    stuck: { ...INSURGENT_AI.driving.stuck, reverseTime: 1.5 },
+  },
+  engage: { ...INSURGENT_AI.engage, standWithin: 9, behindDistance: 0 },
 };
 
 /**

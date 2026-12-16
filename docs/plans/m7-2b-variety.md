@@ -1,6 +1,8 @@
 # M7-2b plan: enemy variety
 
-_Status: **proposed 2026-12-15, awaiting Brendan's approval.** Nothing here is built. Numbers are starting values; Brendan's runs on the M7-2a difficulty may move them._
+_Status: **approved 2026-12-15 (Brendan), heavy first, with less front armor (9 hits, not 14).** Task 1 built. Task 1b proposed._
+
+_ Numbers are starting values; Brendan's runs on the M7-2a difficulty may move them._
 
 **Why:** the first playtests were repetitive ([`playtests.md`](../playtests.md)). Every enemy is the same tank, so each wave is the same fight with more of them. Each new enemy should ask for a different answer from the player.
 
@@ -13,11 +15,11 @@ _Status: **proposed 2026-12-15, awaiting Brendan's approval.** Nothing here is b
 | What it asks of you | Keep moving, watch your back | Aim, use cover | Flank it, or lure it over mines | |
 | Hull (u) | 1.9 × 1.1 | 2.0 × 1.35 (was 2.4 × 1.6) | 2.9 × 1.8 | _2.4 × 1.6_ |
 | Health | 30 | 60 | 120 | _100_ |
-| Armor: front / side / rear | 1 / 1 / 1.25 | 0.65 / 1 / 1.5 | 0.35 / 1 / 1.5 | _0.65 / 1 / 1.5_ |
+| Armor: front / side / rear | 1 / 1 / 1.25 | 0.65 / 1 / 1.5 | 0.55 / 1 / 1.5 | _0.65 / 1 / 1.5_ |
 | Top speed, turn rate | 6.5 u/s, in arcs | 4 u/s, 1.4 rad/s | 2.5 u/s, 0.8 rad/s | _7 u/s, 2.3 rad/s_ |
 | Turret traverse | 3 rad/s | 1.8 rad/s | 1.0 rad/s | _4 rad/s_ |
 | Guns | Machine gun | Light cannon, 12 damage | Cannon, 30 damage, and a machine gun | |
-| Light cannon hits to kill: front / side / rear | 2 / 2 / 1 | 4 / 3 / 2 | 14 / 5 / 4 | |
+| Light cannon hits to kill: front / side / rear | 2 / 2 / 1 | 4 / 3 / 2 | 9 / 5 / 4 | |
 
 ### Guns
 - **Scout, regular machine gun, weakened.** The player's machine gun does 24 damage a second, which would kill the player through the side in about 4 s. The scout's fires **1 s bursts** (12 rounds, 1 damage each), then pauses 1.5 s, with the usual 0.5 s warning sign before each burst: about 4 damage a second if every round hits, like a light tank's cannon. The heavy MG suits a tougher vehicle: the Stryker, later.
@@ -56,6 +58,7 @@ Lineups with a heavy have fewer vehicles, so the lineups in a row should be abou
 | D5 | Two guns on one enemy | `AiController` also holds the secondary trigger when on target. Each gun keeps its own warning sign |
 | D6 | Heavy's width | 1.8 u. Enemy routes keep 1.0 u from cover, so a 1.8 u hull has 0.1 u to spare. If soak runs show it scraping, it gets its own navigation grid with more room |
 | D7 | New bodies | `TankModel` builders beside `PrimitiveTankModel`, chosen by a `look` on the vehicle def. Hit flash, silhouette, shadows, heat glow and recoil keep working through that interface |
+| D9 | The heavy's machine gun has no warning sign (found while building) | Its sign would sit on top of the cannon's, which is the one that matters. So D4 waits for the scout |
 | D8 | Not now | Stryker (autocannon or heavy MG), crate layouts per run, cards between waves: post-slice backlog |
 
 ## Build order
@@ -63,7 +66,8 @@ Each task is merged and playable on its own.
 
 | # | Task | What you can try | Status |
 |---|---|---|---|
-| 1 | **Roster and lineups:** D1, D4, D5; the heavy's numbers on the present body, scaled up; the light tank shrunk; GDD, vision and milestones updated | Flanking a heavy; whether the smaller light tank feels right | ⬜ |
+| 1 | **Roster and lineups:** D1, D4, D5; the heavy's numbers on the present body, scaled up; the light tank shrunk; GDD and vision updated. Until the scout exists, lineups use light tanks and heavies only | Flanking a heavy; whether the smaller light tank feels right | ✅ built |
+| 1b | **Smarter enemies** (proposed, see below) | Being flanked; enemies that duck behind cover | ⬜ needs approval |
 | 2 | **Heavy body** (D7), and the insurgent's light cannon look | The Abrams shape and its weak spot | ⬜ |
 | 3 | **Scout:** wheels, controller and Humvee body (D2, D3). The largest and riskiest task | Being circled | ⬜ |
 | 4 | **Final waves:** scouts added to the lineups, all of them tuned | Full runs; 3–5 minutes is the target | ⬜ |
@@ -72,7 +76,15 @@ Each task is merged and playable on its own.
 
 **Main risk:** the scout. Circling among crates with wheels that can't turn on the spot is where vehicles get stuck. If it isn't fun or reliable after a reasonable try, the fallback is the Humvee body on track-style steering, with the same gun.
 
-## Questions for Brendan
-1. Is the roster right, and the heavy's 14 front hits?
-2. Should wave 3 be where a heavy can first appear?
-3. Build order: heavy first (quickest change to the fights), or scout first?
+## Task 1b: smarter enemies (proposed 2026-12-15)
+Brendan noticed that enemies don't use cover or flank. Right: cover is only a small preference when they change spots, and they always take the nearest spot with a view of you. Once parked, they trade shots in the open.
+
+| Change | How | Who |
+|---|---|---|
+| **Shoot, then hide** | After firing, a tank with cover close by pulls back behind it while it reloads, then comes out to shoot again. Now and then it stays out, so it isn't clockwork | Light tanks |
+| **Flank** | When another enemy already has you in its sights, a light tank prefers a spot to your side or rear over the nearest one | Light tanks |
+| **Push** | Keeps coming and holds your attention | Heavy |
+
+The point is teamwork you can read: the heavy pins you in front while light tanks work round the sides. All of it is new `AiDef` numbers plus one new AI state (`cover`); the player still gets the warning sign before every cannon shot.
+
+**Risks:** enemies that hide too well make a run slow rather than hard, so hiding is kept short (one reload). More driving round cover means more chances to get stuck, which the soak runs check.

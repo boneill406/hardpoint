@@ -20,6 +20,8 @@ import type { TankModel, TreadSurface } from './TankModel';
 // so everything, tracks included, fits the hull footprint from the def: the
 // collision box (CLAUDE.md rule 5). Cosmetic sizes only; nothing here affects play.
 
+/** The hull width these sizes were drawn for; other tanks' parts scale with theirs (M7-2b). */
+const DRAWN_FOR_WIDTH = 1.6;
 const TRACK = { width: 0.36, height: 0.42 };
 /** Tread pad repeat (u). Long enough not to strobe at full speed (see `treadBlur`). */
 const TREAD_PERIOD = 0.4;
@@ -77,6 +79,8 @@ export class PrimitiveTankModel implements TankModel {
   readonly rightTread: TreadSurface;
   readonly halfTrackSpacing: number;
   readonly treadPeriod = TREAD_PERIOD;
+  private readonly scale: number;
+  private readonly trackWidth: number;
   private readonly materials = new Map<string, StandardMaterial>();
   /** Each gun's own barrel material, so one barrel can glow with heat (M6-4). */
   private readonly gunMaterials = new Map<string, StandardMaterial>();
@@ -99,8 +103,10 @@ export class PrimitiveTankModel implements TankModel {
   ) {
     const footprint = def.hull;
     const palette = PALETTES[faction];
+    this.scale = footprint.width / DRAWN_FOR_WIDTH;
+    this.trackWidth = TRACK.width * this.scale;
     this.root = new TransformNode(name, scene);
-    this.halfTrackSpacing = footprint.width / 2 - TRACK.width / 2;
+    this.halfTrackSpacing = footprint.width / 2 - this.trackWidth / 2;
 
     this.leftTread = this.buildTrack(-1, footprint, palette);
     this.rightTread = this.buildTrack(1, footprint, palette);
@@ -221,7 +227,7 @@ export class PrimitiveTankModel implements TankModel {
 
     const body = this.box(
       'track-body',
-      { width: TRACK.width, height: TRACK.height, depth: runLength },
+      { width: this.trackWidth, height: TRACK.height, depth: runLength },
       trackMat,
     );
     body.parent = this.root;
@@ -230,7 +236,7 @@ export class PrimitiveTankModel implements TankModel {
       // Drive sprocket and idler: cylinders across the track give it rounded ends.
       const wheel = MeshBuilder.CreateCylinder(
         `${this.name}-track-wheel`,
-        { diameter: TRACK.height, height: TRACK.width, tessellation: 14 },
+        { diameter: TRACK.height, height: this.trackWidth, tessellation: 14 },
         this.scene,
       );
       wheel.material = trackMat;
@@ -241,7 +247,7 @@ export class PrimitiveTankModel implements TankModel {
 
     const surface = MeshBuilder.CreateGround(
       `${this.name}-tread`,
-      { width: TRACK.width * 0.92, height: runLength },
+      { width: this.trackWidth * 0.92, height: runLength },
       this.scene,
     );
     surface.parent = this.root;
@@ -289,7 +295,7 @@ export class PrimitiveTankModel implements TankModel {
   }
 
   private buildHull(footprint: HullDef, palette: Palette): void {
-    const innerWidth = footprint.width - 2 * TRACK.width + 0.04;
+    const innerWidth = footprint.width - 2 * this.trackWidth + 0.04;
     const lower = this.box(
       'hull-lower',
       { width: innerWidth, height: HULL.bodyHeight, depth: footprint.length * 0.92 },
@@ -342,10 +348,12 @@ export class PrimitiveTankModel implements TankModel {
   }
 
   private buildTurret(palette: Palette): void {
+    const radius = TURRET.radius * this.scale;
+    const height = TURRET.height * this.scale;
     const dark = this.material('armor-dark', palette.armorDark);
     const ring = MeshBuilder.CreateCylinder(
       `${this.name}-turret-ring`,
-      { diameter: TURRET.radius * 1.7, height: 0.1, tessellation: 16 },
+      { diameter: radius * 1.7, height: 0.1, tessellation: 16 },
       this.scene,
     );
     ring.material = dark;
@@ -354,23 +362,23 @@ export class PrimitiveTankModel implements TankModel {
 
     const body = MeshBuilder.CreateCylinder(
       `${this.name}-turret-body`,
-      { diameter: TURRET.radius * 2, height: TURRET.height, tessellation: 6 },
+      { diameter: radius * 2, height: height, tessellation: 6 },
       this.scene,
     );
     body.material = this.material('armor', palette.armor);
     body.parent = this.turret;
     body.scaling.z = TURRET.stretch;
-    body.position.y = 0.1 + TURRET.height / 2;
+    body.position.y = 0.1 + height / 2;
 
     const top = MeshBuilder.CreateCylinder(
       `${this.name}-turret-top`,
-      { diameter: TURRET.radius * 1.45, height: 0.06, tessellation: 6 },
+      { diameter: radius * 1.45, height: 0.06, tessellation: 6 },
       this.scene,
     );
     top.material = this.material('armor-light', palette.armorLight);
     top.parent = this.turret;
     top.scaling.z = TURRET.stretch;
-    top.position.y = 0.1 + TURRET.height + 0.03;
+    top.position.y = 0.1 + height + 0.03;
 
     const hatch = MeshBuilder.CreateCylinder(
       `${this.name}-turret-hatch`,
@@ -379,11 +387,11 @@ export class PrimitiveTankModel implements TankModel {
     );
     hatch.material = dark;
     hatch.parent = this.turret;
-    hatch.position.set(-0.14, 0.1 + TURRET.height + 0.08, -0.12);
+    hatch.position.set(-0.14 * this.scale, 0.1 + height + 0.08, -0.12 * this.scale);
 
     const mantlet = this.box('turret-mantlet', { width: 0.36, height: 0.22, depth: 0.2 }, dark);
     mantlet.parent = this.turret;
-    mantlet.position.set(0, 0.26, TURRET.radius * TURRET.stretch - 0.02);
+    mantlet.position.set(0, 0.26, radius * TURRET.stretch - 0.02);
   }
 
   /**
@@ -423,11 +431,16 @@ export class PrimitiveTankModel implements TankModel {
     palette: Palette,
     tubeMaterial: StandardMaterial,
   ): void {
-    const { brake } = TUBE_BRAKE;
+    const { brake: drawn } = TUBE_BRAKE;
+    const brake = {
+      width: drawn.width * this.scale,
+      height: drawn.height * this.scale,
+      depth: drawn.depth,
+    };
     const tubeLength = length - brake.depth / 2;
     const tube = MeshBuilder.CreateCylinder(
       `${this.name}-barrel-tube`,
-      { diameter: TUBE_BRAKE.radius * 2, height: tubeLength, tessellation: 12 },
+      { diameter: TUBE_BRAKE.radius * 2 * this.scale, height: tubeLength, tessellation: 12 },
       this.scene,
     );
     tube.material = tubeMaterial;

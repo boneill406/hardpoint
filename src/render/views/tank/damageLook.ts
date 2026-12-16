@@ -1,6 +1,6 @@
 /**
- * How a damaged enemy tank shows its health (P5, Brendan: damage stages on
- * the tank, so health reads without always-on bars). Below half health its
+ * How a damaged tank, the player's included (P28), shows its health (P5,
+ * Brendan: damage stages on the tank, so health reads without always-on bars). Below half health its
  * engine deck smokes light gray; below a quarter the smoke turns thick and
  * black, and sparks fly from all over the hull while it smolders. Each
  * effect starts at a clearly visible rate at its threshold and builds as

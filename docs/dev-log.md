@@ -45,6 +45,22 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-15 · M7-2b task 1, P28: heavy tank, smaller light tank, lineups; damage smoke on you (branch `m7-2b1-roster`)
+
+- Three more playtest runs ([`playtests.md`](playtests.md)): harder, still too easy. Brendan approved the variety plan, heavy first, with less front armor.
+- **Roster** (`defs/enemies.ts`: a vehicle and its AI). The insurgent is now the **light tank**, 2.0 × 1.35 u. The **heavy**: 120 health, 9 front hits from the light cannon, 5 side, 4 rear; a 30-damage cannon with a 1 s warning; a machine gun with no warning sign, since it would cover the cannon's. The tank model scales with the hull until the heavy gets its own body.
+- **Lineups:** a wave holds one or more; the sim's `Rng` picks one per run, so a seed still replays.
+- **The soak runs found three bugs in the heavy**, all "no headway for 10 s":
+  - With someone circling it, it kept choosing new spots faster than it could turn. Now within 9 u it stops and faces you (`standWithin`), and doesn't drive off when you get behind it.
+  - Its long barrel swung the short way round into a pillar and wedged the whole tank. While driving with nothing to shoot, every AI tank's gun now points straight ahead (T-108 updated).
+  - Its back-off was over before it had changed gear. 1.5 s for the heavy instead of 0.6.
+  - 240 clean runs after that.
+- **P28** (Brendan): damage smoke, sparks and embers on the player's tank too. P5 left it out because your health is on the HUD.
+- **Small hits on you:** camera shake now scales with damage (a shell still shakes in full), and hits under 2 damage are summed into one number. The heavy's machine gun would otherwise shake the screen and print "0.7" twelve times a second.
+- Four physics tests pinned to the old hull size (`FULL_SIZE_INSURGENT`), so retuning the real tank doesn't break them.
+- Proposed: smarter enemies that use cover and flank (task 1b in [the plan](plans/m7-2b-variety.md)).
+- Watch in play: two heavies (wave 5, lineup B) destroy a tank that stands still in about 10 s.
+
 ## 2026-12-15 · P27: heavy MG and chain gun damage; plan for enemy variety (branch `p27-mg-family`)
 
 - After the machine gun went to 2 damage, its big siblings outclassed it: either killed two insurgents through the front on one heat bar. **Heavy MG 6 → 4** (30 damage a second), **chain gun 3 → 2** (40 at full spin): one insurgent and a half per bar. The playground walker carries the heavy MG, so it hits less hard too.

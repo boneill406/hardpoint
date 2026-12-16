@@ -329,10 +329,10 @@ export class Renderer {
    * drawn, at its height on the arc, and each napalm patch.
    */
   /**
-   * Damaged enemy tanks show it (P5, Brendan): engine smoke below half
+   * Damaged tanks show it (P5, Brendan): engine smoke below half
    * health, sparks and a smolder of embers below a quarter, building as health
-   * falls (`damageEffects`). Enemies only (your own health is on the HUD);
-   * sentries are left out. Cosmetic randomness, so `Math.random`.
+   * falls (`damageEffects`). The player's too since P28; sentries are left
+   * out. Cosmetic randomness, so `Math.random`.
    */
   private drawDamagedTanks(entities: readonly Entity[], frameSeconds: number): void {
     const present = new Set(entities.map((entity) => entity.id));
@@ -342,11 +342,7 @@ export class Renderer {
       }
     }
     for (const entity of entities) {
-      if (
-        !(entity instanceof Vehicle) ||
-        entity.faction === 'player' ||
-        entity.def.locomotion.kind === 'static'
-      ) {
+      if (!(entity instanceof Vehicle) || entity.def.locomotion.kind === 'static') {
         continue;
       }
       const { current, max } = entity.health;
