@@ -148,6 +148,8 @@ Kills to expect with the light cannon: front = 4 hits (16.25 each), side = 3 hit
 ## 9. Run summary
 Victory or defeat banner · waves cleared · time · kills · shots fired / hit / accuracy (per weapon) · damage taken. Buttons: **Restart** (default) and **Title**.
 
+While playtesting, also a "Performance" table: the run's lowest fps and worst frame (P23; `?perf=off` hides it).
+
 ## 10. Out of scope for the slice
 Credits/pickups, garage/upgrades, ammo limits, multiple chassis, walker legs, the weapons playground beyond the light cannon, MG and mines (`?arsenal=on`, ADR-0007), additional enemy types, MG pushing crates (physics cover), room-clearing mode, co-op, settings menu, key rebinding, save data, Blender assets, music.
 

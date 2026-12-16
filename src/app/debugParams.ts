@@ -56,6 +56,8 @@ export interface DebugParams {
   readonly nav: boolean;
   /** Screen shake (M6-1b); `?shake=off` turns it off. */
   readonly shake: boolean;
+  /** The summary's "Performance" table while playtesting (P23); `?perf=off` hides it. */
+  readonly perf: boolean;
   /** Bloom (M6-5); `?bloom=off` for comparing and the performance check. */
   readonly bloom: boolean;
   /** Highest pixel density to render at (`?res=1|1.5|2`, default 1.5): fewer pixels, more fps. */
@@ -293,6 +295,14 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     help: 'Off draws raw 60 Hz ticks',
   },
   {
+    name: 'perf',
+    label: 'Performance on summary',
+    group: 'Debug views',
+    kind: 'toggle',
+    default: 'on',
+    help: "The run's lowest fps and worst frame, after it ends",
+  },
+  {
     name: 'fps',
     label: 'Frame rate cap',
     group: 'Debug views',
@@ -434,6 +444,7 @@ export function readDebugParams(search: string): DebugParams {
     'respawn',
     'ai',
     'nav',
+    'perf',
     'shake',
     'hitstop',
     'shadows',
@@ -464,6 +475,7 @@ export function readDebugParams(search: string): DebugParams {
     respawn: params.get('respawn') !== 'off',
     ai: params.get('ai') === 'on',
     nav: params.get('nav') === 'on',
+    perf: params.get('perf') !== 'off',
     shake: params.get('shake') !== 'off',
     hitstop: params.get('hitstop') !== 'off',
     shadows: params.get('shadows') !== 'off',

@@ -58,3 +58,16 @@ export function fittedWeaponId(vehicle: Vehicle, slot: WeaponSlot): string | und
   }
   return Object.keys(WEAPONS).find((id) => WEAPONS[id] === mount.weapon.def);
 }
+
+/**
+ * What the picker shows per slot: the player's pick, else what is fitted. Not
+ * just what is fitted: after a restart the picks are queued as refits for the
+ * new tank's first tick, so until then it still carries the default loadout (P24).
+ */
+export function shownWeapons(vehicle: Vehicle, choice: WeaponChoice): WeaponChoice {
+  return {
+    primary: choice.primary ?? fittedWeaponId(vehicle, 'primary'),
+    secondary: choice.secondary ?? fittedWeaponId(vehicle, 'secondary'),
+    utility: choice.utility ?? fittedWeaponId(vehicle, 'utility'),
+  };
+}

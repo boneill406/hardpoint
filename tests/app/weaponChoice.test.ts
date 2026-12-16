@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fittedWeaponId, refitsFor, refitsForChoice, slotsFor } from '../../src/app/weaponChoice';
+import {
+  fittedWeaponId,
+  refitsFor,
+  refitsForChoice,
+  shownWeapons,
+  slotsFor,
+} from '../../src/app/weaponChoice';
 import { Vec2 } from '../../src/sim/core/Vec2';
 import { EventBus } from '../../src/sim/core/EventBus';
 import type { SimEvents } from '../../src/sim/core/SimEvents';
@@ -56,5 +62,14 @@ describe('weapon picker choices (walker spike)', () => {
     );
     expect(fittedWeaponId(tank, 'primary')).toBe('light-cannon');
     expect(fittedWeaponId(tank, 'secondary')).toBe('machine-gun');
+  });
+
+  it('shows the picks on a restarted tank that still carries its default loadout (P24)', () => {
+    const tank = build(PLAYER_TANK);
+    expect(shownWeapons(tank, { primary: 'laser' })).toEqual({
+      primary: 'laser',
+      secondary: 'machine-gun',
+      utility: fittedWeaponId(tank, 'utility'),
+    });
   });
 });

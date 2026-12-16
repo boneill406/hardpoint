@@ -41,20 +41,21 @@ import { FpsCounter } from '../ui/FpsCounter';
 import { DevPanel } from '../ui/DevPanel';
 import { Hud } from '../ui/Hud';
 import { WeaponPicker } from '../ui/WeaponPicker';
-import { MenuScreen, type MenuContent } from '../ui/MenuScreen';
+import { MenuScreen, type MenuContent, type MenuTable } from '../ui/MenuScreen';
 import { waveHudState } from '../ui/waveHud';
 import { DEBUG_PARAM_SPECS, readDebugParams, type DebugParams } from './debugParams';
 import { currentDevValues, devQuery } from './devQuery';
 import { GameFlow, type FlowState } from './GameFlow';
 import { GameSession } from './GameSession';
 import {
-  fittedWeaponId,
   refitsFor,
   refitsForChoice,
+  shownWeapons,
   slotsFor,
   type WeaponChoice,
 } from './weaponChoice';
 import { HitStop } from './HitStop';
+import { RunPerformance, type PerformanceSummary } from './RunPerformance';
 import { formatAccuracy, formatDeployable, formatRunTime, type RunStatsSummary } from './RunStats';
 
 /**
@@ -173,8 +174,22 @@ function summaryRows(stats: RunStatsSummary): [string, string][] {
   ];
 }
 
+/** How badly the run ever ran (P23, for playtests; `?perf=off` hides it). */
+function performanceTable(summary: PerformanceSummary | undefined): MenuTable {
+  const rows: [string, string][] = [
+    ['Lowest fps', summary === undefined ? '—' : String(Math.round(summary.lowestFps))],
+    ['Worst frame', summary === undefined ? '—' : `${summary.worstMs.toFixed(1)} ms`],
+  ];
+  return { heading: 'Performance', rows };
+}
+
 /** What the menu shows on each screen; undefined = no menu. */
-function menuFor(state: FlowState, session: GameSession, flow: GameFlow): MenuContent | undefined {
+function menuFor(
+  state: FlowState,
+  session: GameSession,
+  flow: GameFlow,
+  performanceShown: MenuTable | undefined,
+): MenuContent | undefined {
   switch (state) {
     case 'title':
       return { title: 'HARDPOINT', lines: ['Press any key / A to start'], items: [] };
@@ -184,7 +199,10 @@ function menuFor(state: FlowState, session: GameSession, flow: GameFlow): MenuCo
       return {
         title: flow.outcome === 'victory' ? 'VICTORY' : 'DEFEAT',
         tone: flow.outcome === 'victory' ? 'good' : 'bad',
-        table: summaryRows(session.stats.summary()),
+        tables: [
+          { rows: summaryRows(session.stats.summary()) },
+          ...(performanceShown === undefined ? [] : [performanceShown]),
+        ],
         lines: [`Seed ${session.seed}`],
         items: SUMMARY_ITEMS,
       };
@@ -251,6 +269,7 @@ async function start(): Promise<void> {
   // Physics loads asynchronously; the first session must exist before the first frame.
   let session = await GameSession.create(seedFor(debug), deps);
   let clock = new FixedClock();
+  let runPerformance = new RunPerformance();
   // Debug weapon picker (playground): picks become refits, applied on the next tick and kept on restart.
   const weaponChoice: WeaponChoice = {};
   const pendingDebug: SimDebugAction[] = [];
@@ -265,13 +284,9 @@ async function start(): Promise<void> {
         },
       )
     : undefined;
-  const showFitted = (): void =>
-    weaponPicker?.show({
-      primary: fittedWeaponId(session.playerTank, 'primary'),
-      secondary: fittedWeaponId(session.playerTank, 'secondary'),
-      utility: fittedWeaponId(session.playerTank, 'utility'),
-    });
-  showFitted();
+  const showWeapons = (): void =>
+    weaponPicker?.show(shownWeapons(session.playerTank, weaponChoice));
+  showWeapons();
   const gate = new InputGate();
   /** True while a new session is being built: input is ignored, nothing ticks. */
   let switching = false;
@@ -283,10 +298,11 @@ async function start(): Promise<void> {
     renderer.resetWorld();
     session = await GameSession.create(seedFor(debug), deps);
     clock = new FixedClock();
+    runPerformance = new RunPerformance();
     pendingDebug.length = 0;
     pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
     hud.resetWeapons();
-    showFitted();
+    showWeapons();
     flow.newRun(next);
     gate.block(); // the Enter / A / click that chose Restart may still be held
     switching = false;
@@ -629,6 +645,7 @@ async function start(): Promise<void> {
     const command = steadyPlay
       ? fireLatch.apply(intentToCommand(intent, session.playerTank.transform, twinStick))
       : IDLE_COMMAND;
+    runPerformance.frame(elapsedSeconds, flow.ticking);
     const { simulation } = session;
     hitStop.update(elapsedSeconds);
     // Hit-stop holds the sim like pause does; the frame still renders (M6-1b).
@@ -650,7 +667,12 @@ async function start(): Promise<void> {
 
     if (flow.state !== shownState) {
       shownState = flow.state;
-      const content = menuFor(flow.state, session, flow);
+      const content = menuFor(
+        flow.state,
+        session,
+        flow,
+        debug.perf ? performanceTable(runPerformance.summary()) : undefined,
+      );
       if (content === undefined) {
         menu.hide();
       } else {

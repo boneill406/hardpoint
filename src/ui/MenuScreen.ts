@@ -1,12 +1,18 @@
 import { MenuNavigator } from './MenuNavigator';
 
+/** Label–value rows in a box, with an optional heading above it. */
+export interface MenuTable {
+  readonly heading?: string;
+  readonly rows: readonly (readonly [string, string])[];
+}
+
 /** What a screen shows: a heading, optional lines under it, and the choices. */
 export interface MenuContent {
   readonly title: string;
   readonly tone?: 'info' | 'good' | 'bad';
   readonly lines?: readonly string[];
-  /** Label–value rows (the run summary's stats), shown under the title, above the lines. */
-  readonly table?: readonly (readonly [string, string])[];
+  /** The run summary's stats, shown under the title, above the lines. */
+  readonly tables?: readonly MenuTable[];
   /** Buttons, top to bottom; the first is the default. Empty for "press any key". */
   readonly items: readonly string[];
 }
@@ -23,6 +29,7 @@ const CSS = `
 .menu-line { opacity: 0.85; text-transform: uppercase; }
 .menu-table { display: grid; grid-template-columns: auto auto; gap: 6px 28px; margin-top: 6px;
   padding: 12px 18px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.1); }
+.menu-heading { text-transform: uppercase; color: #f2e6b8; margin-top: 4px; }
 .menu-label { text-transform: uppercase; opacity: 0.75; }
 .menu-value { text-align: right; color: #f2e6b8; }
 .menu-items { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; min-width: 200px; }
@@ -66,10 +73,16 @@ export class MenuScreen {
     title.className = `menu-title ${content.tone ?? 'info'}`;
     title.textContent = content.title;
     this.root.append(title);
-    if (content.table !== undefined && content.table.length > 0) {
+    for (const { heading, rows } of content.tables ?? []) {
+      if (heading !== undefined) {
+        const name = document.createElement('div');
+        name.className = 'menu-heading';
+        name.textContent = heading;
+        this.root.append(name);
+      }
       const table = document.createElement('div');
       table.className = 'menu-table';
-      for (const [label, value] of content.table) {
+      for (const [label, value] of rows) {
         const name = document.createElement('div');
         name.className = 'menu-label';
         name.textContent = label;

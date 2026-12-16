@@ -45,6 +45,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-15 · P23, P24: performance on the summary, weapon panel after a restart (branch `p23-summary-performance`)
+
+- **P23** (Brendan, for playtests): the run summary has a "Performance" table with the run's lowest fps (the worst half-second average, as the FPS counter would show it) and worst single frame in ms. `RunPerformance` (pure, tested) counts frames of play only, and skips the first second after starting or resuming, when the browser is still catching up. `?perf=off`, or "Performance on summary" in the dev panel, hides it. `MenuScreen` now takes several tables, each with an optional heading.
+- **P24 bug** (Brendan): after a restart the weapon panel showed the light cannon and MG while the tank had the picked weapons. A restart queues the picks for the new tank's first tick, but the panel was refreshed before that tick and read the default loadout. It now shows the picks, and what is fitted only where nothing was picked (`shownWeapons`, tested). The weapons themselves were always right.
+
 ## 2026-12-15 · M7-4a, M7-3b: soak runs, frozen enemies fixed, cheaper crosshair (branch `m7-4a-soak`)
 
 - M7 plan approved. Brendan: Chrome runs at a smooth 60 fps, Safari drops; **Chrome is the target**. After M7, look at raising graphics quality without losing speed: what was lowered is listed in the plan.

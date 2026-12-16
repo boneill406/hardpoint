@@ -37,5 +37,7 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P20 | The railgun's charge in its beam's blue, dull to bright as it fills, on the crosshair and the HUD (Brendan, 2026-12-15) | Done |
 | P21 | The railgun's gauge (crosshair and HUD) blinks twice just before it fires; recharge 2 → 2.5 s (Brendan, 2026-12-15) | Done |
 | P22 | Railgun recharge 2.5 → 3.5 s: powerful, so a slower reload balances it (Brendan, 2026-12-15) | Done |
+| P23 | Run summary: a "Performance" table with the run's lowest fps and worst frame, on while playtesting, `?perf=off` hides it (Brendan, 2026-12-15) | Done |
+| P24 | Bug: after a restart the weapon panel showed the default weapons instead of the picked ones the tank had (Brendan, 2026-12-15) | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).
