@@ -41,7 +41,13 @@ import { FpsCounter } from '../ui/FpsCounter';
 import { DevPanel } from '../ui/DevPanel';
 import { Hud } from '../ui/Hud';
 import { WeaponPicker } from '../ui/WeaponPicker';
-import { MenuScreen, type MenuContent, type MenuTable } from '../ui/MenuScreen';
+import {
+  MenuScreen,
+  type MenuContent,
+  type MenuPicture,
+  type MenuTable,
+  type MenuValue,
+} from '../ui/MenuScreen';
 import { RoomMap } from '../ui/RoomMap';
 import { runHudState, type RunStatus } from '../ui/waveHud';
 import { DEBUG_PARAM_SPECS, readDebugParams, type DebugParams } from './debugParams';
@@ -175,13 +181,29 @@ function logDebug(debug: DebugParams): void {
 }
 
 /** The summary's stats as label–value rows (GDD §9). */
-function summaryRows(stats: RunStatsSummary, run: RunStatus | undefined): [string, string][] {
+function summaryRows(
+  stats: RunStatsSummary,
+  run: RunStatus | undefined,
+  picture: (vehicle: string, note: string) => MenuPicture[],
+): [string, MenuValue][] {
+  const { defeatedBy } = stats;
   return [
+    ...(defeatedBy === undefined
+      ? []
+      : [['Defeated by', { pictures: picture(defeatedBy, defeatedBy) }] as [string, MenuValue]]),
     run !== undefined && 'kind' in run
       ? ['Rooms cleared', `${stats.wavesCleared} / ${run.fights}`]
       : ['Waves cleared', `${stats.wavesCleared} / ${SLICE_WAVES.waves.length}`],
     ['Time', formatRunTime(stats.seconds)],
-    ['Kills', String(stats.kills)],
+    [
+      'Kills',
+      {
+        text: String(stats.kills),
+        pictures: stats.killsByVehicle.flatMap(({ vehicle, count }) =>
+          picture(vehicle, `(${count}x)`),
+        ),
+      },
+    ],
     ...stats.weapons.map((weapon): [string, string] => [weapon.weapon, formatAccuracy(weapon)]),
     ...stats.deployables.map((used): [string, string] => [used.weapon, formatDeployable(used)]),
     ['Damage taken', amountLabel(stats.damageTaken)],
@@ -228,6 +250,7 @@ function menuFor(
   performanceShown: MenuTable | undefined,
   weapons: WeaponChoice,
   arsenal: boolean,
+  renderer: Renderer,
 ): MenuContent | undefined {
   switch (state) {
     case 'title':
@@ -241,7 +264,14 @@ function menuFor(
         title: flow.outcome === 'victory' ? 'VICTORY' : 'DEFEAT',
         tone: flow.outcome === 'victory' ? 'good' : 'bad',
         tables: [
-          { rows: summaryRows(session.stats.summary(), session.status) },
+          {
+            rows: summaryRows(session.stats.summary(), session.status, (vehicle, note) => {
+              const def = session.vehicleDefs.get(vehicle);
+              return def === undefined
+                ? []
+                : [{ ...renderer.vehicleProfile(def), name: vehicle, note }];
+            }),
+          },
           ...(performanceShown === undefined ? [] : [performanceShown]),
         ],
         lines: [`Seed ${session.seed}`],
@@ -781,6 +811,7 @@ async function start(): Promise<void> {
         debug.perf ? performanceTable(runPerformance.summary()) : undefined,
         shownWeapons(session.playerTank, weaponChoice),
         debug.arsenal,
+        renderer,
       );
       if (content === undefined) {
         menu.hide();

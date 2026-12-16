@@ -3,8 +3,26 @@ import { MenuNavigator } from './MenuNavigator';
 /** Label–value rows in a box, with an optional heading above it. */
 export interface MenuTable {
   readonly heading?: string;
-  readonly rows: readonly (readonly [string, string])[];
+  readonly rows: readonly (readonly [string, MenuValue])[];
 }
+
+/** A row's value: text, or pictures with or without text before them (the summary's vehicles, P47). */
+export type MenuValue =
+  string | { readonly text?: string; readonly pictures: readonly MenuPicture[] };
+
+export interface MenuPicture {
+  readonly src: string;
+  /** Size in u: every picture is drawn at one scale, so a heavy tank looks bigger than a scout. */
+  readonly width: number;
+  readonly height: number;
+  /** What it shows, for the tooltip. */
+  readonly name: string;
+  /** Text after it: "(8x)". */
+  readonly note: string;
+}
+
+/** How big the summary's pictures are drawn: px per u. */
+const PICTURE_SCALE = 24;
 
 /** An item whose value is changed in place, with left / right (the loadout's weapons, P26). */
 export interface MenuChoice {
@@ -38,8 +56,12 @@ const CSS = `
 .menu-table { display: grid; grid-template-columns: auto auto; gap: 6px 28px; margin-top: 6px;
   padding: 12px 18px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.1); }
 .menu-heading { text-transform: uppercase; color: #f2e6b8; margin-top: 4px; }
-.menu-label { text-transform: uppercase; opacity: 0.75; }
+.menu-label { text-transform: uppercase; opacity: 0.75; align-self: center; }
 .menu-value { text-align: right; color: #f2e6b8; }
+.menu-pictures { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: flex-end;
+  align-items: center; max-width: 420px; }
+.menu-picture { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.menu-picture img { display: block; }
 .menu-items { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; min-width: 200px; }
 .menu-item { font: inherit; letter-spacing: inherit; text-transform: uppercase; color: inherit;
   background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.16);
@@ -102,7 +124,7 @@ export class MenuScreen {
         name.textContent = label;
         const amount = document.createElement('div');
         amount.className = 'menu-value';
-        amount.textContent = value;
+        fillValue(amount, value);
         table.append(name, amount);
       }
       this.root.append(table);
@@ -190,4 +212,32 @@ export class MenuScreen {
       button.classList.toggle('selected', i === this.navigator.index);
     });
   }
+}
+
+function fillValue(cell: HTMLElement, value: MenuValue): void {
+  if (typeof value === 'string') {
+    cell.textContent = value;
+    return;
+  }
+  cell.classList.add('menu-pictures');
+  if (value.text !== undefined) {
+    cell.append(textSpan(value.text));
+  }
+  for (const { src, width, height, name, note } of value.pictures) {
+    const image = document.createElement('img');
+    image.src = src;
+    image.alt = image.title = name;
+    image.width = Math.round(width * PICTURE_SCALE);
+    image.height = Math.round(height * PICTURE_SCALE);
+    const picture = document.createElement('span');
+    picture.className = 'menu-picture';
+    picture.append(image, textSpan(note));
+    cell.append(picture);
+  }
+}
+
+function textSpan(text: string): HTMLSpanElement {
+  const span = document.createElement('span');
+  span.textContent = text;
+  return span;
 }

@@ -162,6 +162,8 @@ export class GameSession {
   private readonly barricades = new Map<EntityId, BarricadePlace>();
   /** Shut doors (room clearing), for the dust when one opens. */
   private readonly doors = new Map<EntityId, BarricadePlace>();
+  /** Each kind of vehicle seen this run, by name, for its picture on the summary (P47). */
+  readonly vehicleDefs = new Map<string, VehicleDef>();
   /** What each tank and prop is made of, for impact effects. */
   private readonly surfaces = new Map<EntityId, ImpactSurface>();
 
@@ -347,6 +349,8 @@ export class GameSession {
     const entity = this.simulation.world.get(id);
     if (entity instanceof Vehicle) {
       this.surfaces.set(id, 'metal');
+      this.vehicleDefs.set(entity.def.name, entity.def);
+      this.stats.onVehicleSeen(id, entity.def.name);
     } else if (entity instanceof Prop && entity.kind === 'barricade') {
       this.surfaces.set(id, 'metal');
     } else if (entity instanceof Prop && entity.kind === 'door') {

@@ -101,6 +101,50 @@ describe('RunStats', () => {
   });
 });
 
+describe('RunStats: kills by vehicle, and who won (P47)', () => {
+  const SENTRY = 9;
+
+  it('counts each kind of vehicle you destroyed, by gun or by sentry, and adds up to the kills', () => {
+    const stats = new RunStats(PLAYER, ['Cannon', 'Sentry turret'], (name) =>
+      name.startsWith('Sentry'),
+    );
+    for (const [id, name] of [
+      [2, 'Scout'],
+      [3, 'Light tank'],
+      [4, 'Scout'],
+      [5, 'Heavy tank'],
+    ] as const) {
+      stats.onVehicleSeen(id, name);
+    }
+    stats.onSentryDeployed({
+      sentry: SENTRY,
+      owner: PLAYER,
+      point: Vec2.ZERO,
+      weapon: 'Sentry turret',
+    });
+    stats.onHit(hit(PLAYER, 2, 'Cannon', 30, true));
+    stats.onHit(hit(PLAYER, 3, 'Cannon', 60, true));
+    stats.onHit(hit(SENTRY, 4, 'Light MG', 3, true));
+    stats.onHit(hit(3, 5, 'Insurgent cannon', 20, true)); // friendly fire: not yours
+    const { kills, killsByVehicle } = stats.summary();
+    expect(kills).toBe(3);
+    expect(killsByVehicle).toEqual([
+      { vehicle: 'Scout', count: 2 },
+      { vehicle: 'Light tank', count: 1 },
+    ]);
+  });
+
+  it('names the vehicle that destroyed you, even one already gone, and nobody if you lived', () => {
+    const stats = new RunStats(PLAYER);
+    stats.onVehicleSeen(5, 'Heavy tank');
+    stats.onHit(hit(5, PLAYER, 'Cannon', 30));
+    expect(stats.summary().defeatedBy).toBeUndefined();
+    stats.onHit(hit(PLAYER, 5, 'Cannon', 60, true));
+    stats.onHit(hit(5, PLAYER, 'Cannon', 30, true));
+    expect(stats.summary().defeatedBy).toBe('Heavy tank');
+  });
+});
+
 describe('summary formatting', () => {
   it('shows time as m:ss', () => {
     expect(formatRunTime(125.9)).toBe('2:05');

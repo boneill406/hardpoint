@@ -25,11 +25,21 @@ export interface DeployableStats {
   readonly kills: number;
 }
 
+/** How many of one kind of vehicle the player destroyed (P47). */
+export interface KillCount {
+  readonly vehicle: string;
+  readonly count: number;
+}
+
 /** A finished (or running) run's numbers, for the summary screen (GDD §9). */
 export interface RunStatsSummary {
   readonly wavesCleared: number;
   readonly seconds: number;
   readonly kills: number;
+  /** `kills` by kind of vehicle, in the order first destroyed; names are `VehicleDef.name`. */
+  readonly killsByVehicle: readonly KillCount[];
+  /** The kind of vehicle that destroyed the player; undefined if they survived. */
+  readonly defeatedBy: string | undefined;
   readonly weapons: readonly WeaponStats[];
   readonly deployables: readonly DeployableStats[];
   readonly damageTaken: number;
@@ -66,6 +76,10 @@ export class RunStats {
   private kills = 0;
   private damageTaken = 0;
   private ticks = 0;
+  /** What each vehicle seen this run is (`VehicleDef.name`), kept after it's gone. */
+  private readonly vehicles = new Map<EntityId, string>();
+  private readonly killsByVehicle = new Map<string, number>();
+  private defeatedBy: string | undefined;
   private readonly weapons = new Map<string, Counts>();
   /**
    * Shots that have landed (a projectile, or a flamer's burst), and the tanks
@@ -110,6 +124,11 @@ export class RunStats {
         this.weaponEntry(weapon);
       }
     }
+  }
+
+  /** A vehicle is in the world: its name, for the kills by kind and who won (P47). */
+  onVehicleSeen(id: EntityId, name: string): void {
+    this.vehicles.set(id, name);
   }
 
   /** One of the player's sentries went down: its hits are the player's, under its deployer. */
@@ -161,6 +180,9 @@ export class RunStats {
     const { attacker, target, weapon, damage, destroyed, projectile, burst } = hit;
     if (target === this.playerId) {
       this.damageTaken += damage;
+      if (destroyed) {
+        this.defeatedBy = this.vehicles.get(attacker);
+      }
       return;
     }
     if (this.sentries.has(target)) {
@@ -168,18 +190,18 @@ export class RunStats {
     }
     const sentryDeployer = this.sentries.get(attacker);
     if (sentryDeployer !== undefined) {
-      this.countDeployableHit(sentryDeployer, damage, destroyed);
+      this.countDeployableHit(sentryDeployer, hit);
       return;
     }
     if (attacker !== this.playerId) {
       return;
     }
     if (this.isDeployable(weapon)) {
-      this.countDeployableHit(weapon, damage, destroyed);
+      this.countDeployableHit(weapon, hit);
       return;
     }
     if (destroyed) {
-      this.kills++;
+      this.countKill(target);
     }
     // Afterburn kills count, but burning is no shot of any weapon's.
     if (hit.burning === true) {
@@ -215,6 +237,8 @@ export class RunStats {
       wavesCleared: this.wavesCleared,
       seconds: this.ticks / TICK_RATE,
       kills: this.kills,
+      killsByVehicle: [...this.killsByVehicle].map(([vehicle, count]) => ({ vehicle, count })),
+      defeatedBy: this.defeatedBy,
       weapons: [...this.weapons].map(([weapon, counts]) => ({ weapon, ...counts })),
       deployables: [...this.deployables].map(([weapon, counts]) => ({ weapon, ...counts })),
       damageTaken: this.damageTaken,
@@ -235,12 +259,23 @@ export class RunStats {
   }
 
   /** A hit by something a deployable placed: its damage, and a kill if it destroyed. */
-  private countDeployableHit(weapon: string, damage: number, destroyed: boolean): void {
+  private countDeployableHit(
+    weapon: string,
+    { target, damage, destroyed }: SimEvents['Hit'],
+  ): void {
     const entry = this.deployableEntry(weapon);
     entry.damage += damage;
     if (destroyed) {
       entry.kills++;
-      this.kills++;
+      this.countKill(target);
+    }
+  }
+
+  private countKill(target: EntityId): void {
+    this.kills++;
+    const name = this.vehicles.get(target);
+    if (name !== undefined) {
+      this.killsByVehicle.set(name, (this.killsByVehicle.get(name) ?? 0) + 1);
     }
   }
 

@@ -45,6 +45,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P47: the summary shows what you destroyed, and what destroyed you — 2026-12-16
+- **Built:** kills show the total, then a side silhouette and count for each kind of vehicle. A defeat starts with "Defeated by" and that vehicle.
+- **Pictures come from the game's models** (`render/VehicleProfiles`): each is built once, flattened side-on and filled in, all at one scale. So they stay accurate when a model changes. They show the vehicle's own guns, with sentries folded as they land.
+- **Counts:** only your kills, deployables' included; enemies that shoot each other aren't in it. `RunStats` now learns each vehicle's name as it spawns.
+
 ### P46: muzzle bursts follow a raised barrel — 2026-12-16
 - **Bug (Brendan, flame projector):** the barrel tilts along the shot's arc, but its muzzle fire still went out level. `MuzzlePose` carried the tip's height and setback, not the tilt.
 - **Fixed:** the pose now has `pitch`, and `sprayCone` tips a burst by it. The mortar's and grenade launcher's smoke had the same fault.

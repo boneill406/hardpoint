@@ -19,6 +19,7 @@ import type { Entity, EntityId } from '../sim/core/Entity';
 import type { Transform } from '../sim/core/Transform';
 import { Vec2 } from '../sim/core/Vec2';
 import { Vehicle } from '../sim/vehicles/Vehicle';
+import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import { SliceCamera, type CameraPreset, type GroundBounds } from './camera/SliceCamera';
 import { fromBabylonPosition, toBabylonPosition } from './coords';
 import { RenderBridge, type RenderBridgeOptions } from './RenderBridge';
@@ -60,6 +61,7 @@ import { damageEffects, damageVent, steadyPuffs } from './views/tank/damageLook'
 import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
 import type { MuzzlePose } from './views/muzzlePose';
+import { VehicleProfiles, type VehicleProfile } from './VehicleProfiles';
 import { FLIGHT_HEIGHT, ProjectileView } from './views/ProjectileView';
 
 /** Sentry effects (walker spike): sizes relative to each effect's defaults, and the turret's height (u). */
@@ -173,6 +175,7 @@ function groundBounds(arena: Arena): GroundBounds {
 export class Renderer {
   private readonly engine: Engine;
   private readonly scene: Scene;
+  private readonly profiles: VehicleProfiles;
   private readonly sliceCamera: SliceCamera;
   private readonly bridge: RenderBridge;
   /** Tanks drawn last frame, so EMP bolts know a hull from a mine. */
@@ -217,6 +220,7 @@ export class Renderer {
     }
 
     this.bridge = new RenderBridge(this.scene, options);
+    this.profiles = new VehicleProfiles(this.scene, this.bridge);
     this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.slug);
     this.instrumentation = new SceneInstrumentation(this.scene);
     // Groups after the arena keep its depth buffer: silhouettes test against it,
@@ -227,6 +231,11 @@ export class Renderer {
     this.shakeOn = options.shake;
     this.navView = options.nav ? new NavGridView(this.scene) : undefined;
     this.aiView = options.ai ? new AiDebugView(this.scene) : undefined;
+  }
+
+  /** A side-on picture of a kind of vehicle, taken from the model the game draws (P47). */
+  vehicleProfile(def: VehicleDef): VehicleProfile {
+    return this.profiles.of(def);
   }
 
   /**

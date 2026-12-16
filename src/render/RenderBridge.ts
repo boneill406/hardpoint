@@ -77,6 +77,11 @@ export class RenderBridge {
     return this.drawn.get(id);
   }
 
+  /** A view outside the game, for a picture (`VehicleProfiles`): no silhouette; the caller disposes it. */
+  createVehicleView(vehicle: Vehicle, name: string): EntityView {
+    return vehicleView(this.scene, name, vehicle, 'off');
+  }
+
   /** Drops one entity's view; the next `sync` builds it again from the entity as it is now (a refit). */
   rebuild(id: EntityId): void {
     this.views.get(id)?.dispose();
@@ -123,14 +128,8 @@ export class RenderBridge {
     if (entity instanceof Prop) {
       return new PropView(this.scene, `${entity.kind}-${entity.id}`, entity);
     }
-    if (entity instanceof Vehicle && entity.def.locomotion.kind === 'static') {
-      return new SentryView(this.scene, `sentry-${entity.id}`, entity);
-    }
-    if (entity instanceof Vehicle && entity.def.locomotion.kind === 'legged') {
-      return new WalkerView(this.scene, `walker-${entity.id}`, entity, this.options.silhouette);
-    }
     if (entity instanceof Vehicle) {
-      return new TankView(this.scene, `tank-${entity.id}`, entity, this.options.silhouette);
+      return vehicleView(this.scene, `vehicle-${entity.id}`, entity, this.options.silhouette);
     }
     throw new Error(`No view for entity ${entity.id} (${entity.constructor.name})`);
   }
@@ -162,4 +161,22 @@ function interpolate(previous: Transform, current: Transform, alpha: number): Tr
     position: previous.position.lerp(current.position, alpha),
     heading: lerpAngle(previous.heading, current.heading, alpha),
   };
+}
+
+/** The view for how a vehicle moves: sentry, walker, or a tank or wheeled body. */
+function vehicleView(
+  scene: Scene,
+  name: string,
+  vehicle: Vehicle,
+  silhouette: SilhouetteStyle,
+): EntityView {
+  switch (vehicle.def.locomotion.kind) {
+    case 'static':
+      return new SentryView(scene, name, vehicle);
+    case 'legged':
+      return new WalkerView(scene, name, vehicle, silhouette);
+    case 'tracked':
+    case 'wheeled':
+      return new TankView(scene, name, vehicle, silhouette);
+  }
 }
