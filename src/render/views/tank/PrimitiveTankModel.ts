@@ -1,25 +1,22 @@
 import { castShadow } from '../../shadows';
 import { RENDER_GROUP } from '../../renderGroups';
-import { heatDim, heatGlow } from './tankMotion';
 import {
   Color3,
   DynamicTexture,
-  Mesh,
   MeshBuilder,
   StandardMaterial,
   Texture,
   TransformNode,
 } from '@babylonjs/core';
-import type { Material, Scene } from '@babylonjs/core';
+import type { Scene, Mesh } from '@babylonjs/core';
 import type { Faction } from '../../../sim/vehicles/Faction';
-import type { WeaponDef } from '../../../sim/combat/WeaponDef';
-import type { HardpointDef, HullDef, TankLook, VehicleDef } from '../../../sim/vehicles/VehicleDef';
+import type { HullDef, TankLook, VehicleDef } from '../../../sim/vehicles/VehicleDef';
 import { HEAVY_BODY } from './bodies/heavyBody';
 import { LIGHT_BODY } from './bodies/lightBody';
 import { MEDIUM_BODY } from './bodies/mediumBody';
 import { SCOUT_BODY } from './bodies/scoutBody';
-import { GunContext } from './guns/GunContext';
-import { GUN_MODELS } from './guns/gunModels';
+import { FittedGun } from './guns/FittedGun';
+import { mergeByMaterial } from './mergeByMaterial';
 import { HULL, type TankBody } from './bodies/TankBody';
 import { PALETTES, type Palette } from './palettes';
 import type { TankModel, TreadSurface } from './TankModel';
@@ -59,13 +56,7 @@ export class PrimitiveTankModel implements TankModel {
   private readonly parts: TankParts;
   private readonly body: TankBody;
   private readonly wheels: WheelSet | undefined;
-  /** Each gun's own barrel material, so one barrel can glow with heat (M6-4). */
-  private readonly gunMaterials = new Map<string, StandardMaterial>();
-  private readonly gunHeat = new Map<string, number>();
-  /** Each gun's cold steel color, which dims as it heats (`heatDim`). */
-  private readonly gunSteel = new Map<string, Color3>();
-  /** Each gun's turning parts (the chain gun's barrels). */
-  private readonly spinners = new Map<string, readonly TransformNode[]>();
+  private readonly fitted = new Map<string, FittedGun>();
   private flash = 0;
   private readonly treadMaterials: StandardMaterial[] = [];
   private readonly textures: DynamicTexture[] = [];
@@ -116,7 +107,13 @@ export class PrimitiveTankModel implements TankModel {
     for (const hardpoint of def.hardpoints) {
       const weapon = def.loadout[hardpoint.id];
       if (weapon !== undefined) {
-        this.guns[hardpoint.id] = this.buildGun(hardpoint, weapon, palette);
+        const parent = hardpoint.on === 'turret' ? this.turret : this.hull;
+        const { at, height, id } = hardpoint;
+        const mount = [at.right, height, at.forward] as const;
+        const { parts, body } = this;
+        const gun = new FittedGun(parts, id, weapon, parent, mount, palette, body.tube);
+        this.fitted.set(id, gun);
+        this.guns[id] = gun.node;
       }
     }
     // Fewer, bigger meshes: one per (moving part, material) instead of ~40 small ones (M7
@@ -129,9 +126,9 @@ export class PrimitiveTankModel implements TankModel {
       this.turret,
       ...Object.values(this.guns),
       ...wheels,
-      ...[...this.spinners.values()].flat(),
+      ...[...this.fitted.values()].flatMap((gun) => gun.spinners),
     ]) {
-      this.mergeByMaterial(node);
+      mergeByMaterial(node, name);
     }
     for (const mesh of this.root.getChildMeshes()) {
       castShadow(mesh);
@@ -140,47 +137,12 @@ export class PrimitiveTankModel implements TankModel {
     }
   }
 
-  /**
-   * Merges `node`'s direct child meshes that share a material into one mesh
-   * each, still parented to `node` (so it moves with it). Materials survive, so
-   * flash, heat glow and tread scrolling (all material-based) are unaffected;
-   * each tread has its own material, so it stays a mesh of its own.
-   */
-  private mergeByMaterial(node: TransformNode): void {
-    const groups = new Map<Material, Mesh[]>();
-    for (const mesh of node.getChildMeshes(true)) {
-      if (!(mesh instanceof Mesh) || mesh.material === null) {
-        continue;
-      }
-      const group = groups.get(mesh.material) ?? [];
-      group.push(mesh);
-      groups.set(mesh.material, group);
-    }
-    // Merged vertices come out in world space; bring them back into the node's own space.
-    const toNode = node.computeWorldMatrix(true).clone().invert();
-    for (const [material, meshes] of groups) {
-      if (meshes.length < 2) {
-        continue;
-      }
-      const merged = Mesh.MergeMeshes(meshes, true, true);
-      if (merged === null) {
-        continue;
-      }
-      merged.name = `${this.name}-${node.name}-${material.name}`;
-      merged.bakeTransformIntoVertices(toNode);
-      merged.parent = node;
-      merged.material = material;
-    }
-  }
-
   steer(curvature: number): void {
     this.wheels?.steer(curvature);
   }
 
   spinGun(hardpoint: string, angle: number): void {
-    for (const node of this.spinners.get(hardpoint) ?? []) {
-      node.rotation.z = angle;
-    }
+    this.fitted.get(hardpoint)?.spin(angle);
   }
 
   setFlash(amount: number): void {
@@ -189,11 +151,9 @@ export class PrimitiveTankModel implements TankModel {
   }
 
   setGunHeat(hardpoint: string, heat: number): void {
-    if ((this.gunHeat.get(hardpoint) ?? 0) === heat) {
-      return;
+    if (this.fitted.get(hardpoint)?.setHeat(heat) === true) {
+      this.applyEmissive();
     }
-    this.gunHeat.set(hardpoint, heat);
-    this.applyEmissive();
   }
 
   /** Every material's glow: the hit flash, plus heat on a hot barrel. */
@@ -207,18 +167,8 @@ export class PrimitiveTankModel implements TankModel {
         Math.min(1, glow * 0.8 + (own?.b ?? 0)),
       );
     }
-    for (const [hardpoint, material] of this.gunMaterials) {
-      const heat = this.gunHeat.get(hardpoint) ?? 0;
-      const [r, g, b] = heatGlow(heat);
-      const steel = this.gunSteel.get(hardpoint);
-      if (steel !== undefined) {
-        material.diffuseColor.copyFrom(steel).scaleInPlace(heatDim(heat));
-      }
-      material.emissiveColor.set(
-        Math.min(1, glow + r),
-        Math.min(1, glow * 0.92 + g),
-        Math.min(1, glow * 0.8 + b),
-      );
+    for (const gun of this.fitted.values()) {
+      gun.glow(glow);
     }
   }
 
@@ -303,33 +253,5 @@ export class PrimitiveTankModel implements TankModel {
         material.alpha = 1 - 0.85 * amount;
       },
     };
-  }
-
-  /**
-   * A gun node at the muzzle tip, on the turret or the hull, with the weapon's
-   * barrel built backwards from there to the hardpoint by its `GUN_MODELS`
-   * builder (P32).
-   */
-  private buildGun(hardpoint: HardpointDef, weapon: WeaponDef, palette: Palette): TransformNode {
-    const gun = new TransformNode(`${this.name}-gun-${hardpoint.id}`, this.scene);
-    gun.parent = hardpoint.on === 'turret' ? this.turret : this.hull;
-    gun.position.set(
-      hardpoint.at.right,
-      hardpoint.height,
-      hardpoint.at.forward + weapon.barrel.length,
-    );
-    // Each gun's tube gets its own material (same steel look), so it can glow with heat alone.
-    const tube = this.parts.material(`barrel-${hardpoint.id}`, palette.steel);
-    this.gunMaterials.set(hardpoint.id, tube);
-    // Its own color object: the palette's is shared, and this one dims with heat.
-    this.gunSteel.set(hardpoint.id, tube.diffuseColor.clone());
-    tube.diffuseColor = tube.diffuseColor.clone();
-    const { length, model } = weapon.barrel;
-    if (model !== undefined) {
-      const context = new GunContext(this.parts, gun, length, tube, palette, this.body.tube);
-      GUN_MODELS[model](context);
-      this.spinners.set(hardpoint.id, context.spinners);
-    }
-    return gun;
   }
 }

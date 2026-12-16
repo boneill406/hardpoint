@@ -53,6 +53,8 @@ import { SmokeCanisters, SMOKE_CANISTER } from './SmokeCanisters';
 /** Particle systems kept per effect: up to this many bursts of one effect can overlap. */
 /** Particle lifetimes and speeds in the defs are per second; Babylon steps `updateSpeed` per 60 Hz frame. */
 const SECONDS_PER_FRAME = 1 / 60;
+/** The dust under a walker's foot, next to a machine gun round's. */
+const FOOTFALL_DUST = 1.2;
 
 interface Pool {
   readonly systems: readonly ParticleSystem[];
@@ -258,6 +260,12 @@ export class Vfx {
   /** A railgun fired (`BeamFired`): its beam from the muzzle to where the shot stopped. */
   beam(from: Vec2, to: Vec2, scale: number): void {
     this.beams.line(from, to, scale);
+  }
+
+  /** A walker's foot came down: a puff of dust and a print. */
+  footfall(point: Vec2, heading: number): void {
+    this.burst('dustSmall', point, 0.05, Vec2.ZERO, FOOTFALL_DUST);
+    this.treads.stamp(point, heading);
   }
 
   /**

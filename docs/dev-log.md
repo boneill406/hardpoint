@@ -45,6 +45,17 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-16 · Walker steps 2 and 3: a Mantis with walking legs (branch `p33-walker-legs`)
+
+- Brendan: fix the biped walker, after Halo's Mantis. These are the two steps left in [`plans/spike-walker.md`](plans/spike-walker.md); still playground only (`?arsenal=on&chassis=walker`), and play is unchanged.
+- **Body:** hunched torso, glowing canopy pushed forward between big shoulders, a gun hanging from each arm, two exhausts. It leans as it sets off and stops.
+- **Legs:** `LegGait` (pure) decides where the feet go, by Brendan's rules: a planted foot never slides or turns, one steps when it is too far or too turned from where it should stand, and one foot is always down. `bendLeg` (pure) is the two-bone IK; `LegRig` draws them. The pelvis rises and falls with the stride.
+- Each footfall leaves a puff of dust and a print.
+- The arms use the P32 gun models; `FittedGun` and `mergeByMaterial` came out of the tank model so both share them. The missile pod still glows as a salvo charges.
+- Paused, the sim keeps its last velocity, so the feet would have gone on stepping; they now hold when the hips do.
+- T-165: feet ignore cover.
+- Checked in headless Chrome: 60 fps walking and firing with nine dummies.
+
 ## 2026-12-16 · P32: a gun model for every weapon (branch `p32-gun-models`)
 
 - Brendan: new models for each weapon type, with a rotary barrel for the chain gun. 17 shapes, where there were two (a tube with a brake, and a thin tube): `barrel.model` names one, `render/views/tank/guns/` builds it. Length, muzzle and collision are unchanged, so play is too.

@@ -29,7 +29,7 @@ _Branch `spike/walker`, started 2026-12-09. **Closed 2026-12-13: merged to `main
 | Step | What | Status |
 |---|---|---|
 | 1 | Movement: `move`, `LeggedLocomotion`, circle hull, `WALKER` def (`HEAVY_MG`, placeholder `MISSILE_POD`), twin-stick input, `?chassis=`, placeholder `WalkerView` (boxes, static legs) | Done |
-| 2 | Mech model: hips, twisting torso, arm guns, cockpit | |
-| 3 | Procedural legs: two-bone IK; planted feet fixed; steps on distance / angle error, alternating, never both up; body bob; footfall dust and prints | |
+| 2 | Mech model: hips, twisting torso, arm guns, cockpit | Done 2026-12-16 |
+| 3 | Procedural legs: two-bone IK; planted feet fixed; steps on distance / angle error, alternating, never both up; body bob; footfall dust and prints | Done 2026-12-16; playtest next: keep or drop |
 | 4 | Missiles: tap or proportional charged volley from a 6-round magazine, splash (W7–W11) | Done (reworked once) |
 | later | Stomp | |

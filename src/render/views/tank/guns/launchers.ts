@@ -39,8 +39,9 @@ export function missilePod(gun: GunContext): void {
   const { length } = gun;
   const depth = length + 0.1;
   gun.box([0.36, 0.3, depth], -0.02, gun.light, { y: POD_LIFT });
-  gun.box([0.39, 0.33, 0.06], 0, gun.dark, { y: POD_LIFT });
-  gun.box([0.39, 0.33, 0.06], -depth * 0.6, gun.dark, { y: POD_LIFT });
+  // Its own steel: the walker's pod glows as it charges a salvo.
+  gun.box([0.39, 0.33, 0.06], 0, gun.hot, { y: POD_LIFT });
+  gun.box([0.39, 0.33, 0.06], -depth * 0.6, gun.hot, { y: POD_LIFT });
   gun.box([0.04, 0.32, depth * 0.8], -0.08, gun.dark, { y: POD_LIFT });
   for (const x of [-0.1, 0.1]) {
     for (const y of [POD_LIFT - 0.07, POD_LIFT + 0.07]) {

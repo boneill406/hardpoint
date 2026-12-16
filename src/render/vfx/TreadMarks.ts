@@ -106,6 +106,12 @@ export class TreadMarks {
     this.mesh.thinInstanceBufferUpdated('color');
   }
 
+  /** A walker's foot came down (walker plan, step 3): one print, fading like a track's. */
+  stamp(point: GroundPoint, heading: number): void {
+    this.lay(point, heading);
+    this.mesh.thinInstanceBufferUpdated('matrix');
+  }
+
   clear(): void {
     this.ages.fill(Number.POSITIVE_INFINITY);
     this.colors.fill(0);

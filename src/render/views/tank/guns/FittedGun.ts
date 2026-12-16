@@ -1,0 +1,73 @@
+import { TransformNode } from '@babylonjs/core';
+import type { Color3, StandardMaterial } from '@babylonjs/core';
+import type { WeaponDef } from '../../../../sim/combat/WeaponDef';
+import type { TankBody } from '../bodies/TankBody';
+import type { Point3 } from '../convexLoft';
+import type { Palette } from '../palettes';
+import type { TankParts } from '../TankParts';
+import { heatDim, heatGlow } from '../tankMotion';
+import { GunContext } from './GunContext';
+import { GUN_MODELS } from './gunModels';
+
+/**
+ * One gun on a vehicle, tank or walker: its shape (`GUN_MODELS`, P32), built
+ * back from the muzzle, and what moves and glows on it.
+ */
+export class FittedGun {
+  /** Origin at the muzzle tip, +z along the barrel; sliding it back is recoil. */
+  readonly node: TransformNode;
+  /** Parts that turn on their own (the chain gun's barrels). */
+  readonly spinners: readonly TransformNode[];
+  /** Its own steel, so it can glow with heat alone. */
+  private readonly hot: StandardMaterial;
+  private readonly steel: Color3;
+  private heat = 0;
+
+  /** `mount` is the hardpoint's place on `parent`; the muzzle is a barrel's length ahead of it. */
+  constructor(
+    parts: TankParts,
+    id: string,
+    weapon: WeaponDef,
+    parent: TransformNode,
+    mount: Point3,
+    palette: Palette,
+    bodyTube: TankBody['tube'],
+  ) {
+    const { length, model } = weapon.barrel;
+    this.node = new TransformNode(`${parts.name}-gun-${id}`, parts.scene);
+    this.node.parent = parent;
+    this.node.position.set(mount[0], mount[1], mount[2] + length);
+    this.hot = parts.material(`barrel-${id}`, palette.steel.clone());
+    this.steel = palette.steel;
+    const context = new GunContext(parts, this.node, length, this.hot, palette, bodyTube);
+    if (model !== undefined) {
+      GUN_MODELS[model](context);
+    }
+    this.spinners = context.spinners;
+  }
+
+  /** Turns its spinning barrels, if it has any, to `angle` (rad). */
+  spin(angle: number): void {
+    for (const node of this.spinners) {
+      node.rotation.z = angle;
+    }
+  }
+
+  /** 0 cold … 1 full. Returns whether that changed anything; `glow` then shows it. */
+  setHeat(heat: number): boolean {
+    const changed = heat !== this.heat;
+    this.heat = heat;
+    return changed;
+  }
+
+  /** Its heat, on top of the vehicle's hit flash (0 … 1). */
+  glow(flash: number): void {
+    const [r, g, b] = heatGlow(this.heat);
+    this.hot.diffuseColor.copyFrom(this.steel).scaleInPlace(heatDim(this.heat));
+    this.hot.emissiveColor.set(
+      Math.min(1, flash + r),
+      Math.min(1, flash * 0.92 + g),
+      Math.min(1, flash * 0.8 + b),
+    );
+  }
+}

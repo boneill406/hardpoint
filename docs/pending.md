@@ -27,6 +27,7 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 ## To discuss, now the scout is in (Brendan, 2026-12-15)
 - **Difficulty:** about 15 runs, a handful won. Easing it depends on what the broader game should be, so talk about that first.
 - **Your tank's body:** refine it so it holds up beside the new enemy bodies.
+- **Walker, keep or drop:** it has its Mantis body and walking legs now (2026-12-16). Play it: `?arsenal=on&chassis=walker`.
 
 ## Needs a quick playtest
 | # | Item | What to report | Blocks |

@@ -244,6 +244,7 @@ export class Renderer {
       this.drawnTanks(entities),
       frameSeconds,
     );
+    this.drawFootfalls(entities);
     this.burnFlames(entities);
     this.drawNapalm(entities);
     this.drawDisabled(entities, frameSeconds);
@@ -265,6 +266,18 @@ export class Renderer {
     this.engine.beginFrame();
     this.scene.render();
     this.engine.endFrame();
+  }
+
+  /** Dust and a print under every walker foot that came down this frame. */
+  private drawFootfalls(entities: readonly Entity[]): void {
+    for (const entity of entities) {
+      const view = this.bridge.viewOf(entity.id);
+      if (view instanceof WalkerView) {
+        for (const { position, heading } of view.takeFootfalls()) {
+          this.vfx.footfall(position, heading);
+        }
+      }
+    }
   }
 
   /** Tanks as drawn this frame (interpolated), for their tread marks. */
