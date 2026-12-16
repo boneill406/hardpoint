@@ -45,6 +45,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-16 · P31: drive any vehicle in the sandbox (branch `p31-play-any-vehicle`)
+
+- Brendan: play as any of the vehicles in the sandbox. `?chassis=` now also takes `light`, `heavy` and `scout` ("Player vehicle" in the dev panel), with `?mode=sandbox` only; a wave run falls back to the tank with a console warning. The walker still needs the playground.
+- `app/playerVehicle` maps the name to the enemy's own def, so it drives, turns and shoots as the enemy does, in the player's colors. Its guns lose their windup: that warns the player, and on your own trigger a click would seem to do nothing.
+- Checked in headless Chrome: each drives, aims and fires, at 60 fps.
+
 ## 2026-12-16 · M7-2b task 3, P30: the scout; plasma costs more (branch `m7-2b3-scout`)
 
 - **Scout:** a Humvee that circles you at about 6.5 u and never stops, firing 12-round bursts. 2 light cannon hits, 1 from behind. It joins the lineups of every wave.

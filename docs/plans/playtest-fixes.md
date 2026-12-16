@@ -45,5 +45,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P28 | Damage smoke, sparks and embers on the player's tank too, as on enemies (Brendan, 2026-12-15) | Done |
 | P29 | Heavy cannon reload 3 → 2.5 s: 3 was too slow after about 15 rounds with different weapons (Brendan, 2026-12-15) | Done |
 | P30 | Plasma caster: a bolt every 0.5 s (was 0.4) for 30 reactor (was 20), so 3 from full, not 5: the most effective weapon against every tank (Brendan, 2026-12-16) | Done |
+| P31 | Drive any vehicle in the sandbox: `?mode=sandbox&chassis=light`, `heavy` or `scout` (Brendan, 2026-12-16) | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

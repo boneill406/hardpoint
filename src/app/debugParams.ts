@@ -1,6 +1,7 @@
 import { PAD_SCHEMES, type PadSchemeName } from '../input/bindings';
 import { CAMERA_PRESETS, type CameraPresetName } from '../render/camera/SliceCamera';
 import type { FaceRule } from '../sim/combat/ArmorDef';
+import { CHASSIS, ENEMY_CHASSIS, type ChassisName } from './playerVehicle';
 import type { SilhouetteStyle } from '../render/views/tank/TankSilhouette';
 
 /** Debug switches read from the page URL, e.g. `http://localhost:5173/?fps=20&interp=off&pad=direct`. */
@@ -37,7 +38,10 @@ export interface DebugParams {
    * picker (L) and the walker chassis. Off, the game is the slice.
    */
   readonly arsenal: boolean;
-  /** The player's vehicle (`?chassis=tank|walker`): the walker needs `?arsenal=on`. */
+  /**
+   * The player's vehicle (`?chassis=tank|light|heavy|scout|walker`): the enemies'
+   * vehicles need `?mode=sandbox` (P31), the walker `?arsenal=on`.
+   */
   readonly chassis: ChassisName;
   /**
    * `?seed=N` pins every run's seed, to replay one (M5 plan D9); without it
@@ -75,7 +79,6 @@ export interface DebugParams {
 }
 
 export type GameModeName = 'waves' | 'sandbox';
-export type ChassisName = 'tank' | 'walker';
 
 /** Brendan's pick after trying all three in play (M2 close). */
 const DEFAULT_PAD_SCHEME: PadSchemeName = 'triggers';
@@ -149,9 +152,9 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     label: 'Player vehicle',
     group: 'Game',
     kind: 'choice',
-    options: ['tank', 'walker'],
+    options: CHASSIS,
     default: 'tank',
-    help: 'Walker: twin-stick mech (needs Playground)',
+    help: "Light, heavy, scout: the enemies' own (sandbox only). Walker: needs Playground",
   },
   {
     name: 'seed',
@@ -333,7 +336,6 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
 
 const KNOWN = DEBUG_PARAM_SPECS.map((spec) => spec.name);
 const MODES: readonly GameModeName[] = ['waves', 'sandbox'];
-const CHASSIS: readonly ChassisName[] = ['tank', 'walker'];
 /** Must match the number of waves in `defs/waves.ts` (a test checks). */
 export const MAX_WAVE = 5;
 const DEFAULT_ENEMIES = 1;
@@ -417,8 +419,13 @@ export function readDebugParams(search: string): DebugParams {
   }
 
   const arsenal = params.get('arsenal') === 'on';
-  if (chassisValid && chassis === 'walker' && !arsenal) {
+  const needsArsenal = chassis === 'walker' && !arsenal;
+  if (needsArsenal) {
     warnings.push('Ignoring ?chassis=walker: the walker needs ?arsenal=on (the playground)');
+  }
+  const needsSandbox = chassisValid && ENEMY_CHASSIS.includes(chassis) && mode !== 'sandbox';
+  if (needsSandbox) {
+    warnings.push(`Ignoring ?chassis=${chassis}: the enemies' vehicles need ?mode=sandbox`);
   }
 
   const waveText = params.get('wave');
@@ -468,7 +475,7 @@ export function readDebugParams(search: string): DebugParams {
     mode: modeValid ? mode : 'waves',
     wave: waveValid ? wave : 1,
     arsenal,
-    chassis: chassisValid && (arsenal || chassis !== 'walker') ? chassis : 'tank',
+    chassis: chassisValid && !needsArsenal && !needsSandbox ? chassis : 'tank',
     seed: seedValid ? seed : undefined,
     enemies: enemiesValid ? enemies : DEFAULT_ENEMIES,
     dummies: params.get('dummies') === 'on',

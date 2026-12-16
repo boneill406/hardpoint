@@ -45,6 +45,17 @@ describe('readDebugParams', () => {
     ]);
   });
 
+  it("the enemies' vehicles are for the sandbox: in a wave run you get the tank, with a warning", () => {
+    expect(readDebugParams('?mode=sandbox&chassis=heavy')).toMatchObject({
+      chassis: 'heavy',
+      warnings: [],
+    });
+    expect(readDebugParams('?chassis=heavy')).toMatchObject({
+      chassis: 'tank',
+      warnings: ["Ignoring ?chassis=heavy: the enemies' vehicles need ?mode=sandbox"],
+    });
+  });
+
   it('defaults everything when there is no query string (pad: triggers, camera: slice, hp: on)', () => {
     expect(readDebugParams('')).toEqual({
       fps: undefined,
@@ -118,8 +129,8 @@ describe("DEBUG_PARAM_SPECS (the dev panel's list)", () => {
         expect(spec.options).toContain(spec.default);
       }
       for (const value of values.filter((v) => v !== '')) {
-        // The walker needs the playground (ADR-0007).
-        const needs = spec.name === 'chassis' ? 'arsenal=on&' : '';
+        // The walker needs the playground (ADR-0007), the enemies' vehicles the sandbox (P31).
+        const needs = spec.name === 'chassis' ? 'arsenal=on&mode=sandbox&' : '';
         expect(
           readDebugParams(`?${needs}${spec.name}=${value}`).warnings,
           `${spec.name}=${value}`,

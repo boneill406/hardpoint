@@ -21,7 +21,6 @@ import { Hazard } from '../sim/hazards/Hazard';
 import { Simulation } from '../sim/core/Simulation';
 import { Vec2 } from '../sim/core/Vec2';
 import { SLICE_ARENA } from '../sim/defs/arenas';
-import { PLAYER_TANK, WALKER } from '../sim/defs/vehicles';
 import { SLICE_WAVES } from '../sim/defs/waves';
 import type { RunOutcome } from '../sim/modes/GameMode';
 import { WaveSurvivalMode, type WaveStatus } from '../sim/modes/WaveSurvivalMode';
@@ -40,6 +39,7 @@ import { isDeployableName } from './weaponChoice';
 import type { Hud } from '../ui/Hud';
 import { TelegraphSigns } from '../ui/TelegraphSigns';
 import type { DebugParams } from './debugParams';
+import { playerVehicle } from './playerVehicle';
 import { DamageTally } from './DamageTally';
 import { RunStats } from './RunStats';
 import {
@@ -162,7 +162,7 @@ export class GameSession {
     private readonly deps: SessionDeps,
   ) {
     const { debug, playerId } = deps;
-    const player = debug.chassis === 'walker' ? WALKER : PLAYER_TANK;
+    const player = playerVehicle(debug.chassis);
     this.waves =
       debug.mode === 'waves'
         ? new WaveSurvivalMode({ ...SLICE_WAVES, player }, { playerId, startWave: debug.wave })
