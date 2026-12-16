@@ -128,8 +128,8 @@ Shared: single shells, direct fire, reload-gated, damage by armor face, recoil, 
 |---|---|---|---|
 | Identity | Forgiving all-rounder: a miss costs little | Every shot matters; best at punishing an exposed side or rear | Commit to a burst, then you're exposed while reloading |
 | Damage | 25 | ~55 | 12 per round + small splash (~4 within 0.6 u) |
-| Rate | Reload ~0.9 s | Reload ~1.8 s | **Full auto while held** (decided), 6 rounds/s, magazine of 6, ~2 s reload |
-| Damage per second | ~28 | ~31 | ~72 per magazine, ~25 averaged |
+| Rate | Reload ~0.9 s | Reload 3 s (P25; was 1.8) | **Full auto while held** (decided), 6 rounds/s, magazine of 6, ~2 s reload |
+| Damage per second | ~28 | ~18 | ~72 per magazine, ~25 averaged |
 | Shell speed | ~80 u/s | ~110 u/s (high velocity) | ~85 u/s, 2° spread |
 | Insurgent (60 HP), side / front | 3 / 4 hits | 2 / 2 | ~5 / ~8 rounds |
 | Cover (with crate health) | Breaks a crate in 2 hits | 1 hit | Chips: about 6 rounds |

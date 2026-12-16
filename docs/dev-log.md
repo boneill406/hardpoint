@@ -59,6 +59,7 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 - **Bug: enemies froze next to their firing spot.** A spot in the same nav cell gives an empty route, which `AiController` took for "no route yet": it sat silent until the player moved. One froze in its spawn gate. It now fights from there, or picks another spot (`withoutRoute`).
 - **Bug: misplaced impact.** A shell that ended a tick ~5 mm short of a wall could show its impact units away along the wall: Rapier had the hit and its time right but the contact point wrong. `RapierPhysicsWorld.castCircle` now works the point out from where the shell stopped when Rapier's can't be right. Seen once in 240 runs. My first guess at the cause (shots starting inside a wall) was wrong: that case already worked, and has a test now.
 - **Crosshair** (M7-3b): each side redraws only when what it shows changes (`gaugeKey`, tested) instead of rebuilding its SVG every frame.
+- **Result:** 400 runs on the fixed code, no problems found.
 - Follow-up: enemies can dither between two equal routes round a crate, and the corner of a tank can catch on cover (it backs off). Clumsy, not stuck; see how it looks in the playtests.
 
 ## 2026-12-15 · P22: railgun recharge 3.5 s (branch `p22-railgun-recharge`)
