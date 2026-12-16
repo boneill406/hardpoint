@@ -42,6 +42,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P57: the laser shows its charge — 2026-12-16
+- The half second before the beam had only a small red glow. Now sparks spiral into the emitter one after another (`chargeMotes`), the last arriving as the beam fires, while the glow and a red light on the floor grow. The light fades out as the beam starts.
+- Same particles and lights as the other effects; the charge time (0.5 s) is unchanged. Its sound waits for the post-slice sound work.
+- **Checked:** frame-by-frame screenshots of one charge.
+
 ### P56: the scout's roof mount is small — 2026-12-16
 - **Brendan:** shouldn't the scout have only a small hardpoint? Yes: its own machine gun is small, and it's the lightest vehicle. The enemy scout is unchanged.
 - **Driving one in the playground**, it now takes the machine gun, light missile pod or grenade launcher, and no longer the heavy MG, chain gun, missile pod or flamethrower.

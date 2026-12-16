@@ -53,6 +53,8 @@ import { Vfx } from './vfx/Vfx';
 import type { DrawnSmoke } from './vfx/SmokeScreens';
 import type { Point3 } from './vfx/jaggedLine';
 import { streamSpots, type DrawnDroplet } from './vfx/fuelStream';
+import { chargeMotes } from './vfx/chargeMotes';
+import type { ScatterSpot } from './vfx/Scatter';
 import { TankView } from './views/TankView';
 import { SentryView } from './views/SentryView';
 import { BarricadeView } from './views/BarricadeView';
@@ -656,8 +658,12 @@ export class Renderer {
     );
   }
 
-  /** A red glow at each laser that is charging, growing with the charge (walker spike). */
+  /**
+   * Each laser that is charging: a red glow at its emitter and light on the
+   * floor, both growing with the charge, and sparks drawn in (P57).
+   */
   private chargeGlows(entities: readonly Entity[]): void {
+    const motes: ScatterSpot[] = [];
     for (const entity of entities) {
       if (!(entity instanceof Vehicle)) {
         continue;
@@ -667,16 +673,14 @@ export class Renderer {
         const prime = mount.weapon.describe().find((status) => status.kind === 'prime');
         if (prime?.kind === 'prime' && prime.phase === 'charging') {
           const muzzle = entity.muzzlePosition(mount);
-          this.vfx.burst(
-            'laserCharge',
-            muzzle,
-            view?.muzzlePose?.(mount.hardpoint.id)?.height ?? FLIGHT_HEIGHT.laser,
-            Vec2.ZERO,
-            0.4 + prime.progress,
-          );
+          const height = view?.muzzlePose?.(mount.hardpoint.id)?.height ?? FLIGHT_HEIGHT.laser;
+          this.vfx.burst('laserCharge', muzzle, height, Vec2.ZERO, 0.4 + 1.2 * prime.progress);
+          this.vfx.laserChargeLight(muzzle, height, prime.progress);
+          motes.push(...chargeMotes(muzzle, height, prime.progress));
         }
       }
     }
+    this.vfx.laserMotes(motes);
   }
 
   /** Gauss slugs as drawn this frame (interpolated), for their trails of light. */

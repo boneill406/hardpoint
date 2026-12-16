@@ -932,6 +932,9 @@ export const SLUG_LIGHT = { color: [0.45, 0.75, 1], intensity: 2 } as const;
 /** A plasma bolt leaving the caster: a green flash of light (walker spike). */
 export const PLASMA_LIGHT = { color: [0.35, 1, 0.45], intensity: 2.2 } as const;
 
+/** The light a charging laser throws on the floor (P57): its peak, and how long it lingers as the beam fires. */
+export const LASER_CHARGE_LIGHT = { intensity: 0.7, linger: 0.18 } as const;
+
 /** A laser's red light where it touches, kept alive while it fires (walker spike). */
 export const LASER_LIGHT = { color: [1, 0.25, 0.15], intensity: 1.4 } as const;
 
@@ -1036,7 +1039,8 @@ export interface ScatterEffectDef extends BurstEffectDef {
   readonly capacity: number;
 }
 
-export type ScatterName = 'fuelStream' | 'groundFire' | 'groundSmoke' | 'tankFire' | 'smokeScreen';
+export type ScatterName =
+  'fuelStream' | 'groundFire' | 'groundSmoke' | 'tankFire' | 'laserMotes' | 'smokeScreen';
 
 /**
  * The flame projector (walker spike). `fuelStream`: short-lived glowing blobs
@@ -1068,6 +1072,24 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     stretched: false,
     // Two projectors' streams: ~55 droplets × 2 spots × 2 a frame × ~11 frames.
     capacity: 5000,
+  },
+  // Sparks drawn into a charging laser (P57): each leaves a short red tail, its
+  // places one frame after another (`chargeMotes`).
+  laserMotes: {
+    texture: 'soft',
+    count: 1,
+    lifetime: [0.07, 0.11],
+    size: [0.09, 0.13],
+    growth: 0.3,
+    speed: [0, 0.05],
+    lift: 0,
+    spread: 1,
+    gravity: 0,
+    color: { start: [1, 0.45, 0.3, 1], end: [1, 0.1, 0.05, 0] },
+    blend: 'add',
+    stretched: false,
+    // Several lasers at once: 9 sparks × ~7 frames each.
+    capacity: 300,
   },
   groundFire: {
     texture: 'soft',

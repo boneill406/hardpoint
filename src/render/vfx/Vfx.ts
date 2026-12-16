@@ -19,6 +19,7 @@ import {
   RAIL_LIGHT,
   SMOKE_COLUMN,
   SCATTERED,
+  LASER_CHARGE_LIGHT,
   LASER_LIGHT,
   GROUND_SMOKE_CHANCE,
   TANK_FIRE,
@@ -157,6 +158,17 @@ export class Vfx {
       undefined,
       LASER_LIGHT.color,
     );
+  }
+
+  /** A charging laser lights the floor round it, brightest as it fires, then fading (P57). */
+  laserChargeLight(point: Vec2, height: number, progress: number): void {
+    const { intensity, linger } = LASER_CHARGE_LIGHT;
+    this.lights.flash(point, height, intensity * progress ** 2, linger, LASER_LIGHT.color);
+  }
+
+  /** The sparks every charging laser is drawing in this frame (`chargeMotes`, P57). */
+  laserMotes(spots: readonly ScatterSpot[]): void {
+    this.scatters.get('laserMotes')?.emit(spots);
   }
 
   /**
