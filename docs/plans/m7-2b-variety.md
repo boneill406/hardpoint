@@ -1,0 +1,78 @@
+# M7-2b plan: enemy variety
+
+_Status: **proposed 2026-12-15, awaiting Brendan's approval.** Nothing here is built. Numbers are starting values; Brendan's runs on the M7-2a difficulty may move them._
+
+**Why:** the first playtests were repetitive ([`playtests.md`](../playtests.md)). Every enemy is the same tank, so each wave is the same fight with more of them. Each new enemy should ask for a different answer from the player.
+
+**Scope change:** the slice allowed one enemy type (`vision.md`, GDD §5 and §10). Brendan lifted that on 2026-12-15. Task 1 updates those documents.
+
+## The roster
+
+| | Scout (Humvee) | Light tank (today's insurgent) | Heavy tank | _Player (medium), for scale_ |
+|---|---|---|---|---|
+| What it asks of you | Keep moving, watch your back | Aim, use cover | Flank it, or lure it over mines | |
+| Hull (u) | 1.9 × 1.1 | 2.0 × 1.35 (was 2.4 × 1.6) | 2.9 × 1.8 | _2.4 × 1.6_ |
+| Health | 30 | 60 | 120 | _100_ |
+| Armor: front / side / rear | 1 / 1 / 1.25 | 0.65 / 1 / 1.5 | 0.35 / 1 / 1.5 | _0.65 / 1 / 1.5_ |
+| Top speed, turn rate | 6.5 u/s, in arcs | 4 u/s, 1.4 rad/s | 2.5 u/s, 0.8 rad/s | _7 u/s, 2.3 rad/s_ |
+| Turret traverse | 3 rad/s | 1.8 rad/s | 1.0 rad/s | _4 rad/s_ |
+| Guns | Machine gun | Light cannon, 12 damage | Cannon, 30 damage, and a machine gun | |
+| Light cannon hits to kill: front / side / rear | 2 / 2 / 1 | 4 / 3 / 2 | 14 / 5 / 4 | |
+
+### Guns
+- **Scout, regular machine gun, weakened.** The player's machine gun does 24 damage a second, which would kill the player through the side in about 4 s. The scout's fires **1 s bursts** (12 rounds, 1 damage each), then pauses 1.5 s, with the usual 0.5 s warning sign before each burst: about 4 damage a second if every round hits, like a light tank's cannon. The heavy MG suits a tougher vehicle: the Stryker, later.
+- **Light tank:** today's numbers, in the light cannon's look.
+- **Heavy, cannon:** 30 damage, 4 s reload, **1 s warning** (twice the normal), breaks cover. Dodge it or lose a third of your armor to a side hit.
+- **Heavy, machine gun:** the scout's, on the turret beside the cannon. It stops you sitting in front of it between cannon shots. Both guns follow the one slow turret, so getting round the side escapes both.
+
+## Bodies
+Each must be recognizable from above by outline alone. All keep the insurgent colors and the current blocky style.
+- **Scout:** a Humvee. Four visible wheels outside a narrow body, a sloped hood, a windshield, and a machine gun on a small ring mount on the roof. The front wheels steer and all four roll.
+- **Light tank:** the present model at the new size.
+- **Heavy:** after the M1 Abrams (Brendan). A wide, low, flat-sided **turret that covers most of the hull**, angled at the front and with a long overhang at the back; a long thick barrel; side skirts over the tracks.
+- **Weak spot:** every tank already takes ×1.5 damage in the back. On the heavy, the model shows it: plates on the front and sides, but at the back of the hull an open engine grille with a faint heat glow.
+
+## Waves that vary
+Each wave has two or three **lineups**, and the run's seed picks one. Gates stay random as now. S = scout, L = light tank, H = heavy; `+` = a later group.
+
+| Wave | Lineup A | Lineup B | Lineup C |
+|---|---|---|---|
+| 1 | L | S + S | — |
+| 2 | L + L | L + S S | — |
+| 3 | L L + L | S S + L L | H |
+| 4 | L L L (spread) + L | H + S S | S S + S S + L |
+| 5 | L L + L L + H | H + L L + S S | H + H + S S |
+
+Lineups with a heavy have fewer vehicles, so the lineups in a row should be about equally hard. Balancing that is most of the tuning.
+
+## Decisions
+
+| # | Question | Proposal |
+|---|---|---|
+| D1 | How enemies are defined | An `EnemyDef` (vehicle + AI) per type in `defs/enemies.ts`; a spawn group lists which ones it brings. `GateSpawner` and `WaveSurvivalMode` pick lineups with the sim's `Rng`, so a seed still replays exactly |
+| D2 | How the Humvee moves | A new `WheeledLocomotion`: it turns only while rolling, tighter at low speed. `Locomotion` was designed for this; the interface doesn't change |
+| D3 | How the scout fights | A new `ScoutController` that reuses path following, line of sight and the ally check: circle the player at 5–8 u, gun on the player, break away and come round again when blocked. `AiController` stops to shoot, which is the opposite, and is already long |
+| D4 | Warning before a burst, not every round | `WindupLimiter` gets an option to wind up once per burst. Today each round would need its own 0.5 s |
+| D5 | Two guns on one enemy | `AiController` also holds the secondary trigger when on target. Each gun keeps its own warning sign |
+| D6 | Heavy's width | 1.8 u. Enemy routes keep 1.0 u from cover, so a 1.8 u hull has 0.1 u to spare. If soak runs show it scraping, it gets its own navigation grid with more room |
+| D7 | New bodies | `TankModel` builders beside `PrimitiveTankModel`, chosen by a `look` on the vehicle def. Hit flash, silhouette, shadows, heat glow and recoil keep working through that interface |
+| D8 | Not now | Stryker (autocannon or heavy MG), crate layouts per run, cards between waves: post-slice backlog |
+
+## Build order
+Each task is merged and playable on its own.
+
+| # | Task | What you can try | Status |
+|---|---|---|---|
+| 1 | **Roster and lineups:** D1, D4, D5; the heavy's numbers on the present body, scaled up; the light tank shrunk; GDD, vision and milestones updated | Flanking a heavy; whether the smaller light tank feels right | ⬜ |
+| 2 | **Heavy body** (D7), and the insurgent's light cannon look | The Abrams shape and its weak spot | ⬜ |
+| 3 | **Scout:** wheels, controller and Humvee body (D2, D3). The largest and riskiest task | Being circled | ⬜ |
+| 4 | **Final waves:** scouts added to the lineups, all of them tuned | Full runs; 3–5 minutes is the target | ⬜ |
+
+**Testing:** unit tests for wheels (no turning on the spot), burst warnings, lineup picks (same seed, same waves), hits to kill per face, and the scout keeping its distance. Soak runs cover every lineup, and check that scouts and heavies never get stuck. Frame rate at the busiest lineup in Chrome must stay at 60.
+
+**Main risk:** the scout. Circling among crates with wheels that can't turn on the spot is where vehicles get stuck. If it isn't fun or reliable after a reasonable try, the fallback is the Humvee body on track-style steering, with the same gun.
+
+## Questions for Brendan
+1. Is the roster right, and the heavy's 14 front hits?
+2. Should wave 3 be where a heavy can first appear?
+3. Build order: heavy first (quickest change to the fights), or scout first?

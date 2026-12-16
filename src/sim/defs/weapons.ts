@@ -48,7 +48,7 @@ export const INSURGENT_CANNON: WeaponDef = {
 /**
  * Machine gun family, heavy (.50 cal; weapons design §10): slower and punchier
  * than the light MG, drawn bigger, with a slight shake on firing. The design's
- * 8/s isn't a whole number of ticks (7.5), so 8 ticks: 7.5/s, 45 damage/s.
+ * 8/s isn't a whole number of ticks (7.5), so 8 ticks: 7.5/s, 30 damage/s.
  * Medium hardpoint in the design; sizes are small/large until medium exists.
  */
 export const HEAVY_MG: WeaponDef = {
@@ -56,7 +56,7 @@ export const HEAVY_MG: WeaponDef = {
   size: 'small',
   barrel: { length: 0.7, radius: 0.07, look: 'thin-tube', collides: true },
   muzzles: [{ right: 0 }],
-  damage: 6,
+  damage: 4, // P27; was 6, when a heat bar killed two insurgents through the front
   projectile: { speed: 95, radius: 0.05, lifetime: 2, look: 'tracer' },
   spread: degToRad(1.5),
   breaksCover: false,
@@ -78,7 +78,7 @@ export const CHAIN_GUN: WeaponDef = {
   size: 'small',
   barrel: { length: 0.65, radius: 0.08, look: 'thin-tube', collides: true },
   muzzles: [{ right: 0 }],
-  damage: 3,
+  damage: 2, // P27; was 3, see the heavy MG
   projectile: { speed: 100, radius: 0.04, lifetime: 2, look: 'tracer' },
   spread: degToRad(3),
   breaksCover: false,

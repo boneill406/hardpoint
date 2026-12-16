@@ -162,9 +162,9 @@ Shared: a stream of bullets, heat-gated, tracers, damage by armor face. Stopped 
 | | Light MG (base) | Heavy MG (.50 cal) | Chain gun (Apache) |
 |---|---|---|---|
 | Identity | Chip damage and finishing off damaged targets; always available | Slower, punchier, wears down cover | Spin up, then a wall of fire; plant and hose |
-| Damage per round | 3 | 6 | 3 |
+| Damage per round | 2 (M7-2; was 3) | 4 (P27; was 6) | 2 (P27; was 3) |
 | Rate | 12/s | **8/s** (decided) | Spins up from 6 to 20/s over ~1 s of holding |
-| Damage per second | 36 | 48 | Up to 60 at full spin |
+| Damage per second | 24 | 30 | Up to 40 at full spin |
 | Rounds to overheat | 30 | 36 | ~70 (about 3–4 s at full spin) |
 | Spread | 1° | 1.5° | 1.5° at low spin, widening to 3° at full spin |
 | Cover (with crate health) | Barely scratches it | Chips crates (~20 rounds) | Scratches it |
@@ -173,7 +173,7 @@ Shared: a stream of bullets, heat-gated, tracers, damage by armor face. Stopped 
 | HUD | Heat bar | Heat bar | Heat bar + spin indicator |
 
 To build:
-- ~~Heavy MG def~~ Done on `spike/walker`: 6 damage, 36 rounds, 7.5/s (8/s isn't a whole number of ticks), visual scale 1.4 with a slight firing shake. Chipping waits for crate health.
+- ~~Heavy MG def~~ Done on `spike/walker`: 6 damage (4 since P27), 36 rounds, 7.5/s (8/s isn't a whole number of ticks), visual scale 1.4 with a slight firing shake. Chipping waits for crate health.
 - Chain gun (in the picker on `spike/walker`: `SpinLimiter`, spread and turret-slow hooks built; spinning barrel render still to do):
   - **`SpinLimiter`:** spin rises while held and falls after release; the gap between rounds shrinks as spin rises; no fire below a minimum spin.
   - **Spread from the limiter:** the weapon asks its limiters for the current spread (the same hook as tap vs volley spread).

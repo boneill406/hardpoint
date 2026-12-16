@@ -41,5 +41,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P24 | Bug: after a restart the weapon panel showed the default weapons instead of the picked ones the tank had (Brendan, 2026-12-15) | Done |
 | P25 | Heavy cannon reload 1.8 → 3 s: too powerful (Brendan, 2026-12-15) | Done |
 | P26 | Loadout screen before the round, and from the summary, `?arsenal=on` only (Brendan, 2026-12-15) | Done |
+| P27 | Heavy MG damage 6 → 4, chain gun 3 → 2, in line with the machine gun's 2 (Brendan, 2026-12-15) | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

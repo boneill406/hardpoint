@@ -45,6 +45,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-15 · P27: heavy MG and chain gun damage; plan for enemy variety (branch `p27-mg-family`)
+
+- After the machine gun went to 2 damage, its big siblings outclassed it: either killed two insurgents through the front on one heat bar. **Heavy MG 6 → 4** (30 damage a second), **chain gun 3 → 2** (40 at full spin): one insurgent and a half per bar. The playground walker carries the heavy MG, so it hits less hard too.
+- Plan for M7-2b proposed: [`plans/m7-2b-variety.md`](plans/m7-2b-variety.md): a Humvee scout, a smaller light tank, an Abrams-like heavy, and wave lineups picked per run. Post-slice idea: a Stryker with an autocannon or heavy MG.
+
 ## 2026-12-15 · M7-1, M7-2a: first playtests, insurgents fight back (branch `m7-2-balance`)
 
 - **Playtests** ([`playtests.md`](playtests.md)): Brendan won four out of four in about 2 minutes each, one with the machine gun alone: too easy on every wave, and repetitive. On the M1 MacBook Air, Chrome never dropped below 60 fps; Safari dipped to 50.
