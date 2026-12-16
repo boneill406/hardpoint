@@ -71,3 +71,18 @@ export function shownWeapons(vehicle: Vehicle, choice: WeaponChoice): WeaponChoi
     utility: choice.utility ?? fittedWeaponId(vehicle, 'utility'),
   };
 }
+
+/** The next weapon (`step` 1) or the one before (−1) that may go in `slot`, wrapping round (loadout screen, P26). */
+export function nextWeaponId(slot: WeaponSlot, current: string | undefined, step: 1 | -1): string {
+  const ids = Object.keys(WEAPONS).filter((id) => {
+    const def = WEAPONS[id];
+    return def !== undefined && slotsFor(def).includes(slot);
+  });
+  const at = current === undefined ? -1 : ids.indexOf(current);
+  const next = at < 0 ? 0 : (at + step + ids.length) % ids.length;
+  const id = ids[next];
+  if (id === undefined) {
+    throw new Error(`No weapon goes in the ${slot} slot`);
+  }
+  return id;
+}

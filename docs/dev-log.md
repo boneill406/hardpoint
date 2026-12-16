@@ -45,6 +45,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+## 2026-12-15 · P26: loadout before the round (branch `p26-loadout-screen`)
+
+- Brendan: choose a loadout before the round starts. With `?arsenal=on` the title now leads to a **loadout screen**: primary, secondary and utility rows, then Start. Up / down picks a row, left / right the weapon (keys, D-pad or stick, or a click on the arrows). Start is highlighted first, so Enter twice still starts at once; the pad's Start button starts too, Esc or B goes back. The summary has a "Loadout" button; Restart still goes straight in with the same weapons. Without the playground nothing changes: the slice has one fixed loadout (GDD §10, ADR-0007).
+- **How:** a `loadout` state in `GameFlow`; `MenuScreen` items can be choices whose value is stepped in place; `left` / `right` menu actions. Picks share `weaponChoice` with the L panel, so the two always agree, and are fitted on the run's first tick. Until then the tank behind the menu still shows its default guns.
+- **Pad stick in menus:** a push counts once, by its stronger axis; a stick held near a diagonal doesn't flip between rows and weapons.
+- **Found on the way:** the summary listed the default weapons as "no shots" when you had others. `RunStats.setLoadout` now follows refits: what you carry, plus anything you fired.
+- Checked by driving the built game in a headless Chrome with keys and clicks, through a lost run to the summary and back to the loadout. Not tried on a real pad.
+
 ## 2026-12-15 · P23–P25: performance on the summary, weapon panel after a restart, heavy cannon reload (branch `p23-summary-performance`)
 
 - **P23** (Brendan, for playtests): the run summary has a "Performance" table with the run's lowest fps (the worst half-second average, as the FPS counter would show it) and worst single frame in ms. `RunPerformance` (pure, tested) counts frames of play only, and skips the first second after starting or resuming, when the browser is still catching up. `?perf=off`, or "Performance on summary" in the dev panel, hides it. `MenuScreen` now takes several tables, each with an optional heading.

@@ -18,7 +18,7 @@ flowchart TB
 
 **Dependency rule:** `src/sim/` imports nothing from `render/`, `input/`, `ui/`, `app/` or `@babylonjs/*`. ESLint enforces this; CI fails on violation.
 
-**Playground (ADR-0007):** code marked "walker spike" below came from the walker spike, merged 2026-12-13. It lives in the normal folders and is tested like the rest, but beyond the slice's light cannon, MG and mine layer it is reachable only with `?arsenal=on`: the weapon picker (`ui/WeaponPicker`, L) and the walker chassis (`?chassis=walker`). Off, the game is the slice.
+**Playground (ADR-0007):** code marked "walker spike" below came from the walker spike, merged 2026-12-13. It lives in the normal folders and is tested like the rest, but beyond the slice's light cannon, MG and mine layer it is reachable only with `?arsenal=on`: the weapon picker (`ui/WeaponPicker`, L), the loadout screen before a run (P26) and the walker chassis (`?chassis=walker`). Off, the game is the slice.
 
 ## 2. Folder layout
 
@@ -185,10 +185,10 @@ classDiagram
 
 ## 6c. App flow (M5-4)
 
-- **`GameFlow`** (pure, `tests/app/`): `title → playing ⇄ paused`, `playing → ending` on `RunEnded`, then `summary` after a real-time hold (1.5 s defeat, 2 s victory). `ticking` is true only while playing or ending: **pausing is the app not calling `tick()`**, so the sim never knows.
+- **`GameFlow`** (pure, `tests/app/`): `title → playing ⇄ paused` (with the playground on, `title ⇄ loadout → playing`, P26), `playing → ending` on `RunEnded`, then `summary` after a real-time hold (1.5 s defeat, 2 s victory). `ticking` is true only while playing or ending: **pausing is the app not calling `tick()`**, so the sim never knows.
 - **`GameSession`**: one run's `Simulation` (fresh seed, or `?seed=N`), its `WaveSurvivalMode` (or the sandbox scene), and the overlays that follow its entities. **Restart and "Title" dispose the session and build a new one**; `Renderer.resetWorld()` drops every view (a new sim numbers entities from 1 again) and snaps the camera. Renderer, input, HUD, banner and menus outlive sessions. While a new session is built (physics loads asynchronously) no frame is drawn.
 - **Run stats** (M5-5): `RunStats` (pure, `tests/app/`) counts from sim events only: waves cleared, time (sim ticks at `RunEnded`, so pauses don't count), kills (player hits that destroyed), shots / hits / accuracy per weapon of the player's loadout (a hit = a player shot damaging an enemy tank, barrel included, once per shot per tank, so a blast across three tanks is three; a shot *landed* if it hit any; accuracy = landed / shots; crates and walls don't count), damage taken. Deployables (utility-only weapons) are counted apart (P4): used, and the damage and kills of what they placed (a sentry's hits are its owner's). The summary shows them as a table, with the seed, and under it a "Performance" table (P23, playtests): the run's lowest half-second fps and worst frame, from `RunPerformance` (pure, tested; play only, not the first second after starting or resuming).
-- **Menus**: `MenuScreen` (HTML; mouse hover/click) for title, pause (Resume / Restart / Title) and summary (stats table, Restart / Title); keyboard and pad go through `MenuInput` (arrows/WS, Enter/Space, Esc; D-pad/stick, A, B, Start; edge-detected, `menuMapping.ts`, tested). P, Esc or Start pause and resume (P because browsers reserve Esc to leave fullscreen); the window losing focus pauses. `InputGate` holds back driving and firing after starting, resuming or restarting until every key and button is released, so the key that chose it doesn't reach the tank (aim passes).
+- **Menus**: `MenuScreen` (HTML; mouse hover/click) for title, loadout (playground only, P26: rows whose weapon is stepped with left / right, then Start), pause (Resume / Restart / Title) and summary (stats table, Restart / Title, plus Loadout in the playground); keyboard and pad go through `MenuInput` (arrows/WS, Enter/Space, Esc; D-pad/stick, A, B, Start; edge-detected, `menuMapping.ts`, tested). P, Esc or Start pause and resume (P because browsers reserve Esc to leave fullscreen); the window losing focus pauses. `InputGate` holds back driving and firing after starting, resuming or restarting until every key and button is released, so the key that chose it doesn't reach the tank (aim passes).
 
 ## 7. Input
 

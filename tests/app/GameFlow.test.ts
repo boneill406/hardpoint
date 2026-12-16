@@ -11,6 +11,20 @@ describe('GameFlow', () => {
     expect(flow.ticking).toBe(true);
   });
 
+  it('the loadout sits between the title and the run, and does not tick', () => {
+    const flow = new GameFlow('title');
+    expect(flow.openLoadout()).toBe(true);
+    expect(flow.state).toBe('loadout');
+    expect(flow.ticking).toBe(false);
+    expect(flow.pause()).toBe(false);
+    expect(flow.leaveLoadout()).toBe(true);
+    expect(flow.state).toBe('title');
+    flow.openLoadout();
+    expect(flow.start()).toBe(true);
+    expect(flow.state).toBe('playing');
+    expect(flow.openLoadout()).toBe(false);
+  });
+
   it('pauses and resumes; paused does not tick; pause only applies while playing', () => {
     const flow = new GameFlow('title');
     expect(flow.pause()).toBe(false);

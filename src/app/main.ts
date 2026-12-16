@@ -48,6 +48,7 @@ import { currentDevValues, devQuery } from './devQuery';
 import { GameFlow, type FlowState } from './GameFlow';
 import { GameSession } from './GameSession';
 import {
+  nextWeaponId,
   refitsFor,
   refitsForChoice,
   shownWeapons,
@@ -116,6 +117,14 @@ const PLAYER_ID: PlayerId = 1;
 
 const PAUSE_ITEMS = ['Resume', 'Restart', 'Title'] as const;
 const SUMMARY_ITEMS = ['Restart', 'Title'] as const;
+/** With the playground on, the summary also leads to the loadout screen (P26). */
+const SUMMARY_ITEMS_LOADOUT = ['Restart', 'Loadout', 'Title'] as const;
+/** The loadout screen's rows, top to bottom. */
+const LOADOUT_SLOTS: readonly { readonly slot: WeaponSlot; readonly label: string }[] = [
+  { slot: 'primary', label: 'Primary' },
+  { slot: 'secondary', label: 'Secondary' },
+  { slot: 'utility', label: 'Utility' },
+];
 
 function getCanvas(): HTMLCanvasElement {
   const canvas = document.getElementById('game');
@@ -183,16 +192,34 @@ function performanceTable(summary: PerformanceSummary | undefined): MenuTable {
   return { heading: 'Performance', rows };
 }
 
+/** The weapons to take into the run, then Start, which is highlighted first so Enter twice still starts at once. */
+function loadoutMenu(weapons: WeaponChoice, selected = LOADOUT_SLOTS.length): MenuContent {
+  const rows = LOADOUT_SLOTS.map(({ slot, label }) => ({
+    label,
+    value: WEAPONS[weapons[slot] ?? '']?.name ?? '—',
+  }));
+  return {
+    title: 'LOADOUT',
+    lines: ['Up / down: slot · Left / right: weapon'],
+    items: [...rows, 'Start'],
+    selected,
+  };
+}
+
 /** What the menu shows on each screen; undefined = no menu. */
 function menuFor(
   state: FlowState,
   session: GameSession,
   flow: GameFlow,
   performanceShown: MenuTable | undefined,
+  weapons: WeaponChoice,
+  arsenal: boolean,
 ): MenuContent | undefined {
   switch (state) {
     case 'title':
       return { title: 'HARDPOINT', lines: ['Press any key / A to start'], items: [] };
+    case 'loadout':
+      return loadoutMenu(weapons);
     case 'paused':
       return { title: 'PAUSED', items: PAUSE_ITEMS };
     case 'summary':
@@ -204,7 +231,7 @@ function menuFor(
           ...(performanceShown === undefined ? [] : [performanceShown]),
         ],
         lines: [`Seed ${session.seed}`],
-        items: SUMMARY_ITEMS,
+        items: arsenal ? SUMMARY_ITEMS_LOADOUT : SUMMARY_ITEMS,
       };
     case 'playing':
     case 'ending':
@@ -281,6 +308,9 @@ async function start(): Promise<void> {
         (slot, weaponId) => {
           weaponChoice[slot] = weaponId;
           pendingDebug.push(...refitsFor(session.playerTank, slot, weaponId));
+          if (flow.state === 'loadout') {
+            menu.show(loadoutMenu(shownWeapons(session.playerTank, weaponChoice)));
+          }
         },
       )
     : undefined;
@@ -291,7 +321,12 @@ async function start(): Promise<void> {
   /** True while a new session is being built: input is ignored, nothing ticks. */
   let switching = false;
 
-  const newRun = async (next: 'title' | 'playing'): Promise<void> => {
+  /** The new tank's first tick fits every pick; replaces what was queued, so only the last pick per slot counts. */
+  const queueChoice = (): void => {
+    pendingDebug.length = 0;
+    pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
+  };
+  const newRun = async (next: 'title' | 'loadout' | 'playing'): Promise<void> => {
     switching = true;
     menu.hide();
     session.dispose();
@@ -299,8 +334,7 @@ async function start(): Promise<void> {
     session = await GameSession.create(seedFor(debug), deps);
     clock = new FixedClock();
     runPerformance = new RunPerformance();
-    pendingDebug.length = 0;
-    pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
+    queueChoice();
     hud.resetWeapons();
     showWeapons();
     flow.newRun(next);
@@ -309,14 +343,31 @@ async function start(): Promise<void> {
   };
   const restart = (): void => void newRun('playing');
   const toTitle = (): void => void newRun('title');
+  const toLoadout = (): void => void newRun('loadout');
+  /** The loadout screen's left / right (P26): the next or previous weapon for that row's slot. */
+  const stepWeapon = (row: number, step: 1 | -1): void => {
+    const slot = LOADOUT_SLOTS[row]?.slot;
+    if (flow.state !== 'loadout' || slot === undefined) {
+      return;
+    }
+    const current = shownWeapons(session.playerTank, weaponChoice)[slot];
+    weaponChoice[slot] = nextWeaponId(slot, current, step);
+    queueChoice();
+    showWeapons();
+    menu.show(loadoutMenu(shownWeapons(session.playerTank, weaponChoice), row));
+  };
 
-  const menu = new MenuScreen(document.body, (index) => {
+  const chooseItem = (index: number): void => {
     if (flow.state === 'paused') {
       [() => flow.resume(), restart, toTitle][index]?.();
     } else if (flow.state === 'summary') {
-      [restart, toTitle][index]?.();
+      (debug.arsenal ? [restart, toLoadout, toTitle] : [restart, toTitle])[index]?.();
+    } else if (flow.state === 'loadout' && index === LOADOUT_SLOTS.length) {
+      flow.start();
+      gate.block(); // a click lands between frames, so the frame loop can't see the change
     }
-  });
+  };
+  const menu = new MenuScreen(document.body, chooseItem, stepWeapon);
 
   // Leaving the window pauses (plan D8), so the run doesn't carry on unseen.
   const pauseOnLeave = (): void => {
@@ -336,7 +387,24 @@ async function start(): Promise<void> {
     const has = (action: MenuAction): boolean => actions.includes(action);
     switch (flow.state) {
       case 'title':
-        if (has('any')) flow.start();
+        // The playground chooses weapons first (P26); the slice has its fixed loadout.
+        if (has('any')) {
+          if (debug.arsenal) flow.openLoadout();
+          else flow.start();
+        }
+        break;
+      case 'loadout':
+        if (has('back')) {
+          flow.leaveLoadout();
+          break;
+        }
+        if (has('up')) menu.move(-1);
+        if (has('down')) menu.move(1);
+        if (has('left')) menu.step(-1);
+        if (has('right')) menu.step(1);
+        if (has('pause'))
+          flow.start(); // the pad's Start button
+        else if (has('confirm')) menu.confirm();
         break;
       case 'playing':
         if (has('back') || has('pause')) flow.pause();
@@ -672,6 +740,8 @@ async function start(): Promise<void> {
         session,
         flow,
         debug.perf ? performanceTable(runPerformance.summary()) : undefined,
+        shownWeapons(session.playerTank, weaponChoice),
+        debug.arsenal,
       );
       if (content === undefined) {
         menu.hide();
@@ -691,7 +761,7 @@ async function start(): Promise<void> {
     );
     renderer.render(simulation.world.all(), clock.alpha, session.playerTank.id, elapsedSeconds);
     const run = session.status;
-    hud.setVisible(flow.state !== 'title');
+    hud.setVisible(flow.state !== 'title' && flow.state !== 'loadout');
     hud.update(session.playerTank, run);
     crosshair.setGauges(crosshairGauges(hudState(session.playerTank).weapons), elapsedSeconds);
     hud.revealTank(

@@ -10,6 +10,6 @@ describe('padButtonName', () => {
   });
 
   it('falls back to the index for a button with no name', () => {
-    expect(padButtonName(15)).toBe('B15');
+    expect(padButtonName(16)).toBe('B16');
   });
 });

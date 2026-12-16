@@ -52,6 +52,17 @@ describe('RunStats', () => {
     ]);
   });
 
+  it('after a refit lists what is carried now, keeping a swapped-out weapon only if it was used', () => {
+    const isDeployable = (weapon: string): boolean => weapon === 'Mines' || weapon === 'Sentry';
+    const stats = new RunStats(PLAYER, ['Cannon', 'Machine gun', 'Mines'], isDeployable);
+    stats.onShotFired(shot(PLAYER, 'Machine gun'));
+    stats.setLoadout(['Laser', 'Swarm', 'Sentry']);
+    const { weapons, deployables } = stats.summary();
+    expect(weapons.map(({ weapon }) => weapon)).toEqual(['Machine gun', 'Laser', 'Swarm']);
+    expect(weapons[0]?.fired).toBe(1);
+    expect(deployables.map(({ weapon }) => weapon)).toEqual(['Sentry']);
+  });
+
   it('a kill is a player hit that destroyed the enemy; friendly-fire kills are not yours', () => {
     const stats = new RunStats(PLAYER);
     stats.onHit(hit(PLAYER, ENEMY, 'Cannon', 32.5));

@@ -2,15 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { PAD } from '../../src/input/bindings';
 import { keyMenuActions, padMenuActions } from '../../src/input/menuMapping';
 
-function pad(pressed: number[], stickY = 0) {
+function pad(pressed: number[], stickY = 0, stickX = 0) {
   const buttons = Array.from({ length: 17 }, (_, i) => pressed.includes(i));
-  return { pressed: buttons, stickY };
+  return { pressed: buttons, stickX, stickY };
 }
 
 describe('keyMenuActions', () => {
   it('maps arrows/WS, Enter/Space and Esc; every key also counts as "any"', () => {
     expect(keyMenuActions('ArrowUp')).toEqual(['any', 'up']);
     expect(keyMenuActions('KeyS')).toEqual(['any', 'down']);
+    expect(keyMenuActions('ArrowLeft')).toEqual(['any', 'left']);
+    expect(keyMenuActions('KeyD')).toEqual(['any', 'right']);
     expect(keyMenuActions('Enter')).toEqual(['any', 'confirm']);
     expect(keyMenuActions('Escape')).toEqual(['any', 'back']);
     expect(keyMenuActions('KeyP')).toEqual(['any', 'back']);
@@ -36,6 +38,17 @@ describe('padMenuActions', () => {
     expect(padMenuActions(pad([], -0.8), pad([], -0.9))).toEqual([]);
     expect(padMenuActions(pad([], -0.9), pad([], 0.7))).toEqual(['down']);
     expect(padMenuActions(pad([], 0), pad([], 0.3))).toEqual([]);
+  });
+
+  it('sideways: D-pad and stick change the highlighted choice', () => {
+    expect(padMenuActions(pad([]), pad([PAD.buttons.dpadLeft]))).toEqual(['any', 'left']);
+    expect(padMenuActions(pad([]), pad([], 0.2, 0.9))).toEqual(['right']);
+    expect(padMenuActions(pad([], 0, 0.9), pad([], 0, -0.9))).toEqual(['left']);
+  });
+
+  it('a stick held near a diagonal fires once, not each time it wobbles across', () => {
+    expect(padMenuActions(pad([]), pad([], 0.69, 0.7))).toEqual(['right']);
+    expect(padMenuActions(pad([], 0.69, 0.7), pad([], 0.7, 0.69))).toEqual([]);
   });
 
   it('the first poll after connecting counts held buttons as new', () => {

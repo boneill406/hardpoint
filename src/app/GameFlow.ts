@@ -4,7 +4,7 @@ import type { RunOutcome } from '../sim/modes/GameMode';
  * Where the app is (M5-4, plan D8). `ending` is the short beat after the run
  * is decided (the destruction moment, or "VICTORY"), while the sim still runs.
  */
-export type FlowState = 'title' | 'playing' | 'paused' | 'ending' | 'summary';
+export type FlowState = 'title' | 'loadout' | 'playing' | 'paused' | 'ending' | 'summary';
 
 /** Seconds of real time between the run ending and the summary (plan D7). */
 export interface FlowTiming {
@@ -22,7 +22,8 @@ export const FLOW_TIMING: FlowTiming = { defeatHold: 1.5, victoryHold: 2 };
  * ```
  * title ─start→ playing ⇄ paused
  *                  └─runEnded→ ending ─(hold)→ summary
- * restart / title: the app builds a new run, then newRun()
+ * title ⇄ loadout ─start→ playing (P26, the playground only)
+ * restart / loadout / title: the app builds a new run, then newRun()
  * ```
  */
 export class GameFlow {
@@ -51,9 +52,19 @@ export class GameFlow {
     return this.current === 'playing' || this.current === 'ending';
   }
 
-  /** Title → playing. Returns whether it changed anything. */
+  /** Title or loadout → playing. Returns whether it changed anything. */
   start(): boolean {
-    return this.move('title', 'playing');
+    return this.move('title', 'playing') || this.move('loadout', 'playing');
+  }
+
+  /** Title → choosing weapons before the run (P26). */
+  openLoadout(): boolean {
+    return this.move('title', 'loadout');
+  }
+
+  /** Loadout → title. The run hasn't begun, so nothing needs rebuilding. */
+  leaveLoadout(): boolean {
+    return this.move('loadout', 'title');
   }
 
   /** Playing → paused (Esc / Start, or the window losing focus). */
@@ -87,8 +98,8 @@ export class GameFlow {
     }
   }
 
-  /** A fresh run has been built (restart, or back to the title). */
-  newRun(state: 'title' | 'playing'): void {
+  /** A fresh run has been built (restart, choosing weapons first, or back to the title). */
+  newRun(state: 'title' | 'loadout' | 'playing'): void {
     this.current = state;
     this.ended = undefined;
     this.holdLeft = 0;

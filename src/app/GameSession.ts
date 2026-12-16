@@ -117,6 +117,10 @@ export class GameSession {
     }
     return this.tank;
   }
+  /** The names of the weapons on the player's tank now. */
+  private carriedWeapons(): string[] {
+    return this.playerTank.mounts.map((mount) => mount.weapon.def.name);
+  }
   /** The run's numbers for the summary (M5-5), counted from events. */
   readonly stats: RunStats;
   private readonly waves: WaveSurvivalMode | undefined;
@@ -188,11 +192,7 @@ export class GameSession {
       ...(debug.armor === undefined ? {} : { armorRule: debug.armor }),
     });
     this.tank = findPlayerTank(this.simulation, playerId);
-    this.stats = new RunStats(
-      this.playerTank.id,
-      this.playerTank.mounts.map((mount) => mount.weapon.def.name),
-      isDeployableName,
-    );
+    this.stats = new RunStats(this.playerTank.id, this.carriedWeapons(), isDeployableName);
     this.telegraphs = new TelegraphSigns(document.body);
     this.overlay = debug.hp ? new HealthOverlay(document.body) : undefined;
     this.aiLabels = debug.ai ? new AiStateLabels(document.body) : undefined;
@@ -605,6 +605,9 @@ export class GameSession {
     });
     events.on('BreatherStarted', ({ repaired }) => hud.flashRepair(repaired));
     events.on('VehicleRefitted', ({ vehicle }) => {
+      if (vehicle === this.playerTank.id) {
+        this.stats.setLoadout(this.carriedWeapons());
+      }
       renderer.rebuildView(vehicle);
       if (vehicle === this.playerTank.id) {
         hud.resetWeapons();

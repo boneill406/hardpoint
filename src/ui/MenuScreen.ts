@@ -6,6 +6,12 @@ export interface MenuTable {
   readonly rows: readonly (readonly [string, string])[];
 }
 
+/** An item whose value is changed in place, with left / right (the loadout's weapons, P26). */
+export interface MenuChoice {
+  readonly label: string;
+  readonly value: string;
+}
+
 /** What a screen shows: a heading, optional lines under it, and the choices. */
 export interface MenuContent {
   readonly title: string;
@@ -13,8 +19,10 @@ export interface MenuContent {
   readonly lines?: readonly string[];
   /** The run summary's stats, shown under the title, above the lines. */
   readonly tables?: readonly MenuTable[];
-  /** Buttons, top to bottom; the first is the default. Empty for "press any key". */
-  readonly items: readonly string[];
+  /** Buttons and choices, top to bottom. Empty for "press any key". */
+  readonly items: readonly (string | MenuChoice)[];
+  /** The item highlighted at first; the first one if not given. */
+  readonly selected?: number;
 }
 
 const CSS = `
@@ -36,6 +44,8 @@ const CSS = `
 .menu-item { font: inherit; letter-spacing: inherit; text-transform: uppercase; color: inherit;
   background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.16);
   padding: 8px 16px; cursor: pointer; }
+.menu-choice { display: grid; grid-template-columns: 110px 24px 200px 24px; align-items: center; text-align: left; }
+.menu-choice > :not(:first-child) { text-align: center; }
 .menu-item.selected { background: #f2e6b8; color: #141414; border-color: #f2e6b8; }
 `;
 
@@ -49,10 +59,14 @@ export class MenuScreen {
   private readonly style: HTMLStyleElement;
   private readonly navigator = new MenuNavigator(0);
   private buttons: HTMLButtonElement[] = [];
+  /** Which items are choices rather than buttons. */
+  private choices: boolean[] = [];
 
   constructor(
     parent: HTMLElement,
     private readonly onChoose: (index: number) => void,
+    /** A choice was stepped: 1 = next value, −1 = the one before. */
+    private readonly onStep: (index: number, step: 1 | -1) => void = () => undefined,
   ) {
     this.style = document.createElement('style');
     this.style.textContent = CSS;
@@ -101,20 +115,19 @@ export class MenuScreen {
     }
     const list = document.createElement('div');
     list.className = 'menu-items';
-    this.buttons = content.items.map((label, index) => {
-      const button = document.createElement('button');
-      button.className = 'menu-item';
-      button.textContent = label;
+    this.choices = content.items.map((item) => typeof item !== 'string');
+    this.buttons = content.items.map((item, index) => {
+      const button =
+        typeof item === 'string' ? this.plainButton(item, index) : this.choiceButton(item, index);
       button.addEventListener('pointerenter', () => this.highlight(index));
-      button.addEventListener('click', () => this.onChoose(index));
       list.append(button);
       return button;
     });
     if (this.buttons.length > 0) {
       this.root.append(list);
     }
-    this.navigator.reset(this.buttons.length);
-    this.highlight(0);
+    this.navigator.reset(this.buttons.length, content.selected);
+    this.highlight(this.navigator.index);
     this.root.hidden = false;
   }
 
@@ -128,9 +141,18 @@ export class MenuScreen {
     this.highlight(this.navigator.index);
   }
 
-  /** Enter / Space / A: choose the highlighted item. */
+  /** Left / right: change the highlighted choice. Does nothing on a button. */
+  step(step: 1 | -1): void {
+    if (this.choices[this.navigator.index] === true) {
+      this.onStep(this.navigator.index, step);
+    }
+  }
+
+  /** Enter / Space / A: choose the highlighted button, or step the highlighted choice. */
   confirm(): void {
-    if (this.buttons.length > 0) {
+    if (this.choices[this.navigator.index] === true) {
+      this.step(1);
+    } else if (this.buttons.length > 0) {
       this.onChoose(this.navigator.index);
     }
   }
@@ -138,6 +160,28 @@ export class MenuScreen {
   dispose(): void {
     this.root.remove();
     this.style.remove();
+  }
+
+  private plainButton(label: string, index: number): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.className = 'menu-item';
+    button.textContent = label;
+    button.addEventListener('click', () => this.onChoose(index));
+    return button;
+  }
+
+  /** `label ◀ value ▶`: a click on ◀ steps back, anywhere else on. */
+  private choiceButton(choice: MenuChoice, index: number): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.className = 'menu-item menu-choice';
+    const [label, back, value, next] = [choice.label, '◀', choice.value, '▶'].map((text) => {
+      const part = document.createElement('span');
+      part.textContent = text;
+      return part;
+    }) as [HTMLSpanElement, HTMLSpanElement, HTMLSpanElement, HTMLSpanElement];
+    button.append(label, back, value, next);
+    button.addEventListener('click', (event) => this.onStep(index, event.target === back ? -1 : 1));
+    return button;
   }
 
   private highlight(index: number): void {

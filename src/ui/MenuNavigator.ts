@@ -11,10 +11,11 @@ export class MenuNavigator {
     return this.selected;
   }
 
-  /** A new list of items: highlight the first (the default action). */
-  reset(count: number): void {
+  /** A new list of items: highlight the default action (the first, unless told otherwise). */
+  reset(count: number, selected = 0): void {
     this.count = count;
     this.selected = 0;
+    this.set(selected);
   }
 
   /** +1 = down, −1 = up, wrapping around. */

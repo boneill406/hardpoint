@@ -34,7 +34,20 @@ export const KEYBOARD_BINDINGS: KeyboardBindings = {
  */
 export const PAD = {
   axes: { leftX: 0, leftY: 1, rightX: 2, rightY: 3 },
-  buttons: { a: 0, b: 1, x: 2, lb: 4, rb: 5, lt: 6, rt: 7, start: 9, dpadUp: 12, dpadDown: 13 },
+  buttons: {
+    a: 0,
+    b: 1,
+    x: 2,
+    lb: 4,
+    rb: 5,
+    lt: 6,
+    rt: 7,
+    start: 9,
+    dpadUp: 12,
+    dpadDown: 13,
+    dpadLeft: 14,
+    dpadRight: 15,
+  },
 } as const;
 
 export type PadSchemeName = 'tank' | 'direct' | 'triggers';
@@ -103,6 +116,8 @@ export const TRIGGER_THRESHOLD = 0.5;
 export interface MenuKeyBindings {
   readonly up: readonly string[];
   readonly down: readonly string[];
+  readonly left: readonly string[];
+  readonly right: readonly string[];
   readonly confirm: readonly string[];
   readonly back: readonly string[];
 }
@@ -110,6 +125,8 @@ export interface MenuKeyBindings {
 export const MENU_KEYS: MenuKeyBindings = {
   up: ['ArrowUp', 'KeyW'],
   down: ['ArrowDown', 'KeyS'],
+  left: ['ArrowLeft', 'KeyA'],
+  right: ['ArrowRight', 'KeyD'],
   confirm: ['Enter', 'Space'],
   back: ['Escape', 'KeyP'],
 };

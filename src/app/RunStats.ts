@@ -85,8 +85,23 @@ export class RunStats {
     weapons: readonly string[] = [],
     private readonly isDeployable: (weapon: string) => boolean = () => false,
   ) {
+    this.setLoadout(weapons);
+  }
+
+  /**
+   * What the player carries now, after a refit too (P26): weapons it no longer
+   * carries are dropped unless they were used, so the summary never lists a
+   * gun the run didn't have.
+   */
+  setLoadout(weapons: readonly string[]): void {
+    for (const [weapon, { fired, hit }] of this.weapons) {
+      if (fired === 0 && hit === 0) this.weapons.delete(weapon);
+    }
+    for (const [weapon, { used, damage }] of this.deployables) {
+      if (used === 0 && damage === 0) this.deployables.delete(weapon);
+    }
     for (const weapon of weapons) {
-      if (isDeployable(weapon)) {
+      if (this.isDeployable(weapon)) {
         this.deployableEntry(weapon);
       } else {
         this.weaponEntry(weapon);

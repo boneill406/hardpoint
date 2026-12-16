@@ -49,6 +49,7 @@ export class MenuInput {
     }
     const snapshot: PadMenuSnapshot = {
       pressed: pad.buttons.map((button) => button.pressed),
+      stickX: pad.axes[PAD.axes.leftX] ?? 0,
       stickY: pad.axes[PAD.axes.leftY] ?? 0,
     };
     const actions = padMenuActions(this.lastPad, snapshot);

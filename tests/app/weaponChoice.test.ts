@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   fittedWeaponId,
+  nextWeaponId,
   refitsFor,
   refitsForChoice,
   shownWeapons,
@@ -62,6 +63,22 @@ describe('weapon picker choices (walker spike)', () => {
     );
     expect(fittedWeaponId(tank, 'primary')).toBe('light-cannon');
     expect(fittedWeaponId(tank, 'secondary')).toBe('machine-gun');
+  });
+
+  it('steps through the weapons a slot takes, both ways, wrapping round', () => {
+    const seen = new Set<string>();
+    let id = 'mine-layer';
+    do {
+      seen.add(id);
+      const next = nextWeaponId('utility', id, 1);
+      expect(nextWeaponId('utility', next, -1)).toBe(id);
+      id = next;
+    } while (!seen.has(id));
+    expect(id).toBe('mine-layer');
+    expect(seen).toEqual(
+      new Set(['mine-layer', 'emp-launcher', 'smoke-launcher', 'sentry-turret', 'barricade']),
+    );
+    expect(seen.has(nextWeaponId('primary', 'light-cannon', -1))).toBe(false);
   });
 
   it('shows the picks on a restarted tank that still carries its default loadout (P24)', () => {
