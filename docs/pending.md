@@ -30,7 +30,6 @@ Should enemies include medium tanks? Who carries a utility: every medium and hea
 
 ## To discuss, now the scout is in (Brendan, 2026-12-15)
 - **Difficulty:** about 15 runs, a handful won. Easing it depends on what the broader game should be, so talk about that first.
-- **Your tank's body:** pick one of three Panzer IV versions (P55). Run `git fetch && git checkout p55-panzer-body`, then dev panel → Player tank body.
 - **Walker, keep or drop:** it has its Mantis body and walking legs now (2026-12-16). Play it: `?arsenal=on&chassis=walker`.
 
 ## Questions to ask again once Brendan has played (2026-12-16)

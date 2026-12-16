@@ -3,18 +3,18 @@ import type { BodyContext, TankBody } from './TankBody';
 
 const TRACK_WIDTH = 0.4;
 const ROOF = 0.32;
-/** Hot metal under the engine grille: its weak spot, dull enough not to bloom. */
-const ENGINE_GLOW = new Color3(0.62, 0.2, 0.05);
+/** Embers deep in the exhaust: a quiet sign of its weak spot (P58, was a bright grille across the deck). */
+const ENGINE_GLOW = new Color3(0.24, 0.07, 0.03);
 
 /**
  * The heavy tank, after the M1 Abrams (M7-2b2, Brendan's pick): a wide, flat,
  * angular turret that covers most of the hull, armored skirts over the tracks,
- * and a machine gun on the roof. Plated everywhere but the back, where an open
- * grille glows over the engine: shoot it there (×1.5).
+ * and a machine gun on the roof. Plated everywhere but the back, where the
+ * engine's exhaust glows dully behind its fins: shoot it there (×1.5).
  */
 export const HEAVY_BODY: TankBody = {
   trackWidth: TRACK_WIDTH,
-  tube: { diameter: 0.17, brake: false, sleeve: true },
+  tube: { diameter: 0.17, brake: 'none', sleeve: true },
   build: (context) => {
     buildHull(context);
     buildSkirts(context);
@@ -82,33 +82,45 @@ function buildSkirts({ parts, palette, hull, footprint }: BodyContext): void {
   }
 }
 
+/** Three louvered panels let into the deck, and the turbine's exhaust across the back (P58). */
 function buildEngine({ parts, palette, hull, footprint }: BodyContext): void {
   const { length, width } = footprint;
   const half = length / 2;
-  const grille = width * 0.66;
-  const glow = parts.glowing('engine-glow', ENGINE_GLOW, ENGINE_GLOW);
+  const dark = parts.material('armor-dark', palette.armorDark);
+  const shade = parts.material('track', palette.track);
   const steel = parts.material('steel', palette.steel);
-  const deck = { from: -half + 0.12, to: -half + 0.56 };
-  const middle = (deck.from + deck.to) / 2;
-  parts.box('engine-bed', [grille, 0.02, deck.to - deck.from], glow, {
-    parent: hull,
-    at: [0, 0.335, middle],
-  });
-  parts.box('engine-back', [grille, 0.2, 0.02], glow, {
-    parent: hull,
-    at: [0, 0.2, -half + 0.095],
-  });
-  const bars = 6;
-  for (let i = 0; i < bars; i++) {
-    parts.box('engine-bar', [grille + 0.04, 0.05, 0.042], steel, {
-      parent: hull,
-      at: [0, 0.355, deck.from + ((deck.to - deck.from) * (i + 0.5)) / bars],
+  const on = { parent: hull };
+  const deck = { width: width * 0.7, depth: 0.46, middle: -half + 0.36 };
+  const panel = deck.width / 3;
+  for (let i = -1; i <= 1; i++) {
+    const x = i * panel;
+    parts.box('engine-well', [panel - 0.05, 0.02, deck.depth], shade, {
+      ...on,
+      at: [x, 0.33, deck.middle],
     });
+    const louvers = 6;
+    for (let k = 0; k < louvers; k++) {
+      const z = deck.middle + deck.depth * ((k + 0.5) / louvers - 0.5);
+      // Tipped back, so each shades the gap behind it.
+      parts.box('engine-louver', [panel - 0.07, 0.015, 0.058], dark, {
+        ...on,
+        at: [x, 0.35, z],
+        pitch: -0.35,
+      });
+    }
   }
-  for (let i = 0; i < 9; i++) {
-    parts.box('engine-back-bar', [0.06, 0.22, 0.04], steel, {
-      parent: hull,
-      at: [(i / 8 - 0.5) * grille, 0.2, -half + 0.08],
+  const exhaust = width * 0.5;
+  const ember = parts.glowing('engine-glow', ENGINE_GLOW, ENGINE_GLOW);
+  parts.box('exhaust-frame', [exhaust + 0.1, 0.26, 0.05], dark, {
+    ...on,
+    at: [0, 0.19, -half + 0.09],
+  });
+  parts.box('exhaust-glow', [exhaust, 0.17, 0.02], ember, { ...on, at: [0, 0.2, -half + 0.06] });
+  const fins = 9;
+  for (let i = 0; i < fins; i++) {
+    parts.box('exhaust-fin', [0.035, 0.21, 0.07], steel, {
+      ...on,
+      at: [(i / (fins - 1) - 0.5) * exhaust, 0.2, -half + 0.04],
     });
   }
 }

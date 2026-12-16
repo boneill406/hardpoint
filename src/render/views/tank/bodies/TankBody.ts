@@ -25,10 +25,10 @@ export interface TankBody {
   readonly trackWidth: number;
   /** Wheels instead of tracks (the scout). */
   readonly wheels?: WheelSetDef;
-  /** The cannon's tube: diameter (u), and whether it has a boxy brake, or a thick sleeve half way. */
+  /** The cannon's tube: diameter (u), and what kind of brake it has, and whether it has a thick sleeve half way. */
   readonly tube: {
     readonly diameter: number;
-    readonly brake: boolean;
+    readonly brake: 'box' | 'baffles' | 'none';
     readonly sleeve: boolean;
   };
   build(context: BodyContext): void;

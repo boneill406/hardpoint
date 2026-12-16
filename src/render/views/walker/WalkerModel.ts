@@ -17,7 +17,7 @@ const WAIST = 0.14;
 const CANOPY = Color3.FromHexString('#e0963c');
 const EXHAUST = Color3.FromHexString('#ff7a2e');
 /** The cannon tube an arm gun gets: the player tank's. */
-const TUBE = { diameter: 0.13, brake: true, sleeve: false };
+const TUBE = { diameter: 0.13, brake: 'box', sleeve: false } as const;
 
 /**
  * The walker (plan step 2), after Halo's Mantis: a hunched torso with its

@@ -68,8 +68,9 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P52 | Chain gun: barrels blur into a drum near full spin, all of them heat up (no green one), 0.85 u long (2026-12-16) | Done, to playtest |
 | P53 | Chain gun: spin-up 1.5 s (was 1), spin-down 0.8 s (was 0.5) (2026-12-16) | Done, to playtest |
 | P54 | Chain gun: no shot until 30% spin, 0.25 s after pressing (2026-12-16) | Done, to playtest |
-| P55 | Player tank's body after the Panzer IV: three versions on branch `p55-panzer-body`, `?body=` (2026-12-16) | Waiting on Brendan's pick |
+| P55 | Player tank's body after the Panzer IV, the plain one of three versions (2026-12-16) | Done |
 | P56 | Scout's roof mount small (was medium) (2026-12-16) | Done |
 | P57 | Laser charge look: sparks drawn into the emitter, growing glow and floor light (2026-12-16) | Done, to playtest |
+| P58 | Heavy tank: dark louvered engine deck, dull glow only in the rear exhaust (2026-12-16) | Done, to playtest |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

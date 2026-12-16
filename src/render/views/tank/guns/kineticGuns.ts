@@ -9,13 +9,18 @@ const BRAKE = { width: 0.2, height: 0.17, depth: 0.14 };
 /** A heavy's bore evacuator: the thick sleeve half way along its tube. */
 const SLEEVE = { length: 0.3, width: 1.5 };
 
-/** A tube in its tank's own style: boxy brake (medium), plain (light) or sleeved (heavy). */
+/** A tube in its tank's own style: boxy or double-baffle brake (medium), plain (light) or sleeved (heavy). */
 export function cannon(gun: GunContext): void {
   const { diameter, brake, sleeve } = gun.bodyTube;
-  const front = brake ? BRAKE.depth / 2 : 0;
+  const front = brake === 'none' ? 0 : BRAKE.depth / 2;
   gun.tube(diameter, gun.length - front, -front, gun.hot);
-  if (brake) {
+  if (brake === 'box') {
     gun.box([BRAKE.width, BRAKE.height, BRAKE.depth], 0, gun.dark);
+  } else if (brake === 'baffles') {
+    for (const front of [0, -0.1]) {
+      gun.tube(0.21, 0.05, front, gun.dark);
+    }
+    gun.tube(diameter * 1.15, 0.2, -0.01, gun.steel);
   } else {
     gun.tube(diameter * 1.25, 0.06, 0, gun.dark);
   }

@@ -42,6 +42,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P58: the heavy's engine vents — 2026-12-16
+- **Brendan:** change the vent look. The bright orange stripes across the engine deck are gone: three dark louvered panels, nearer the real Abrams.
+- **Weak spot:** only the exhaust across the back still glows, dully, behind steel fins. M7-2b wanted the model to show where to shoot; this hint is much quieter, so watch in play whether the rear still reads as weak.
+
+### P55: the player's tank is a Panzer IV — 2026-12-16
+- **Brendan:** refine your tank's body, after the Panzer IV; picked the plain one of three (the others had standoff skirts; now removed).
+- **Built** (`MEDIUM_BODY`): boxy hull with an upright driver's plate, spare track links on the nose, slatted intakes and a silencer at the back, a small angled turret with the commander's drum cupola and a stowage bin, and a double-baffle muzzle brake on the cannon.
+- Looks only: size, guns and armor are unchanged.
+
 ### P57: the laser shows its charge — 2026-12-16
 - The half second before the beam had only a small red glow. Now sparks spiral into the emitter one after another (`chargeMotes`), the last arriving as the beam fires, while the glow and a red light on the floor grow. The light fades out as the beam starts.
 - Same particles and lights as the other effects; the charge time (0.5 s) is unchanged. Its sound waits for the post-slice sound work.

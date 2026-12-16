@@ -10,7 +10,7 @@ const TURRET = { diameter: 0.8, top: 0.6, height: 0.27 };
  */
 export const LIGHT_BODY: TankBody = {
   trackWidth: TRACK_WIDTH,
-  tube: { diameter: 0.1, brake: false, sleeve: false },
+  tube: { diameter: 0.1, brake: 'none', sleeve: false },
   build: (context) => {
     buildHull(context);
     buildTurret(context);

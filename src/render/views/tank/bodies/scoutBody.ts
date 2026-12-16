@@ -13,7 +13,7 @@ const GLASS = new Color3(0.13, 0.17, 0.2);
 export const SCOUT_BODY: TankBody = {
   trackWidth: WHEEL.width,
   wheels: WHEEL,
-  tube: { diameter: 0.08, brake: false, sleeve: false },
+  tube: { diameter: 0.08, brake: 'none', sleeve: false },
   build: (context) => {
     buildChassis(context);
     buildCabin(context);
