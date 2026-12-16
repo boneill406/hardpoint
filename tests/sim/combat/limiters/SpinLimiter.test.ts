@@ -129,7 +129,7 @@ describe('SpinLimiter', () => {
     for (let tick = 0; tick < 600; tick++) {
       gun.update(DT, true);
       if (gun.tryFire()) fired++;
-      if (tick === 60) expect(gun.spread()).toBeCloseTo(degToRad(3), 6);
+      if (tick === 90) expect(gun.spread()).toBeCloseTo(degToRad(3), 6);
       if (!gun.canFire() && gun.describe().some((s) => s.kind === 'heat' && s.overheated)) break;
     }
     expect(fired).toBe(70);

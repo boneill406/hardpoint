@@ -134,7 +134,7 @@ export const HEAVY_MG: WeaponDef = {
 
 /**
  * Machine gun family, chain gun (Apache style; weapons design §10): hold to
- * spin up from 6 to 20 rounds/s over 1 s, spinning down over 0.5 s after
+ * spin up from 6 to 20 rounds/s over 1.5 s, spinning down over 0.8 s after
  * release. Spread widens from 1.5° to 3° and the turret slows to half speed
  * as it spins up. ~70 rounds to overheat (3–4 s at full spin).
  */
@@ -153,8 +153,8 @@ export const CHAIN_GUN: WeaponDef = {
       kind: 'spin',
       minRate: 6,
       maxRate: 20,
-      spinUpSeconds: 1,
-      spinDownSeconds: 0.5,
+      spinUpSeconds: 1.5,
+      spinDownSeconds: 0.8,
       minSpreadFraction: 0.5,
       traverseAtFullSpin: 0.5,
     },

@@ -66,5 +66,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P50 | Walker arms meet no nearer than 5 u, however close the crosshair; burning tanks toned down a little (2026-12-16) | Done, to playtest |
 | P51 | Chain gun: one shot per barrel passing the top, so barrels, fire rate and HUD spin agree; longer, slimmer gun (2026-12-16) | Done, to playtest |
 | P52 | Chain gun: barrels blur into a drum near full spin, all of them heat up (no green one), 0.85 u long (2026-12-16) | Done, to playtest |
+| P53 | Chain gun: spin-up 1.5 s (was 1), spin-down 0.8 s (was 0.5) (2026-12-16) | Done, to playtest |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

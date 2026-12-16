@@ -42,6 +42,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P53: the chain gun winds up and down more slowly — 2026-12-16
+- **Brendan:** spin-up and spin-down should take a little longer. Up 1 → 1.5 s, down 0.5 → 0.8 s. Barrels, fire rate, HUD, spread and turret slowdown all follow, since they share one number (P51).
+- **Side effect:** about 3 fewer rounds in the first 1.5 s of a burst; full-spin damage is unchanged.
+
 ### P52: the chain gun blurs at full spin; every barrel heats — 2026-12-16
 - **Brendan played P51:** one green barrel never heats up; full spin doesn't look much faster; shorten it to 0.85 u.
 - **Green barrel:** a deliberate marker so the turning shows, but in paint that doesn't glow. Gone; small pale bolts on the two clamps do the job.
