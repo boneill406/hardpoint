@@ -45,6 +45,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P46: muzzle bursts follow a raised barrel — 2026-12-16
+- **Bug (Brendan, flame projector):** the barrel tilts along the shot's arc, but its muzzle fire still went out level. `MuzzlePose` carried the tip's height and setback, not the tilt.
+- **Fixed:** the pose now has `pitch`, and `sprayCone` tips a burst by it. The mortar's and grenade launcher's smoke had the same fault.
+
 ### P40–P45: clean rear deck, longer enemy range, hardpoints by size and recoil, damage per gun — 2026-12-16
 From Brendan's playtest and questionnaire.
 - **P40:** the stowed deployables (P39) are gone: they hid the engine vents and stayed after use. The models are in the history (85cd85d).

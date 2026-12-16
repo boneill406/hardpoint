@@ -13,11 +13,15 @@ export interface Dir3 {
  * straight up), widened sideways and vertically by `spread`.
  *
  * Without a normal (a zero vector) the spray goes up and out in every direction.
+ *
+ * `pitch` (rad) tips the whole spray up about its source: a lobbing gun's
+ * burst leaves the way its raised barrel points (P46).
  */
 export function sprayCone(
   normal: { readonly x: number; readonly z: number },
   lift: number,
   spread: number,
+  pitch = 0,
 ): readonly [Dir3, Dir3] {
   const length = Math.hypot(normal.x, normal.z);
   if (length === 0) {
@@ -32,8 +36,13 @@ export function sprayCone(
   const sx = -nz;
   const sz = nx;
   const out = 1 - lift;
-  return [
-    { x: nx * out - sx * spread, y: lift * (1 - spread * 0.5), z: nz * out - sz * spread },
-    { x: nx * out + sx * spread, y: lift + spread * 0.5, z: nz * out + sz * spread },
-  ];
+  const corner = (side: number, up: number): Dir3 => {
+    const along = out * Math.cos(pitch) - up * Math.sin(pitch);
+    return {
+      x: nx * along + sx * side,
+      y: out * Math.sin(pitch) + up * Math.cos(pitch),
+      z: nz * along + sz * side,
+    };
+  };
+  return [corner(-spread, lift * (1 - spread * 0.5)), corner(spread, lift + spread * 0.5)];
 }

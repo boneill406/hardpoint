@@ -19,6 +19,15 @@ describe('sprayCone', () => {
     expect(b.x).toBeCloseTo(-0.5, 9);
   });
 
+  it('a raised barrel tips its burst up by the same angle, still along its heading', () => {
+    const pitch = Math.PI / 3;
+    const [a, b] = sprayCone({ x: 0, z: 1 }, 0, 0, pitch);
+    for (const d of [a, b]) {
+      expect(d.x).toBeCloseTo(0, 9);
+      expect(Math.atan2(d.y, d.z)).toBeCloseTo(pitch, 9);
+    }
+  });
+
   it('with no normal it goes up and out all round', () => {
     const [a, b] = sprayCone({ x: 0, z: 0 }, 0.5, 1);
     expect(a.x).toBeLessThan(0);

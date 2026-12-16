@@ -877,6 +877,7 @@ export class Renderer {
     // At the muzzle as drawn (P34): the gun's own height, and where a tilted one's tip is.
     const pose = DEPLOYED.includes(look) ? undefined : view?.muzzlePose?.(hardpoint);
     const height = pose?.height ?? FLIGHT_HEIGHT[look];
+    const pitch = pose?.pitch ?? 0;
     const forward = Vec2.fromHeading(heading);
     const origin = simOrigin.sub(forward.scale(pose?.setback ?? 0));
     if (look === 'shell') {
@@ -894,7 +895,7 @@ export class Renderer {
       }
     } else if (look === 'fuel') {
       // The flame projector: a short lick of fire at the nozzle; the stream is `drawNapalm`.
-      this.vfx.burst('flameJet', origin, height, forward, scale, 0.12, 2);
+      this.vfx.burst('flameJet', origin, height, forward, scale, 0.12, 2, pitch);
       this.vfx.flashFlameLight(origin, height);
     } else if (look === 'slug' || look === 'rail') {
       this.vfx.burst('muzzleSlug', origin, height, forward, scale);
@@ -914,7 +915,7 @@ export class Renderer {
       this.vfx.flashPlasmaLight(origin, height);
     } else if (look === 'grenade') {
       // A soft thump: a puff of smoke out of the tube, no flash.
-      this.vfx.burst('muzzleSmoke', origin, height, forward, 0.6 * scale);
+      this.vfx.burst('muzzleSmoke', origin, height, forward, 0.6 * scale, 1, 1, pitch);
     } else if (look === 'missile') {
       this.vfx.burst('missileExhaust', origin, height, forward.scale(-1), scale);
       this.vfx.burst('muzzleSmoke', origin, height, forward.scale(-1), scale);

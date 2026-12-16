@@ -185,6 +185,7 @@ export class Vfx {
    * Fires one burst of `effect` at `point`, `height` u up, spraying out of the
    * surface along its ground-plane `normal` (zero: up and all round).
    * `scale` sizes its particles (a weapon's `visualScale`); `speedScale` × their speed, `spreadScale` × the width of the spray.
+   * `pitch` (rad) tips the spray up, for a raised barrel.
    */
   burst(
     effect: EffectName,
@@ -194,6 +195,7 @@ export class Vfx {
     scale = 1,
     speedScale = 1,
     spreadScale = 1,
+    pitch = 0,
   ): void {
     const pool = this.pools.get(effect);
     const system = pool?.systems[pool.next];
@@ -202,7 +204,7 @@ export class Vfx {
     }
     pool.next = (pool.next + 1) % pool.systems.length;
     const def = EFFECTS[effect];
-    const [a, b] = sprayCone(normal, def.lift, def.spread * spreadScale);
+    const [a, b] = sprayCone(normal, def.lift, def.spread * spreadScale, pitch);
     system.emitter = toBabylonPosition(point, height);
     system.direction1 = new Vector3(a.x, a.y, a.z);
     system.direction2 = new Vector3(b.x, b.y, b.z);

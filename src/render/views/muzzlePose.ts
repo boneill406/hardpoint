@@ -16,6 +16,8 @@ export interface MuzzlePose {
   readonly height: number;
   /** How far (u) a tilted gun's tip is drawn behind the sim's muzzle. */
   readonly setback: number;
+  /** How far up (rad) the gun points: which way its muzzle burst goes (P46). */
+  readonly pitch: number;
 }
 
 /** Pods ride this much (u) above the gun's axis, so the turret's front doesn't hide them from above. */
@@ -95,6 +97,7 @@ export function tiltedMuzzle(height: number, length: number, pitch: number): Muz
   return {
     height: height + length * Math.sin(pitch),
     setback: length * (1 - Math.cos(pitch)),
+    pitch,
   };
 }
 

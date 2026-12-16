@@ -81,10 +81,11 @@ describe('launchPitch', () => {
 
 describe('tiltedMuzzle', () => {
   it('is the sim’s muzzle when level, and higher and further back when tipped', () => {
-    expect(tiltedMuzzle(0.87, 0.6, 0)).toEqual({ height: 0.87, setback: 0 });
+    expect(tiltedMuzzle(0.87, 0.6, 0)).toEqual({ height: 0.87, setback: 0, pitch: 0 });
     const tipped = tiltedMuzzle(0.87, 0.6, Math.PI / 3);
     expect(tipped.height).toBeCloseTo(0.87 + 0.6 * Math.sin(Math.PI / 3), 9);
     expect(tipped.setback).toBeCloseTo(0.3, 9);
+    expect(tipped.pitch).toBe(Math.PI / 3);
   });
 });
 
