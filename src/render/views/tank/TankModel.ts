@@ -45,7 +45,7 @@ export interface TankModel {
   setGunHeat(hardpoint: string, heat: number): void;
   /** Slides that gun `recoil` u along its barrel (negative = back) and tips it up by `pitch` rad. */
   poseGun(hardpoint: string, recoil: number, pitch: number): void;
-  /** Turns that gun's spinning barrels to `angle` (rad), if it has any (the chain gun). */
-  spinGun(hardpoint: string, angle: number): void;
+  /** Turns that gun's spinning barrels to `angle` (rad), if it has any (the chain gun); they blur near full `speed` (0 … 1). */
+  spinGun(hardpoint: string, angle: number, speed: number): void;
   dispose(): void;
 }

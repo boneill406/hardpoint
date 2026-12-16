@@ -171,7 +171,7 @@ export class WalkerView implements EntityView {
       gun.model.setHeat(gun.glow);
       const status = gun.mount.weapon.describe().find((entry) => entry.kind === 'spin');
       if (status?.kind === 'spin') {
-        gun.model.spin(clusterAngle(status, alpha));
+        gun.model.spin(clusterAngle(status, alpha), status.spin);
       }
     }
   }

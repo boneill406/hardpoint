@@ -148,8 +148,8 @@ export class PrimitiveTankModel implements TankModel {
     this.fitted.get(hardpoint)?.place(recoil, pitch);
   }
 
-  spinGun(hardpoint: string, angle: number): void {
-    this.fitted.get(hardpoint)?.spin(angle);
+  spinGun(hardpoint: string, angle: number, speed: number): void {
+    this.fitted.get(hardpoint)?.spin(angle, speed);
   }
 
   setFlash(amount: number): void {

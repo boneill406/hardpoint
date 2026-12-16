@@ -82,15 +82,14 @@ export function rotary(gun: GunContext): void {
     const angle = (2 * Math.PI * i) / ROTARY_BARRELS;
     const [x, y] = [Math.sin(angle) * 0.055, Math.cos(angle) * 0.055];
     gun.tube(0.04, length - housing, 0, gun.hot, { x, y, sides: 8, parent });
-    // One pale barrel, so the turning shows even when the ring repeats itself.
-    if (i === 0) {
-      gun.tube(0.045, length * 0.3, -0.1, gun.light, { x, y, sides: 8, parent });
-    }
   }
   gun.tube(0.04, length - housing, -0.03, gun.bore, { sides: 8, parent });
   for (const front of [-0.04, -length * 0.42]) {
     gun.tube(0.165, 0.04, front, gun.dark, { sides: ROTARY_BARRELS * 2, parent });
+    // A pale bolt on the rim, so the turning shows even though the ring repeats itself.
+    gun.tube(0.05, 0.042, front + 0.001, gun.light, { y: 0.065, sides: 6, parent });
   }
+  gun.tube(0.152, length - housing - 0.01, -0.005, gun.spinBlur());
   gun.tube(0.2, housing, -length + housing, gun.armor);
   gun.tube(0.215, 0.04, -length + housing, gun.dark);
   gun.box([0.11, 0.12, housing * 0.9], -length + housing * 0.95, gun.dark, { x: -0.13 });

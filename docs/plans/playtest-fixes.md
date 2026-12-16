@@ -65,5 +65,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P49 | Effects: sharper missile and autocannon blasts, a clear burning look, no flicker as smoke screens fade, autocannon cases thrown per shot (2026-12-16) | Done, to playtest |
 | P50 | Walker arms meet no nearer than 5 u, however close the crosshair; burning tanks toned down a little (2026-12-16) | Done, to playtest |
 | P51 | Chain gun: one shot per barrel passing the top, so barrels, fire rate and HUD spin agree; longer, slimmer gun (2026-12-16) | Done, to playtest |
+| P52 | Chain gun: barrels blur into a drum near full spin, all of them heat up (no green one), 0.85 u long (2026-12-16) | Done, to playtest |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

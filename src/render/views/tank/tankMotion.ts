@@ -150,3 +150,12 @@ export function clusterAngle(spin: SpinStatus, alpha: number): number {
   const turned = lerp(spin.previousTurned, spin.turned, alpha);
   return ((turned % ROTARY_BARRELS) * 2 * Math.PI) / ROTARY_BARRELS;
 }
+
+/** Spin (0 … 1) where the chain gun's barrels start to blur, and how solid the blur gets at full. */
+const SPIN_BLUR = { from: 0.45, strength: 0.8 };
+
+/** How solid the spinning barrels' blur is: none while they can be told apart, most at full spin. */
+export function spinBlur(spin: number): number {
+  const ramp = Math.min(1, Math.max(0, (spin - SPIN_BLUR.from) / (1 - SPIN_BLUR.from)));
+  return SPIN_BLUR.strength * ramp;
+}

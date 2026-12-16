@@ -129,7 +129,7 @@ export class TankView implements EntityView {
     for (const [hardpoint, gun] of this.guns) {
       const status = gun.mount.weapon.describe().find((entry) => entry.kind === 'spin');
       if (status?.kind === 'spin') {
-        this.model.spinGun(hardpoint, clusterAngle(status, alpha));
+        this.model.spinGun(hardpoint, clusterAngle(status, alpha), status.spin);
       }
     }
   }

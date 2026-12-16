@@ -4,6 +4,7 @@ import {
   ROTARY_BARRELS,
   clusterAngle,
   pitchTarget,
+  spinBlur,
   stepPitchSpring,
   treadBlur,
   treadSpeeds,
@@ -108,5 +109,15 @@ describe('clusterAngle: the chain gun (P32, P51)', () => {
     const spinUp = CHAIN_GUN.limiters.find((limiter) => limiter.kind === 'spin');
     const barrelsPerFrame = (spinUp?.maxRate ?? Infinity) / 60;
     expect(clusterAngle(spin(0, barrelsPerFrame), 1)).toBeLessThan(GAP / 2);
+  });
+});
+
+describe('spinBlur: the chain gun (P52)', () => {
+  it('shows separate barrels when slow and smears them more and more toward full spin', () => {
+    expect(spinBlur(0)).toBe(0);
+    expect(spinBlur(0.3)).toBe(0); // just pressed
+    expect(spinBlur(0.7)).toBeGreaterThan(0);
+    expect(spinBlur(1)).toBeGreaterThan(spinBlur(0.7));
+    expect(spinBlur(1)).toBeLessThan(1);
   });
 });

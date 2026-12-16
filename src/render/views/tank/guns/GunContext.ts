@@ -25,6 +25,8 @@ interface TubeOptions {
 export class GunContext {
   /** Parts that turn on their own (the chain gun's barrels). */
   readonly spinners: TransformNode[] = [];
+  /** What spinning barrels smear into at speed, if the gun has any. */
+  blur: StandardMaterial | undefined;
 
   constructor(
     readonly parts: TankParts,
@@ -90,6 +92,13 @@ export class GunContext {
       parent: this.gun,
       at: [x, y, front - size[2] / 2],
     });
+  }
+
+  /** For a sleeve round the spinning barrels: clear at rest, it fades in with speed (P52). */
+  spinBlur(): StandardMaterial {
+    this.blur = this.parts.material(`${this.gun.name}-blur`, this.palette.steel.clone());
+    this.blur.alpha = 0;
+    return this.blur;
   }
 
   /** A node on the gun's axis that turns on its own; build onto it with `parent`. */

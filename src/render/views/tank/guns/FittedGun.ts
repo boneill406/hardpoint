@@ -5,7 +5,7 @@ import type { TankBody } from '../bodies/TankBody';
 import type { Point3 } from '../convexLoft';
 import type { Palette } from '../palettes';
 import type { TankParts } from '../TankParts';
-import { heatDim, heatGlow } from '../tankMotion';
+import { heatDim, heatGlow, spinBlur } from '../tankMotion';
 import { GunContext } from './GunContext';
 import { GUN_MODELS } from './gunModels';
 
@@ -20,6 +20,7 @@ export class FittedGun {
   readonly spinners: readonly TransformNode[];
   /** Its own steel, so it can glow with heat alone. */
   private readonly hot: StandardMaterial;
+  private readonly blur: StandardMaterial | undefined;
   private readonly steel: Color3;
   private heat = 0;
   private readonly length: number;
@@ -46,6 +47,7 @@ export class FittedGun {
       GUN_MODELS[model](context);
     }
     this.spinners = context.spinners;
+    this.blur = context.blur;
   }
 
   /**
@@ -66,8 +68,15 @@ export class FittedGun {
     this.node.rotation.y = swing;
   }
 
-  /** Turns its spinning barrels, if it has any, to `angle` (rad). */
-  spin(angle: number): void {
+  /**
+   * Turns its spinning barrels, if it has any, to `angle` (rad). Near full
+   * `speed` (0 … 1) they smear into a drum: frames are too far apart to show
+   * the turning itself, so without it fast looks no faster than slow (P52).
+   */
+  spin(angle: number, speed: number): void {
+    if (this.blur !== undefined) {
+      this.blur.alpha = spinBlur(speed);
+    }
     for (const node of this.spinners) {
       node.rotation.z = angle;
     }
@@ -89,5 +98,7 @@ export class FittedGun {
       Math.min(1, flash * 0.92 + g),
       Math.min(1, flash * 0.8 + b),
     );
+    this.blur?.diffuseColor.copyFrom(this.hot.diffuseColor);
+    this.blur?.emissiveColor.copyFrom(this.hot.emissiveColor);
   }
 }

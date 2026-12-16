@@ -42,6 +42,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P52: the chain gun blurs at full spin; every barrel heats — 2026-12-16
+- **Brendan played P51:** one green barrel never heats up; full spin doesn't look much faster; shorten it to 0.85 u.
+- **Green barrel:** a deliberate marker so the turning shows, but in paint that doesn't glow. Gone; small pale bolts on the two clamps do the job.
+- **Full spin:** the speed was right (3⅓ times the starting speed), but at 60 fps full spin shows the same three poses over and over, which reads as flicker. From 45% spin a sleeve in the barrels' own color and heat fades in (`spinBlur`), so they smear into a drum as a real one does. Render only.
+- **Length:** 0.9 → 0.85 u.
+- **Checked:** close-up screenshots on the walker, slow and at full spin, before and after.
+
 ### P51: the chain gun's barrels, fire rate and HUD agree; slimmer gun — 2026-12-16
 - **Brendan:** the barrels don't match the fire rate, and spin up and down out of step with it and the HUD; the gun looks short and fat.
 - **Cause:** three separate curves. The barrels turned at spin × 4 turns/s (still at spin 0 while firing 6 rounds/s), the rate ran 6–20 over the same spin, and each gap was fixed when its shot was fired, so it lagged.
