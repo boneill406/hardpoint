@@ -210,7 +210,7 @@ GamepadDevice ───────┼ InputManager.read(now) ┤   resolves sti
 ## 8. Determinism and testing
 
 - No `Math.random()` or `Date.now()` in `src/sim/` (lint). Use `Rng` and tick counts.
-- **Soak runs** (M7-4a, `tests/soak/`, `npm run soak`): whole runs of the slice with an AI pilot producing the player's commands (`hunter` fights like an insurgent; `wild` rams about at random; `patient` runs mostly hold fire, so enemies live and crowd), checked every tick: hull overlap, staying in the arena, finite numbers, no enemy stuck, every impact on the surface it hit, every run ending.
+- **Soak runs** (M7-4a, `tests/soak/`, `npm run soak`): whole runs of the slice with an AI pilot producing the player's commands (`hunter` fights like an insurgent; `wild` rams about at random; `patient` runs mostly hold fire, so enemies live and crowd), checked every tick: hull overlap, staying in the arena, finite numbers, no enemy stuck, every impact on the surface it hit, every run ending. `arsenal.test.ts` (M7-4b, `npm run soak:arsenal`) plays every weapon on every vehicle that can carry it the same way and checks each one fires; `rooms.test.ts` plays generated floors (`ROOM_SEEDS=`).
 - Vitest covers the simulation directly. Examples:
   - A cannon hit 10° off the front deals front-armor damage.
   - `HeatLimiter` blocks fire at max heat and re-arms at the threshold.

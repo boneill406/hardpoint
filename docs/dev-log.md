@@ -45,6 +45,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### M7-4b: bug hunt with every weapon on every vehicle — 2026-12-16
+- **Built:** `npm run soak:arsenal`. An AI pilot that can't be destroyed plays the slice's waves with each weapon on each of the five vehicles that can carry it, checked every tick by the M7-4a rules (hull overlap, out of bounds, bad numbers, stuck enemies, impacts in empty space), and each weapon must fire at least once. Pilots let go of the trigger now and then (some weapons fire on release) and even seeds fight at 3–5 u, so flames reach.
+- **Bug found and fixed:** a tank could come out of a gate **inside a barricade** stood up in front of it, since the spawner only looked for tanks in the way. A barricade within 2 u of a spot now blocks the gate like a tank does: the enemies warn at another gate.
+- **Seen, not fixed:** in one run of 576, a scout was boxed in between a parked light tank and a wall for about 11 s (the limit is 10) before it drove off. Rare and it ends by itself.
+- **Not bugs:** two early runs never ended because the pilot stood 10 u away with a 6 u flamethrower, or lobbed grenades at a circling scout. Runs now stop after 5 minutes.
+- **Checked:** 576 runs before the fix (those two findings), 288 after it, all pass. What this can't see: anything drawn, and whether a weapon is any good.
+
 ### Rooms: clear a generated floor, room by room (`?mode=rooms`) — 2026-12-16
 Asked for by Brendan while away ("like Robokill, you defeat one room and then it unlocks the doors to the other room"). Post-slice, behind its own URL option; plan and decisions: [`plans/rooms.md`](plans/rooms.md).
 

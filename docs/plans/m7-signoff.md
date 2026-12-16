@@ -39,7 +39,7 @@ _Approved by Brendan 2026-12-15. Status: **in progress**. Milestone definition: 
 | 4 | **M7-1 Playtests:** 3 or more full runs, notes in [`docs/playtests.md`](../playtests.md) | Yes | 4 runs done 2026-12-15 (too easy, repetitive); more after the balance pass |
 | 5a | **M7-2a Difficulty:** MG damage 3 → 2; insurgents fire on the move, lead the player half way, reload 2.4 → 2 s (Brendan, 2026-12-15) | Replay | ✅ built; three runs: harder, still too easy |
 | 5b | **M7-2b Variety:** a scout and a heavy besides the insurgent, and wave lineups that vary per run. Brendan approved the idea (2026-12-15; it lifts the slice's "one enemy type" rule). His weapons: scout MG or autocannon, the present tank a light cannon, heavy a cannon and an MG. Plan: [`m7-2b-variety.md`](m7-2b-variety.md) | Play each task | Approved; tasks 1–3 built (heavy, lineups, bodies, scout); lineup tuning left |
-| 6 | **M7-4b Bug bash:** whatever the playtests turned up | Confirm | ⬜ |
+| 6 | **M7-4b Bug bash:** whatever the playtests turned up | Confirm | Soak runs with every weapon and vehicle done 2026-12-16 (one bug fixed); playtest findings still to come |
 | 7 | **M7-5 Sign-off:** GDD §11 checklist, `docs/slice-retro.md`, `CHANGELOG.md` (T-28) | Fun test | ⬜ |
 
 Tasks 1 and 3 don't depend on each other, so the soak run can be built while Brendan measures.

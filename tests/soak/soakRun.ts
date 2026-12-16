@@ -1,10 +1,11 @@
+import { playerVehicle, type ChassisName } from '../../src/app/playerVehicle';
+import { refitsForChoice, type WeaponChoice } from '../../src/app/weaponChoice';
 import type { Entity, EntityId } from '../../src/sim/core/Entity';
 import { capsuleAxis, segmentDistance } from '../../src/sim/core/segments';
 import { Simulation } from '../../src/sim/core/Simulation';
 import type { SimEvents } from '../../src/sim/core/SimEvents';
 import { Vec2 } from '../../src/sim/core/Vec2';
 import { SLICE_ARENA } from '../../src/sim/defs/arenas';
-import { PLAYER_TANK } from '../../src/sim/defs/vehicles';
 import { SLICE_WAVES } from '../../src/sim/defs/waves';
 import { Prop } from '../../src/sim/arena/Prop';
 import { WaveSurvivalMode } from '../../src/sim/modes/WaveSurvivalMode';
@@ -32,6 +33,13 @@ export interface SoakOptions {
    * ordinary run's perfect aim kills them seconds after they arrive.
    */
   readonly patient: boolean;
+  /** What the pilot drives (default: the slice's tank), and the weapons picked for it (M7-4b). */
+  readonly chassis?: ChassisName;
+  readonly weapons?: WeaponChoice;
+  /** Can't be destroyed, but shoots as usual: the run lasts long enough to use everything. */
+  readonly tough?: boolean;
+  /** Stops here (s) without complaint, for pilots that can't be expected to win. */
+  readonly stopAfter?: number;
 }
 
 export interface SoakProblem {
@@ -50,6 +58,8 @@ export interface SoakResult {
   /** Enemy shells that hurt another enemy, and times an enemy held fire for an ally (GDD §11). */
   readonly friendlyHits: number;
   readonly heldForAlly: number;
+  /** Shots by weapon name, the pilot's only. */
+  readonly shots: ReadonlyMap<string, number>;
   /** Deepest hull overlap and furthest impact from a surface seen (u), even when within tolerance. */
   readonly deepestOverlap: number;
   readonly furthestImpact: number;
@@ -91,7 +101,9 @@ export async function soakRun(
   options: SoakOptions,
   watch?: (simulation: Simulation, tick: number) => void,
 ): Promise<SoakResult> {
-  const player = options.patient ? { ...PLAYER_TANK, health: 1e9 } : PLAYER_TANK;
+  const vehicle = playerVehicle(options.chassis ?? 'tank');
+  const unkillable = options.patient || options.tough === true;
+  const player = unkillable ? { ...vehicle, health: 1e9 } : vehicle;
   const mode = new WaveSurvivalMode({ ...SLICE_WAVES, player }, { playerId: 1 });
   const simulation = new Simulation({
     seed: options.seed,
@@ -116,6 +128,7 @@ class SoakRun {
   private readonly holding = new Set<EntityId>();
   /** Contacts now deeper than `overlap` → since when, and whether reported. */
   private readonly overlapping = new Map<string, { since: number; reported: boolean }>();
+  private readonly shots = new Map<string, number>();
   private friendlyHits = 0;
   private heldForAlly = 0;
   private deepestOverlap = 0;
@@ -128,7 +141,15 @@ class SoakRun {
   ) {
     this.walls = (simulation.arena?.walls ?? []).map(obstacleBox);
     simulation.events.on('ProjectileImpact', (impact) => this.checkImpact(impact));
+    simulation.events.on('ShotFired', ({ shooter, weapon }) => {
+      if (shooter === mode.playerId) {
+        this.shots.set(weapon, (this.shots.get(weapon) ?? 0) + 1);
+      }
+    });
     simulation.events.on('Hit', (hit) => {
+      if (!(hit.damage >= 0)) {
+        this.report('not-a-number', `${hit.weapon} did ${hit.damage} damage`);
+      }
       if (this.isInsurgent(hit.attacker) && this.isInsurgent(hit.target)) {
         this.friendlyHits++;
       }
@@ -136,16 +157,25 @@ class SoakRun {
   }
 
   play(watch?: (simulation: Simulation, tick: number) => void): SoakResult {
-    const pilot = createPilot(this.options.pilot, this.options.seed);
+    const pilot = createPilot(
+      this.options.pilot,
+      this.options.seed,
+      this.options.weapons !== undefined,
+    );
     const { simulation, mode } = this;
-    while (mode.outcome === undefined && this.tick < seconds(LIMITS.runTime)) {
+    const limit = this.options.stopAfter ?? LIMITS.runTime;
+    while (mode.outcome === undefined && this.tick < seconds(limit)) {
       this.known = new Map(simulation.world.all().map((entity) => [entity.id, entity]));
       const tank = mode.playerId === undefined ? undefined : simulation.world.get(mode.playerId);
       const commands =
         tank instanceof Vehicle
           ? new Map([[1, this.triggers(pilot.decide(this.tick, tank, simulation.queries))]])
           : new Map();
-      simulation.tick(commands);
+      const refits =
+        this.tick === 0 && tank instanceof Vehicle
+          ? refitsForChoice(tank, this.options.weapons ?? {})
+          : [];
+      simulation.tick(commands, refits);
       this.tick++;
       for (const entity of simulation.world.all()) {
         this.known.set(entity.id, entity);
@@ -154,7 +184,7 @@ class SoakRun {
       this.checkVehicles();
       watch?.(simulation, this.tick);
     }
-    if (mode.outcome === undefined) {
+    if (mode.outcome === undefined && this.options.stopAfter === undefined) {
       this.report('endless', `still in ${mode.status.phase}, ${mode.status.enemiesLeft} left`);
     }
     return {
@@ -165,6 +195,7 @@ class SoakRun {
       problems: this.problems,
       friendlyHits: this.friendlyHits,
       heldForAlly: this.heldForAlly,
+      shots: this.shots,
       deepestOverlap: this.deepestOverlap,
       furthestImpact: this.furthestImpact,
     };
@@ -202,9 +233,12 @@ class SoakRun {
       if (arena?.contains(position) === false) {
         this.report('outside', `${label(vehicle)} at ${at(position)}`);
       }
+      if (isRound(vehicle)) {
+        return; // a sentry: it is anchored, and the overlap check is for boxes
+      }
       const box = hullBox(vehicle.transform, vehicle.def.hull);
       const others = vehicles
-        .slice(i + 1)
+        .filter((other, j) => j > i && !isRound(other))
         .map((other) => ({ name: label(other), box: hullBox(other.transform, other.def.hull) }));
       for (const obstacle of [...walls, ...props, ...others]) {
         this.checkOverlap(vehicle, box, obstacle);
@@ -294,6 +328,11 @@ class SoakRun {
   }
 }
 
+/** A sentry's hull is a circle, which the box checks don't fit. */
+function isRound(vehicle: Vehicle): boolean {
+  return vehicle.def.hull.shape === 'circle';
+}
+
 function propBox(prop: Prop): Box {
   const { position, heading } = prop.transform;
   return { center: position, halfX: prop.size.width / 2, halfZ: prop.size.depth / 2, heading };
@@ -301,6 +340,9 @@ function propBox(prop: Prop): Box {
 
 function distanceTo(point: Vec2, target: Entity, part: 'body' | 'barrel'): number {
   if (target instanceof Vehicle) {
+    if (part === 'body' && isRound(target)) {
+      return Math.abs(point.distanceTo(target.transform.position) - target.def.hull.width / 2);
+    }
     if (part === 'body') {
       return distanceToBox(point, hullBox(target.transform, target.def.hull));
     }

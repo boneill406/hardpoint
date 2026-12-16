@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Prop } from '../../../src/sim/arena/Prop';
 import { Simulation } from '../../../src/sim/core/Simulation';
 import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
@@ -365,6 +366,18 @@ describe('WaveSurvivalMode: gate warnings and blocked gates (M5-2)', () => {
     run.step(WARNING);
     const [spawn] = run.spawns;
     expect(spawn === undefined ? 'none' : gateOf(spawn)).toBe(rerouted?.gate);
+    run.simulation.dispose();
+  });
+
+  it('a barricade stood up in a gate blocks it: no tank appears inside it', async () => {
+    const run = await startRun();
+    run.step(BANNER - WARNING + 1);
+    const warned = run.warnings[0]?.gate ?? 'none';
+    const place = { position: gateSpot(warned), heading: 0 };
+    run.simulation.world.add(new Prop(place, 'barricade', { width: 3, depth: 0.5 }, false));
+    run.step(WARNING);
+    expect(run.spawns).toEqual([]);
+    expect(run.warnings[1]?.gate).not.toBe(warned);
     run.simulation.dispose();
   });
 

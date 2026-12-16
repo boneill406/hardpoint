@@ -28,6 +28,7 @@ You should see the arena floor from the game's high-angle camera. The browser co
 | `npm run preview` | Serve the production build locally |
 | `npm test` | Run the Vitest suite once |
 | `npm run soak` | Whole runs of the slice played by AI pilots, checked every tick (~3 min) |
+| `npm run soak:arsenal` | The same with every weapon on every vehicle that can carry it (288 runs, ~5 min) |
 | `npm run test:watch` | Rerun tests on every save |
 | `npm run lint` | ESLint, including the architecture boundary rules |
 | `npm run typecheck` | TypeScript, no output |

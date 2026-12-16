@@ -17,8 +17,36 @@ export interface Pilot {
 
 export type PilotKind = 'hunter' | 'wild';
 
-export function createPilot(kind: PilotKind, seed: number): Pilot {
-  return kind === 'hunter' ? new HunterPilot() : new WildPilot(seed);
+/**
+ * `arsenal`: works every weapon the playground has (M7-4b). Triggers are let go
+ * now and then, since some weapons fire on release or once per press, and the
+ * utility is used much more often.
+ */
+export function createPilot(kind: PilotKind, seed: number, arsenal = false): Pilot {
+  const rings = arsenal && seed % 2 === 0 ? CLOSE_RINGS : undefined;
+  const pilot = kind === 'hunter' ? new HunterPilot(rings) : new WildPilot(seed);
+  return arsenal ? new TriggerWorker(pilot) : pilot;
+}
+
+/** How close (u) every other arsenal run fights, so flames reach and blasts catch the pilot too. */
+const CLOSE_RINGS = [3, 4, 5];
+
+/** Holds the triggers this long (ticks) out of every cycle: enough for the longest charge. */
+const TRIGGER = { hold: 170, cycle: 180, utilityEvery: 200, utilityHold: 10 };
+
+class TriggerWorker implements Pilot {
+  constructor(private readonly pilot: Pilot) {}
+
+  decide(tick: number, vehicle: VehicleView, world: SimQueries): VehicleCommand {
+    const command = this.pilot.decide(tick, vehicle, world);
+    const held = tick % TRIGGER.cycle < TRIGGER.hold;
+    return {
+      ...command,
+      firePrimary: command.firePrimary && held,
+      fireSecondary: command.fireSecondary && held,
+      fireUtility: tick % TRIGGER.utilityEvery < TRIGGER.utilityHold,
+    };
+  }
 }
 
 /** Ticks between mines: spread out, so they land all over the arena. */
@@ -36,7 +64,11 @@ const HUNTER_AI: AiDef = {
 
 /** Fights like an insurgent (firing spots, cover, facing), with the player's guns and mines. */
 class HunterPilot implements Pilot {
-  private readonly brain = new AiController(HUNTER_AI);
+  private readonly brain: AiController;
+
+  constructor(rings: readonly number[] = HUNTER_AI.engage.rings) {
+    this.brain = new AiController({ ...HUNTER_AI, engage: { ...HUNTER_AI.engage, rings } });
+  }
 
   decide(tick: number, vehicle: VehicleView, world: SimQueries): VehicleCommand {
     const command = this.brain.decide({ tick, commands: new Map(), vehicle, world });

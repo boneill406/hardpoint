@@ -1,4 +1,6 @@
 import type { GateDef } from '../arena/ArenaDef';
+import { Prop } from '../arena/Prop';
+import { closestPointOnHull } from '../combat/splash';
 import type { EntityId } from '../core/Entity';
 import { secondsToTicks } from '../core/time';
 import type { Transform } from '../core/Transform';
@@ -126,14 +128,23 @@ export class GateSpawner {
     return pool.length === 0 ? undefined : context.rng.pick(pool);
   }
 
-  /** True if nothing (no tank, including the player) is within `clearance` of the spots `count` tanks need. */
+  /**
+   * True if nothing is in the way of the spots `count` tanks need: no tank
+   * (the player included), and no barricade stood up in the gate (a tank used
+   * to appear inside it, M7-4b). The arena's own cover is laid out clear of gates.
+   */
   private isClear(context: ModeContext, gate: GateDef, count: number): boolean {
+    const { clearance, barricadeClearance } = this.def.slots;
     const vehicles = context.world.ofType(Vehicle);
-    return this.spots(gate, count).every((spot) =>
-      vehicles.every(
-        (vehicle) =>
-          vehicle.transform.position.distanceTo(spot.position) >= this.def.slots.clearance,
-      ),
+    const barricades = context.world.ofType(Prop).filter((prop) => prop.kind === 'barricade');
+    return this.spots(gate, count).every(
+      ({ position }) =>
+        vehicles.every((vehicle) => vehicle.transform.position.distanceTo(position) >= clearance) &&
+        barricades.every(({ size, transform }) => {
+          const box = { length: size.depth, width: size.width };
+          const nearest = closestPointOnHull(box, transform, position);
+          return nearest.distanceTo(position) >= barricadeClearance;
+        }),
     );
   }
 
