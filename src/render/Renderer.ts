@@ -63,6 +63,7 @@ import { BARRICADE_WEAR, wearStage } from './views/barricadeMotion';
 import { damageEffects, damageVent, steadyPuffs } from './views/tank/damageLook';
 import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
+import { warmUpShots } from './warmUpShots';
 import type { MuzzlePose } from './views/muzzlePose';
 import { VehicleProfiles, type VehicleProfile } from './VehicleProfiles';
 import { FLIGHT_HEIGHT, ProjectileView } from './views/ProjectileView';
@@ -167,6 +168,11 @@ const DEPLOYED: readonly ImpactLook[] = ['mine', 'smoke', 'sentry', 'barricade']
 /** Spark bursts a second on a mine an EMP has knocked out. */
 const MINE_CRACKLE_RATE = 2;
 
+/** Frames drawn before the game appears (`Renderer.warmUp`). */
+const WARM_UP_FRAMES = 12;
+/** No entity has this id: the camera follows nothing. */
+const NOBODY = -1;
+
 /** The ground the camera may frame: the arena out to its walls' outer edges. */
 function groundBounds(arena: Arena): GroundBounds {
   const edgeX = arena.halfWidth + arena.def.wall.thickness;
@@ -234,6 +240,29 @@ export class Renderer {
     this.shakeOn = options.shake;
     this.navView = options.nav ? new NavGridView(this.scene) : undefined;
     this.aiView = options.ai ? new AiDebugView(this.scene) : undefined;
+  }
+
+  /**
+   * Draws a shot, a casing, an explosion and a breaking crate out of sight
+   * before the game appears (P59). The graphics card compiles the shader for
+   * each kind of thing the first time it's drawn; left until play, that froze
+   * the game for up to 0.4 s at the first shot on a browser new to it.
+   */
+  async warmUp(): Promise<void> {
+    const canvas = this.engine.getRenderingCanvas();
+    const shots = warmUpShots();
+    canvas?.style.setProperty('visibility', 'hidden');
+    this.vfx.explode(Vec2.ZERO);
+    this.vfx.breakCrate(Vec2.ZERO, 1, 1, CRATE_HEIGHT);
+    this.vfx.eject('cannon', Vec2.ZERO, 1, 0);
+    // Shaders compile in the background, so a mesh may need a few frames before it is first drawn.
+    for (let frame = 0; frame < WARM_UP_FRAMES; frame++) {
+      this.render(shots, 1, NOBODY, 1 / 60);
+      // Not an animation frame: those stop while the tab is hidden, and loading would hang.
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    }
+    this.resetWorld();
+    canvas?.style.removeProperty('visibility');
   }
 
   /** A side-on picture of a kind of vehicle, taken from the model the game draws (P47). */

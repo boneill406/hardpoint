@@ -301,6 +301,7 @@ async function start(): Promise<void> {
     silhouette: debug.silhouette,
     renderScale: debug.res,
   });
+  await renderer.warmUp();
   window.addEventListener('resize', () => renderer.resize());
 
   // Walker spike: twin-stick driving and its own pad layout, whatever `?pad=` says.

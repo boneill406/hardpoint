@@ -42,6 +42,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P59: no freeze at the first shot — 2026-12-16
+- **Seen:** one 466 ms frame in a headless run (P47), unexplained until now. Caught again: 441 ms at the first shot, in a fresh browser profile, with the game's own code idle.
+- **Cause:** the graphics card compiles the shader for each kind of thing when it is first drawn. Three were left until play: the shot's streak, the tracer rod and the scorch mark. The system then caches them, so it happens once per browser, and again when an update changes a shader.
+- **Fix:** `Renderer.warmUp` draws a shot of each kind, a casing, an explosion and a crate breaking with the canvas hidden, for 12 frames (about 0.2 s) while the game loads.
+- **Checked:** by logging every shader compiled: 17 before play and 3 during it, now 19 and 0. The 441 ms itself couldn't be timed again, since this Mac has the old shaders cached; what's left is frames of about 50 ms at a gate opening and an enemy appearing (building its model).
+- **Not covered:** playground weapons (laser, plasma, missiles, smoke) may still pause once at their first use.
+- **Full soak after P40–P57:** 164 + 40 rooms + 252 every-weapon tests, all passed.
+
 ### P58: the heavy's engine vents — 2026-12-16
 - **Brendan:** change the vent look. The bright orange stripes across the engine deck are gone: three dark louvered panels, nearer the real Abrams.
 - **Weak spot:** only the exhaust across the back still glows, dully, behind steel fins. M7-2b wanted the model to show where to shoot; this hint is much quieter, so watch in play whether the rear still reads as weak.

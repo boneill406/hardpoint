@@ -72,5 +72,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P56 | Scout's roof mount small (was medium) (2026-12-16) | Done |
 | P57 | Laser charge look: sparks drawn into the emitter, growing glow and floor light (2026-12-16) | Done, to playtest |
 | P58 | Heavy tank: dark louvered engine deck, dull glow only in the rear exhaust (2026-12-16) | Done, to playtest |
+| P59 | Shaders compiled while loading, so the first shot no longer freezes the game once per browser (2026-12-16) | Done |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).
