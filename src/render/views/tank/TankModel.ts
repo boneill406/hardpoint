@@ -39,6 +39,8 @@ export interface TankModel {
   readonly treadPeriod: number;
   /** 0 = normal, 1 = glowing white-hot: the hit flash (M6-1b). */
   setFlash(amount: number): void;
+  /** 0 … 1: the hull and turret glow like embers, on fire (P49). Adds to the hit flash. */
+  setBurning(amount: number): void;
   /** 0 cold … 1 full: that gun's barrel glows with heat (M6-4). Adds to the hit flash. */
   setGunHeat(hardpoint: string, heat: number): void;
   /** Slides that gun `recoil` u along its barrel (negative = back) and tips it up by `pitch` rad. */

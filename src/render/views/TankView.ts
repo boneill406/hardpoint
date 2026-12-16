@@ -6,6 +6,7 @@ import { Vec2 } from '../../sim/core/Vec2';
 import type { Vehicle } from '../../sim/vehicles/Vehicle';
 import type { VehicleDef } from '../../sim/vehicles/VehicleDef';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
+import { BurnGlow } from './BurnGlow';
 import type { EntityView, FrameTiming } from './EntityView';
 import { gunHeight, stepPitch, tiltedMuzzle, wantedPitch, type MuzzlePose } from './muzzlePose';
 import { PrimitiveTankModel } from './tank/PrimitiveTankModel';
@@ -57,6 +58,7 @@ export class TankView implements EntityView {
   /** Per gun: its resting position along the barrel, its recoil, and seconds since it last fired. */
   private readonly guns = new Map<string, GunRecoil>();
   private flashAge = Number.POSITIVE_INFINITY;
+  private readonly burnGlow = new BurnGlow();
   private readonly silhouette: TankSilhouette | undefined;
 
   constructor(
@@ -120,6 +122,7 @@ export class TankView implements EntityView {
     this.animatePitch(frame.seconds);
     this.animateGuns(frame.seconds);
     this.animateFlash(frame.seconds);
+    this.model.setBurning(this.burnGlow.update(this.vehicle.burning.active, frame.seconds));
     this.showHeat();
     this.animateSpin(frame.seconds);
   }

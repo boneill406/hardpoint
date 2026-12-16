@@ -84,7 +84,6 @@ export type EffectName =
   | 'flameBody'
   | 'flameSmoke'
   | 'flameEmbers'
-  | 'burning'
   | 'laserBurn'
   | 'laserCharge'
   | 'damageSmoke'
@@ -92,18 +91,33 @@ export type EffectName =
   | 'damageSparks'
   | 'damageEmbers';
 
+/**
+ * A smoke screen's one color, for every puff at every age (P49): only its
+ * opacity changes. When a particle dies, Babylon moves the newest one into its
+ * place in the draw order. With puffs of different grays, that visibly changed
+ * which was on top: the flicker Brendan saw as a screen thinned. Layers of the
+ * same color look the same in any order.
+ */
+export const SCREEN_GRAY = [0.65, 0.65, 0.64] as const;
+
 export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
   // A missile going off (walker spike): a punchy ball of fire, about the splash's size.
   missileBlast: {
     texture: 'soft',
     count: 14,
-    lifetime: [0.25, 0.55],
+    lifetime: [0.16, 0.34],
     size: [0.85, 1.3],
-    growth: 2,
-    speed: [1, 3.5],
-    lift: 0.7,
+    growth: 1.8,
+    speed: [5, 11],
+    // Bursts outward, then stops (P49: an even drift read as a fire, not an explosion).
+    speedCurve: [
+      [0, 1],
+      [0.35, 0.25],
+      [1, 0.05],
+    ],
+    lift: 0.6,
     spread: 1,
-    gravity: 1.2,
+    gravity: 0,
     color: { start: [1, 0.6, 0.18, 0.9], end: [0.5, 0.1, 0.02, 0] },
     blend: 'add',
     stretched: false,
@@ -112,11 +126,11 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
   // Hot sparks out of a missile blast.
   missileSparks: {
     texture: 'spark',
-    count: 18,
-    lifetime: [0.2, 0.5],
+    count: 24,
+    lifetime: [0.2, 0.45],
     size: [0.11, 0.2],
     growth: 0.4,
-    speed: [5.5, 11],
+    speed: [7, 15],
     lift: 0.5,
     spread: 1,
     gravity: -9,
@@ -124,7 +138,6 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     blend: 'add',
     stretched: true,
   },
-  // Gray smoke left hanging where a missile went off, for about a second.
   // A smoke screen's air burst (walker spike; Brendan): a soft gray pop overhead,
   // under a second; the screen's own puffs carry on from it.
   smokeBurst: {
@@ -143,26 +156,33 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     spread: 1,
     // Falls as it spreads: the burst rolls down over the tank.
     gravity: -1.6,
-    color: { start: [0.62, 0.62, 0.61, 0.72], end: [0.7, 0.7, 0.68, 0] },
+    color: { start: [...SCREEN_GRAY, 0.72], end: [...SCREEN_GRAY, 0] },
     fadeFrom: 0.35,
     blend: 'alpha',
     stretched: false,
   },
-
+  // A wisp of gray smoke left where a missile went off, under a second.
   missileSmoke: {
     texture: 'smoke',
-    count: 7,
-    lifetime: [0.8, 1.3],
-    size: [0.75, 1.05],
+    count: 5,
+    lifetime: [0.6, 0.95],
+    size: [0.6, 0.9],
     growth: 2.2,
-    speed: [0.4, 1.2],
+    speed: [0.6, 1.8],
     lift: 0.8,
     spread: 1,
     gravity: 0.4,
-    color: { start: [0.32, 0.3, 0.28, 0.55], end: [0.5, 0.49, 0.47, 0] },
+    color: { start: [0.32, 0.3, 0.28, 0.35], end: [0.5, 0.49, 0.47, 0] },
+    // Unseen until the fire is nearly out: smoke draws over fire, so from the
+    // start it was a dark hole in the middle of the blast (P49).
+    colors: [
+      [0, [0.32, 0.3, 0.28, 0]],
+      [0.22, [0.32, 0.3, 0.28, 0]],
+      [0.42, [0.36, 0.34, 0.32, 0.35]],
+      [1, [0.5, 0.49, 0.47, 0]],
+    ],
     blend: 'alpha',
     stretched: false,
-    fadeFrom: 0.4,
   },
   // A missile leaving its tube (walker spike): a short backblast of flame out of the pod.
   missileExhaust: {
@@ -616,21 +636,6 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     blend: 'add',
     stretched: false,
   },
-  // Flames licking up off a burning tank.
-  burning: {
-    texture: 'soft',
-    count: 2,
-    lifetime: [0.25, 0.45],
-    size: [0.3, 0.5],
-    growth: 0.4,
-    speed: [0.5, 1.5],
-    lift: 1,
-    spread: 1,
-    gravity: 2.5,
-    color: { start: [1, 0.7, 0.25, 1], end: [0.8, 0.2, 0.05, 0] },
-    blend: 'add',
-    stretched: false,
-  },
   // Shell on stone (walls, pillars): a gray puff that swells and settles.
   dust: {
     texture: 'smoke',
@@ -864,6 +869,23 @@ export function visualScaleOf(weapon: WeaponDef): number {
 }
 
 /**
+ * Which case a weapon throws, if any. Only a gun loaded shell by shell keeps
+ * its case until the reload; an automatic cannon ejects as it fires.
+ */
+export function casingOf(weapon: WeaponDef): CasingKind | undefined {
+  switch (weapon.projectile.look) {
+    case 'tracer':
+      return 'mg';
+    case 'shell':
+      return weapon.limiters.some((limiter) => limiter.kind === 'magazine')
+        ? 'autocannon'
+        : 'cannon';
+    default:
+      return undefined; // rockets, grenades, slugs, flames, energy and deployables leave none
+  }
+}
+
+/**
  * How much bigger than its kind's a weapon's spent case is (P15, Brendan:
  * the heavy cannon's looked unrealistically large at its full visual scale):
  * a quarter of the gun's extra size, so a heavy gun's case is only a little
@@ -1014,7 +1036,7 @@ export interface ScatterEffectDef extends BurstEffectDef {
   readonly capacity: number;
 }
 
-export type ScatterName = 'fuelStream' | 'groundFire' | 'groundSmoke' | 'smokeScreen';
+export type ScatterName = 'fuelStream' | 'groundFire' | 'groundSmoke' | 'tankFire' | 'smokeScreen';
 
 /**
  * The flame projector (walker spike). `fuelStream`: short-lived glowing blobs
@@ -1068,6 +1090,28 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     // 80 patches × 60 frames × 0.65 s.
     capacity: 3200,
   },
+  // Tall flames all over a burning tank (P49; `TANK_FIRE`): the napalm's fire, climbing higher.
+  tankFire: {
+    texture: 'soft',
+    count: 1,
+    lifetime: [0.3, 0.6],
+    size: [0.4, 0.65],
+    growth: 0.35,
+    speed: [0.8, 2],
+    lift: 1,
+    spread: 0.35,
+    gravity: 3,
+    color: { start: [1, 0.7, 0.25, 1], end: [0.8, 0.2, 0.05, 0] },
+    colors: [
+      [0, [1, 0.75, 0.3, 0.9]],
+      [0.5, [1, 0.45, 0.1, 0.75]],
+      [1, [0.5, 0.1, 0.02, 0]],
+    ],
+    blend: 'add',
+    stretched: false,
+    // Eight tanks × 3 spots × 60 frames × 0.6 s.
+    capacity: 900,
+  },
   groundSmoke: {
     texture: 'smoke',
     count: 1,
@@ -1098,13 +1142,13 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     spread: 1,
     gravity: 0.05,
     // Brendan: lighter than the first 0.46 gray; thicker (0.5, then 0.68 alpha, still see-through).
-    color: { start: [0.6, 0.6, 0.59, 0.8], end: [0.7, 0.7, 0.68, 0] },
+    color: { start: [...SCREEN_GRAY, 0.8], end: [...SCREEN_GRAY, 0] },
     // A quick fade-in, so a new puff never pops in on its own.
     colors: [
-      [0, [0.6, 0.6, 0.59, 0]],
-      [0.08, [0.6, 0.6, 0.59, 0.8]],
-      [0.4, [0.62, 0.62, 0.61, 0.8]],
-      [1, [0.7, 0.7, 0.68, 0]],
+      [0, [...SCREEN_GRAY, 0]],
+      [0.08, [...SCREEN_GRAY, 0.8]],
+      [0.4, [...SCREEN_GRAY, 0.8]],
+      [1, [...SCREEN_GRAY, 0]],
     ],
     blend: 'alpha',
     stretched: false,
@@ -1125,6 +1169,24 @@ export const FIRE_GLOW = {
 
 /** A napalm patch's smoke: this × its strength is its chance of a puff each frame. */
 export const GROUND_SMOKE_CHANCE = 0.15;
+
+/**
+ * A tank on fire (P49, Brendan: it was hard to tell): flames over the whole
+ * vehicle, a hull that glows like an ember, firelight on the floor around it,
+ * and dark smoke. Damage alone gives only smoke and sparks.
+ */
+export const TANK_FIRE = {
+  /** Places flames start each frame, anywhere within this share of the hull's half length and width. */
+  spots: 3,
+  reach: 0.8,
+  /** Heights (u) they start between: the deck and the turret's roof. */
+  heights: [0.45, 1],
+  smokeChance: 0.12,
+  /** The floor glow's radius, × the hull's length. */
+  glow: 0.75,
+  /** The hull's ember glow: added color, how far it flickers, and seconds to come and go. */
+  ember: { color: [0.75, 0.2, 0.02], flicker: 0.3, fade: 0.2 },
+} as const;
 
 /** What a flamethrower throws each tick it fires. */
 export const FLAME_BURSTS: readonly EffectName[] = [
@@ -1224,6 +1286,8 @@ export interface CasingKindDef {
   readonly color: readonly [number, number, number];
 }
 
+export type CasingKind = 'mg' | 'cannon' | 'autocannon';
+
 export const CASINGS = {
   mg: {
     length: 0.16,
@@ -1248,6 +1312,22 @@ export const CASINGS = {
     pool: 12,
     bounces: 3,
     delay: 0.3,
+    color: [0.78, 0.6, 0.26],
+  } satisfies CasingKindDef,
+  /**
+   * An automatic cannon's (P49): thrown clear sideways as each round fires,
+   * so cases come out at the gun's own rate, and enough for two magazines.
+   */
+  autocannon: {
+    length: 0.3,
+    diameter: 0.09,
+    side: [1.6, 2.6],
+    back: [-0.2, 0.6],
+    up: [2, 3],
+    spin: 14,
+    pool: 24,
+    bounces: 2,
+    delay: 0,
     color: [0.78, 0.6, 0.26],
   } satisfies CasingKindDef,
   /** Shared flight; each kind sets its own bounce count. */

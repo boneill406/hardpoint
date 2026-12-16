@@ -32,6 +32,7 @@ import {
   blastScale,
   SHAKE,
   visualScaleOf,
+  type CasingKind,
   type ImpactLook,
   type ImpactSurface,
 } from './vfx/effects';
@@ -39,7 +40,7 @@ import { CameraShake } from './camera/CameraShake';
 import { RENDER_GROUP } from './renderGroups';
 import { castsShadow } from './shadows';
 import { createBloom } from './bloom';
-import type { CasingKind } from './vfx/Casings';
+import type { BurningTank } from './vfx/tankFire';
 import type { TrailedShell } from './vfx/ShellTrails';
 import type { DrawnPatch } from './vfx/FireGlows';
 import { Hazard } from '../sim/hazards/Hazard';
@@ -260,7 +261,6 @@ export class Renderer {
       frameSeconds,
     );
     this.drawFootfalls(entities);
-    this.burnFlames(entities);
     this.drawNapalm(entities);
     this.drawDisabled(entities, frameSeconds);
     this.drawWornCover(entities, frameSeconds);
@@ -340,23 +340,19 @@ export class Renderer {
     return shells;
   }
 
-  /** Flames licking off every burning tank (`Vehicle.burning`), where it is drawn. */
-  private burnFlames(entities: readonly Entity[]): void {
-    for (const entity of entities) {
-      if (!(entity instanceof Vehicle) || !entity.burning.active) {
-        continue;
-      }
-      const drawn = this.bridge.drawnTransform(entity.id);
-      if (drawn !== undefined) {
-        this.vfx.burst('burning', drawn.position, 0.8, Vec2.ZERO);
-      }
-    }
+  /** Every vehicle on fire (`Vehicle.burning`), where it is drawn. */
+  private burningTanks(entities: readonly Entity[]): BurningTank[] {
+    return entities.flatMap((entity): BurningTank[] => {
+      const drawn =
+        entity instanceof Vehicle && entity.burning.active
+          ? this.bridge.drawnTransform(entity.id)
+          : undefined;
+      return entity instanceof Vehicle && drawn !== undefined
+        ? [{ ...drawn, ...entity.def.hull }]
+        : [];
+    });
   }
 
-  /**
-   * The flame projector (walker spike): each droplet in the air where it is
-   * drawn, at its height on the arc, and each napalm patch.
-   */
   /**
    * Damaged tanks show it (P5, Brendan): engine smoke below half
    * health, sparks and a smolder of embers below a quarter, building as health
@@ -620,6 +616,11 @@ export class Renderer {
     this.vfx.smokeScreens(screens, frameSeconds);
   }
 
+  /**
+   * The flame projector (walker spike): each droplet in the air where it is
+   * drawn, at its height on the arc, and each napalm patch
+   * and burning tank.
+   */
   private drawNapalm(entities: readonly Entity[]): void {
     const droplets: DrawnDroplet[] = [];
     const patches: DrawnPatch[] = [];
@@ -648,7 +649,11 @@ export class Renderer {
         });
       }
     }
-    this.vfx.napalm(streamSpots(droplets, FUEL_STREAM.between, FUEL_STREAM.maxGap), patches);
+    this.vfx.napalm(
+      streamSpots(droplets, FUEL_STREAM.between, FUEL_STREAM.maxGap),
+      patches,
+      this.burningTanks(entities),
+    );
   }
 
   /** A red glow at each laser that is charging, growing with the charge (walker spike). */

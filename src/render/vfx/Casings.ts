@@ -10,7 +10,7 @@ import type { Mesh, Scene } from '@babylonjs/core';
 import { Vec2 } from '../../sim/core/Vec2';
 import { toBabylonPosition } from '../coords';
 import { RENDER_GROUP } from '../renderGroups';
-import { CASINGS, type CasingKindDef } from './effects';
+import { CASINGS, type CasingKind, type CasingKindDef } from './effects';
 import {
   casingOpacity,
   lyingYaw,
@@ -19,8 +19,6 @@ import {
   type CasingPhysics,
   type CasingState,
 } from './casingMotion';
-
-export type CasingKind = 'mg' | 'cannon';
 
 interface Casing {
   active: boolean;
@@ -53,7 +51,7 @@ const PARKED = Matrix.Translation(0, -100, 0);
 /**
  * Spent shell casings (M6-2b, plan D11): the MG pours small brass out to its
  * left (the coax's side), the cannon pops a big case out of the back of the
- * turret a moment after firing. Each casing flies and tumbles, bounces on the
+ * turret a moment after firing, the autocannon throws one aside per round. Each casing flies and tumbles, bounces on the
  * floor (`stepCasing`; MG twice, cannon three times) with its spin slowing
  * each time, then eases into lying flat pointing the way it was already
  * pointing (no snap), lies a while and fades. Render-only: casings don't
@@ -74,6 +72,7 @@ export class Casings {
     this.pools = {
       mg: this.createPool(scene, 'mg', CASINGS.mg),
       cannon: this.createPool(scene, 'cannon', CASINGS.cannon),
+      autocannon: this.createPool(scene, 'autocannon', CASINGS.autocannon),
     };
   }
 

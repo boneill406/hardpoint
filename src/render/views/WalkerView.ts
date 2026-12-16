@@ -8,6 +8,7 @@ import type { Vehicle } from '../../sim/vehicles/Vehicle';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import { gunRecoil, HIT_FLASH } from '../vfx/effects';
 import { hitFlash, recoilOffset } from '../vfx/firingMotion';
+import { BurnGlow } from './BurnGlow';
 import type { EntityView, FrameTiming } from './EntityView';
 import { gunHeight, stepPitch, tiltedMuzzle, wantedPitch, type MuzzlePose } from './muzzlePose';
 import type { FittedGun } from './tank/guns/FittedGun';
@@ -65,6 +66,7 @@ export class WalkerView implements EntityView {
   private readonly silhouette: TankSilhouette | undefined;
   private lean: SpringState = { angle: 0, velocity: 0 };
   private flashAge = Number.POSITIVE_INFINITY;
+  private readonly burnGlow = new BurnGlow();
   private footfalls: Footfall[] = [];
   private lastPosition = Vec2.ZERO;
 
@@ -141,7 +143,10 @@ export class WalkerView implements EntityView {
     this.leanIntoWalk(heading, frame.seconds);
     this.animateGuns(frame);
     this.flashAge += frame.seconds;
-    model.setGlow(HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration));
+    model.setGlow(
+      HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration),
+      this.burnGlow.update(vehicle.burning.active, frame.seconds),
+    );
   }
 
   dispose(): void {

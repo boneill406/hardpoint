@@ -21,18 +21,21 @@ import {
   SCATTERED,
   LASER_LIGHT,
   GROUND_SMOKE_CHANCE,
+  TANK_FIRE,
   type ScatterEffectDef,
   type ScatterName,
   type BurstEffectDef,
+  type CasingKind,
   type EffectName,
   type ParticleTexture,
 } from './effects';
 import { addFade } from './particleFade';
-import { Casings, type CasingKind } from './Casings';
+import { Casings } from './Casings';
 import { CrateChunks } from './CrateChunks';
 import { MuzzleLights } from './MuzzleLights';
 import { TreadMarks, type TrackedTank } from './TreadMarks';
 import { Scorches } from './Scorches';
+import { flameSpots, type BurningTank } from './tankFire';
 import { EmpBolts, EMP_BOLT, type BoltLocator } from './EmpBolts';
 import { ElectricArcs, type ElectrifiedBody } from './ElectricArcs';
 import { SmokeColumns } from './SmokeColumns';
@@ -158,9 +161,14 @@ export class Vfx {
 
   /**
    * The flame projector this frame (walker spike): a blob of burning fuel at
-   * each droplet in the air, and flames, smoke and a floor glow on each napalm patch.
+   * each droplet in the air, and flames, smoke and a floor glow on each napalm
+   * patch and round each burning tank (P49).
    */
-  napalm(droplets: readonly ScatterSpot[], patches: readonly DrawnPatch[]): void {
+  napalm(
+    droplets: readonly ScatterSpot[],
+    patches: readonly DrawnPatch[],
+    tanks: readonly BurningTank[],
+  ): void {
     this.scatters.get('fuelStream')?.emit(droplets);
     this.scatters.get('groundFire')?.emit(
       patches.map((patch) => ({
@@ -170,15 +178,29 @@ export class Vfx {
         chance: 0.35 + 0.65 * patch.strength,
       })),
     );
-    this.scatters.get('groundSmoke')?.emit(
-      patches.map((patch) => ({
+    this.scatters.get('groundSmoke')?.emit([
+      ...patches.map((patch) => ({
         position: patch.position,
         height: 0.6,
         radius: patch.radius * 0.5,
         chance: GROUND_SMOKE_CHANCE * patch.strength,
       })),
-    );
-    this.fireGlows.update(patches);
+      ...tanks.map(({ position }) => ({
+        position,
+        height: TANK_FIRE.heights[1],
+        radius: 0.3,
+        chance: TANK_FIRE.smokeChance,
+      })),
+    ]);
+    this.scatters.get('tankFire')?.emit(tanks.flatMap((tank) => flameSpots(tank)));
+    this.fireGlows.update([
+      ...patches,
+      ...tanks.map(({ position, length }) => ({
+        position,
+        radius: length * TANK_FIRE.glow,
+        strength: 1,
+      })),
+    ]);
   }
 
   /**
@@ -293,11 +315,11 @@ export class Vfx {
   /**
    * A missile went off (walker spike `Explosion`): fireball, sparks, a puff
    * of smoke that hangs for a second, and a bright flash. No smoke column or
-   * scorch: a volley sets off six.
+   * scorch: a volley sets off six. `scale` sizes it and how far it throws.
    */
   blast(point: Vec2, height: number, scale = 1): void {
-    this.burst('missileBlast', point, height, Vec2.ZERO, scale);
-    this.burst('missileSparks', point, height, Vec2.ZERO, scale);
+    this.burst('missileBlast', point, height, Vec2.ZERO, scale, scale);
+    this.burst('missileSparks', point, height, Vec2.ZERO, scale, scale);
     this.burst('missileSmoke', point, height, Vec2.ZERO, scale);
     this.lights.flash(
       point,

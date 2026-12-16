@@ -10,6 +10,7 @@ import { mergeByMaterial } from '../tank/mergeByMaterial';
 import { PALETTES, type Palette } from '../tank/palettes';
 import { TankParts } from '../tank/TankParts';
 import { LEG, LegRig } from './LegRig';
+import { TANK_FIRE } from '../../vfx/effects';
 
 /** The torso's floor above the pelvis. */
 const WAIST = 0.14;
@@ -66,14 +67,15 @@ export class WalkerModel {
     }
   }
 
-  /** The hit flash (0 … 1) over everything, with each gun's heat and the model's own lights. */
-  setGlow(flash: number): void {
+  /** The hit flash and, on fire, the ember glow (both 0 … 1) over everything, with each gun's heat and the model's own lights. */
+  setGlow(flash: number, burning: number): void {
+    const [r, g, b] = TANK_FIRE.ember.color;
     for (const material of this.parts.materials.values()) {
       const own = this.parts.glows.get(material);
       material.emissiveColor.set(
-        Math.min(1, flash + (own?.r ?? 0)),
-        Math.min(1, flash * 0.92 + (own?.g ?? 0)),
-        Math.min(1, flash * 0.8 + (own?.b ?? 0)),
+        Math.min(1, flash + burning * r + (own?.r ?? 0)),
+        Math.min(1, flash * 0.92 + burning * g + (own?.g ?? 0)),
+        Math.min(1, flash * 0.8 + burning * b + (own?.b ?? 0)),
       );
     }
     for (const gun of this.guns.values()) {

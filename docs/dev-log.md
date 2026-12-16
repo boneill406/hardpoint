@@ -20,11 +20,8 @@ Debt taken on deliberately, each with the condition that clears it.
 | Playtest: drive with keyboard and Xbox pad; pick a `?pad=` scheme; judge reverse steering (T-53) and handling values | T-53 | Brendan's feedback; values go to `defs/vehicles.ts` and GDD §3 | M2-2 |
 | No `CHANGELOG.md` | T-28 | First shareable build (slice sign-off, M7) | M0 |
 | EMP thrown from the turret: "not quite right" (Brendan, 2026-12-10), to adjust later | T-149 | A pass on deployables' launch feel | Walker spike |
-| Burning tanks: the on-fire status is hard to read; needs a new look (Brendan, 2026-12-11) | — | The weapon cosmetics pass | Walker spike |
-| Smoke screen: flickering splotches while it fades are still there after the 2026-12-11 fix (Brendan) | T-150 | Next smoke pass | Walker spike |
 | Safari stale paint: swarm lock boxes and floating thin marks, fixed 2026-12-11 by removing CSS filters, opacity fades and blurred shadows from moving overlays; confirm in play | — | Brendan sees neither again | Walker spike |
 | Barricade destroyed effect: fine for now, Brendan wants to revisit it | — | A cosmetics pass on deployables | Walker spike |
-| Autocannon: shell casings eject at a different rate from its fire rate (Brendan, 2026-12-10) | — | The weapon cosmetics pass (with charge-up looks and sound) | Walker spike |
 
 ## Known environment issues
 Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't rediscovered.
@@ -44,6 +41,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+### P49: explosions, burning tanks, smoke and casings — 2026-12-16
+Four follow-ups from Brendan's earlier playtests.
+
+- **Missile and autocannon blasts** looked like a smoky fire. Their gray smoke was drawn over their own fireball from the first frame, leaving a dark hole in the middle, and the fire drifted instead of bursting. Now the fire shoots out and stops, the smoke shows only once the fire is nearly out, and how far a blast throws scales with its size. Mortars, grenades, mines and sentries share this blast.
+- **Burning tanks:** flames over the whole hull, an ember glow on it, firelight on the floor and dark smoke (`TANK_FIRE`), in the napalm's style. It was two small flames at the tank's center.
+- **Smoke screen flicker:** when a puff dies, Babylon moves the newest one into its place in the draw order, and puffs changed gray as they aged, so which was on top visibly switched. Every puff now has one color for life (a test keeps it so), which looks the same in any order. Measured with the game's bloom on, over the fade: 10–20 pixels a frame used to jump (642 at worst), now none (3 at worst).
+- **Autocannon casings:** it used the cannon's, held back 0.3 s for a reload it doesn't have. It now has its own, smaller, thrown out to the right as each round fires (`casingOf`).
+- **Method:** a throwaway page stepped the effects frame by frame into a contact sheet, so old and new could be compared at the same instant. Its first smoke measurement, without bloom, misled: that render target rounds to 8 bits and added noise of its own.
 
 ### P48: the walker's arms converge on the crosshair — 2026-12-16
 - **Built:** a hardpoint can have a `swing` (rad): its gun turns in toward the aim point, at up to 3 rad/s and 0.4 rad, so both arms' shots meet there from about 2.5 u out. Closer than that they stop at the limit and cross beyond the target. It's in the sim, so barrels, shots and lobs agree. Tanks have no `swing` and fire as before.

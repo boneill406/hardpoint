@@ -1,14 +1,15 @@
 import type { Renderer } from '../render/Renderer';
-import type { CasingKind } from '../render/vfx/Casings';
 import {
   blastScale,
   CASINGS,
+  casingOf,
   casingScaleOf,
   SHAKE_TRAUMA,
   visualScaleOf,
   flameStretch,
   type ImpactLook,
   type ImpactSurface,
+  type CasingKind,
 } from '../render/vfx/effects';
 import { Projectile } from '../sim/combat/Projectile';
 import { TICK_RATE } from '../sim/core/time';
@@ -474,25 +475,11 @@ export class GameSession {
    * ticks, so pause and hit-stop hold them back too.
    */
   private scheduleCasing(shot: ShotRef): void {
-    const look = this.lookOf(shot);
-    if (
-      look === 'missile' ||
-      look === 'grenade' ||
-      look === 'slug' ||
-      look === 'rail' ||
-      look === 'flame' ||
-      look === 'fuel' ||
-      look === 'laser' ||
-      look === 'plasma' ||
-      look === 'mine' ||
-      look === 'emp' ||
-      look === 'smoke' ||
-      look === 'sentry' ||
-      look === 'barricade'
-    ) {
-      return; // rockets, grenades, gauss and rail shots, flames and energy weapons leave no casing
+    const weapon = this.mountOf(shot)?.mount.weapon.def;
+    const kind = weapon && casingOf(weapon);
+    if (kind === undefined) {
+      return;
     }
-    const kind: CasingKind = look === 'shell' ? 'cannon' : 'mg';
     const delayTicks = Math.round(CASINGS[kind].delay * TICK_RATE);
     this.casings.add(this.simulation.tickCount + delayTicks, { ...shot, kind });
     if (delayTicks === 0) {

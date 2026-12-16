@@ -22,6 +22,7 @@ import type { TankBody } from './bodies/TankBody';
 import { PALETTES, type Palette } from './palettes';
 import type { TankModel, TreadSurface } from './TankModel';
 import { TankParts } from './TankParts';
+import { TANK_FIRE } from '../../vfx/effects';
 import { WheelSet } from './WheelSet';
 
 // Proportions follow the prototype's tank (mantis_breach v0.1.0, tank.js), slimmed
@@ -59,6 +60,7 @@ export class PrimitiveTankModel implements TankModel {
   private readonly wheels: WheelSet | undefined;
   private readonly fitted = new Map<string, FittedGun>();
   private flash = 0;
+  private burning = 0;
   private readonly treadMaterials: StandardMaterial[] = [];
   private readonly textures: DynamicTexture[] = [];
 
@@ -155,21 +157,30 @@ export class PrimitiveTankModel implements TankModel {
     this.applyEmissive();
   }
 
+  setBurning(amount: number): void {
+    if (amount !== this.burning) {
+      this.burning = amount;
+      this.applyEmissive();
+    }
+  }
+
   setGunHeat(hardpoint: string, heat: number): void {
     if (this.fitted.get(hardpoint)?.setHeat(heat) === true) {
       this.applyEmissive();
     }
   }
 
-  /** Every material's glow: the hit flash, plus heat on a hot barrel. */
+  /** Every material's glow: the hit flash, embers if it's on fire, plus heat on a hot barrel. */
   private applyEmissive(): void {
     const glow = this.flash;
+    const [r, g, b] = TANK_FIRE.ember.color;
+    const { burning } = this;
     for (const material of [...this.parts.materials.values(), ...this.treadMaterials]) {
       const own = this.parts.glows.get(material);
       material.emissiveColor.set(
-        Math.min(1, glow + (own?.r ?? 0)),
-        Math.min(1, glow * 0.92 + (own?.g ?? 0)),
-        Math.min(1, glow * 0.8 + (own?.b ?? 0)),
+        Math.min(1, glow + burning * r + (own?.r ?? 0)),
+        Math.min(1, glow * 0.92 + burning * g + (own?.g ?? 0)),
+        Math.min(1, glow * 0.8 + burning * b + (own?.b ?? 0)),
       );
     }
     for (const gun of this.fitted.values()) {
