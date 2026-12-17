@@ -86,5 +86,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P70 | Your vehicle, with its side profile, on the run summary (2026-12-16) | Done |
 | P71 | A utility slot on the walker, with the mine layer by default (2026-12-16) | Done, to playtest |
 | P72 | Laser: every spark is in before the beam fires (2026-12-16) | Done, to playtest |
+| P73 | Floors rated 171 instead of 210; the summary's vehicle row is "Played as", set apart (2026-12-17) | Done, to playtest |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

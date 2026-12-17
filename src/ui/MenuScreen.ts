@@ -3,8 +3,13 @@ import { MenuNavigator } from './MenuNavigator';
 /** Label–value rows in a box, with an optional heading above it. */
 export interface MenuTable {
   readonly heading?: string;
-  readonly rows: readonly (readonly [string, MenuValue])[];
+  /** A row at the top of the box, set apart from the rest (the summary's "Played as", P73). */
+  readonly lead?: MenuRow;
+  readonly rows: readonly MenuRow[];
 }
+
+/** A label and its value. */
+export type MenuRow = readonly [string, MenuValue];
 
 /** A row's value: text, or pictures with or without text before them (the summary's vehicles, P47). */
 export type MenuValue =
@@ -56,6 +61,7 @@ const CSS = `
 .menu-table { display: grid; grid-template-columns: auto auto; gap: 6px 28px; margin-top: 6px;
   padding: 12px 18px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.1); }
 .menu-heading { text-transform: uppercase; color: #f2e6b8; margin-top: 4px; }
+.menu-lead { margin-bottom: 18px; }
 .menu-label { text-transform: uppercase; opacity: 0.75; align-self: center; }
 .menu-value { text-align: right; color: #f2e6b8; }
 .menu-pictures { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: flex-end;
@@ -109,7 +115,7 @@ export class MenuScreen {
     title.className = `menu-title ${content.tone ?? 'info'}`;
     title.textContent = content.title;
     this.root.append(title);
-    for (const { heading, rows } of content.tables ?? []) {
+    for (const { heading, lead, rows } of content.tables ?? []) {
       if (heading !== undefined) {
         const name = document.createElement('div');
         name.className = 'menu-heading';
@@ -118,13 +124,17 @@ export class MenuScreen {
       }
       const table = document.createElement('div');
       table.className = 'menu-table';
-      for (const [label, value] of rows) {
+      for (const row of lead === undefined ? rows : [lead, ...rows]) {
+        const [label, value] = row;
         const name = document.createElement('div');
         name.className = 'menu-label';
         name.textContent = label;
         const amount = document.createElement('div');
         amount.className = 'menu-value';
         fillValue(amount, value);
+        for (const cell of row === lead ? [name, amount] : []) {
+          cell.classList.add('menu-lead');
+        }
         table.append(name, amount);
       }
       this.root.append(table);

@@ -269,8 +269,8 @@ function menuFor(
         tone: flow.outcome === 'victory' ? 'good' : 'bad',
         tables: [
           {
+            lead: ['Played as', { pictures: [vehiclePicture(session.playerTank.def, renderer)] }],
             rows: [
-              ['Vehicle', { pictures: [vehiclePicture(session.playerTank.def, renderer)] }],
               ...summaryRows(session.stats.summary(), session.status, (vehicle, note) => {
                 const def = session.vehicleDefs.get(vehicle);
                 return def === undefined

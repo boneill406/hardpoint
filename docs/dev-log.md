@@ -43,6 +43,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P73: easier floors, "Played as" on the summary — 2026-12-17
+- **Floors (Brendan's pick):** rated 171 instead of 210 (`ROOM_FLOOR.difficulty`, last room 62 → 49). In the tank he had won 3 of 13, and a floor allows at most 225 armor.
+- The AI pilot's wins over 60 floors: 23 at 210, 37 at 189 (last room 55), 58 at 171. A steep curve, so if 171 is too easy, 55 is the next value to try.
+- **Summary (Brendan):** the vehicle row is now "Played as", set apart above the rest (`MenuTable.lead`).
+- Checks: 1,462 tests; summary looked at on screen. No long soak: only a difficulty number changed in the sim.
+
 ### P69–P72: enemies and smoke, your vehicle on the summary, a utility for the walker, the laser's charge — 2026-12-16
 - **Brendan:** when smoke goes up, enemies drive right into it without shooting; a heavy died that way. Cause: an enemy that finds no spot with a view of you drives straight at you, and nothing has a view through smoke.
 - **Now, while only smoke hides you** (picked by Brendan from three options): a light tank backs behind cover and waits for the smoke to go; a heavy, or a light tank with no cover near, stands and fires at where it last saw you; a Humvee charges through that place firing, circles, and charges again. Hit while blind, any of them aims where the shot came from (T-176). It replaces the half-the-time 1.5 s of blind fire (T-151).

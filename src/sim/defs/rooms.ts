@@ -32,9 +32,9 @@ export const ROOM_FLOOR: FloorPlanDef = {
     entryClear: 4.5,
   },
   // Armor each fight should cost a player who has 100 and gets 25 back per room
-  // (P63): 210 over six fights, about what the slice's waves, used before, came
-  // to. The soak pilot wins as often as it did with those (a last room of 70: hardly ever).
-  difficulty: { first: 8, last: 62 },
+  // (P63): 171 over six fights. 210 (about what the slice's waves came to) left
+  // almost nothing spare: Brendan won 3 of 13 (P73).
+  difficulty: { first: 8, last: 49 },
 };
 
 /** What a room's fight can be made of (P63). Starting values for playing with. */
