@@ -81,5 +81,7 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P65 | Enemies carry the player's weapons, tuned down; their machine guns overheat and glow. Waves: new cover every run, and no enemies from a gate within 9 u of you (2026-12-16) | Done, to playtest |
 | P66 | Rooms: 40 × 34 u (were 32 × 26) with more cover, and no enemies from the wall you came in by (2026-12-16) | Done, to playtest |
 | P67 | Damage smoke from the player's two engine vents, not the hatch between them (2026-12-16) | Done, to playtest |
+| P68 | Fire on a vehicle dies down over its last 1.5 s instead of vanishing (2026-12-16) | Done, to playtest |
+| P69 | How enemies react to a smoke screen (Brendan: they drive into it without shooting) | Proposed, in [`../pending.md`](../pending.md) |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

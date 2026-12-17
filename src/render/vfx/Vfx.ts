@@ -207,10 +207,10 @@ export class Vfx {
     this.scatters.get('tankFire')?.emit(tanks.flatMap((tank) => flameSpots(tank)));
     this.fireGlows.update([
       ...patches,
-      ...tanks.map(({ position, length }) => ({
+      ...tanks.map(({ position, length, strength }) => ({
         position,
         radius: length * TANK_FIRE.glow,
-        strength: TANK_FIRE.glowStrength,
+        strength: TANK_FIRE.glowStrength * strength,
       })),
     ]);
   }

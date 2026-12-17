@@ -26,6 +26,16 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 ## To discuss: where the game goes next (2026-12-16)
 [`design/expansion.md`](design/expansion.md) has options and trade-offs for the end game, modes, enemies, art and the rest, with five questions at its end. Brendan answered sections 1–6 the same day ([`design/expedition.md`](design/expedition.md)); still to come: sections 7 on, and his view of the proposals there (cards, rooms, infantry). Retries are free at first; **the setting is open**, keep brainstorming it with him.
 
+## To discuss: enemies and smoke (Brendan, 2026-12-16)
+Today an enemy that loses you in smoke fires blind for 1.5 s half the time, then looks for a spot that can see you. There is none, so it drives straight at you, gun silent. Claude's proposal (P69), not decided:
+- **Light tank:** pulls back behind cover facing the smoke, and waits for you to show.
+- **Heavy:** stops, faces the smoke and shells where it last saw you. Doesn't come in.
+- **Humvee:** rushes through, firing as it goes, to flush you out.
+- **All:** hit while blind, they fire back at where the shot came from.
+
+## To discuss: sketching rooms before building them (Brendan, 2026-12-16)
+He'd like mockups of rooms to pick from, which then become real rooms. Claude's suggestion: a page showing rooms to scale in the game's own format, so the picked one is the room.
+
 ## To discuss: enemy medium tanks and enemy utilities (Brendan, 2026-12-16)
 Should enemies include medium tanks? Who carries a utility: every medium and heavy, only heavies, or only the player? Today only the player's tank has a utility mount, and the enemy AI can't use one. Claude's suggestion, not decided: a medium as a rare rival to the player, after the slice; utilities given per enemy type where they give it a trick (rival: smoke; scout: mines), not by weight.
 
@@ -41,6 +51,7 @@ He hadn't tested any of these yet.
 - **Gun models (P32) and driving the enemies' vehicles (P31):** does any gun look off, or any vehicle drive badly?
 - **Walker:** keep, keep but fix the look, or drop?
 - **Rooms mode (`?mode=rooms`, [plan](plans/rooms.md)):** is it fun enough to grow? Is the floor too long or short (7 rooms), the room size right, the map useful? Which decision in the plan would you change first? An AI pilot won 6 of 40 and usually fell in the last room (wave 5's enemies), so easing wave 5 helps both modes.
+- **Heavy rocket:** weak against a crowd; change it, or keep it for bosses and other modes?
 - **Generated fights in rooms mode (P63):** do fights get harder steadily? Any room far easier or harder than the one before? Send the summary: it now shows the floor's difficulty (210) beside the damage you took.
 - **Crate debris (P37), tilting guns (P35), hardpoint sizes (P36), Humvee smoke from the hood (P38):** anything that looks or feels wrong?
 - **Wave 5, eased 2026-12-16 (P60):** is it winnable but still the hardest? Too easy now? The options and numbers are in the dev log.

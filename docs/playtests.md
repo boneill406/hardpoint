@@ -101,3 +101,21 @@ Seeds not captured. Order of play not stated.
 **What the numbers say**
 - The win cost 205 armor on a floor rated 210, so the score fits a run that goes well.
 - The defeats cost far more than the rooms were rated. Run 4 lost 125 in its first two rooms. The score doesn't know about room size or being surrounded, which is what Brendan describes: both changed in P66.
+
+## 2026-12-16 · Brendan, four more rooms runs, other weapons (P64, before P66)
+
+| Run | Result | Time | Primary | Secondary | Utility | Damage taken | Defeated by |
+|---|---|---|---|---|---|---|---|
+| 1 | **Won**, 16 kills (2 heavies) | 2:24 | Flamethrower 17 / 20 (85%), 497 | Machine gun 181 / 223 (81%), 318 | Barricade, 1 | 183 | — |
+| 2 | Lost, 4 of 6 rooms, 16 kills | 2:07 | Flame projector 24 / 25 (96%), 341 | Machine gun 93 / 106 (88%), 150 | Barricade, 1 | 182 | Light tank |
+| 3 | Lost, 5 of 6, 13 kills | 2:37 | Laser 15 / 21 (71%), 708 | Light missile pod 25 / 33 (76%), 155 | Smoke launcher, 2 | 225 | Heavy tank |
+| 4 | Lost, 3 of 6, 8 kills | 1:24 | Heavy rocket 7 / 9 (78%), 244 | Grenade launcher 15 / 24 (63%), 223 | Smoke, not used | 175 | Light tank |
+
+**Brendan**
+- Laser and smoke screen work very well together, though not yet sure the laser is effective.
+- When smoke goes up, enemies drive right into it without shooting. A heavy charged into it and died to the laser. He'd have them find cover, or have the Humvees rush in shooting.
+- Heavy rocket: doubtful against many enemies in rooms; may suit other modes.
+
+**What the numbers say**
+- The heavy rocket did 35 damage a landed shot and the fewest shots of any primary (9): too slow for a crowd, as Brendan says.
+- Both wins so far in rooms cost 183 and 205 armor, on floors rated 210.

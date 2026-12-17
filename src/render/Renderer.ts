@@ -41,7 +41,7 @@ import { CameraShake } from './camera/CameraShake';
 import { RENDER_GROUP } from './renderGroups';
 import { castsShadow } from './shadows';
 import { createBloom } from './bloom';
-import type { BurningTank } from './vfx/tankFire';
+import { burnStrength, type BurningTank } from './vfx/tankFire';
 import type { TrailedShell } from './vfx/ShellTrails';
 import type { DrawnPatch } from './vfx/FireGlows';
 import { Hazard } from '../sim/hazards/Hazard';
@@ -384,7 +384,13 @@ export class Renderer {
           ? this.bridge.drawnTransform(entity.id)
           : undefined;
       return entity instanceof Vehicle && drawn !== undefined
-        ? [{ ...drawn, ...entity.def.hull }]
+        ? [
+            {
+              ...drawn,
+              ...entity.def.hull,
+              strength: burnStrength(entity.burning.secondsLeft),
+            },
+          ]
         : [];
     });
   }

@@ -8,9 +8,19 @@ export interface BurningTank {
   readonly heading: number;
   readonly length: number;
   readonly width: number;
+  /** 1: burning fully, falling to 0 as it dies down (`burnStrength`). */
+  readonly strength: number;
 }
 
-/** Where flames start on a burning tank this frame: anywhere over its hull, deck to roof (P49). */
+/** How strongly a vehicle burns with `secondsLeft` to go: full, then dying down to nothing as it ends (P68). */
+export function burnStrength(secondsLeft: number): number {
+  return Math.min(1, Math.max(0, secondsLeft / TANK_FIRE.dieDown));
+}
+
+/**
+ * Where flames start on a burning tank this frame: anywhere over its hull,
+ * deck to roof (P49). As it dies down they get fewer and sink to the deck.
+ */
 export function flameSpots(tank: BurningTank, random: () => number = Math.random): ScatterSpot[] {
   const { spots, reach, heights } = TANK_FIRE;
   const forward = Vec2.fromHeading(tank.heading);
@@ -20,9 +30,9 @@ export function flameSpots(tank: BurningTank, random: () => number = Math.random
     const across = (random() - 0.5) * tank.width * reach;
     return {
       position: tank.position.add(forward.scale(along)).add(right.scale(across)),
-      height: heights[0] + random() * (heights[1] - heights[0]),
+      height: heights[0] + random() * (heights[1] - heights[0]) * tank.strength,
       radius: 0,
-      chance: 1,
+      chance: tank.strength,
     };
   });
 }

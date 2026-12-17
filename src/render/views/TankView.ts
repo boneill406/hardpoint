@@ -6,6 +6,7 @@ import { Vec2 } from '../../sim/core/Vec2';
 import type { Vehicle } from '../../sim/vehicles/Vehicle';
 import type { VehicleDef } from '../../sim/vehicles/VehicleDef';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
+import { burnStrength } from '../vfx/tankFire';
 import { BurnGlow } from './BurnGlow';
 import type { EntityView, FrameTiming } from './EntityView';
 import { gunHeight, stepPitch, tiltedMuzzle, wantedPitch, type MuzzlePose } from './muzzlePose';
@@ -119,7 +120,9 @@ export class TankView implements EntityView {
     this.animatePitch(frame.seconds);
     this.animateGuns(frame.seconds);
     this.animateFlash(frame.seconds);
-    this.model.setBurning(this.burnGlow.update(this.vehicle.burning.active, frame.seconds));
+    this.model.setBurning(
+      this.burnGlow.update(burnStrength(this.vehicle.burning.secondsLeft), frame.seconds),
+    );
     this.showHeat();
     this.animateSpin(frame.alpha);
   }

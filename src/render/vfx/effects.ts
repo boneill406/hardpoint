@@ -1216,6 +1216,8 @@ export const TANK_FIRE = {
   glowStrength: 0.4,
   /** The hull's ember glow: added color, how far it flickers, and seconds to come and go. */
   ember: { color: [0.5, 0.13, 0.01], flicker: 0.3, fade: 0.2 },
+  /** It dies down over its last seconds instead of going out at once (P68, Brendan). */
+  dieDown: 1.5,
 } as const;
 
 /** What a flamethrower throws each tick it fires. */

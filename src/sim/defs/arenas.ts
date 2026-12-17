@@ -83,7 +83,8 @@ export const WAVE_ARENA: ArenaPlanDef = {
       { width: 4, depth: 1.5 },
     ],
     crateSize: CRATE,
-    gap: 3,
+    // As in rooms mode: enemy routes round up, and at 3 a scout could wedge itself between crates (P65).
+    gap: 3.5,
     // The side gates must be equally hard to hold off.
     symmetry: 'mirror',
     entryClear: 5,

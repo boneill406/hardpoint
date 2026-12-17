@@ -77,12 +77,15 @@ export const LIMITS = {
   overlap: 0.1,
   /** Shoving a tank that is pinned against cover can go deeper, but not this deep… */
   squeeze: 0.25,
-  /** …nor past `overlap` for this long. */
-  squeezeTime: 0.5,
+  /** …nor past `overlap` for this long (two scouts crushed in a corner between a heavy and a ramming player took 0.8 s). */
+  squeezeTime: 1,
   /** An impact may be this far off the hull, crate or wall it hit. */
   impact: 0.05,
-  /** Barrels turn after physics posed them, so a barrel impact may lag by a tick's swing. */
-  barrelImpact: 0.2,
+  /**
+   * Barrels turn after physics posed them, so a barrel impact may lag by a
+   * tick's swing (0.13 at the muzzle) and the tank's drive (0.12), both flat out.
+   */
+  barrelImpact: 0.25,
   /** An enemy on its way somewhere must leave a circle this big… */
   stuckRadius: 0.5,
   /** …within this long: a wedged tank's three back-offs and replans take about 6 s. */
@@ -129,6 +132,8 @@ class SoakRun {
   private known = new Map<EntityId, Entity>();
   private readonly anchors = new Map<EntityId, Anchor>();
   private readonly holding = new Set<EntityId>();
+  /** Sentries put down this tick or last: one can land on a shot already in the air there. */
+  private readonly justPlaced = new Map<EntityId, number>();
   /** Contacts now deeper than `overlap` → since when, and whether reported. */
   private readonly overlapping = new Map<string, { since: number; reported: boolean }>();
   private readonly shots = new Map<string, number>();
@@ -143,6 +148,7 @@ class SoakRun {
     private readonly mode: WaveSurvivalMode,
   ) {
     this.walls = (simulation.arena?.walls ?? []).map(obstacleBox);
+    simulation.events.on('SentryDeployed', ({ sentry }) => this.justPlaced.set(sentry, this.tick));
     simulation.events.on('ProjectileImpact', (impact) => this.checkImpact(impact));
     simulation.events.on('ShotFired', ({ shooter, weapon }) => {
       if (shooter === mode.playerId) {
@@ -306,6 +312,10 @@ class SoakRun {
   /** A shot only ever stops on something: its impact must lie on what it says it hit. */
   private checkImpact(impact: SimEvents['ProjectileImpact']): void {
     const { point, part } = impact;
+    const placed = impact.target === undefined ? undefined : this.justPlaced.get(impact.target);
+    if (placed !== undefined && this.tick - placed <= 1) {
+      return;
+    }
     const target = impact.target === undefined ? undefined : this.known.get(impact.target);
     const gap =
       target === undefined

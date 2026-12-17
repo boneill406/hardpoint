@@ -38,6 +38,11 @@ export class Burning {
     return this.left > 0;
   }
 
+  /** Until the fire goes out, if nothing lights it again: the view lets it die down. */
+  get secondsLeft(): number {
+    return this.left;
+  }
+
   /** Advances one tick, after this tick's flames: the burn damage due, if any. */
   step(dt: number): BurnTick | undefined {
     if (this.ignitedThisTick) {

@@ -8,7 +8,8 @@ const INSIDE = 3;
 /**
  * Whether a tank can drive from any of a room's entries (doorways and gates,
  * on its walls) to any other, past `cover`: a flood fill of the nav grid the
- * enemies themselves drive by.
+ * enemies themselves drive by. Nor may cover seal off a pocket of open ground:
+ * a tank that got pushed into one would have no route out (P65).
  */
 export function entriesConnected(
   room: BoxDef,
@@ -30,7 +31,22 @@ export function entriesConnected(
     return entries.length === 0;
   }
   const reached = flood(grid, first);
-  return cells.every((cell) => cell !== undefined && reached.has(grid.index(cell.col, cell.row)));
+  return (
+    cells.every((cell) => cell !== undefined && reached.has(grid.index(cell.col, cell.row))) &&
+    reached.size === openCells(grid)
+  );
+}
+
+function openCells(grid: NavGrid): number {
+  let count = 0;
+  for (let row = 0; row < grid.rows; row++) {
+    for (let col = 0; col < grid.cols; col++) {
+      if (grid.isOpen(col, row)) {
+        count++;
+      }
+    }
+  }
+  return count;
 }
 
 function stepInside(entry: Vec2, { center, width, depth }: BoxDef): Vec2 {
