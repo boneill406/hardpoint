@@ -467,6 +467,74 @@ describe('a squad at war', () => {
     expect(near).toBeGreaterThan(0.9);
   });
 
+  it('behind cover they stand flat against it, and come out no further than they must', async () => {
+    const crates = [-4, 0, 4].map((x) => ({
+      center: new Vec2(x, 12),
+      width: 1.4,
+      depth: 1.4,
+    }));
+    const made = await field({ crates });
+    const men = place(made, RIFLE_SQUAD, new Vec2(0, 17));
+    made.add({ ...PLAYER_TANK, health: 1000 }, 'player', Vec2.ZERO);
+    const gapTo = (man: Vehicle): number =>
+      Math.min(
+        ...crates.map(({ center }) => {
+          const { x, z } = man.transform.position.sub(center);
+          return Math.hypot(Math.max(0, Math.abs(x) - 0.7), Math.max(0, Math.abs(z) - 0.7));
+        }),
+      );
+    const gaps: number[] = [];
+    const settled = new Map<number, number>();
+    made.run(60 * 30, () => {
+      for (const man of men) {
+        // Settled there for half a second, not just arriving.
+        const ticks = stateOf(man) === 'cover' ? (settled.get(man.id) ?? 0) + 1 : 0;
+        settled.set(man.id, ticks);
+        if (ticks > 30) gaps.push(gapTo(man));
+      }
+    });
+    expect(gaps.length).toBeGreaterThan(60);
+    expect(Math.max(...gaps)).toBeLessThan(0.45);
+  });
+
+  it('one behind a corner ducks when your gun comes round to him', async () => {
+    const turnsOut = async (aim: 'at him' | 'away'): Promise<number> => {
+      const made = await field({
+        crates: [{ center: new Vec2(0, 12), width: 1.4, depth: 1.4 }],
+      });
+      const squad = new Squad(RIFLE_AI.squad);
+      const man = made.add(
+        RIFLEMAN,
+        'insurgent',
+        new Vec2(0, 14),
+        new InfantryController(RIFLE_AI, squad),
+      );
+      const watch = new ScriptedController(() => ({
+        ...IDLE_COMMAND,
+        aimPoint: aim === 'at him' ? man.transform.position : new Vec2(0, -20),
+      }));
+      made.add({ ...PLAYER_TANK, health: 1000 }, 'player', Vec2.ZERO, watch);
+      let exposed = 0;
+      made.run(60 * 20, () => (exposed += stateOf(man) === 'engage' ? 1 : 0));
+      return exposed;
+    };
+    expect(await turnsOut('at him')).toBeLessThan(0.6 * (await turnsOut('away')));
+  });
+
+  it('napalm landing beside one makes him dive clear, and get up again', async () => {
+    const made = await field();
+    const man = made.add(RIFLEMAN, 'insurgent', new Vec2(1.7, 12));
+    made.add(shooter(FLAME_PROJECTOR), 'player', Vec2.ZERO, {
+      ...fireAt(new Vec2(0, 12)),
+    });
+    while (!man.pinned && made.sim.tickCount < 200) made.run(1);
+    expect(man.pinned).toBe(true);
+    expect(man.isLeaping).toBe(true);
+    made.run(60);
+    expect(man.transform.position.x).toBeGreaterThan(3);
+    expect(man.pinned).toBe(false);
+  });
+
   it('plays out the same twice', async () => {
     const play = async (): Promise<string> => {
       const made = await field();

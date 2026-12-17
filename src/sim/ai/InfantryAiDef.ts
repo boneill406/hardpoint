@@ -9,6 +9,10 @@ export interface PeekDef extends CornerDef {
   readonly search: number;
   /** Out of sight this long between turns, give or take a fifth, and at least until loaded. */
   readonly restTime: number;
+  /** With your gun on his corner he waits up to this much longer for you to look away. */
+  readonly patience: number;
+  /** After this many turns at one corner he looks for another, so you can't wait for him there. */
+  readonly turns: number;
   /** How fast he leans out, 0 … 1 of his walk: slowly, gun up, a slice at a time. */
   readonly pace: number;
 }
@@ -23,6 +27,8 @@ export interface InfantryAiDef {
   readonly maxRange: number;
   /** Shoots from one spot this long, give or take a fifth, then hides or moves. */
   readonly shootTime: number;
+  /** Under your gun this long, or as soon as he is hit, he ducks, covered or not. */
+  readonly nerve: number;
   /** Hides as soon as he has fired, until he is loaded again (a rocket). */
   readonly duckToReload: boolean;
   /** Shoots while walking, if the target is in view; others stop first. */
@@ -39,5 +45,7 @@ export interface InfantryAiDef {
     /** ...and keeps firing within this many times it. */
     readonly holdSlack: number;
     readonly aimLead: number;
+    /** Fires for `on` s, then lets go for `off` (a weapon's warning comes on top). Left out: holds the trigger. */
+    readonly burst?: { readonly on: number; readonly off: number };
   };
 }

@@ -131,6 +131,22 @@ export class NavGrid {
     return !this.obstacles.some((box) => crossesBox(from, to, box));
   }
 
+  /** The walls and cover the grid was built from. */
+  get cover(): readonly BoxDef[] {
+    return this.obstacles;
+  }
+
+  /** Whether a circle of `radius` at `point` fits: finer than the cells, for standing flat against cover. */
+  hasRoom(point: Vec2, radius: number): boolean {
+    const { minX, maxX, minZ, maxZ } = this.bounds;
+    const inside =
+      point.x - radius >= minX &&
+      point.x + radius <= maxX &&
+      point.z - radius >= minZ &&
+      point.z + radius <= maxZ;
+    return inside && this.obstacles.every((box) => distanceToBox(point, box) >= radius);
+  }
+
   /**
    * The open cell nearest to `point` (searching outward ring by ring, nearest
    * center within the first ring that has one), or undefined if none is open.

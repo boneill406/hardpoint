@@ -28,6 +28,8 @@ export interface InfantryDef {
     readonly deceleration: number;
     readonly warning: number;
     readonly chance: number;
+    /** Fire landing within `notice` u of him, he leaps from too, and is up again after `seconds`. */
+    readonly fromFire: { readonly notice: number; readonly seconds: number };
   };
 }
 

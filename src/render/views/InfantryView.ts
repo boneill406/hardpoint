@@ -55,7 +55,7 @@ export class InfantryView implements EntityView {
     const mount = mounts.find((candidate) => candidate.hardpoint.id === hardpoint);
     return (
       mount && {
-        height: gunHeight(def, mount.hardpoint, mount.weapon.def),
+        height: gunHeight(def, mount.hardpoint, mount.weapon.def) - this.figure.gunDrop,
         setback: 0,
         pitch: 0,
       }

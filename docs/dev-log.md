@@ -43,6 +43,18 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry, step 6: cover for real, a proper run, softer gunners — 2026-12-17
+- **Asked for by Brendan:** running looks off; they don't stick to cover or peek realistically; not smart enough; gunners too hard; dive away from napalm landing beside them.
+- **Found by tracing:** a soldier who chose a corner outside his team's area left it on the next tick and chose it again, four times a second. He spent 70–85% of his time "on the way". And hiding places were grid cells, so he stood up to a body's length from the wall, facing through it.
+- **Cover:** corners now come from the cover's own edges (`ai/Corners`, `CoverEdge`): flat against it, hidden by as little as it takes, sliding along it as you move. Soldiers' nav cells are 0.25 u (were 0.5), so routes run closer to walls too.
+- **Nerve:** he ducks when hit or under your gun, waits for you to look away, and changes corner after three turns (T-184).
+- **Gunner:** 1.2 s bursts, each with its warning, 60% damage, wider spread. A tank sitting still for 20 s takes 56 (was 107). Rifles fire bursts too, or better cover would have made them deadlier.
+- **Napalm:** one who sees it land within 1 u of him dives clear and is up again in 0.7 s.
+- **Movement** (T-185): hips, knees, ankles and shoulders follow real walking and running; his legs turned over about twice too fast before. He looks where he runs with the gun across his chest, edges along bent, and kneels to shoot. Shots are drawn from the lowered gun.
+- **Cheaper:** one draw a soldier, was five. Two squads: about 150 draws in a frame, was 240.
+- **Run over:** only what a vehicle drives into. Men running beside their own tanks had been killed by its side, 4–7 a minute; now none in the same test.
+- Checks: tests pass; soak runs with squads and of the slice; looked at up close and in the chase view, not played by hand.
+
 ### Infantry, step 5: afraid of fire, and run over — 2026-12-17
 - **Asked for by Brendan:** soldiers ran straight into napalm; running one over should kill him, though he can jump clear; friendly tanks should avoid them but kill them if they do hit them.
 - **Fire:** burning ground and the reach of your flamethrower are places they won't go: not for a firing spot, a corner or a route. One who finds fire beside him drops everything and runs (`ai/fireSense`).

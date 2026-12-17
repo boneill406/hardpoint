@@ -1,4 +1,4 @@
-import type { SimQueries } from '../core/SimQueries';
+import type { Fire, SimQueries } from '../core/SimQueries';
 import { Vec2 } from '../core/Vec2';
 import type { VehicleView } from '../vehicles/VehicleView';
 
@@ -27,15 +27,20 @@ export function inFlamerReach(enemy: VehicleView, point: Vec2): boolean {
  * Which way to run from fire, or from a flamethrower: the way that leaves the
  * most room between him and it. Undefined with nowhere to go.
  */
-export function wayOut(world: SimQueries, self: VehicleView, enemy: VehicleView): Vec2 | undefined {
+export function wayOut(
+  world: SimQueries,
+  self: VehicleView,
+  enemy?: VehicleView,
+  fires: readonly Fire[] = world.fires(),
+): Vec2 | undefined {
   const here = self.transform.position;
   const grid = world.footGrid;
-  const fires = world.fires();
+  const reach = enemy?.flameRange ?? 0;
   const room = (point: Vec2): number =>
     Math.min(
       ...fires.map(({ center, radius }) => center.distanceTo(point) - radius - FIRE_MARGIN),
-      enemy.flameRange > 0
-        ? enemy.transform.position.distanceTo(point) - enemy.flameRange - FLAMER_MARGIN
+      enemy !== undefined && reach > 0
+        ? enemy.transform.position.distanceTo(point) - reach - FLAMER_MARGIN
         : Number.POSITIVE_INFINITY,
     );
   let best: Vec2 | undefined;

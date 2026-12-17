@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { chooseCorner, peekFrom } from '../../../src/sim/ai/Corners';
+import { chooseCorner, cornerAt, findCorners } from '../../../src/sim/ai/Corners';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { FakeWorld, fakeVehicle } from './fakeWorld';
 
 const CRATE = { center: new Vec2(0, 8), width: 2, depth: 2 };
-const DEF = { halfWidth: 0.3, minStep: 0.6, maxStep: 1.75 };
+const DEF = { standOff: 0.3, halfWidth: 0.25, maxBack: 1.4, maxStep: 1.75 };
 const SEARCH = { reach: 5, minRange: 4, maxRange: 20, taken: [], spacing: 1.2 };
 
 function scene(): {
@@ -26,10 +26,10 @@ describe('chooseCorner', () => {
     const { hide, peek } = corner ?? { hide: Vec2.ZERO, peek: Vec2.ZERO };
     expect(world.footGrid.clearLine(hide, Vec2.ZERO)).toBe(false);
     expect(world.footGrid.clearLine(peek, Vec2.ZERO)).toBe(true);
-    expect(hide.distanceTo(peek)).toBeLessThanOrEqual(DEF.maxStep + 0.1 + 1e-9);
-    // Behind the crate and hard against it, not just somewhere in its shadow.
-    expect(hide.z).toBeGreaterThan(9);
-    expect(hide.z).toBeLessThan(10.6);
+    expect(hide.distanceTo(peek)).toBeLessThan(1);
+    // Flat against the back of the crate, not just somewhere in its shadow.
+    expect(hide.z).toBeCloseTo(9 + DEF.standOff);
+    expect(Math.abs(hide.x)).toBeLessThan(1);
   });
 
   it('leaves a corner somebody has taken', () => {
@@ -46,6 +46,19 @@ describe('chooseCorner', () => {
     const open = { ...SEARCH, center: new Vec2(12, 12), reach: 3 };
     expect(chooseCorner(world, world.footGrid, self, target, DEF, open)).toBeUndefined();
     const wall = new FakeWorld([{ center: new Vec2(0, 8), width: 20, depth: 1 }]);
-    expect(peekFrom(wall.footGrid, new Vec2(0, 9.5), Vec2.ZERO, DEF)).toBeUndefined();
+    const middle = { ...SEARCH, center: new Vec2(0, 9), reach: 3 };
+    expect(findCorners(wall.footGrid, Vec2.ZERO, DEF, middle)).toEqual([]);
+  });
+
+  it('shuffles along the wall as the target moves, and gives up once it has come round', () => {
+    const { world, self, target } = scene();
+    const search = { ...SEARCH, center: new Vec2(0, 10) };
+    const corner = chooseCorner(world, world.footGrid, self, target, DEF, search);
+    if (corner === undefined) throw new Error('No corner behind the crate');
+    const side = Math.sign(corner.hide.x);
+    const round = cornerAt(world.footGrid, corner.edge, new Vec2(side * 6, 0), DEF);
+    expect(Math.abs(round?.hide.x ?? 9)).toBeLessThan(Math.abs(corner.hide.x));
+    expect(round?.hide.z).toBeCloseTo(corner.hide.z);
+    expect(cornerAt(world.footGrid, corner.edge, new Vec2(0, 20), DEF)).toBeUndefined();
   });
 });

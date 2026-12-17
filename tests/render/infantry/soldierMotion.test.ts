@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   fallAt,
-  legAngles,
   standingAt,
   stepSoldier,
   type SoldierPose,
 } from '../../../src/render/views/infantry/soldierMotion';
+import { bodyJoints } from '../../../src/render/views/infantry/bodyJoints';
+import { legJoints, reachOf, strideLength } from '../../../src/render/views/infantry/gait';
+import { HIP, LEG } from '../../../src/render/views/infantry/soldierBody';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 
 const FRAME = 1 / 60;
@@ -35,9 +37,9 @@ describe('soldierMotion', () => {
       pose = stepSoldier(pose, place, 0, false, FRAME);
     }
     expect(pose.position).toEqual(place);
-    expect(pose.effort).toBeGreaterThan(0.8);
+    expect(pose.speed).toBeGreaterThan(2);
     for (let i = 0; i < 60; i++) pose = stepSoldier(pose, place, 0, false, FRAME);
-    expect(pose.effort).toBeLessThan(0.05);
+    expect(pose.speed).toBeLessThan(0.1);
   });
 
   it('pinned, he drops within half a second, and gets up again after', () => {
@@ -57,35 +59,42 @@ describe('soldierMotion', () => {
 });
 
 describe('legs', () => {
-  const HIP = 0.46;
-  const THIGH = 0.22;
-  const SOLE = 0.24;
-  /** Toe and heel, ahead of and behind the ankle. */
-  const ENDS = [0.106, -0.05];
+  const at = (stride: number, speed: number, crouch = 0): SoldierPose => ({
+    ...standingAt(Vec2.ZERO, 0),
+    stride,
+    speed,
+    crouch,
+  });
 
-  /** The lowest point of a foot off the floor (u), hips at `HIP`; the figure is lifted by 0.022. */
-  function footHeight(hip: number, knee: number): number {
-    const shin = hip + knee;
-    const ends = ENDS.map((z) => -SOLE * Math.cos(shin) - z * Math.sin(shin));
-    return HIP - THIGH * Math.cos(hip) + Math.min(...ends);
-  }
-
-  it('never push a boot into the floor, standing or at any point of a stride', () => {
+  it('never push a boot into the floor, at any point of a stride', () => {
     for (let stride = 0; stride < 2 * Math.PI; stride += 0.1) {
-      for (const effort of [0, 0.5, 1]) {
-        for (const side of [-1, 1] as const) {
-          const { hip, knee } = legAngles({ stride, effort, prone: 0 }, side);
-          expect(footHeight(hip, knee)).toBeGreaterThan(-0.022);
+      for (const speed of [0, 0.5, 1.5, 2.8]) {
+        for (const crouch of [0, 0.5, 1]) {
+          const { height, legs } = bodyJoints(at(stride, speed, crouch), 'rifle');
+          const lowest = Math.max(...legs.map((leg) => reachOf(leg, LEG)));
+          expect(HIP.height + height - lowest).toBeGreaterThan(0);
         }
       }
     }
   });
 
-  it('swing opposite ways at a run, and lie straight when he is flat on the ground', () => {
-    const pose = { stride: Math.PI / 2, effort: 1, prone: 0 };
-    expect(legAngles(pose, -1).hip).toBeLessThan(0);
-    expect(legAngles(pose, 1).hip).toBeGreaterThan(0);
-    expect(legAngles({ ...pose, prone: 1 }, 1).hip).toBeCloseTo(0);
+  it.each([1, 2.8])('keep a planted foot where it stands at %s u/s', (speed) => {
+    // While the left foot is flat on the ground, his hips pass over it by as much as he travels.
+    const ankle = (turn: number): number => {
+      const { hip, knee } = legJoints(turn * 2 * Math.PI, speed, 0, -1);
+      return -LEG.thigh * Math.sin(hip) - LEG.shin * Math.sin(hip + knee);
+    };
+    const [from, to] = speed > 2 ? [0.05, 0.28] : [0.08, 0.5];
+    const travelled = (to - from) * strideLength(speed);
+    expect(ankle(from) - ankle(to)).toBeGreaterThan(travelled * 0.75);
+    expect(ankle(from) - ankle(to)).toBeLessThan(travelled * 1.25);
+  });
+
+  it('carry him lower on one knee, and the gun with him', () => {
+    const standing = bodyJoints(at(0, 0), 'rifle');
+    const kneeling = bodyJoints(at(0, 0, 1), 'rifle');
+    expect(kneeling.height).toBeLessThan(standing.height - 0.1);
+    expect(kneeling.gunDrop).toBeGreaterThan(0.1);
   });
 
   it('turn to the way he walks while his chest faces his aim, and step back when he retreats', () => {
@@ -98,5 +107,15 @@ describe('legs', () => {
     const back = after(new Vec2(0, -1));
     expect(back.hips).toBeCloseTo(0, 1);
     expect(back.stride).toBeLessThan(0);
+  });
+
+  it('take him down on one knee when he stops, and up again to run', () => {
+    let pose = standingAt(Vec2.ZERO, 0);
+    for (let i = 0; i < 60; i++) pose = stepSoldier(pose, Vec2.ZERO, 0, false, FRAME);
+    expect(pose.crouch).toBeGreaterThan(0.9);
+    for (let i = 1; i <= 40; i++) {
+      pose = stepSoldier(pose, new Vec2(0, 2.8 * FRAME * i), 0, false, FRAME);
+    }
+    expect(pose.crouch).toBeLessThan(0.1);
   });
 });

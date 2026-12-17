@@ -28,6 +28,7 @@ import { Hazard } from '../hazards/Hazard';
 import { FirePatch } from '../hazards/FirePatch';
 import { Mine } from '../hazards/Mine';
 import { Smoke, type SmokeDef } from '../hazards/Smoke';
+import { wayOut } from '../ai/fireSense';
 import { FOOT_GRID, NAV_GRID } from '../defs/ai';
 import { capsuleAxis, segmentDistance } from './segments';
 import type { ArenaDef } from '../arena/ArenaDef';
@@ -44,7 +45,7 @@ import type { SimEvents } from './SimEvents';
 import { Vec2 } from './Vec2';
 import { TICK_SECONDS } from './time';
 import { World } from './World';
-import type { SimQueries } from './SimQueries';
+import type { Fire, SimQueries } from './SimQueries';
 import { WorldQueries } from './WorldQueries';
 
 /** Radius (u) of the line a blast checks to each vehicle: thin, so only real cover blocks it. */
@@ -796,6 +797,26 @@ export class Simulation {
     this.world.add(
       new Hazard(point, projectile.owner, new FirePatch(napalm.patch, projectile.weapon.burn)),
     );
+    this.leapFromFire({ center: point, radius: napalm.patch.radius });
+  }
+
+  /** Soldiers who see ground beside them go up throw themselves clear of it. */
+  private leapFromFire(lit: Fire): void {
+    for (const soldier of this.world.ofType(Vehicle)) {
+      const { infantry } = soldier;
+      if (infantry === undefined || soldier.health.depleted || infantry.pinned) {
+        continue;
+      }
+      const { speed, deceleration, fromFire } = infantry.def.dive;
+      const gap = soldier.transform.position.distanceTo(lit.center) - lit.radius;
+      const fires = [...this.worldQueries.fires(), lit];
+      const way =
+        gap > fromFire.notice ? undefined : wayOut(this.worldQueries, soldier, undefined, fires);
+      if (way !== undefined) {
+        soldier.shove(way.scale(speed), deceleration);
+        infantry.pin(fromFire.seconds);
+      }
+    }
   }
 
   /** The fire patches still burning, oldest first. */

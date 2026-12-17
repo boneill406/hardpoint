@@ -19,9 +19,9 @@ describe('Exposure', () => {
   };
 
   it('is nothing behind a wall, and most out in the open in view', () => {
-    expect(costAt(new Vec2(0, 1.5))).toBe(0);
+    expect(costAt(new Vec2(0, 1.1))).toBe(0);
     expect(costAt(new Vec2(0, 8))).toBe(0.5);
-    expect(costAt(new Vec2(0, -1.5))).toBe(3);
+    expect(costAt(new Vec2(0, -1.1))).toBe(3);
     expect(costAt(new Vec2(0, -6))).toBe(3.5);
   });
 

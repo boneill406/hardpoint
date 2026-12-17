@@ -35,14 +35,15 @@ export const RIFLE: WeaponDef = {
   muzzles: [{ right: 0 }],
   damage: 0.8,
   projectile: { speed: 70, radius: 0.04, lifetime: 2, look: 'tracer' },
-  spread: degToRad(4),
+  spread: degToRad(7),
   breaksCover: false,
   limiters: [{ kind: 'reload', seconds: 0.55 }],
 };
 
-/** The tank's own machine gun, carried: as hard and as fast, less steady, and it warns you. */
+/** The tank's own machine gun, carried: as fast, but softer, much less steady, and it warns you. */
 export const SQUAD_GUN: WeaponDef = tuneWeapon(MACHINE_GUN, {
-  addSpread: degToRad(5),
+  damage: 0.6,
+  addSpread: degToRad(9),
   heat: { rearmAt: 0 },
   warning: { seconds: 0.7, burstGap: 0.2 },
   barrel: CARRIED,
@@ -79,7 +80,13 @@ export const HAND_FLAMER: WeaponDef = {
 const BODY = {
   pinSeconds: 2,
   nearMiss: { pinSeconds: 1.2, margin: 1 },
-  dive: { speed: 5.5, deceleration: 10, warning: 0.4, chance: 0.65 },
+  dive: {
+    speed: 5.5,
+    deceleration: 10,
+    warning: 0.4,
+    chance: 0.65,
+    fromFire: { notice: 1, seconds: 0.7 },
+  },
 };
 
 /** A soldier with `weapon`. Any of them is dropped by a shell passing through, and tanks drive past them. */

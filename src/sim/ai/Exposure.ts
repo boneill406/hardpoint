@@ -11,7 +11,7 @@ export interface StealthDef {
 }
 
 /** Cover within this (u) counts as keeping close to it. */
-const CLOSE = 1;
+const CLOSE = 0.6;
 
 /**
  * Which cells an enemy standing at one place can see, worked out as a path

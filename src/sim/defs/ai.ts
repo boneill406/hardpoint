@@ -16,8 +16,8 @@ import { degToRad } from '../core/angles';
  */
 export const NAV_GRID: NavGridOptions = { cellSize: 0.5, clearance: 1.0 };
 
-/** The same for soldiers (0.25 u round): they hug walls tanks have to clear. */
-export const FOOT_GRID: NavGridOptions = { cellSize: 0.5, clearance: 0.3 };
+/** The same for soldiers (0.25 u round), in finer cells: they hug walls tanks have to clear. */
+export const FOOT_GRID: NavGridOptions = { cellSize: 0.25, clearance: 0.27 };
 
 /** Line of sight (M4 plan D5): a thin circle swept along the line, so a shot-width gap counts as clear. */
 export const SIGHT = { radius: 0.1 };
@@ -178,7 +178,12 @@ export const SCOUT_AI: ScoutAiDef = {
 };
 
 /** How a soldier leans round a corner. */
-const SOLDIER_CORNER: CornerDef = { halfWidth: 0.3, minStep: 0.6, maxStep: 1.75 };
+const SOLDIER_CORNER: CornerDef = {
+  standOff: 0.3,
+  halfWidth: 0.25,
+  maxBack: 1.4,
+  maxStep: 1.75,
+};
 
 /** Ground for a team at rifle range (infantry plan). Nobody strays more than `leash` from it. */
 const RIFLE_GROUND: SquadAiDef = {
@@ -197,7 +202,7 @@ const RIFLE_GROUND: SquadAiDef = {
   leash: 4.5,
   spacing: 1.2,
   minRange: 7,
-  holdTime: 12,
+  holdTime: 18,
   lostTime: 1,
 };
 
@@ -222,18 +227,27 @@ export const RIFLE_AI: InfantryAiDef = {
     arriveRadius: 0.25,
   },
   maxRange: 21,
-  shootTime: 3,
+  shootTime: 2.2,
+  nerve: 0.6,
   duckToReload: false,
   fireOnMove: false,
   peek: {
     ...SOLDIER_CORNER,
-    search: 5,
-    restTime: 2,
-    pace: 0.6,
+    search: 8,
+    restTime: 1.6,
+    patience: 2.5,
+    turns: 3,
+    pace: 0.5,
   },
   stealth: { seen: 1.5, open: 0.5 },
   dodgeWithin: 4,
-  gun: { tolerance: degToRad(5), holdSlack: 2, aimLead: 0.4 },
+  gun: {
+    tolerance: degToRad(5),
+    holdSlack: 2,
+    aimLead: 0.4,
+    // Three shots, a breath.
+    burst: { on: 1.2, off: 1.1 },
+  },
 };
 
 /** Stops to fire one rocket, then keeps out of sight until the next is loaded. */
@@ -244,11 +258,17 @@ export const ROCKET_AI: InfantryAiDef = {
   gun: { tolerance: degToRad(3), holdSlack: 3, aimLead: 0.5 },
 };
 
-/** Long bursts from one place: the fire the others move under. */
+/** Bursts from one place, each with its warning: the fire the others move under. */
 export const GUNNER_AI: InfantryAiDef = {
   ...RIFLE_AI,
-  shootTime: 6,
-  gun: { tolerance: degToRad(4), holdSlack: 4, aimLead: 0.3 },
+  shootTime: 5,
+  nerve: 0.9,
+  gun: {
+    tolerance: degToRad(4),
+    holdSlack: 4,
+    aimLead: 0.3,
+    burst: { on: 1.2, off: 1 },
+  },
 };
 
 /** Sneaks up while the rifles keep you busy, then walks at you with the flame on. */
@@ -258,6 +278,7 @@ export const FLAME_AI: InfantryAiDef = {
   driving: RIFLE_AI.driving,
   maxRange: 4.8,
   shootTime: 3,
+  nerve: Number.POSITIVE_INFINITY,
   duckToReload: false,
   fireOnMove: true,
   stealth: { seen: 3, open: 0.5 },

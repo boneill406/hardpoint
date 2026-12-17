@@ -1,6 +1,7 @@
 import { angleDelta, lerpAngle } from '../../../sim/core/angles';
 import { clamp } from '../../../sim/core/scalar';
 import type { Vec2 } from '../../../sim/core/Vec2';
+import { strideLength } from './gait';
 
 /** One soldier as drawn. The sim knows where he is and which way he faces; the rest is for show. */
 export interface SoldierPose {
@@ -8,10 +9,16 @@ export interface SoldierPose {
   readonly heading: number;
   /** Through the walking cycle (rad). */
   readonly stride: number;
-  /** 0 standing still … 1 running flat out: how far the legs swing. */
-  readonly effort: number;
+  /** How fast his legs carry him (u/s), smoothed. */
+  readonly speed: number;
   /** Which way his legs point against his chest (rad): he walks one way and aims another. */
   readonly hips: number;
+  /** 0 upright … 1 down on one knee: standing still, or bent double as he edges along. */
+  readonly crouch: number;
+  /** Seconds he has been standing. */
+  readonly still: number;
+  /** 0 gun across his chest, running … 1 up and aimed. */
+  readonly ready: number;
   /** 0 upright … 1 flat on the ground (pinned). */
   readonly prone: number;
   /** How far (u) off the ground he is, jumping clear of a tank. */
@@ -21,15 +28,28 @@ export interface SoldierPose {
 /** How quickly he turns, and drops or gets up (per s). */
 const TURN = 14;
 const DROP = 9;
-/** Stride angle per u walked (rad): about one step every 0.45 u. */
-const STRIDE_PER_UNIT = 7;
-/** Speed (u/s) at which the legs swing fully. */
-const FULL_STRIDE_SPEED = 2.2;
+/** Slower than this (u/s) he is standing. */
+const STANDING = 0.15;
+/** He kneels once he has stood this long (s), how quickly (per s)... */
+const KNEEL = { after: 0.2, rate: 9 };
+/** ...and moving slower than this (u/s), he stays this far down. */
+const EDGING = { speed: 1.9, crouch: 0.5 };
 /** Further than this (u) in one frame, he was put there, not walking. */
 const TELEPORT = 2;
 
 export function standingAt(place: Vec2, heading: number): SoldierPose {
-  return { position: place, heading, stride: 0, effort: 0, hips: 0, prone: 0, lift: 0 };
+  return {
+    position: place,
+    heading,
+    stride: 0,
+    speed: 0,
+    hips: 0,
+    crouch: 0,
+    still: 0,
+    ready: 1,
+    prone: 0,
+    lift: 0,
+  };
 }
 
 /** One frame: the soldier is now at `place`, facing `heading`, upright or (`pinned`) flat on the ground. */
@@ -49,21 +69,35 @@ export function stepSoldier(
   const walked = place.distanceTo(pose.position);
   const { turn, direction } =
     walked > 1e-4 ? legsFor(place.sub(pose.position).heading(), heading) : STILL;
-  const speed = walked / seconds;
+  const now = walked / seconds;
   // Jumping, he goes headfirst; on the ground he stays the way he landed.
-  const jumping = pinned && speed > JUMP.slowest;
+  const jumping = pinned && now > JUMP.slowest;
   const down = pinned ? pose.heading : heading;
   const toward = jumping ? place.sub(pose.position).heading() : down;
-  const effort = clamp(walked / seconds / FULL_STRIDE_SPEED, 0, 1);
+  const speed = pose.speed + (now - pose.speed) * ease(12, seconds);
+  const still = now < STANDING ? pose.still + seconds : 0;
+  const ease01 = (from: number, to: number, rate: number): number =>
+    from + (to - from) * ease(rate, seconds);
   return {
     position: place,
     heading: lerpAngle(pose.heading, toward, ease(jumping ? JUMP.turn : TURN, seconds)),
-    stride: (pose.stride + direction * walked * STRIDE_PER_UNIT) % (2 * Math.PI),
-    hips: pose.hips + (turn - pose.hips) * ease(TURN, seconds),
-    effort: pose.effort + (effort - pose.effort) * ease(12, seconds),
-    lift: pose.lift + ((jumping ? jumpHeight(speed) : 0) - pose.lift) * ease(JUMP.turn, seconds),
-    prone: pose.prone + ((pinned ? 1 : 0) - pose.prone) * ease(DROP, seconds),
+    stride:
+      (pose.stride + (direction * walked * 2 * Math.PI) / strideLength(speed)) % (2 * Math.PI),
+    speed,
+    hips: ease01(pose.hips, turn, TURN),
+    crouch: ease01(pose.crouch, crouchFor(now, still), KNEEL.rate),
+    still,
+    ready: ease01(pose.ready, now < EDGING.speed ? 1 : 0, 10),
+    lift: ease01(pose.lift, jumping ? jumpHeight(now) : 0, JUMP.turn),
+    prone: ease01(pose.prone, pinned ? 1 : 0, DROP),
   };
+}
+
+function crouchFor(speed: number, still: number): number {
+  if (speed < STANDING) {
+    return still > KNEEL.after ? 1 : EDGING.crouch;
+  }
+  return speed < EDGING.speed ? EDGING.crouch : 0;
 }
 
 /** A jump is faster (u/s) than he walks: it starts at `fastest` and slows till he is down. */
@@ -88,31 +122,6 @@ function legsFor(
     : { turn: off - Math.sign(off) * Math.PI, direction: -1 };
 }
 
-/**
- * One leg's bend (rad): hip negative is forward, knee positive is foot back.
- * Walking, the knee folds as the leg comes through. Standing, a fighting
- * stance: left foot ahead, knees a little bent. Lying down, straight.
- */
-export function legAngles(
-  pose: Pick<SoldierPose, 'stride' | 'effort' | 'prone'>,
-  side: -1 | 1,
-): { readonly hip: number; readonly knee: number } {
-  const upright = 1 - pose.prone;
-  const phase = pose.stride + (side === 1 ? Math.PI : 0);
-  const stance = side === -1 ? STANCE.front : STANCE.back;
-  const walking = {
-    hip: -SWING * Math.sin(phase),
-    knee: 0.15 + FOLD * Math.max(0, Math.cos(phase)),
-  };
-  const mix = (still: number, moving: number): number =>
-    (still + (moving - still) * pose.effort) * upright;
-  return { hip: mix(stance.hip, walking.hip), knee: mix(stance.knee, walking.knee) };
-}
-
-/** How far (rad) the legs swing at a run, and the knee folds. */
-const SWING = 0.7;
-const FOLD = 1.1;
-const STANCE = { front: { hip: -0.42, knee: 0.42 }, back: { hip: 0.05, knee: 0 } };
 /** Walking further off his facing than this (rad), he steps backward. */
 const BACKWARD = (100 * Math.PI) / 180;
 

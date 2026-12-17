@@ -1,8 +1,9 @@
-import { Color3, Mesh, MeshBuilder } from '@babylonjs/core';
+import { Color3, Mesh, MeshBuilder, VertexBuffer } from '@babylonjs/core';
 import type { Scene } from '@babylonjs/core';
 import type { Faction } from '../../../sim/vehicles/Faction';
 import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
-import { limb, paint, rounded, type Place } from './softShapes';
+import type { LegShape } from './gait';
+import { limb, paint, rounded, type Place, type Slice } from './softShapes';
 
 /**
  * A soldier's shapes. Proportions (u): about 0.95 tall, a fifth taller than
@@ -10,9 +11,20 @@ import { limb, paint, rounded, type Place } from './softShapes';
  */
 export const HIP = { height: 0.46, apart: 0.062 } as const;
 export const KNEE = 0.22;
-/** Knee to ankle, and knee to the bottom of the boot. */
-const SHIN = 0.2;
-export const SOLE = SHIN + 0.04;
+/** Knee to ankle. */
+export const SHIN = 0.2;
+/** What finds the ground under him. */
+export const LEG: LegShape = {
+  thigh: KNEE,
+  shin: SHIN,
+  sole: 0.04,
+  toe: 0.108,
+  heel: 0.052,
+  kneePad: 0.05,
+};
+/** Where his gun and arms swing from: between the shoulders. */
+export const CHEST = 0.7;
+export const NECK = 0.78;
 const SHOULDER = { height: 0.735, apart: 0.125 } as const;
 
 interface Uniform {
@@ -52,57 +64,133 @@ const ROCKET_GRIP: Grip = {
   left: { elbow: [-0.06, 0.64, 0.2], hand: [0.1, 0.76, 0.29] },
 };
 
-/** Everything above the hips, in one mesh. */
-export function buildTrunk(scene: Scene, faction: Faction, kit: SoldierKit): Mesh {
+/** His joints, in the order of the skeleton's bones. */
+export const JOINTS = [
+  'body',
+  'pelvis',
+  'chest',
+  'arms',
+  'head',
+  'thigh-left',
+  'shin-left',
+  'foot-left',
+  'thigh-right',
+  'shin-right',
+  'foot-right',
+] as const;
+export type Joint = (typeof JOINTS)[number];
+
+/**
+ * The whole soldier in one mesh, standing straight, each part tied to the
+ * joint it moves with: one draw call however many joints he has.
+ */
+export function buildSoldier(scene: Scene, faction: Faction, kit: SoldierKit): Mesh {
   const uniform = UNIFORMS[faction];
   const mark = MARKS[kit] ?? uniform.vest;
+  const { hips, upper } = torso(scene, uniform);
   return merge([
-    ...torso(scene, uniform),
-    ...head(scene, mark),
-    ...arms(scene, uniform, kit === 'rocket' ? ROCKET_GRIP : RIFLE_GRIP),
-    ...pack(scene, uniform, kit, mark),
-    ...gun(scene, kit),
-  ]);
-}
-
-/** Hinged at the hip, the mesh's origin. */
-export function buildThigh(scene: Scene, faction: Faction): Mesh {
-  const { cloth } = UNIFORMS[faction];
-  return limb(scene, [0, 0, 0], [0, -KNEE, 0], [0.064, 0.046], cloth, 1);
-}
-
-/** Shin, knee pad and boot, hinged at the knee. */
-export function buildShin(scene: Scene, faction: Faction): Mesh {
-  const { cloth, vest, boots } = UNIFORMS[faction];
-  const sole = -SOLE;
-  return merge([
-    limb(scene, [0, 0, 0], [0, -SHIN * 0.7, 0], [0.045, 0.037], cloth, 1),
-    limb(scene, [0, 0.012, 0.028], [0, -0.03, 0.03], [0.026, 0.024], vest),
-    limb(scene, [0, -SHIN * 0.55, 0], [0, -SHIN, 0], [0.042, 0.04], boots),
-    rounded(
-      scene,
-      [
-        { y: sole, halfWidth: 0.038, halfDepth: 0.078, z: 0.028 },
-        { y: sole + 0.02, halfWidth: 0.04, halfDepth: 0.08, z: 0.028 },
-        { y: sole + 0.045, halfWidth: 0.034, halfDepth: 0.06, z: 0.015 },
-        { y: sole + 0.07, halfWidth: 0.03, halfDepth: 0.035, z: 0 },
-      ],
-      boots,
+    ...tie(hips, 'pelvis'),
+    ...tie([...upper, ...pack(scene, uniform, kit, mark)], 'chest'),
+    ...tie(
+      [...arms(scene, uniform, kit === 'rocket' ? ROCKET_GRIP : RIFLE_GRIP), ...gun(scene, kit)],
+      'arms',
     ),
+    ...tie(head(scene, mark), 'head'),
+    ...leg(scene, uniform, 'left'),
+    ...leg(scene, uniform, 'right'),
   ]);
 }
 
-function torso(scene: Scene, { cloth, vest }: Uniform): Mesh[] {
+/** Thigh, shin with its knee pad, and boot, straight down from the hip. */
+function leg(scene: Scene, { cloth, vest, boots }: Uniform, side: 'left' | 'right'): Mesh[] {
+  const x = side === 'left' ? -HIP.apart : HIP.apart;
+  const knee = HIP.height - KNEE;
+  const ankle = knee - SHIN;
+  return [
+    ...tie(
+      [limb(scene, [x, HIP.height, 0], [x, knee, 0], [0.066, 0.046], cloth, 1)],
+      `thigh-${side}`,
+    ),
+    ...tie(
+      [
+        limb(scene, [x, knee, 0], [x, ankle + 0.05, -0.004], [0.046, 0.034], cloth, 1),
+        limb(scene, [x, knee + 0.012, 0.028], [x, knee - 0.03, 0.03], [0.026, 0.024], vest),
+        limb(scene, [x, ankle + 0.085, 0], [x, ankle + 0.02, 0], [0.04, 0.036], boots),
+      ],
+      `shin-${side}`,
+    ),
+    ...tie(
+      [
+        rounded(
+          scene,
+          [
+            { y: 0, halfWidth: 0.038, halfDepth: 0.078, x, z: 0.028 },
+            { y: 0.02, halfWidth: 0.04, halfDepth: 0.08, x, z: 0.028 },
+            { y: 0.045, halfWidth: 0.034, halfDepth: 0.06, x, z: 0.015 },
+            { y: 0.07, halfWidth: 0.03, halfDepth: 0.035, x, z: 0 },
+          ],
+          boots,
+        ),
+      ],
+      `foot-${side}`,
+    ),
+  ];
+}
+
+/** Every vertex of `parts` moves with `joint`, and with it alone. */
+function tie(parts: Mesh[], joint: Joint): Mesh[] {
+  const index = JOINTS.indexOf(joint);
+  for (const part of parts) {
+    const count = part.getTotalVertices();
+    const indices = new Array<number>(count * 4).fill(0);
+    const weights = new Array<number>(count * 4).fill(0);
+    for (let i = 0; i < count; i++) {
+      indices[i * 4] = index;
+      weights[i * 4] = 1;
+    }
+    part.setVerticesData(VertexBuffer.MatricesIndicesKind, indices);
+    part.setVerticesData(VertexBuffer.MatricesWeightsKind, weights);
+  }
+  return parts;
+}
+
+function torso(
+  scene: Scene,
+  { cloth, vest }: Uniform,
+): { readonly hips: Mesh[]; readonly upper: Mesh[] } {
   const pouch = (x: number, z: number, width: number): Mesh =>
     box(scene, [width, 0.06, 0.035], [x, 0.545, z], shade(vest, 0.85));
-  return [
-    // Hips to collar: narrow at the belt, widest across the chest, sloping to the neck.
+  const belly: Slice = { y: 0.5, halfWidth: 0.102, halfDepth: 0.07 };
+  const hips = [
     rounded(
       scene,
       [
         { y: 0.4, halfWidth: 0.07, halfDepth: 0.055 },
         { y: 0.44, halfWidth: 0.108, halfDepth: 0.075 },
-        { y: 0.5, halfWidth: 0.102, halfDepth: 0.07 },
+        belly,
+        { y: 0.53, halfWidth: 0.08, halfDepth: 0.055 },
+      ],
+      cloth,
+      1,
+    ),
+    rounded(
+      scene,
+      [
+        { y: 0.465, halfWidth: 0.108, halfDepth: 0.076 },
+        { y: 0.47, halfWidth: 0.113, halfDepth: 0.081 },
+        { y: 0.49, halfWidth: 0.113, halfDepth: 0.081 },
+        { y: 0.495, halfWidth: 0.108, halfDepth: 0.076 },
+      ],
+      shade(vest, 0.7),
+    ),
+  ];
+  const upper = [
+    // Waist to collar: widest across the chest, sloping to the neck.
+    rounded(
+      scene,
+      [
+        { y: 0.47, halfWidth: 0.085, halfDepth: 0.058 },
+        belly,
         { y: 0.6, halfWidth: 0.118, halfDepth: 0.078 },
         { y: 0.7, halfWidth: 0.135, halfDepth: 0.08 },
         { y: 0.76, halfWidth: 0.11, halfDepth: 0.066 },
@@ -111,7 +199,7 @@ function torso(scene: Scene, { cloth, vest }: Uniform): Mesh[] {
       cloth,
       1,
     ),
-    // The plate carrier over it.
+    // The plate carrier over it, with its magazine pouches.
     rounded(
       scene,
       [
@@ -124,21 +212,11 @@ function torso(scene: Scene, { cloth, vest }: Uniform): Mesh[] {
       vest,
       0.6,
     ),
-    // Belt and magazine pouches.
-    rounded(
-      scene,
-      [
-        { y: 0.465, halfWidth: 0.108, halfDepth: 0.076 },
-        { y: 0.47, halfWidth: 0.113, halfDepth: 0.081 },
-        { y: 0.49, halfWidth: 0.113, halfDepth: 0.081 },
-        { y: 0.495, halfWidth: 0.108, halfDepth: 0.076 },
-      ],
-      shade(vest, 0.7),
-    ),
     pouch(-0.055, 0.1, 0.045),
     pouch(0, 0.106, 0.045),
     pouch(0.055, 0.1, 0.045),
   ];
+  return { hips, upper };
 }
 
 function head(scene: Scene, helmet: Color3): Mesh[] {
@@ -278,6 +356,7 @@ function gun(scene: Scene, kit: SoldierKit): Mesh[] {
 function box(scene: Scene, [width, height, depth]: Place, [x, y, z]: Place, color: Color3): Mesh {
   const mesh = MeshBuilder.CreateBox('soldier-part', { width, height, depth }, scene);
   mesh.position.set(x, y, z);
+  mesh.bakeCurrentTransformIntoVertices();
   return paint(mesh, color);
 }
 

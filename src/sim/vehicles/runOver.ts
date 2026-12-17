@@ -24,8 +24,11 @@ export function meet(soldier: Vehicle, vehicle: Vehicle, warning: number): Meeti
     return undefined;
   }
   const at = soldier.transform.position;
-  const gap = closestPointOnHull(vehicle.def.hull, vehicle.transform, at).distanceTo(at);
-  if (gap < soldier.def.hull.width * CAUGHT) {
+  const away = at.sub(closestPointOnHull(vehicle.def.hull, vehicle.transform, at));
+  const gap = away.length();
+  // Beside it, he is only brushed past; in front of it, or under it, he is caught.
+  const drivenInto = gap < 1e-6 || vehicle.linearVelocity.dot(away) / gap >= CRUSH_SPEED;
+  if (drivenInto && gap < soldier.def.hull.width * CAUGHT) {
     return { kind: 'crushed' };
   }
   const way = vehicle.linearVelocity.heading();

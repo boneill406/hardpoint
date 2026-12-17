@@ -1,12 +1,25 @@
+import type { BoxDef } from '../arena/ArenaDef';
 import type { SimQueries } from '../core/SimQueries';
 import { Vec2 } from '../core/Vec2';
 import type { VehicleView } from '../vehicles/VehicleView';
-import { coverNear } from './CoverSpots';
 import { laneClear } from './friendlyLines';
 import type { NavGrid } from './NavGrid';
 
-/** A place to fight round: out of sight, with a step to the side that sees the target. */
+/** The end of one side of a piece of cover: what he leans round. */
+export interface CoverEdge {
+  /** The corner itself. */
+  readonly end: Vec2;
+  /** Straight out from the side he has his shoulder against. */
+  readonly out: Vec2;
+  /** Along that side, toward and past the corner. */
+  readonly along: Vec2;
+  /** How long the side is (u). */
+  readonly length: number;
+}
+
+/** A place to fight round: flat against cover and out of sight, with a short step along it that sees the target. */
 export interface Corner {
+  readonly edge: CoverEdge;
   readonly hide: Vec2;
   /** The first place along that step with a clear line: no more of him shows than has to. */
   readonly peek: Vec2;
@@ -14,10 +27,12 @@ export interface Corner {
 
 /** How wide a fighter is and how far it leans out. Distances in u. */
 export interface CornerDef {
+  /** His middle is this far from the cover he is against. */
+  readonly standOff: number;
   /** Half the width that must be out of sight in hiding. */
   readonly halfWidth: number;
-  /** The shortest step worth calling hidden, and the longest step out. */
-  readonly minStep: number;
+  /** How far back from the corner he will stand to be hidden, and the longest step out. */
+  readonly maxBack: number;
   readonly maxStep: number;
 }
 
@@ -35,16 +50,18 @@ export interface CornerSearch {
   readonly unsafe?: (place: Vec2) => boolean;
 }
 
-/** Hard against cover: a blocked cell this near (u) counts. */
-const HUG_RADIUS = 0.5;
-/** Steps tried on the way out (u). */
-const STEP = 0.25;
+/** Places tried along a side (u). */
+const STEP = 0.1;
+/** Closer to the corner than this (u), he would stick out of it whatever the angle. */
+const MIN_BACK = 0.2;
 /** A step further than the first clear line, so a hair's movement doesn't lose it (u). */
-const MARGIN = 0.1;
+const MARGIN = 0.08;
+/** Other cover may come this much (u) closer than `standOff`: he squeezes by. */
+const SQUEEZE = 0.04;
 const PATH_CHECKS = 4;
 
 /**
- * The nearest corner to fight from (tactics plan): hard against cover, hidden
+ * The nearest corner to fight from (tactics plan): flat against cover, hidden
  * from `target`, and a short step from seeing it. Merely being out of sight
  * isn't enough: from the middle of a wall there is nothing to shoot round.
  */
@@ -61,14 +78,14 @@ export function chooseCorner(
     corner,
     cost: corner.hide.distanceTo(here) + corner.hide.distanceTo(corner.peek),
   }));
-  // Stable sort: ties keep grid order.
+  // Stable sort: ties keep the arena's order.
   found.sort((a, b) => a.cost - b.cost);
   return found
     .slice(0, PATH_CHECKS)
     .find(({ corner }) => world.findPath(here, corner.hide, self.id) !== undefined)?.corner;
 }
 
-/** Every corner within the search, in grid order. */
+/** Every corner within the search, in the arena's order. */
 export function findCorners(
   grid: NavGrid,
   at: Vec2,
@@ -76,59 +93,90 @@ export function findCorners(
   search: CornerSearch,
 ): Corner[] {
   const found: Corner[] = [];
-  for (const hide of openCells(grid, search.center, search.reach)) {
-    const distance = hide.distanceTo(at);
-    const usable =
-      distance >= search.minRange &&
-      distance <= search.maxRange &&
-      coverNear(grid, hide, HUG_RADIUS) &&
-      search.taken.every((other) => other.distanceTo(hide) >= search.spacing);
-    const peek = usable ? peekFrom(grid, hide, at, def) : undefined;
-    if (peek !== undefined && laneClear(peek, at, search.taken)) {
-      if (search.unsafe?.(hide) === true || search.unsafe?.(peek) === true) {
+  for (const box of grid.cover) {
+    for (const edge of edgesOf(box)) {
+      if (edge.end.distanceTo(search.center) > search.reach + def.maxBack) {
         continue;
       }
-      found.push({ hide, peek });
+      const corner = cornerAt(grid, edge, at, def);
+      if (corner !== undefined && usable(corner, at, search)) {
+        found.push(corner);
+      }
     }
   }
   return found;
 }
 
-/** Where to lean out from `hide` to see `at`: the shortest step to either side. Undefined if `hide` isn't hidden, or no step will do. */
-export function peekFrom(grid: NavGrid, hide: Vec2, at: Vec2, def: CornerDef): Vec2 | undefined {
-  const across = Vec2.fromHeading(at.sub(hide).heading() + Math.PI / 2);
-  const shows = (offset: number): boolean => grid.clearLine(hide.add(across.scale(offset)), at);
-  if ([0, -def.halfWidth, def.halfWidth].some(shows)) {
-    return undefined;
-  }
-  for (let step = STEP; step <= def.maxStep + 1e-9; step += STEP) {
-    for (const side of [1, -1]) {
-      if (shows(side * step)) {
-        const peek = hide.add(across.scale(side * Math.max(def.minStep, step + MARGIN)));
-        if (grid.segmentOpen(hide, peek) && grid.clearLine(peek, at)) {
-          return peek;
-        }
-      }
-    }
-  }
-  return undefined;
+function usable({ hide, peek }: Corner, at: Vec2, search: CornerSearch): boolean {
+  const distance = hide.distanceTo(at);
+  return (
+    hide.distanceTo(search.center) <= search.reach &&
+    distance >= search.minRange &&
+    distance <= search.maxRange &&
+    search.taken.every((other) => other.distanceTo(hide) >= search.spacing) &&
+    laneClear(peek, at, search.taken) &&
+    search.unsafe?.(hide) !== true &&
+    search.unsafe?.(peek) !== true
+  );
 }
 
-function openCells(grid: NavGrid, center: Vec2, reach: number): Vec2[] {
-  const { cellSize } = grid.options;
-  const cells: Vec2[] = [];
-  const steps = Math.ceil(reach / cellSize);
-  const middle = grid.cellAt(center);
-  if (middle === undefined) {
-    return cells;
+/**
+ * Where to stand at `edge` against someone at `at`: as near the corner as
+ * hides him, and how far along to see. Asked again as the target moves, he
+ * shuffles along the wall with it. Undefined once the edge no longer helps.
+ */
+export function cornerAt(
+  grid: NavGrid,
+  edge: CoverEdge,
+  at: Vec2,
+  def: CornerDef,
+): Corner | undefined {
+  const { end, out, along, length } = edge;
+  // The side must face away from the target, or he'd be standing in front of his cover.
+  if (at.sub(end).dot(out) >= 0) {
+    return undefined;
   }
-  for (let row = middle.row - steps; row <= middle.row + steps; row++) {
-    for (let col = middle.col - steps; col <= middle.col + steps; col++) {
-      const cell = grid.centerOf({ col, row });
-      if (grid.isOpen(col, row) && cell.distanceTo(center) <= reach) {
-        cells.push(cell);
-      }
+  const place = (past: number): Vec2 => end.add(out.scale(def.standOff)).add(along.scale(past));
+  const sees = (past: number): boolean => grid.clearLine(place(past), at);
+  let back = MIN_BACK;
+  const furthest = Math.min(def.maxBack, length);
+  while (sees(-back) || sees(def.halfWidth - back)) {
+    back += STEP;
+    if (back > furthest) {
+      return undefined;
     }
   }
-  return cells;
+  let step = STEP;
+  while (!sees(step - back)) {
+    step += STEP;
+    if (step > def.maxStep) {
+      return undefined;
+    }
+  }
+  const past = step + MARGIN - back;
+  const room = def.standOff - SQUEEZE;
+  for (let x = -back; x < past + STEP; x += STEP) {
+    if (!grid.hasRoom(place(Math.min(x, past)), room)) {
+      return undefined;
+    }
+  }
+  return sees(past) ? { edge, hide: place(-back), peek: place(past) } : undefined;
+}
+
+/** Both ends of all four sides. */
+function edgesOf({ center, width, depth }: BoxDef): CoverEdge[] {
+  const sides = [
+    { out: new Vec2(0, 1), along: new Vec2(1, 0), half: width / 2, far: depth / 2 },
+    { out: new Vec2(0, -1), along: new Vec2(1, 0), half: width / 2, far: depth / 2 },
+    { out: new Vec2(1, 0), along: new Vec2(0, 1), half: depth / 2, far: width / 2 },
+    { out: new Vec2(-1, 0), along: new Vec2(0, 1), half: depth / 2, far: width / 2 },
+  ];
+  return sides.flatMap(({ out, along, half, far }) =>
+    [1, -1].map((way) => ({
+      end: center.add(out.scale(far)).add(along.scale(way * half)),
+      out,
+      along: along.scale(way),
+      length: 2 * half,
+    })),
+  );
 }
