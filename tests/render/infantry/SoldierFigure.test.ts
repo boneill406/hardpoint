@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SoldierFigure } from '../../../src/render/views/infantry/SoldierFigure';
 import type { Death, DeathCause } from '../../../src/render/views/infantry/deaths';
 import { standingAt, type SoldierPose } from '../../../src/render/views/infantry/soldierMotion';
+import type { CoverProbe } from '../../../src/render/views/infantry/clearOfCover';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import type { SoldierKit } from '../../../src/sim/vehicles/InfantryDef';
 
@@ -82,3 +83,42 @@ function death(how: Death): { heights: number[]; gone: boolean } {
   scene.dispose();
   return { heights, gone };
 }
+
+/** A crate whose near face is the line x = 0.5, beside him. */
+const CRATE: CoverProbe = (from, to) =>
+  to.x <= 0.5 ? undefined : from.lerp(to, (0.5 - from.x) / (to.x - from.x));
+
+describe('a soldier falling beside a crate', () => {
+  it.each(CAUSES)('killed by %s, no part of him ends up in it', (cause) => {
+    for (const push of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      for (const seed of [0, 1, 2, 3, 4, 5]) {
+        const engine = new NullEngine();
+        engine.getDeltaTime = () => 1000 / 30;
+        const scene = new Scene(engine);
+        const figure = new SoldierFigure(
+          scene,
+          'man',
+          'insurgent',
+          'rifle',
+          new StandardMaterial('cloth', scene),
+          new TransformNode('root', scene),
+        );
+        figure.pose(standingAt(Vec2.ZERO, 0));
+        const mesh = figure.root.getChildMeshes()[0] as Mesh;
+        figure.fall({ cause, push, seed, probe: CRATE });
+        for (let frame = 0; frame < 90; frame++) {
+          scene.onBeforeRenderObservable.notifyObservers(scene);
+        }
+        mesh.computeWorldMatrix(true);
+        mesh.skeleton?.prepare(true);
+        const points = mesh.getPositionData(true) ?? [];
+        let furthest = Number.NEGATIVE_INFINITY;
+        for (let i = 0; i < points.length; i += 3) {
+          furthest = Math.max(furthest, (points[i] ?? 0) + figure.root.position.x);
+        }
+        expect(furthest, `push ${push.toFixed(2)}, seed ${String(seed)}`).toBeLessThan(0.56);
+        scene.dispose();
+      }
+    }
+  });
+});

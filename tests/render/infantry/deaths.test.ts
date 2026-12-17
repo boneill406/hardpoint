@@ -28,6 +28,7 @@ describe('deathOf', () => {
     expect(cause({ weapon: 'Burning', burning: true })).toBe('burned');
     expect(cause({ weapon: 'Flamethrower', continuous: true })).toBe('burned');
     expect(cause({ weapon: 'Run over' })).toBe('run-over');
+    expect(cause({ weapon: 'Laser', continuous: true })).toBe('shot');
   });
 
   it('he is driven away from where he was hit, or from what ran him over', () => {

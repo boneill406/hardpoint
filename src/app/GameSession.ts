@@ -92,6 +92,8 @@ const DEPLOY_BLOCKED_MESSAGE = {
 
 /** How far (u) ahead of a falling soldier to look for a wall, and how wide. */
 const THROW = { furthest: 3.5, width: 0.1 };
+/** How thick (u) a dead man's limb is, for keeping it out of cover. */
+const LIMB = { width: 0.06 };
 /** Doors shut in a run's first second were shut from the start: no dust. */
 const DOORS_SETTLED_TICKS = TICK_RATE;
 
@@ -460,7 +462,13 @@ export class GameSession {
     const stop = queries.firstHitPoint(at, end, THROW.width, hit.target);
     // A friend or a tank may have moved by the time he gets there.
     const moves = queries.firstVehicleHit(at, end, THROW.width, hit.target) !== undefined;
-    return stop === undefined || moves ? death : { ...death, room: at.distanceTo(stop) };
+    // Cover only: a friend or a tank may have moved by the time he lands.
+    const probe = (from: Vec2, to: Vec2): Vec2 | undefined =>
+      queries.firstVehicleHit(from, to, LIMB.width, hit.target) === undefined
+        ? queries.firstHitPoint(from, to, LIMB.width, hit.target)
+        : undefined;
+    const room = stop === undefined || moves ? {} : { room: at.distanceTo(stop) };
+    return { ...death, ...room, probe };
   }
 
   /** Hit flash on the tank hit; shake when the player is hit or a tank dies nearby; hit-stop on the player's kills (M6-1b). */

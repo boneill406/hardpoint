@@ -43,6 +43,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry 12: bodies kept out of cover; laser kills; kills weakest first (2026-12-17)
+From Brendan's play: dead soldiers sometimes went into crates, and ones killed by the laser flailed as if burning, with no flames. He also asked for the summary's kill pictures from weakest to strongest: `weakestFirst` orders them by the kind's health (`tests/app/weakestFirst.test.ts`).
+- **Out of cover:** before he falls, `SoldierFigure` works out where his head, hands, knees and feet will lie; `clearOfCover` checks each along the line from where he stood (a sim query through `Death.probe`, cover only, not vehicles) and slides the body out over the fall. The wall check behind him (slumping against it) stays.
+- **Laser:** steady damage counts as burning only from a flamer or napalm (`deathOf`); a laser kill falls like a shot.
+- **Checked:** new tests `clearOfCover.test.ts` and a crate beside a falling man in `SoldierFigure.test.ts` (fails without the fix: 4 of 5 causes), laser in `deaths.test.ts`. T-188 updated.
+
 ### Infantry 11: burning soldiers, more falls, a limited ragdoll (2026-12-17)
 Render only; the sim is unchanged.
 - **Fire:** a soldier on fire, alive or dead, burns from places on his own body (`SoldierFigure.flamePoints`, `vfx/soldierFlames`, scatters `soldierFire` and `soldierSmoke`), not from a tank-sized hull. Dead, he burns 2.2 s, dies down over 2.2 s and chars (`BodyFire`, `SOLDIER_FIRE`). The dead have no view, so `RenderBridge.fallen` (`FallenSoldiers`) keeps them for the fire. A man who burns, dies burning, or carried a flamer's fuel falls alight.

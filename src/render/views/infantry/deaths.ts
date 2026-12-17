@@ -23,6 +23,7 @@ import {
   ROLLED_ON_HIS_BACK,
   deg,
 } from './fallPoses';
+import type { CoverProbe } from './clearOfCover';
 import type { Angles, FullPose, LimpPose } from './rig';
 import type { Joint } from './soldierBody';
 
@@ -37,6 +38,8 @@ export interface Death {
   readonly seed: number;
   /** Clear floor (u) behind him, the way he is pushed; left out, plenty. */
   readonly room?: number;
+  /** Asks where cover stops a line, so no part of him ends up inside it; left out, nothing does. */
+  readonly probe?: CoverProbe;
 }
 
 /** One moment of a fall: the pose he is in `at` seconds after the hit. */

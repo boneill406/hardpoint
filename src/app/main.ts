@@ -1,4 +1,5 @@
 import { FireLatch } from '../input/FireLatch';
+import { weakestFirst } from './weakestFirst';
 import { GamepadDevice } from '../input/GamepadDevice';
 import {
   AIM_ASSIST,
@@ -209,6 +210,7 @@ function summaryRows(
   stats: RunStatsSummary,
   run: RunStatus | undefined,
   picture: (vehicle: string, note: string) => MenuPicture[],
+  healthOf: (vehicle: string) => number | undefined,
 ): [string, MenuValue][] {
   const { defeatedBy } = stats;
   return [
@@ -227,7 +229,7 @@ function summaryRows(
       'Kills',
       {
         text: String(stats.kills),
-        pictures: stats.killsByVehicle.flatMap(({ vehicle, count }) =>
+        pictures: weakestFirst(stats.killsByVehicle, healthOf).flatMap(({ vehicle, count }) =>
           picture(vehicle, `(${count}x)`),
         ),
       },
@@ -295,12 +297,17 @@ function menuFor(
           {
             lead: ['Played as', { pictures: [vehiclePicture(session.playerTank.def, renderer)] }],
             rows: [
-              ...summaryRows(session.stats.summary(), session.status, (vehicle, note) => {
-                const def = session.vehicleDefs.get(vehicle);
-                return def === undefined
-                  ? []
-                  : [{ ...renderer.vehicleProfile(def), name: vehicle, note }];
-              }),
+              ...summaryRows(
+                session.stats.summary(),
+                session.status,
+                (vehicle, note) => {
+                  const def = session.vehicleDefs.get(vehicle);
+                  return def === undefined
+                    ? []
+                    : [{ ...renderer.vehicleProfile(def), name: vehicle, note }];
+                },
+                (vehicle) => session.vehicleDefs.get(vehicle)?.health,
+              ),
             ],
           },
           ...(performanceShown === undefined ? [] : [performanceShown]),

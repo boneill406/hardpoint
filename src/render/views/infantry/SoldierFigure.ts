@@ -20,6 +20,7 @@ import { RENDER_GROUP } from '../../renderGroups';
 import { castShadow } from '../../shadows';
 import { bodyJoints, type BodyJoints } from './bodyJoints';
 import { BodyFire } from './BodyFire';
+import { clearOfCover } from './clearOfCover';
 import { chooseFall, type Death, flight, limpPose, momentsOf, opacityAt } from './deaths';
 import { DroppedGun } from './DroppedGun';
 import { layOut } from './layOut';
@@ -122,6 +123,17 @@ export class SoldierFigure {
     const back = Vec2.fromHeading(facing).scale(this.joints?.back ?? 0);
     const start = this.root.position.add(toBabylonPosition(back));
     const way = toBabylonPosition(Vec2.fromHeading(push));
+    const lying = moments.at(-1)?.pose ?? from;
+    const landed = start.add(way.scale(flight(fall, Infinity).along));
+    const slide = toBabylonPosition(
+      death.probe === undefined
+        ? Vec2.ZERO
+        : clearOfCover(
+            new Vec2(start.x, start.z),
+            limbEnds(lying, landed, facing + turn),
+            death.probe,
+          ),
+    );
     const gun = new DroppedGun(this.scene, this.kit, look, start, facing, death);
     this.bones.get('gun')?.setScale(new Vector3(0, 0, 0));
     const settled = moments.at(-1)?.at ?? 0;
@@ -147,7 +159,8 @@ export class SoldierFigure {
         this.lie(loose.follow(limpPose(moments, age), Math.min(seconds, 0.1)));
         const { along, up } = flight(fall, age);
         this.root.rotation.y = facing + turn * Math.min(1, age / Math.min(0.5, settled * 0.6));
-        this.root.position = start.add(way.scale(along));
+        const slid = slide.scale(Math.min(1, age / Math.max(0.2, settled)));
+        this.root.position = start.add(way.scale(along)).add(slid);
         // Whatever of him is lowest touches the floor, however his limbs lie.
         this.root.position.y = up + CLEAR - this.lowest();
         resting = age >= settled + SETTLING;
@@ -270,4 +283,31 @@ function addBones(skeleton: Skeleton): ReadonlyMap<Joint, Bone> {
     bones.set(joint, new Bone(joint, skeleton, parent, Matrix.Translation(...at)));
   }
   return bones;
+}
+
+/** Ends of him that reach furthest when he lies: head, hands, knees, feet. */
+const ENDS: readonly (readonly [Joint, number, number, number])[] = [
+  ['head', 0, 0.12, 0],
+  ['chest', 0, 0.22, 0],
+  ['arm-left', 0, -0.32, 0],
+  ['arm-right', 0, -0.32, 0],
+  ['shin-left', 0, 0, 0],
+  ['shin-right', 0, 0, 0],
+  ['foot-left', 0, -0.03, 0.1],
+  ['foot-right', 0, -0.03, 0.1],
+];
+
+/** Where the ends of him are on the floor, lying in `pose` at `at`, turned to `heading`. */
+function limbEnds(pose: Readonly<Record<Joint, Angles>>, at: Vector3, heading: number): Vec2[] {
+  const placed = placeJoints(pose);
+  const forward = Vec2.fromHeading(heading);
+  const right = Vec2.fromHeading(heading + Math.PI / 2);
+  return ENDS.flatMap(([joint, x, y, z]) => {
+    const m = placed.get(joint);
+    if (m === undefined) {
+      return [];
+    }
+    const local = Vector3.TransformCoordinates(new Vector3(x, y, z), m);
+    return [new Vec2(at.x, at.z).add(right.scale(local.x)).add(forward.scale(local.z))];
+  });
 }

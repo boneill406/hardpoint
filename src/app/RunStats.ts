@@ -36,7 +36,7 @@ export interface RunStatsSummary {
   readonly wavesCleared: number;
   readonly seconds: number;
   readonly kills: number;
-  /** `kills` by kind of vehicle, in the order first destroyed; names are `VehicleDef.name`. */
+  /** `kills` by kind of vehicle, in the order first destroyed (the summary puts them weakest first, `weakestFirst`); names are `VehicleDef.name`. */
   readonly killsByVehicle: readonly KillCount[];
   /** The kind of vehicle that destroyed the player; undefined if they survived. */
   readonly defeatedBy: string | undefined;
