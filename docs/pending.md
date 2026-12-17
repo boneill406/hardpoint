@@ -26,8 +26,8 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 ## To discuss: where the game goes next (2026-12-16)
 [`design/expansion.md`](design/expansion.md) has options and trade-offs for the end game, modes, enemies, art and the rest, with five questions at its end. Brendan answered sections 1–6 the same day ([`design/expedition.md`](design/expedition.md)); still to come: sections 7 on, and his view of the proposals there (cards, rooms, infantry). Retries are free at first; **the setting is open**, keep brainstorming it with him.
 
-## To discuss: sketching rooms before building them (Brendan, 2026-12-16)
-He'd like mockups of rooms to pick from, which then become real rooms. Claude's suggestion: a page showing rooms to scale in the game's own format, so the picked one is the room.
+## Room layouts to come (Brendan, 2026-12-16)
+The room sketcher (a private page: https://claude.ai/artifact/VfniV9aiWLrc5pkcrXCA8X) has six rooms to drag about, to the scale and spacing rules of `generateFloor`, and copies the layout as text. He sends the ones he likes; they become hand-made rooms in the game. Nothing in the game loads them yet.
 
 ## To discuss: enemy medium tanks and enemy utilities (Brendan, 2026-12-16)
 Should enemies include medium tanks? Who carries a utility: every medium and heavy, only heavies, or only the player? Today only the player's tank has a utility mount, and the enemy AI can't use one. Claude's suggestion, not decided: a medium as a rare rival to the player, after the slice; utilities given per enemy type where they give it a trick (rival: smoke; scout: mines), not by weight.
@@ -44,7 +44,7 @@ He hadn't tested any of these yet.
 - **Gun models (P32) and driving the enemies' vehicles (P31):** does any gun look off, or any vehicle drive badly?
 - **Walker:** keep, keep but fix the look, or drop?
 - **Rooms mode (`?mode=rooms`, [plan](plans/rooms.md)):** is it fun enough to grow? Is the floor too long or short (7 rooms), the room size right, the map useful? Which decision in the plan would you change first? An AI pilot won 6 of 40 and usually fell in the last room (wave 5's enemies), so easing wave 5 helps both modes.
-- **Rooms in the tank are very hard:** 2 wins of 12 (2026-12-16). A floor is rated 210 and the tank can spend at most 225. Lower the rating, repair more, or leave it until run upgrades exist?
+- **Rooms in the tank are very hard:** 3 wins of 13 (2026-12-16), the last with 141.7 armor lost, so loadout matters. A floor is rated 210 and the tank can spend at most 225. Lower the rating, repair more, or leave it until run upgrades exist?
 - **Smoke (P69):** does it still help you break away? Is the heavy's blind fire fair? Do Humvees charging through feel like a threat?
 - **Heavy rocket:** weak against a crowd; change it, or keep it for bosses and other modes?
 - **Generated fights in rooms mode (P63):** do fights get harder steadily? Any room far easier or harder than the one before? Send the summary: it now shows the floor's difficulty (210) beside the damage you took.
