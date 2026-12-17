@@ -269,15 +269,15 @@ describe('WaveSurvivalMode: the end of a run', () => {
 
   it('clearing the last wave wins at once (no breather)', async () => {
     const run = await startRun({ startWave: 5 });
-    run.step(BANNER + seconds(8), () => run.killEnemies());
+    run.step(BANNER + seconds(20), () => run.killEnemies());
     expect(run.ended).toEqual([{ outcome: 'victory', wave: 5 }]);
     expect(run.mode.status.phase).toBe('victory');
     run.simulation.dispose();
   });
 
-  it('a whole run, every enemy destroyed as it arrives: five waves of 1–5 tanks, then victory', async () => {
+  it('a whole run, every enemy destroyed as it arrives: five waves of 1–4 vehicles, then victory', async () => {
     const run = await startRun();
-    run.step(seconds(90), () => run.killEnemies());
+    run.step(seconds(110), () => run.killEnemies());
     expect(run.ended).toEqual([{ outcome: 'victory', wave: 5 }]);
     const starts = run.log
       .filter((line) => line.includes('start'))
@@ -286,7 +286,7 @@ describe('WaveSurvivalMode: the end of a run', () => {
       (from, i) =>
         run.spawns.filter((s) => s.tick >= from && s.tick < (starts[i + 1] ?? Infinity)).length,
     );
-    expect(perWave).toEqual([1, 2, 3, 4, 5]);
+    expect(perWave).toEqual([1, 2, 3, 4, 4]);
     run.simulation.dispose();
   });
 

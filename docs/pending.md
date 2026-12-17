@@ -41,26 +41,7 @@ He hadn't tested any of these yet.
 - **Walker:** keep, keep but fix the look, or drop?
 - **Rooms mode (`?mode=rooms`, [plan](plans/rooms.md)):** is it fun enough to grow? Is the floor too long or short (7 rooms), the room size right, the map useful? Which decision in the plan would you change first? An AI pilot won 6 of 40 and usually fell in the last room (wave 5's enemies), so easing wave 5 helps both modes.
 - **Crate debris (P37), tilting guns (P35), hardpoint sizes (P36), Humvee smoke from the hood (P38):** anything that looks or feels wrong?
-- **Wave 5, pick one:** easier lineups tried 2026-12-16 with the AI pilot, 60 fights each, wave 5 only. "Survives" = lost less than that much armor. The pilot shoots perfectly but stands and trades more than a person would, so compare the rows; don't read them as your odds. Nothing in the game has changed.
-
-  | Lineup (seconds between groups) | Survives from 100 armor | From 70 | Median damage |
-  |---|---|---|---|
-  | **A now:** 2 lights, 2 lights at 3 s, heavy at 7 s | 45% | 0% | 111 |
-  | A, spaced out: 8 s and 16 s | 52% | 17% | 94 |
-  | **A, one light fewer:** 2 lights, 1 at 6 s, heavy at 12 s | 65% | 0% | 86 |
-  | **B now:** heavy, 2 lights at 3 s, 2 scouts at 7 s | 22% | 0% | 113 |
-  | **B, spaced out:** 8 s and 16 s | 80% | 18% | 86 |
-  | B, one light fewer: 6 s and 12 s | 100% | 0% | 71 |
-  | **C now:** 2 heavies together, 2 scouts at 7 s | 0% | 0% | 158 |
-  | C, heavies 12 s apart, scouts at 20 s | 0% | 0% | 123 |
-  | C, 2 heavies, no scouts | 32% | 0% | 128 |
-  | C, heavies 12 s apart, no scouts | 0% | 0% | 123 |
-  | C, 2 scouts, heavy at 6 s, heavy at 18 s | 0% | 0% | 132 |
-  | **C, one heavy:** 2 scouts, heavy at 6 s, light at 10 s | 88% | 13% | 77 |
-  | _Wave 4 for comparison:_ 3 lights, 1 at 6 s | 100% | 95% | 35 |
-  | _Wave 4 for comparison:_ heavy, 2 scouts at 4 s | 100% | 65% | 65 |
-
-  Claude's suggestion: A with one light fewer, B spaced out, C with one heavy, **and** repair more than 20% before wave 5: the armor you arrive with matters more than the lineup.
+- **Wave 5, eased 2026-12-16 (P60):** is it winnable but still the hardest? Too easy now? The options and numbers are in the dev log.
 
 ## Needs a quick playtest
 | # | Item | What to report | Blocks |

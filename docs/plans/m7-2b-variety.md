@@ -43,7 +43,7 @@ Each wave has two or three **lineups**, and the run's seed picks one. Gates stay
 | 2 | L + L | L + S S | — |
 | 3 | L L + L | S S + L L | H + L |
 | 4 | L L L (spread) + L | H + S S | S S + S S + L |
-| 5 | L L + L L + H | H + L L + S S | H + H + S S |
+| 5 (eased 2026-12-16, P60) | L L + L + H | H + L L + S S | S S + H + L |
 
 Lineups with a heavy have fewer vehicles, so the lineups in a row should be about equally hard. Balancing that is most of the tuning.
 
@@ -70,7 +70,7 @@ Each task is merged and playable on its own.
 | 1b | **Smarter enemies** (see below) | Being flanked; enemies that duck behind cover | ✅ built |
 | 2 | **Heavy and light bodies** (D7) | Telling the three tanks apart by shape; the heavy's weak spot | ✅ built |
 | 3 | **Scout:** wheels, controller and Humvee body (D2, D3), already in the lineups | Being circled | ✅ built |
-| 4 | **Final waves:** tune the lineups (scouts joined them in task 3) | Full runs; 3–5 minutes is the target | ⬜ |
+| 4 | **Final waves:** tune the lineups (scouts joined them in task 3) | Full runs; 3–5 minutes is the target | Wave 5 eased (P60); waiting on Brendan's runs |
 
 **Testing:** unit tests for wheels (no turning on the spot), burst warnings, lineup picks (same seed, same waves), hits to kill per face, and the scout keeping its distance. Soak runs cover every lineup, and check that scouts and heavies never get stuck. Frame rate at the busiest lineup in Chrome must stay at 60.
 

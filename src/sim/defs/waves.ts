@@ -75,26 +75,28 @@ export const SLICE_WAVES: WaveSurvivalDef = {
           { at: 7, enemies: [LIGHT], from: 'one-gate' },
         ],
       ],
-      repair: 0.2,
+      // More than the others: what you bring into wave 5 decides it (P60).
+      repair: 0.3,
     },
     {
       lineups: [
         // Two pushes, then a heavy.
         [
           { at: 0, enemies: [LIGHT, LIGHT], from: 'one-gate' },
-          { at: 3, enemies: [LIGHT, LIGHT], from: 'one-gate' },
-          { at: 7, enemies: [HEAVY], from: 'one-gate' },
+          { at: 6, enemies: [LIGHT], from: 'one-gate' },
+          { at: 12, enemies: [HEAVY], from: 'one-gate' },
         ],
-        // One of everything.
+        // One of everything, with time to deal with each.
         [
           { at: 0, enemies: [HEAVY], from: 'one-gate' },
-          { at: 3, enemies: [LIGHT, LIGHT], from: 'one-gate' },
-          { at: 7, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
+          { at: 8, enemies: [LIGHT, LIGHT], from: 'one-gate' },
+          { at: 16, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
         ],
-        // Two heavies from different sides, then scouts.
+        // Scouts to turn you round, then a heavy with company.
         [
-          { at: 0, enemies: [HEAVY, HEAVY], from: 'spread' },
-          { at: 7, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
+          { at: 0, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
+          { at: 6, enemies: [HEAVY], from: 'one-gate' },
+          { at: 10, enemies: [LIGHT], from: 'one-gate' },
         ],
       ],
       repair: 0,

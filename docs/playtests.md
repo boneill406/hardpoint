@@ -2,6 +2,15 @@
 
 _Notes from full runs of the slice (M7-1). Newest first._
 
+## 2026-12-16 · Brendan, rooms mode: another floor cleared
+
+| Result | Time | Kills | Light cannon | Machine gun | Mines (damage, kills) | Damage taken | Lowest fps | Worst frame | Seed |
+|---|---|---|---|---|---|---|---|---|---|
+| Won, 6 / 6 rooms | 2:12 | 17 (13 light, 2 heavy, 2 scouts) | 38 / 47 (81%), 637 damage | 228 / 314 (73%), 354 damage | 4 (89, 1) | 195.8 | 58 | 34.3 ms | 1353368941 |
+
+- With the default weapons this time, and the Panzer IV body, so after P55. Before wave 5 was eased (P60).
+- Close: he finished badly damaged (the tank is smoking black on the summary), having lost almost twice his full armor over the floor.
+
 ## 2026-12-16 · Brendan, rooms mode: first floor cleared
 
 | Result | Time | Kills | Plasma caster | Flamethrower | EMP | Damage taken | Lowest fps | Worst frame | Seed |

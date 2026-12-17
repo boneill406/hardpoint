@@ -35,7 +35,7 @@ S = scout, L = light tank, H = heavy tank; times are seconds after the banner. E
 | 2 | L at 0 · L at 4 | L at 0 · S S at 4 | — |
 | 3 | L L at 0 · L at 5 | S S at 0 · L L at 5 | H at 0 · L at 8 |
 | 4 | L L L at 0, one per gate · L at 6 | H at 0 · S S at 4 | S S at 0 · S S at 3 · L at 7 |
-| 5 | L L at 0 · L L at 3 · H at 7 | H at 0 · L L at 3 · S S at 7 | H H at 0, different gates · S S at 7 |
+| 5 | L L at 0 · L at 6 · H at 12 | H at 0 · L L at 8 · S S at 16 | S S at 0 · H at 6 · L at 10 |
 
 Pairs come from one gate.
 
@@ -90,7 +90,7 @@ _Changed 2026-12-13 (Brendan, ADR-0007): the slice's cannon was 50 damage, 1.5 s
 **Damage formula:** `damage = base × armorMultiplier(hit angle relative to target hull)`.
 Front = within ±45° of hull forward; rear = within ±45° of hull back; otherwise side. **Rule `struck` (picked in play at M3):** the face is the one the shell actually hit (from the surface normal; a corner hit goes to the face it is more square to). The alternative rule `direction` (where the shot came from relative to the hull) stays available as `?armor=direction` (M3 plan D5).
 
-**Between-wave repair:** +20% of max armor (+20), capped at max.
+**Between-wave repair:** +20% of max armor (+20), capped at max; +30% before wave 5 (P60).
 
 ## 5. Enemies: the insurgents
 Three types (M7-2b, 2026-12-15; one before that): the **light tank** below, the **heavy tank** after it, and the **scout** ([plan](plans/m7-2b-variety.md)).
