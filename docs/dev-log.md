@@ -42,6 +42,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P64: longer Humvee that keeps its distance — 2026-12-16
+- **Brendan:** decent now, but too short and squat. 1.9 → 2.15 u long, same width, wheels further apart; the collision box grows with it.
+- **Brendan:** fire from slightly further away. It circles at 8 u (was 6.5) and fires from 13 u (was 11). Both changed, because it spends most of its time at circling distance, so the trigger range alone would hardly show.
+
 ### P63: rooms mode scores and generates its fights — 2026-12-16
 - **Brendan:** separate the rooms' lineups from the waves', and generate them from a strength score that counts number, kind and spacing of enemies. How it works: [`plans/rooms.md`](plans/rooms.md#difficulty-score-and-generated-fights-p63-2026-12-16).
 - **Measured:** 200 random fights in generated rooms, 60 tries each, by the soak pilot with the default weapons. Formulas compared on fights they weren't fitted to:

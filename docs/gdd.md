@@ -128,9 +128,9 @@ A Humvee: fast, fragile, and never still. It circles you with its gun on you; le
 | Property | Starting value |
 |---|---|
 | Armor (health) | 30: front and side ×1.0, rear ×1.25. Light cannon: 2 hits, or 1 from behind |
-| Drive speed / turn | 6.5 u/s. Wheels: it turns only while rolling, in a circle no tighter than 1.8 u; 1.9 × 1.1 u; mass 8, so you can shove it |
+| Drive speed / turn | 6.5 u/s. Wheels: it turns only while rolling, in a circle no tighter than 1.8 u; 2.15 × 1.3 u (P62, P64); mass 8, so you can shove it |
 | Machine gun | 1 damage, 12 rounds in 1 s, then 1.5 s; a 0.5 s warning sign before each **burst**, not each round |
-| Behavior | Circles at about 6.5 u (5.2 or 8 u where cover is in the way), firing within 11 u. Turns back when the way round is blocked. Holds fire when an ally is in its line of fire |
+| Behavior | Circles at about 8 u (6.5 or 9.5 u where cover is in the way), firing within 13 u (P64; was 6.5 and 11). Turns back when the way round is blocked. Holds fire when an ally is in its line of fire |
 
 ### AI behavior
 The light and heavy tanks; the scout only circles.

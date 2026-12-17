@@ -166,7 +166,7 @@ export const SCOUT: VehicleDef = {
   name: 'Scout',
   look: 'scout',
   mass: 8,
-  hull: { length: 1.9, width: 1.3 },
+  hull: { length: 2.15, width: 1.3 },
   health: 30,
   armor: SCOUT_ARMOR,
   locomotion: {

@@ -1,7 +1,7 @@
 import { Color3 } from '@babylonjs/core';
 import type { BodyContext, TankBody } from './TankBody';
 
-const WHEEL = { diameter: 0.5, width: 0.2, axle: 0.6 };
+const WHEEL = { diameter: 0.5, width: 0.2, axle: 0.7 };
 const ROOF = 0.4;
 /** How far (u) the tires stand out past the body, each side: a Humvee's body is nearly as wide as its track (P62). */
 const TIRE_SHOWS = 0.11;
@@ -51,9 +51,9 @@ function buildChassis({ parts, palette, hull, footprint }: BodyContext): void {
   const pitch = Math.atan2(0.12, half - 0.26);
   parts.box(
     'hull-hood-plate',
-    [body * 0.6, 0.03, 0.36],
+    [body * 0.6, 0.03, 0.46],
     parts.material('armor-light', palette.armorLight),
-    { parent: hull, at: [0, 0.172, 0.52], pitch },
+    { parent: hull, at: [0, 0.172, 0.6], pitch },
   );
   for (let i = -3; i <= 3; i++) {
     parts.box('hull-grille', [0.05, 0.13, 0.03], dark, {
@@ -117,12 +117,12 @@ function buildCabin({ parts, palette, hull, footprint }: BodyContext): void {
   const middle = { z: (tail.z - 0.44) / 2, height: (ROOF + tail.height) / 2 };
   parts.box(
     'cabin-hatch',
-    [body * 0.7, 0.03, 0.36],
+    [body * 0.7, 0.03, 0.44],
     parts.material('armor-light', palette.armorLight),
     { parent: hull, at: [0, middle.height + 0.012, middle.z], pitch: slope },
   );
   for (const side of [-1, 1]) {
-    parts.box('cabin-rib', [0.05, 0.05, 0.4], parts.material('armor-dark', palette.armorDark), {
+    parts.box('cabin-rib', [0.05, 0.05, 0.48], parts.material('armor-dark', palette.armorDark), {
       parent: hull,
       at: [side * body * 0.2, middle.height + 0.03, middle.z],
       pitch: slope,

@@ -77,5 +77,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P61 | Hot barrels glow from the tip, fading to cold steel at the base (2026-12-16) | Done, to playtest |
 | P62 | Readability check: thinner black and wreck smoke; sparks and a shake when vehicles ram; laser sparks gather at random; wider Humvee with a sloping back (2026-12-16) | Done, to playtest |
 | P63 | Rooms mode: difficulty score for fights, and fights generated to match each room's difficulty (2026-12-16) | Done, to playtest |
+| P64 | Humvee slightly longer, 1.9 → 2.15 u; circles at 8 u and fires from 13 u (were 6.5 and 11) (2026-12-16) | Done, to playtest |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

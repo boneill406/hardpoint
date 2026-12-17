@@ -149,13 +149,13 @@ export const SCOUT_AI: ScoutAiDef = {
     },
   },
   circle: {
-    radii: [6.5, 5.2, 8],
+    radii: [8, 6.5, 9.5],
     strides: [degToRad(55), degToRad(35), degToRad(80)],
     maxDetour: 1.5,
     replanInterval: 0.5,
   },
   gun: {
-    range: 11,
+    range: 13,
     tolerance: degToRad(4),
     holdSlack: 3,
     aimLead: 0.5,
