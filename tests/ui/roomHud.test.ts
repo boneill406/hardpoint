@@ -13,6 +13,7 @@ function status(over: Partial<RoomStatus>): RoomStatus {
     cleared: 1,
     fights: 3,
     enemiesLeft: 0,
+    difficulty: 30,
     justCleared: false,
     room: 1,
     clearedRooms: [0, 1],
@@ -27,7 +28,7 @@ const room = (id: number, col: number, row: number): RoomDef => ({
   center: new Vec2(col * 10, row * 10),
   width: 10,
   depth: 10,
-  tier: id === 0 ? 0 : 1,
+  difficulty: id === 0 ? 0 : 10,
   gates: [],
 });
 const box = { center: new Vec2(0, 0), width: 1, depth: 1 };

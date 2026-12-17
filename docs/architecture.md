@@ -36,8 +36,8 @@ src/
     physics/     PhysicsWorld (interface), RapierPhysicsWorld (Rapier 2D, ADR-0005), PhysicsBridge (entity ↔ body)
     arena/       Arena, ArenaDef, Prop (pillars, crates, placed barricades, doors), FloorDef + generateFloor (rooms mode: layOutRooms, strewCover, entriesConnected)
     hazards/     Hazard (ADR-0006, walker spike) holding its effect: FirePatch (flame projector napalm), Mine (mine layer) or Smoke (smoke launcher)
-    modes/       GameMode (interface, ModeContext), WaveSurvivalMode (phases, win/lose), RoomClearMode (`?mode=rooms`, post-slice), GateSpawner (spawn units, gate warnings, blocked gates), WaveDef (wave data types)
-    defs/        vehicles.ts, enemies.ts (vehicle + AI per enemy type, M7-2b), rooms.ts (how floors are generated, rooms mode), weapons.ts, armor.ts, arenas.ts, ai.ts
+    modes/       GameMode (interface, ModeContext), WaveSurvivalMode (phases, win/lose), RoomClearMode (`?mode=rooms`, post-slice), GateSpawner (spawn units, gate warnings, blocked gates), fightScore (a lineup's difficulty: the armor it should cost, P63), generateFight + EncounterDef (a random lineup for a target difficulty, rooms mode), WaveDef (wave data types)
+    defs/        vehicles.ts, enemies.ts (vehicle + AI + threat per enemy type, M7-2b, P63), rooms.ts (how floors are generated, rooms mode), weapons.ts, armor.ts, arenas.ts, ai.ts
   render/        Renderer, RenderBridge, coords.ts, vfx/ (Vfx pool, effects.ts defs, particleTextures, sprayCone, ShellTrails, MuzzleLights, firingMotion), views/ (EntityView, TankView, PropView, ArenaView; tank/: TankModel, PrimitiveTankModel, TankParts, bodies/ (light, medium, heavy), convexLoft, tankMotion), vfx/, camera/, audio/
   input/         InputManager, InputDevice, KeyboardMouseDevice, GamepadDevice, PlayerIntent, bindings.ts,
                  keyboardMapping.ts, gamepadMapping.ts, intentToCommand.ts, MenuInput + menuMapping.ts (menu and pause input, M5-4)

@@ -6,6 +6,15 @@ import type { VehicleDef } from '../vehicles/VehicleDef';
 export interface EnemyDef {
   readonly vehicle: VehicleDef;
   readonly ai: AiDef | ScoutAiDef;
+  readonly threat: ThreatDef;
+}
+
+/** What one enemy adds to a fight's difficulty (`fightScore`, P63), against the player's tank with its default weapons. */
+export interface ThreatDef {
+  /** How long it takes to beat once the player turns to it. */
+  readonly secondsToBeat: number;
+  /** Armor it costs the player each second until then, misses and time out of sight included. */
+  readonly damagePerSecond: number;
 }
 
 /**

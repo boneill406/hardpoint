@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { generateFloor } from '../../src/sim/arena/generateFloor';
-import { PathFollower } from '../../src/sim/ai/PathFollower';
 import { Rng } from '../../src/sim/core/Rng';
 import { Simulation } from '../../src/sim/core/Simulation';
-import { INSURGENT_AI, NAV_GRID } from '../../src/sim/defs/ai';
+import { NAV_GRID } from '../../src/sim/defs/ai';
 import { ROOM_FLOOR, ROOM_RUN } from '../../src/sim/defs/rooms';
-import { TICK_SECONDS } from '../../src/sim/core/time';
 import { RoomClearMode } from '../../src/sim/modes/RoomClearMode';
 import { RapierPhysicsWorld } from '../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../src/sim/vehicles/Vehicle';
-import { IDLE_COMMAND, type VehicleCommand } from '../../src/sim/vehicles/VehicleCommand';
+import { createExplorer } from './explorer';
 import { createPilot } from './pilots';
 
 // Whole generated floors, played room by room by a pilot who can't be
@@ -72,40 +70,3 @@ describe('soak: whole floors of rooms', () => {
     120_000,
   );
 });
-
-/**
- * Drives to an uncleared room that has a way in, the way an enemy tank drives:
- * steering alone would hang on a crate's corner for good (seed 51 did).
- */
-function createExplorer(): (
-  sim: Simulation,
-  mode: RoomClearMode,
-  player: Vehicle,
-) => VehicleCommand {
-  const follower = new PathFollower(INSURGENT_AI.driving, TICK_SECONDS);
-  let goal = -1;
-  let planned = -Infinity;
-  return (sim, mode, player) => {
-    const { position } = player.transform;
-    const { clearedRooms } = mode.status;
-    const next = mode.floor.rooms.find(
-      (room) =>
-        !clearedRooms.includes(room.id) &&
-        mode.floor.doors.some(
-          (door) =>
-            door.rooms.includes(room.id) && door.rooms.some((id) => clearedRooms.includes(id)),
-        ),
-    );
-    if (next === undefined) {
-      return IDLE_COMMAND;
-    }
-    if (next.id !== goal || sim.tickCount - planned >= 30) {
-      const path = sim.queries.findPath(position, next.center, player.id);
-      follower.setPath(path ?? [], position, next.id === goal);
-      goal = next.id;
-      planned = sim.tickCount;
-    }
-    const { throttle, turn, toward } = follower.update(player.transform);
-    return { ...IDLE_COMMAND, throttle, turn, aimPoint: toward };
-  };
-}

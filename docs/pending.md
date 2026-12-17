@@ -23,7 +23,7 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
   - **Order:** spike wrap-up plan first; these fixes then land on `main`.
 
 ## To discuss: where the game goes next (2026-12-16)
-[`design/expansion.md`](design/expansion.md) has options and trade-offs for the end game, modes, enemies, art and the rest, with five questions at its end.
+[`design/expansion.md`](design/expansion.md) has options and trade-offs for the end game, modes, enemies, art and the rest, with five questions at its end. Brendan answered sections 1–6 the same day ([`design/expedition.md`](design/expedition.md)); still to come: sections 7 on, and his view of the proposals there (setting, cards, rooms, infantry, whether a retry costs anything).
 
 ## To discuss: enemy medium tanks and enemy utilities (Brendan, 2026-12-16)
 Should enemies include medium tanks? Who carries a utility: every medium and heavy, only heavies, or only the player? Today only the player's tank has a utility mount, and the enemy AI can't use one. Claude's suggestion, not decided: a medium as a rare rival to the player, after the slice; utilities given per enemy type where they give it a trick (rival: smoke; scout: mines), not by weight.
@@ -40,6 +40,7 @@ He hadn't tested any of these yet.
 - **Gun models (P32) and driving the enemies' vehicles (P31):** does any gun look off, or any vehicle drive badly?
 - **Walker:** keep, keep but fix the look, or drop?
 - **Rooms mode (`?mode=rooms`, [plan](plans/rooms.md)):** is it fun enough to grow? Is the floor too long or short (7 rooms), the room size right, the map useful? Which decision in the plan would you change first? An AI pilot won 6 of 40 and usually fell in the last room (wave 5's enemies), so easing wave 5 helps both modes.
+- **Generated fights in rooms mode (P63):** do fights get harder steadily? Any room far easier or harder than the one before? Send the summary: it now shows the floor's difficulty (210) beside the damage you took.
 - **Crate debris (P37), tilting guns (P35), hardpoint sizes (P36), Humvee smoke from the hood (P38):** anything that looks or feels wrong?
 - **Wave 5, eased 2026-12-16 (P60):** is it winnable but still the hardest? Too easy now? The options and numbers are in the dev log.
 

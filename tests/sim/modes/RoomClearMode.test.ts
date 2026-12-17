@@ -7,6 +7,8 @@ import { Simulation } from '../../../src/sim/core/Simulation';
 import type { Vec2 } from '../../../src/sim/core/Vec2';
 import { NAV_GRID } from '../../../src/sim/defs/ai';
 import { ROOM_FLOOR, ROOM_RUN } from '../../../src/sim/defs/rooms';
+import { floorDifficulty } from '../../../src/sim/modes/fightScore';
+import { mixOf } from '../../../src/sim/modes/generateFight';
 import { RoomClearMode } from '../../../src/sim/modes/RoomClearMode';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
@@ -73,6 +75,23 @@ describe('RoomClearMode', () => {
     expect(run.mode.status).toMatchObject({ phase: 'exploring', cleared: 0, fights: 6, room: 0 });
     const open = run.floor.doors.filter((door) => door.rooms.includes(0)).length;
     expect(doorsShut(run)).toHaveLength(run.floor.doors.length - open);
+  });
+
+  it('plans a fight for every room but the start, each as hard as its room asks, no mix twice', async () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const { mode, floor } = await setUp(seed);
+      const fights = floor.rooms.filter((room) => room.difficulty > 0);
+      expect(mode.plannedFights.size).toBe(fights.length);
+      const { tolerance, leeway } = ROOM_RUN.encounters;
+      for (const room of fights) {
+        const score = mode.plannedFights.get(room.id)?.score ?? Infinity;
+        const near = Math.max(leeway, tolerance * room.difficulty);
+        expect(Math.abs(score - room.difficulty)).toBeLessThanOrEqual(near);
+      }
+      const mixes = [...mode.plannedFights.values()].map(({ lineup }) => mixOf(lineup));
+      expect(new Set(mixes).size).toBe(mixes.length);
+      expect(mode.status.difficulty).toBeCloseTo(floorDifficulty(floor), 9);
+    }
   });
 
   it('shuts you in when you enter a room, then its enemies come', async () => {

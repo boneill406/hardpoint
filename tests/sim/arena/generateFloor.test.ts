@@ -80,7 +80,7 @@ describe('generateFloor', () => {
 });
 
 describe('layOutRooms', () => {
-  it('joins every room, and grades them from 1 near the start to the hardest last', () => {
+  it('joins every room, and their fights get harder from the start outward', () => {
     for (const seed of SEEDS) {
       const { rooms, links } = layOutRooms(new Rng(seed), ROOM_FLOOR);
       expect(rooms).toHaveLength(ROOM_FLOOR.rooms);
@@ -93,11 +93,11 @@ describe('layOutRooms', () => {
         }
       }
       expect(joined.size).toBe(rooms.length);
-      const tiers = rooms.map((room) => room.tier);
-      expect(tiers[0]).toBe(0);
-      expect(tiers[1]).toBe(1);
-      expect(tiers.at(-1)).toBe(ROOM_FLOOR.tiers);
-      expect([...tiers].sort((a, b) => a - b)).toEqual(tiers);
+      const difficulties = rooms.map((room) => room.difficulty);
+      expect(difficulties[0]).toBe(0);
+      expect(difficulties[1]).toBe(ROOM_FLOOR.difficulty.first);
+      expect(difficulties.at(-1)).toBe(ROOM_FLOOR.difficulty.last);
+      expect([...difficulties].sort((a, b) => a - b)).toEqual(difficulties);
     }
   });
 

@@ -194,6 +194,10 @@ function summaryRows(
     run !== undefined && 'kind' in run
       ? ['Rooms cleared', `${stats.wavesCleared} / ${run.fights}`]
       : ['Waves cleared', `${stats.wavesCleared} / ${SLICE_WAVES.waves.length}`],
+    // The armor the floor should cost, to compare with the damage taken (P63).
+    ...(run !== undefined && 'kind' in run
+      ? [['Floor difficulty', `${Math.round(run.difficulty)}`] as [string, MenuValue]]
+      : []),
     ['Time', formatRunTime(stats.seconds)],
     [
       'Kills',

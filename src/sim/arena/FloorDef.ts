@@ -22,8 +22,8 @@ export interface RoomDef {
   readonly center: Vec2;
   readonly width: number;
   readonly depth: number;
-  /** Which fight it holds: 1 (easiest) up to the mode's last; 0 for the empty start room. */
-  readonly tier: number;
+  /** How hard its fight should be, as the armor it is expected to cost (`fightScore`); 0: no fight (the start room). */
+  readonly difficulty: number;
   /** Names of the gates enemies come out of here (`ArenaDef.gates`). */
   readonly gates: readonly string[];
 }
@@ -49,8 +49,8 @@ export interface FloorPlanDef {
   readonly loopChance: number;
   readonly gatesPerRoom: number;
   readonly cover: CoverDef;
-  /** Fights are graded 1 … this, from the rooms nearest the start outward. */
-  readonly tiers: number;
+  /** The difficulty of the first room's fight and the last's; rooms between rise evenly, from the start outward. */
+  readonly difficulty: { readonly first: number; readonly last: number };
 }
 
 /** How a room's cover is strewn: pieces are placed with a mirror twin, so rooms look designed. */

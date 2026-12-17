@@ -55,7 +55,7 @@ export function generateFloor(rng: Rng, plan: FloorPlanDef, nav: NavGridOptions)
       center,
       width: size.width,
       depth: size.depth,
-      tier: room.tier,
+      difficulty: room.difficulty,
       gates: own.map((gate) => gate.name),
     };
   });

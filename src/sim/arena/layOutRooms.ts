@@ -4,8 +4,8 @@ import type { FloorPlanDef } from './FloorDef';
 export interface GridRoom {
   readonly col: number;
   readonly row: number;
-  /** 0 for the start; then 1 … `tiers`, harder the more doors lie between it and the start. */
-  readonly tier: number;
+  /** 0 for the start; then harder the more doors lie between it and the start. */
+  readonly difficulty: number;
 }
 
 /** Two rooms (by index) with a door between them. */
@@ -33,7 +33,7 @@ const NEIGHBORS = [
  */
 export function layOutRooms(
   rng: Rng,
-  plan: Pick<FloorPlanDef, 'rooms' | 'grid' | 'loopChance' | 'tiers'>,
+  plan: Pick<FloorPlanDef, 'rooms' | 'grid' | 'loopChance' | 'difficulty'>,
 ): { rooms: GridRoom[]; links: RoomLink[] } {
   const { grid } = plan;
   if (plan.rooms < 1 || plan.rooms > grid.cols * grid.rows) {
@@ -53,7 +53,7 @@ export function layOutRooms(
       links.push({ a, b });
     }
   }
-  return inOrderOfDistance(cells, links, plan.tiers);
+  return inOrderOfDistance(cells, links, plan.difficulty);
 }
 
 /** Every free grid place next to a room, with the room it would join. */
@@ -89,7 +89,7 @@ function neighborPairs(cells: readonly Cell[]): [number, number][] {
 function inOrderOfDistance(
   cells: readonly Cell[],
   links: readonly RoomLink[],
-  tiers: number,
+  range: FloorPlanDef['difficulty'],
 ): { rooms: GridRoom[]; links: RoomLink[] } {
   const distance = distancesFromStart(cells.length, links);
   const order = cells.map((_, i) => i).sort((a, b) => at(distance, a) - at(distance, b) || a - b);
@@ -98,8 +98,8 @@ function inOrderOfDistance(
   const fights = cells.length - 1;
   const rooms = order.map((old, index): GridRoom => {
     const cell = cells[old] ?? { col: 0, row: 0 };
-    const tier = index === 0 ? 0 : fights === 1 ? tiers : gradeOf(index, fights, tiers);
-    return { col: cell.col - left, row: cell.row, tier };
+    const difficulty = index === 0 ? 0 : difficultyOf(index, fights, range);
+    return { col: cell.col - left, row: cell.row, difficulty };
   });
   const renumber = (old: number): number => newIndex.get(old) ?? 0;
   return {
@@ -111,9 +111,10 @@ function inOrderOfDistance(
   };
 }
 
-/** Spreads the grades evenly: the first fight is always 1 and the last always the hardest. */
-function gradeOf(index: number, fights: number, tiers: number): number {
-  return 1 + Math.round(((index - 1) / (fights - 1)) * (tiers - 1));
+/** Rises evenly from the first fight to the last; an only fight is the last. */
+function difficultyOf(index: number, fights: number, range: FloorPlanDef['difficulty']): number {
+  const along = fights === 1 ? 1 : (index - 1) / (fights - 1);
+  return range.first + along * (range.last - range.first);
 }
 
 function distancesFromStart(count: number, links: readonly RoomLink[]): number[] {

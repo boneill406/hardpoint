@@ -42,6 +42,22 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P63: rooms mode scores and generates its fights — 2026-12-16
+- **Brendan:** separate the rooms' lineups from the waves', and generate them from a strength score that counts number, kind and spacing of enemies. How it works: [`plans/rooms.md`](plans/rooms.md#difficulty-score-and-generated-fights-p63-2026-12-16).
+- **Measured:** 200 random fights in generated rooms, 60 tries each, by the soak pilot with the default weapons. Formulas compared on fights they weren't fitted to:
+
+| Formula | Off by, on average | Worst | Variation explained |
+|---|---|---|---|
+| Points per enemy | 8.6 armor | 64 | 90% |
+| Weakest enemy beaten first | 5.0 | 46 | 95% |
+| **Beaten in order of arrival** | 3.1 | 17 | 99% |
+
+- **Scouts adjusted by hand:** the pilot never misses, so scouts cost it nothing and the generator would have sent swarms for free. Scored by toughness instead; the average error goes from 3.0 to 3.3 (T-173).
+- **How hard floors are:** 210 over six fights (8 in the first room to 62 in the last). The AI pilot won 23 of 60 floors with the old lineups; with a last room of 60 and 64 it won 21 and 22. My first guess, 70, was far too hard: 4 of 60.
+- **Summary screen:** rooms mode shows the floor's difficulty, to compare with the damage you took.
+- **Wave survival is unchanged:** its five waves stay hand-written until the slice is signed off.
+- **Soak (also covers P58–P62):** `npm run soak` 169 passed (4 min), 40 whole floors passed.
+
 ### P62: readability check, ram sparks, laser sparks, wider Humvee — 2026-12-16
 - **Readability check (M6 task 11, GDD §7):** measured instead of judged by eye. A shell, a tracer and each enemy were drawn at up to 18 spots in and behind each effect; the score is how much of their contrast with the floor is left in the worst spot (100% = as clear as in the open).
 

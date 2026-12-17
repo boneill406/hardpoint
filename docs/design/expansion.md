@@ -2,6 +2,8 @@
 
 _Draft by Claude, 2026-12-16, at Brendan's request. Nothing here is decided or scheduled; it all sits beyond the slice. It starts from what exists today, [`vision.md`](../vision.md), the [backlog](../milestones.md#post-slice-backlog-unordered-not-committed) and [`weapons.md`](weapons.md). Ideas not raised before are marked **new**._
 
+**Brendan's answers to sections 1–6 (2026-12-16), and what follows from them, are in [`expedition.md`](expedition.md).** Sections 7 on are waiting for him.
+
 **How to read it:** section 1 is the choice everything else hangs on. After that, each topic has its options, what each gains and costs, and my pick. Size is relative: **S** is mostly data, **M** is one new system, **L** is several systems or a lot of content.
 
 ## The short version

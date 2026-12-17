@@ -7,9 +7,12 @@ import { Vehicle } from '../vehicles/Vehicle';
 import type { VehicleDef } from '../vehicles/VehicleDef';
 import type { PlayerId } from '../vehicles/VehicleCommand';
 import { createVehicle } from '../vehicles/VehicleFactory';
+import type { EncounterDef } from './EncounterDef';
+import { fightScore, floorDifficulty } from './fightScore';
+import { generateFight, mixOf, type Fight } from './generateFight';
 import { GateSpawner } from './GateSpawner';
 import type { GameMode, ModeContext, RunOutcome } from './GameMode';
-import type { SpawnSlotsDef, WaveDef, WaveTimingDef } from './WaveDef';
+import type { LineupDef, SpawnSlotsDef, WaveTimingDef } from './WaveDef';
 
 /** Everything a room-clearing run is made of, besides its floor (rule 8: content is data). */
 export interface RoomClearDef {
@@ -17,8 +20,8 @@ export interface RoomClearDef {
   /** `banner`: from the doors shutting to the first enemies. `cleared`: how long "ROOM CLEARED" shows. */
   readonly timing: WaveTimingDef;
   readonly slots: SpawnSlotsDef;
-  /** The fights by room tier (1-based): a room picks one of its tier's lineups. */
-  readonly fights: readonly WaveDef[];
+  /** What rooms' fights are generated from, each to its room's difficulty. */
+  readonly encounters: EncounterDef;
   /** Fraction of max armor repaired when a room is cleared. */
   readonly repair: number;
   /** How far (u) inside a room the player must be before its doors shut behind it. */
@@ -38,6 +41,8 @@ export interface RoomStatus {
   readonly cleared: number;
   readonly fights: number;
   readonly enemiesLeft: number;
+  /** How hard the whole floor is (`floorDifficulty`), for the summary. */
+  readonly difficulty: number;
   /** For a moment after a room is won. */
   readonly justCleared: boolean;
   /** The room the player is in, by id. */
@@ -68,23 +73,23 @@ export class RoomClearMode implements GameMode {
   private playerVehicle: EntityId | undefined;
   private ended: RunOutcome | undefined;
   private readonly fights: number;
+  private readonly planned = new Map<number, Fight>();
 
   constructor(
     private readonly def: RoomClearDef,
     readonly floor: FloorDef,
-    private readonly options: { readonly playerId: PlayerId },
+    private readonly options: {
+      readonly playerId: PlayerId;
+      /** Every room brings this instead of a generated fight (measuring one, in tests). */
+      readonly fight?: LineupDef;
+    },
   ) {
     const [start] = floor.rooms;
     if (start === undefined) {
       throw new RangeError('A floor needs at least one room');
     }
-    for (const room of floor.rooms) {
-      if (room.tier > def.fights.length) {
-        throw new RangeError(`Room ${room.id} has tier ${room.tier} of ${def.fights.length}`);
-      }
-    }
     this.room = start;
-    this.fights = floor.rooms.filter((room) => room.tier > 0).length;
+    this.fights = floor.rooms.filter((room) => room.difficulty > 0).length;
     this.spawner = new GateSpawner(def);
   }
 
@@ -100,6 +105,7 @@ export class RoomClearMode implements GameMode {
       cleared: this.clearedFights,
       fights: this.fights,
       enemiesLeft: this.spawner.remaining + this.enemies.size,
+      difficulty: floorDifficulty(this.floor),
       justCleared:
         this.phase === 'exploring' && this.clearedFights > 0 && this.phaseTicks < clearedTicks,
       room: this.room.id,
@@ -107,7 +113,13 @@ export class RoomClearMode implements GameMode {
     };
   }
 
+  /** Each room's fight, by room id, once the run has started. */
+  get plannedFights(): ReadonlyMap<number, Fight> {
+    return this.planned;
+  }
+
   start(context: ModeContext): void {
+    this.planFights(context);
     const player = context.world.add(
       createVehicle(this.def.player, {
         transform: context.arena.def.playerStart,
@@ -117,7 +129,7 @@ export class RoomClearMode implements GameMode {
     );
     this.playerVehicle = player.id;
     for (const room of this.floor.rooms) {
-      if (room.tier === 0) {
+      if (room.difficulty === 0) {
         this.cleared.add(room.id);
       }
     }
@@ -145,8 +157,25 @@ export class RoomClearMode implements GameMode {
     }
   }
 
+  /** Every room's fight is settled up front, so no two on a floor bring the same mix of enemies if it can be helped. */
+  private planFights(context: ModeContext): void {
+    const seen = new Set<string>();
+    for (const room of this.floor.rooms) {
+      if (room.difficulty > 0) {
+        const { fight: fixed } = this.options;
+        const fight =
+          fixed === undefined
+            ? generateFight(context.rng, this.def.encounters, room.difficulty, seen)
+            : { lineup: fixed, score: fightScore(fixed) };
+        seen.add(mixOf(fight.lineup));
+        this.planned.set(room.id, fight);
+      }
+    }
+  }
+
   private get clearedFights(): number {
-    return this.floor.rooms.filter((room) => room.tier > 0 && this.cleared.has(room.id)).length;
+    return this.floor.rooms.filter((room) => room.difficulty > 0 && this.cleared.has(room.id))
+      .length;
   }
 
   private player(context: ModeContext): Vehicle | undefined {
@@ -182,11 +211,10 @@ export class RoomClearMode implements GameMode {
     for (const door of this.doorsOf(this.room)) {
       this.shutDoor(context, door);
     }
-    const fight = this.def.fights[this.room.tier - 1];
+    const fight = this.planned.get(this.room.id);
     if (fight === undefined) {
-      throw new Error(`No fight for tier ${this.room.tier}`);
+      throw new Error(`No fight planned for room ${this.room.id}`);
     }
-    const lineup = context.rng.pick(fight.lineups);
     const gates = context.arena.def.gates.filter((gate) => this.room.gates.includes(gate.name));
     const far = gates.filter(
       (gate) => gate.position.distanceTo(player.transform.position) >= this.def.gateDistance,
@@ -194,7 +222,7 @@ export class RoomClearMode implements GameMode {
     this.enemies.clear();
     // Spread groups need a gate each, so only leave the near ones out when enough are left.
     this.spawner.beginWave(
-      lineup,
+      fight.lineup,
       secondsToTicks(this.def.timing.banner),
       far.length >= 2 ? far : gates,
     );

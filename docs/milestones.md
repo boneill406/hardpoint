@@ -135,7 +135,7 @@ _Hardpoint (working title). Created 2026-11-18._
 ---
 
 ## Post-slice backlog (unordered, not committed)
-Options and trade-offs for the bigger directions: [`design/expansion.md`](design/expansion.md) (brainstorm, nothing decided).
+Options and trade-offs for the bigger directions: [`design/expansion.md`](design/expansion.md) (brainstorm). What Brendan has decided so far: [`design/expedition.md`](design/expedition.md).
 
 - Sound (was M6-6; moved out of the slice by Brendan, 2026-12-14): placeholder effects for cannon, MG, mine, impact, explosion, wave start/clear; source and playback already decided (M6 plan D4, D5)
 - Weapon icons on the crosshair and HUD (P17, scrapped 2026-12-14; code at tag `spike/weapon-icons`). Brendan's notes: icons too small, placement off, not all liked; MG and rocket icons too alike; flamers' don't suggest their weapon; HUD row icons were fine but should follow the editor toggle
