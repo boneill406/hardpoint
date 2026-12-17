@@ -1,5 +1,6 @@
 import { Rng } from '../../src/sim/core/Rng';
 import type { AiDef } from '../../src/sim/ai/AiDef';
+import { Vec2 } from '../../src/sim/core/Vec2';
 import type { SimQueries } from '../../src/sim/core/SimQueries';
 import { INSURGENT_AI } from '../../src/sim/defs/ai';
 import { AiController } from '../../src/sim/vehicles/controllers/AiController';
@@ -15,7 +16,8 @@ export interface Pilot {
   decide(tick: number, vehicle: VehicleView, world: SimQueries): VehicleCommand;
 }
 
-export type PilotKind = 'hunter' | 'wild';
+/** `shaky` is the hunter aiming like a person: late, and a little off. */
+export type PilotKind = 'hunter' | 'wild' | 'shaky';
 
 /**
  * `arsenal`: works every weapon the playground has (M7-4b). Triggers are let go
@@ -24,8 +26,19 @@ export type PilotKind = 'hunter' | 'wild';
  */
 export function createPilot(kind: PilotKind, seed: number, arsenal = false): Pilot {
   const rings = arsenal && seed % 2 === 0 ? CLOSE_RINGS : undefined;
-  const pilot = kind === 'hunter' ? new HunterPilot(rings) : new WildPilot(seed);
+  const pilot = pilotOf(kind, seed, rings);
   return arsenal ? new TriggerWorker(pilot) : pilot;
+}
+
+function pilotOf(kind: PilotKind, seed: number, rings: readonly number[] | undefined): Pilot {
+  switch (kind) {
+    case 'hunter':
+      return new HunterPilot(rings);
+    case 'shaky':
+      return new ShakyPilot(new HunterPilot(rings), seed);
+    case 'wild':
+      return new WildPilot(seed);
+  }
 }
 
 /** How close (u) every other arsenal run fights, so flames reach and blasts catch the pilot too. */
@@ -78,6 +91,40 @@ class HunterPilot implements Pilot {
       fireSecondary: command.firePrimary,
       fireUtility: tick % MINE_INTERVAL === 0,
     };
+  }
+}
+
+/** How late it aims and fires (ticks), and how far its aim wanders (rad). */
+const SHAKY = { lag: 18, wander: 0.05 };
+
+/**
+ * Drives as the hunter does, but aims where it would have 0.3 s ago, wavering.
+ * The hunter hits a running man as easily as a parked tank, so it can't say
+ * what soldiers cost a person (T-186).
+ */
+class ShakyPilot implements Pilot {
+  private readonly past: VehicleCommand[] = [];
+
+  constructor(
+    private readonly pilot: Pilot,
+    private readonly seed: number,
+  ) {}
+
+  decide(tick: number, vehicle: VehicleView, world: SimQueries): VehicleCommand {
+    const now = this.pilot.decide(tick, vehicle, world);
+    this.past.push(now);
+    const then = this.past.length > SHAKY.lag ? this.past.shift() : undefined;
+    const { aimPoint, firePrimary = false, fireSecondary = false } = then ?? {};
+    return { ...now, aimPoint: this.waver(tick, vehicle, aimPoint), firePrimary, fireSecondary };
+  }
+
+  private waver(tick: number, vehicle: VehicleView, aimPoint: Vec2 | undefined): Vec2 | undefined {
+    const here = vehicle.transform.position;
+    const line = aimPoint?.sub(here);
+    const sway = Math.sin(tick / 23 + this.seed) + 0.6 * Math.sin(tick / 9.1 + 2 * this.seed);
+    return (
+      line && here.add(Vec2.fromHeading(line.heading() + SHAKY.wander * sway).scale(line.length()))
+    );
   }
 }
 

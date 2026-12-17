@@ -196,25 +196,38 @@ export class NavGrid {
 
 /** Whether the segment passes within `SIGHT_MARGIN` of an axis-aligned box (slab test). */
 function crossesBox(from: Vec2, to: Vec2, box: BoxDef): boolean {
-  let enter = 0;
-  let leave = 1;
-  const slabs = [
-    [from.x - box.center.x, to.x - from.x, box.width / 2 + SIGHT_MARGIN],
-    [from.z - box.center.z, to.z - from.z, box.depth / 2 + SIGHT_MARGIN],
-  ] as const;
-  for (const [start, travel, half] of slabs) {
-    if (Math.abs(travel) < 1e-9) {
-      if (Math.abs(start) >= half) {
-        return false;
-      }
-      continue;
-    }
-    const a = (-half - start) / travel;
-    const b = (half - start) / travel;
-    enter = Math.max(enter, Math.min(a, b));
-    leave = Math.min(leave, Math.max(a, b));
+  const halfX = box.width / 2 + SIGHT_MARGIN;
+  const halfZ = box.depth / 2 + SIGHT_MARGIN;
+  const startX = from.x - box.center.x;
+  const endX = to.x - box.center.x;
+  const startZ = from.z - box.center.z;
+  const endZ = to.z - box.center.z;
+  // Most boxes lie wholly to one side: asked tens of thousands of times for one route.
+  if (
+    Math.max(startX, endX) <= -halfX ||
+    Math.min(startX, endX) >= halfX ||
+    Math.max(startZ, endZ) <= -halfZ ||
+    Math.min(startZ, endZ) >= halfZ
+  ) {
+    return false;
   }
-  return enter < leave;
+  const x = within(startX, endX - startX, halfX);
+  const z = within(startZ, endZ - startZ, halfZ);
+  return Math.max(0, x.enter, z.enter) < Math.min(1, x.leave, z.leave);
+}
+
+/** The part of a line (0 to 1 along it) within `half` of the middle, on one axis. */
+function within(
+  start: number,
+  travel: number,
+  half: number,
+): { readonly enter: number; readonly leave: number } {
+  if (Math.abs(travel) < 1e-9) {
+    return { enter: 0, leave: 1 };
+  }
+  const a = (-half - start) / travel;
+  const b = (half - start) / travel;
+  return { enter: Math.min(a, b), leave: Math.max(a, b) };
 }
 
 /** Distance from `point` to an axis-aligned box (0 inside it). */

@@ -67,6 +67,7 @@ function followsRules(lineup: LineupDef, def: EncounterDef): boolean {
   const enemies = lineup.flatMap((group) => group.enemies);
   return (
     enemies.length <= def.mostEnemies &&
+    enemies.filter(({ followers }) => followers !== undefined).length <= def.mostOnFoot &&
     def.mostOf.every(
       ({ enemy, count }) => enemies.filter((other) => other === enemy).length <= count,
     )

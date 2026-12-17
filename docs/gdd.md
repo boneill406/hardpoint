@@ -27,7 +27,7 @@ Summary → Restart (instant, new arena) | Title
 
 ### Waves
 
-S = scout, L = light tank, H = heavy tank; times are seconds after the banner. Each run picks one lineup per wave (M7-2b).
+S = scout, L = light tank, H = heavy tank; squads on foot: R = rifles, K = rockets, G = machine gun, F = flamer; times are seconds after the banner. Each run picks one lineup per wave (M7-2b).
 
 | Wave | Lineup A | Lineup B | Lineup C |
 |---|---|---|---|
@@ -36,6 +36,16 @@ S = scout, L = light tank, H = heavy tank; times are seconds after the banner. E
 | 3 | L L at 0 · L at 5 | S S at 0 · L L at 5 | H at 0 · L at 8 |
 | 4 | L L L at 0, one per gate · L at 6 | H at 0 · S S at 4 | S S at 0 · S S at 3 · L at 7 |
 | 5 | L L at 0 · L at 6 · H at 12 | H at 0 · L L at 8 · S S at 16 | S S at 0 · H at 6 · L at 10 |
+
+With soldiers on foot (Brendan, 2026-12-17; each is as likely as any other lineup, and about as hard):
+
+| Wave | Lineup D | Lineup E |
+|---|---|---|
+| 1 | R at 0 | — |
+| 2 | R at 0 · L at 4 | — |
+| 3 | L G at 0 · K at 6 | K at 0 · L L at 5 |
+| 4 | R K at 0 · L L at 5 · F at 10 | H at 0 · F at 6 |
+| 5 | H R at 0 · F at 10 | L L at 0 · G at 6 · H at 12 |
 
 Pairs come from one gate.
 
@@ -133,6 +143,9 @@ A Humvee: fast, fragile, and never still. It circles you with its gun on you; le
 | Machine gun | As the heavy's, with a 0.5 s warning sign before each **burst**, not each round |
 | Behavior | Circles at about 8 u (6.5 or 9.5 u where cover is in the way), firing within 13 u (P64; was 6.5 and 11). Turns back when the way round is blocked. Holds fire when an ally is in its line of fire |
 
+### Soldiers on foot (2026-12-17)
+Squads of three to five: rifles, a rocket team, a machine gun or a flamer. Each soldier is on his own, moving from cover to cover; a squad counts as one enemy and is about as dangerous as one light tank. Machine gun, blasts, fire and your tracks all work; a cannon shell goes through them. Details: [`plans/infantry.md`](plans/infantry.md).
+
 ### AI behavior
 The light and heavy tanks; the scout only circles.
 
@@ -186,7 +199,7 @@ Victory or defeat banner · on a defeat, "Defeated by" with a silhouette of the 
 While playtesting, also a "Performance" table: the run's lowest fps and worst frame (P23; `?perf=off` hides it).
 
 ## 10. Out of scope for the slice
-Credits/pickups, garage/upgrades, ammo limits, multiple chassis, walker legs, the weapons playground beyond the light cannon, MG and mines (`?arsenal=on`, ADR-0007), enemy types beyond the scout, light tank and heavy tank (M7-2b), MG pushing crates (physics cover), room-clearing mode, co-op, settings menu, key rebinding, save data, Blender assets, music.
+Credits/pickups, garage/upgrades, ammo limits, multiple chassis, walker legs, the weapons playground beyond the light cannon, MG and mines (`?arsenal=on`, ADR-0007), enemy types beyond the scout, light tank, heavy tank (M7-2b) and squads on foot (2026-12-17), MG pushing crates (physics cover), room-clearing mode, co-op, settings menu, key rebinding, save data, Blender assets, music.
 
 ## 11. Acceptance criteria
 - [ ] A full run (win or lose) plays start to finish with no page refresh.

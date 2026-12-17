@@ -24,6 +24,8 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
   - **Order:** spike wrap-up plan first; these fixes then land on `main`.
 
 ## Soldiers to try (Claude, 2026-12-17)
+Now also in the waves (about 1 in 3 lineups) and the rooms: are those fights as hard as the ones with only tanks, and can you keep track of it all?
+
 [`plans/infantry.md`](plans/infantry.md): individual soldiers and four kinds of squad: `?mode=sandbox&infantry=2&enemies=0&squad=rifles|rockets|guns|flamers`. Five open questions in the plan. New to judge: running, cover and peeking, the softer gunner. He may send video clips to match movement to, or pick a motion-captured model instead (T-185).
 
 ## Chase view: merged without its extras (2026-12-17)

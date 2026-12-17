@@ -21,11 +21,13 @@ describe('generateFight (P63)', () => {
     }
   });
 
-  it('keeps to the rules: not too many enemies, one heavy at most', () => {
+  it('keeps to the rules: not too many enemies or men on foot, one heavy at most', () => {
     for (const seed of SEEDS) {
       const { lineup } = generateFight(new Rng(seed), ROOM_ENCOUNTERS, last);
       const enemies = lineup.flatMap((group) => group.enemies);
       expect(enemies.length).toBeLessThanOrEqual(ROOM_ENCOUNTERS.mostEnemies);
+      const onFoot = enemies.filter((enemy) => enemy.followers !== undefined);
+      expect(onFoot.length).toBeLessThanOrEqual(ROOM_ENCOUNTERS.mostOnFoot);
       expect(enemies.filter((enemy) => enemy === HEAVY).length).toBeLessThanOrEqual(1);
     }
   });

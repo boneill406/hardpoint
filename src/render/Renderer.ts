@@ -68,6 +68,7 @@ import { damageEffects, damageVent, steadyPuffs } from './views/tank/damageLook'
 import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
 import { warmUpShots } from './warmUpShots';
+import { warmUpSoldier } from './warmUpSoldier';
 import type { MuzzlePose } from './views/muzzlePose';
 import { VehicleProfiles, type VehicleProfile } from './VehicleProfiles';
 import { FLIGHT_HEIGHT, ProjectileView } from './views/ProjectileView';
@@ -290,14 +291,14 @@ export class Renderer {
    */
   async warmUp(): Promise<void> {
     const canvas = this.engine.getRenderingCanvas();
-    const shots = warmUpShots();
+    const extras = [...warmUpShots(), warmUpSoldier()];
     canvas?.style.setProperty('visibility', 'hidden');
     this.vfx.explode(Vec2.ZERO);
     this.vfx.breakCrate(Vec2.ZERO, 1, 1, CRATE_HEIGHT);
     this.vfx.eject('cannon', Vec2.ZERO, 1, 0);
     // Shaders compile in the background, so a mesh may need a few frames before it is first drawn.
     for (let frame = 0; frame < WARM_UP_FRAMES; frame++) {
-      this.render(shots, 1, NOBODY, 1 / 60);
+      this.render(extras, 1, NOBODY, 1 / 60);
       // Not an animation frame: those stop while the tab is hidden, and loading would hang.
       await new Promise((resolve) => setTimeout(resolve, 16));
     }

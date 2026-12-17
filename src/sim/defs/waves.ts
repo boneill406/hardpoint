@@ -1,8 +1,16 @@
 import type { WaveSurvivalDef } from '../modes/WaveDef';
-import { HEAVY, LIGHT, SCOUT_CAR } from './enemies';
+import {
+  FLAME_SQUAD,
+  GUN_SQUAD,
+  HEAVY,
+  LIGHT,
+  RIFLE_SQUAD,
+  ROCKET_TEAM,
+  SCOUT_CAR,
+} from './enemies';
 import { PLAYER_TANK } from './vehicles';
 
-// GDD §2, M5 plan D2 and M7-2b: five waves, escalating by count, kind, timing
+// GDD §2, M5 plan D2, M7-2b and the infantry plan: five waves, escalating by count, kind, timing
 // (together or staggered) and clustering (one gate or spread). Lineups and
 // gates are picked per run. Starting values for tuning in play.
 
@@ -19,6 +27,8 @@ export const SLICE_WAVES: WaveSurvivalDef = {
         [{ at: 0, enemies: [LIGHT], from: 'one-gate' }],
         // Two scouts: learn to lead a target.
         [{ at: 0, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' }],
+        // Five rifles: learn what your machine gun is for.
+        [{ at: 0, enemies: [RIFLE_SQUAD], from: 'one-gate' }],
       ],
       repair: 0.2,
     },
@@ -32,6 +42,11 @@ export const SLICE_WAVES: WaveSurvivalDef = {
         [
           { at: 0, enemies: [LIGHT], from: 'one-gate' },
           { at: 4, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
+        ],
+        // Men on foot first, then a tank to look up for.
+        [
+          { at: 0, enemies: [RIFLE_SQUAD], from: 'one-gate' },
+          { at: 4, enemies: [LIGHT], from: 'one-gate' },
         ],
       ],
       repair: 0.2,
@@ -53,6 +68,16 @@ export const SLICE_WAVES: WaveSurvivalDef = {
           { at: 0, enemies: [HEAVY], from: 'one-gate' },
           { at: 8, enemies: [LIGHT], from: 'one-gate' },
         ],
+        // A machine gun beside a tank, then rockets.
+        [
+          { at: 0, enemies: [LIGHT, GUN_SQUAD], from: 'one-gate' },
+          { at: 6, enemies: [ROCKET_TEAM], from: 'one-gate' },
+        ],
+        // Rockets in cover while a pair of tanks keeps you busy.
+        [
+          { at: 0, enemies: [ROCKET_TEAM], from: 'one-gate' },
+          { at: 5, enemies: [LIGHT, LIGHT], from: 'one-gate' },
+        ],
       ],
       repair: 0.2,
     },
@@ -73,6 +98,17 @@ export const SLICE_WAVES: WaveSurvivalDef = {
           { at: 0, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
           { at: 3, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
           { at: 7, enemies: [LIGHT], from: 'one-gate' },
+        ],
+        // Two squads to settle in, a pair of tanks, then a flamer.
+        [
+          { at: 0, enemies: [RIFLE_SQUAD, ROCKET_TEAM], from: 'one-gate' },
+          { at: 5, enemies: [LIGHT, LIGHT], from: 'one-gate' },
+          { at: 10, enemies: [FLAME_SQUAD], from: 'one-gate' },
+        ],
+        // A heavy to face while a flamer comes round.
+        [
+          { at: 0, enemies: [HEAVY], from: 'one-gate' },
+          { at: 6, enemies: [FLAME_SQUAD], from: 'one-gate' },
         ],
       ],
       // More than the others: what you bring into wave 5 decides it (P60).
@@ -97,6 +133,17 @@ export const SLICE_WAVES: WaveSurvivalDef = {
           { at: 0, enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
           { at: 6, enemies: [HEAVY], from: 'one-gate' },
           { at: 10, enemies: [LIGHT], from: 'one-gate' },
+        ],
+        // A heavy with riflemen beside it, then a flamer.
+        [
+          { at: 0, enemies: [HEAVY, RIFLE_SQUAD], from: 'one-gate' },
+          { at: 10, enemies: [FLAME_SQUAD], from: 'one-gate' },
+        ],
+        // A pair of tanks, a machine gun to pin you, then a heavy.
+        [
+          { at: 0, enemies: [LIGHT, LIGHT], from: 'one-gate' },
+          { at: 6, enemies: [GUN_SQUAD], from: 'one-gate' },
+          { at: 12, enemies: [HEAVY], from: 'one-gate' },
         ],
       ],
       repair: 0,

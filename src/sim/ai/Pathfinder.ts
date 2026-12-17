@@ -30,7 +30,8 @@ export class Pathfinder {
    * the goal. A start or goal inside blocked cells is moved to the nearest open
    * cell. Undefined if no path exists.
    */
-  findPath(grid: NavGrid, from: Vec2, to: Vec2, extraCost?: CellCost): Vec2[] | undefined {
+  findPath(grid: NavGrid, from: Vec2, to: Vec2, cost?: CellCost): Vec2[] | undefined {
+    const extraCost = cost && remembered(grid, cost);
     const startOpen = grid.isOpenAt(from);
     const start = startOpen ? grid.cellAt(from) : grid.nearestOpen(from);
     const goalOpen = grid.isOpenAt(to);
@@ -53,6 +54,24 @@ export class Pathfinder {
     const smoothed = smooth(grid, anchor, points.slice(1), costs, extraCost);
     return startOpen ? smoothed : [anchor, ...smoothed];
   }
+}
+
+/**
+ * `cost`, worked out once per cell: a search asks for the same cell from every
+ * side, and again while straightening. On the soldiers' fine grid that made one
+ * route take up to 50 ms.
+ */
+function remembered(grid: NavGrid, cost: CellCost): CellCost {
+  const known = new Float64Array(grid.cols * grid.rows).fill(Number.NaN);
+  return (cell) => {
+    const index = grid.index(cell.col, cell.row);
+    let value = known[index] ?? Number.NaN;
+    if (Number.isNaN(value)) {
+      value = cost(cell);
+      known[index] = value;
+    }
+    return value;
+  };
 }
 
 function search(
@@ -82,15 +101,18 @@ function search(
     const col = current % grid.cols;
     const row = Math.floor(current / grid.cols);
     for (const [dc, dr] of NEIGHBORS) {
-      const next = { col: col + dc, row: row + dr };
-      if (!grid.isOpen(next.col, next.row)) {
+      if (!grid.isOpen(col + dc, row + dr)) {
         continue;
+      }
+      const nextIndex = grid.index(col + dc, row + dr);
+      if (closed[nextIndex] === 1) {
+        continue; // reached the cheapest way already
       }
       const diagonal = dc !== 0 && dr !== 0;
       if (diagonal && (!grid.isOpen(col + dc, row) || !grid.isOpen(col, row + dr))) {
         continue; // never cut a blocked corner
       }
-      const nextIndex = grid.index(next.col, next.row);
+      const next = { col: col + dc, row: row + dr };
       const step = (diagonal ? DIAGONAL : 1) + (extraCost?.(next) ?? 0);
       const candidate = (cost[current] ?? 0) + step;
       if (candidate < (cost[nextIndex] ?? Number.POSITIVE_INFINITY)) {
@@ -140,9 +162,14 @@ function smooth(
   let i = 0;
   while (i < points.length) {
     let furthest = i;
+    // The costliest cell on the stretch from here to each later point.
+    const worst = costs.slice(fromCell);
+    for (let k = 1; k < worst.length; k++) {
+      worst[k] = Math.max(worst[k] ?? 0, worst[k - 1] ?? 0);
+    }
     for (let j = points.length - 1; j > i; j--) {
       const target = points[j];
-      const allowed = Math.max(...costs.slice(fromCell, j + 2));
+      const allowed = worst[j + 1 - fromCell] ?? 0;
       const withinCost = (cell: Cell): boolean => (extraCost?.(cell) ?? 0) <= allowed;
       if (target !== undefined && grid.everyCellOnSegment(from, target, withinCost)) {
         furthest = j;

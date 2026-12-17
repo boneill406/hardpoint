@@ -43,6 +43,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry, step 8: squads in the waves and rooms — 2026-12-17
+- **Asked for by Brendan.** Waves: one or two new lineups each, as hard as the old ones by score (GDD §2). Rooms: all four squads, and a light tank with riflemen beside it; at most two squads in a fight (`EncounterDef.mostOnFoot`).
+- **Threats measured:** the soak pilot never misses, so squads cost it nothing. A new `shaky` pilot aims late and unsteadily (T-186). Each squad comes out near one light tank. `fightScore.test.ts` now checks squads too.
+- **Win rates (60 runs each, soak pilot):** waves 27 with squads, 22 without; rooms 46 and 42. The shaky pilot wins none either way, so this says squads don't change the difficulty for a good shot, not what a person will make of it.
+- **Found by timing:** one soldier's route on a rooms floor took up to 57 ms (a visible hitch). Cell costs are now worked out once per search, closeness to cover once per grid, and boxes off to one side skipped: 29 ms at worst, over 8 ms in 48 ticks of 103,000.
+- A soldier is drawn while loading, so the first squad doesn't compile shaders mid-fight.
+- **Soak follow-up:** slice seed 21 (wild, patient): a scout stays nosed up to a player wedged in a corner for over 10 s. No soldiers in that fight; new only because the seeds now pick other lineups.
+- Checks: tests pass; soak runs: 40 with squads, 120 of the slice (the scout above fails one), 40 floors. Not played by hand.
+
 ### Infantry, step 7: from cover to cover, and guns that work like guns — 2026-12-17
 - **Asked for by Brendan:** machine guns now too easy; rifles should burst fire from a magazine; the gunner's gun is the normal machine gun with less heat tolerance and damage; once they see you, men should take the closest cover and advance slowly from cover to cover, out of your sight when they can.
 - **Guns:** the limits belong to the weapons. Rifle: `magazine` of 20, bursts of three or four. Squad gun: `MACHINE_GUN` tuned (45% damage, 80% heat capacity); he holds the trigger until it overheats. Whoever is changing magazines or cooling keeps his head down (`VehicleView.gunSpent`).

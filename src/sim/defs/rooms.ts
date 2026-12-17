@@ -1,7 +1,15 @@
 import type { FloorPlanDef } from '../arena/FloorDef';
 import type { EncounterDef } from '../modes/EncounterDef';
 import type { RoomClearDef } from '../modes/RoomClearMode';
-import { HEAVY, LIGHT, SCOUT_CAR } from './enemies';
+import {
+  FLAME_SQUAD,
+  GUN_SQUAD,
+  HEAVY,
+  LIGHT,
+  RIFLE_SQUAD,
+  ROCKET_TEAM,
+  SCOUT_CAR,
+} from './enemies';
 import { PLAYER_TANK } from './vehicles';
 import { SLICE_WAVES } from './waves';
 
@@ -47,10 +55,17 @@ export const ROOM_ENCOUNTERS: EncounterDef = {
     { enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
     { enemies: [HEAVY], from: 'one-gate' },
     { enemies: [HEAVY], from: 'one-gate' },
+    { enemies: [RIFLE_SQUAD], from: 'one-gate' },
+    { enemies: [ROCKET_TEAM], from: 'one-gate' },
+    { enemies: [GUN_SQUAD], from: 'one-gate' },
+    { enemies: [FLAME_SQUAD], from: 'one-gate' },
+    // A tank with men on foot beside it.
+    { enemies: [LIGHT, RIFLE_SQUAD], from: 'one-gate' },
   ],
   groups: [1, 4],
   gap: [3, 10],
   mostEnemies: 6,
+  mostOnFoot: 2,
   // Two heavies beat the soak pilot nearly every time, however far apart (P60).
   mostOf: [
     { enemy: HEAVY, count: 1 },

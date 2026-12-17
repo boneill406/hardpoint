@@ -12,6 +12,8 @@ export interface EncounterDef {
   /** Whole seconds from one squad to the next, shortest and longest. */
   readonly gap: readonly [number, number];
   readonly mostEnemies: number;
+  /** The most squads of soldiers in a fight: many small figures are hard to keep track of, and to draw. */
+  readonly mostOnFoot: number;
   /** The most of one kind in a fight; kinds not listed are only bound by `mostEnemies`. */
   readonly mostOf: readonly { readonly enemy: EnemyDef; readonly count: number }[];
   /** How far from its target a fight's score may be: a share of the target, or `leeway` if that is more. */

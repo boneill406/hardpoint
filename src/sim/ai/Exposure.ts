@@ -13,6 +13,21 @@ export interface StealthDef {
 /** Cover within this (u) counts as keeping close to it. */
 const CLOSE = 0.6;
 
+/** For each grid, which of its cells are close to cover, as far as asked: the same whoever watches. */
+const closeToCover = new WeakMap<NavGrid, Int8Array>();
+
+function isClose(grid: NavGrid, index: number, center: Vec2): boolean {
+  let known = closeToCover.get(grid);
+  if (known === undefined) {
+    known = new Int8Array(grid.cols * grid.rows).fill(-1);
+    closeToCover.set(grid, known);
+  }
+  if (known[index] === -1) {
+    known[index] = coverNear(grid, center, CLOSE) ? 1 : 0;
+  }
+  return known[index] === 1;
+}
+
 /**
  * Which cells an enemy standing at one place can see, worked out as a path
  * search asks: routes then keep behind cover and close to walls. Walls and
@@ -35,7 +50,7 @@ export class Exposure {
     if (known < 0) {
       const center = this.grid.centerOf(cell);
       const seen = this.grid.clearLine(center, this.watcher) ? 1 : 0;
-      known = seen + (coverNear(this.grid, center, CLOSE) ? 0 : 2);
+      known = seen + (isClose(this.grid, index, center) ? 0 : 2);
       this.cells[index] = known;
     }
     return ((known & 1) === 1 ? def.seen : 0) + ((known & 2) === 2 ? def.open : 0);

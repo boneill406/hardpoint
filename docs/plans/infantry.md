@@ -1,6 +1,6 @@
 # Infantry: soldiers on foot
 
-_Asked for by Brendan 2026-12-17: several kinds of squad, and a prototype. The first version was one unit drawn as five soldiers; Brendan found it odd that they all moved together, so it was rebuilt the same day as individual soldiers, and then given tactics: corners, covered routes and two teams. Post-slice work: waves and rooms don't use squads yet. Everything marked **proposed** is Claude's, for Brendan to confirm or change._
+_Asked for by Brendan 2026-12-17: several kinds of squad, and a prototype. The first version was one unit drawn as five soldiers; Brendan found it odd that they all moved together, so it was rebuilt the same day as individual soldiers, and then given tactics: corners, covered routes and two teams. Since step 8 they are in the waves and the rooms. Everything marked **proposed** is Claude's, for Brendan to confirm or change._
 
 **Goal:** enemies that ask for a different answer than a tank does. A squad should make you reach for the machine gun, a blast, or the throttle.
 
@@ -107,7 +107,7 @@ flowchart LR
 3. ✅ Rocket team, machine gun and flame squad (sandbox only)
 4. ✅ Tactics: corners, covered routes, two teams, friendly fire, fuel tank
 5. ⬜ Brendan plays them; numbers and feel settled
-6. ⬜ **Into the rooms:** measure each squad's threat (`fightScore.test.ts`), add them to `ROOM_ENCOUNTERS`, long soak
+6. ✅ **Into the waves and rooms:** threats measured, lineups and encounters added, at most two squads in a room's fight
 7. ⬜ **Formations** (Brendan: advanced, later): a line when shooting, a file through gaps, a wedge in the open. Would be places offered by the `Squad`, which soldiers may still leave for cover
 8. ⬜ **Polish:** grouped drawing, kneeling and reloading movements, sounds with the sound work
 
@@ -119,5 +119,6 @@ flowchart LR
 5. Should the summary count squads or soldiers? Today it counts soldiers.
 
 ## Known limits
-- Threat numbers in `defs/enemies.ts` are guesses, so no wave or room may use squads yet.
+- Threats come from a pilot who aims like a person, not from people (T-186).
+- On a rooms floor one soldier's route can take 20–30 ms: about one tick in 2,000.
 - Each soldier costs 5 draws, plus 5 for shadows: about 100 for two rifle squads. Many squads need grouped drawing first.

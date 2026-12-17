@@ -239,14 +239,16 @@ describe('WaveSurvivalMode: lineups (M7-2b)', () => {
     const announced = run.mode.status.enemiesLeft;
     run.step(BANNER + seconds(9));
     const names = run.enemies().map((enemy) => enemy.def.name);
+    // A whole squad counts as one enemy.
+    const left = run.mode.status.enemiesLeft;
     run.simulation.dispose();
-    expect(names).toHaveLength(announced);
+    expect(left).toBe(announced);
     return names.join(', ');
   };
 
   it('runs differ, each fielding one whole lineup; the same seed repeats it', async () => {
     const seen = new Set<string>();
-    for (let seed = 1; seed <= 20; seed++) {
+    for (let seed = 1; seed <= 30; seed++) {
       seen.add(await fightOf(seed));
     }
     expect(seen).toEqual(
@@ -254,6 +256,8 @@ describe('WaveSurvivalMode: lineups (M7-2b)', () => {
         'Light tank, Light tank, Light tank',
         'Scout, Scout, Light tank, Light tank',
         'Heavy tank, Light tank',
+        'Light tank, Machine gunner, Rifleman, Rifleman, Rifleman, Rocket soldier, Rifleman, Rifleman',
+        'Rocket soldier, Rifleman, Rifleman, Light tank, Light tank',
       ]),
     );
     expect(await fightOf(5)).toBe(await fightOf(5));

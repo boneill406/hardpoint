@@ -36,8 +36,10 @@ export const SCOUT_CAR: EnemyDef = {
   threat: { secondsToBeat: 1.5, damagePerSecond: 1 },
 };
 
-// Squads on foot (infantry plan, prototype: sandbox only). Their threats are
-// guesses until they are measured, so no fight may use them yet.
+// Squads on foot (infantry plan). The soak pilot aims too well for them: it
+// shot whole squads down unhurt. So their threats are fitted to a pilot whose
+// aim is late and unsteady (`shaky`), against what tanks cost that same pilot
+// (T-186). Each squad comes out near one light tank.
 
 const RIFLE: SoldierDef = { vehicle: RIFLEMAN, ai: RIFLE_AI };
 /** One who goes round while the base team shoots. */
@@ -46,7 +48,7 @@ const FLANKER: SoldierDef = { ...RIFLE, team: 'flank' };
 /** Five rifles: harmless one by one, a nuisance together. */
 export const RIFLE_SQUAD: EnemyDef = {
   ...RIFLE,
-  threat: { secondsToBeat: 3, damagePerSecond: 1.2 },
+  threat: { secondsToBeat: 4, damagePerSecond: 1.3 },
   followers: [RIFLE, RIFLE, FLANKER, FLANKER],
 };
 
@@ -54,7 +56,7 @@ export const RIFLE_SQUAD: EnemyDef = {
 export const ROCKET_TEAM: EnemyDef = {
   vehicle: ROCKET_SOLDIER,
   ai: ROCKET_AI,
-  threat: { secondsToBeat: 3, damagePerSecond: 2 },
+  threat: { secondsToBeat: 3.5, damagePerSecond: 1.2 },
   followers: [FLANKER, FLANKER],
 };
 
@@ -62,7 +64,7 @@ export const ROCKET_TEAM: EnemyDef = {
 export const GUN_SQUAD: EnemyDef = {
   vehicle: MACHINE_GUNNER,
   ai: GUNNER_AI,
-  threat: { secondsToBeat: 3, damagePerSecond: 2 },
+  threat: { secondsToBeat: 4, damagePerSecond: 1.5 },
   followers: [RIFLE, FLANKER, FLANKER],
 };
 
@@ -71,6 +73,6 @@ export const FLAME_SQUAD: EnemyDef = {
   vehicle: FLAME_SOLDIER,
   ai: FLAME_AI,
   team: 'flank',
-  threat: { secondsToBeat: 3, damagePerSecond: 2 },
+  threat: { secondsToBeat: 3.5, damagePerSecond: 1.2 },
   followers: [RIFLE, RIFLE, RIFLE],
 };
