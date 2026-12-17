@@ -49,7 +49,7 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 - **Run over** (T-179): any vehicle moving faster than 0.5 u/s kills a soldier it catches. He sees it coming 0.4 s before and jumps clear about two times in three, headfirst, then lies there for 2 s, where he can still be caught. It counts as a kill in the summary, but as no weapon's hit.
 - **Friendly tanks** route around men they can see and brake for one in front (`ai/mindSoldiers`); men step out of their way.
 - **Measured:** an AI driver chasing soldiers ran over about 2 for every 3 who jumped. Three friendly tanks among ten men for a minute ran over one at most.
-- Checks: 1,525 tests pass; soak runs with squads, of the slice and of rooms; looked at on screen, not played by hand.
+- Checks: 1,526 tests pass; soak runs with squads, of the slice and of rooms; looked at on screen, not played by hand.
 
 ### Infantry, step 4: soldiers that look like soldiers — 2026-12-17
 - **Asked for by Brendan:** "right now they look like lego people".

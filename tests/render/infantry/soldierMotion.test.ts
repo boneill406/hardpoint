@@ -11,6 +11,22 @@ import { Vec2 } from '../../../src/sim/core/Vec2';
 const FRAME = 1 / 60;
 
 describe('soldierMotion', () => {
+  it('jumping clear of a tank, he leaves the ground headfirst and lands flat where he fell', () => {
+    let pose = standingAt(Vec2.ZERO, 0);
+    let place = Vec2.ZERO;
+    let highest = 0;
+    for (let speed = 5.5; speed > 0; speed -= 10 * FRAME) {
+      place = place.add(new Vec2(speed * FRAME, 0));
+      pose = stepSoldier(pose, place, 0, true, FRAME);
+      highest = Math.max(highest, pose.lift);
+    }
+    expect(highest).toBeGreaterThan(0.2);
+    for (let i = 0; i < 30; i++) pose = stepSoldier(pose, place, 0, true, FRAME);
+    expect(pose.lift).toBeLessThan(0.01);
+    expect(pose.prone).toBeGreaterThan(0.95);
+    expect(pose.heading).toBeGreaterThan(1.2);
+  });
+
   it('swings his legs while he walks and stops when he does', () => {
     let pose = standingAt(Vec2.ZERO, 0);
     let place = Vec2.ZERO;
