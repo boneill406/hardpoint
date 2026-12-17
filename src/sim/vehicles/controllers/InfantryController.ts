@@ -36,6 +36,10 @@ const LOADED = 0.999;
 const ELBOW_ROOM = 0.7;
 /** Vehicles nearer than this (u) are too. */
 const HULL_ROOM = 0.8;
+/** A spot this close to a hull is taken up by it, u. */
+const STANDING_ROOM = 0.5;
+/** He gives up on such a spot once this near it, u: the tank may have left by then. */
+const SPOT_IN_VIEW = 3;
 /** This near (u) the middle of the squad's ground, he is there. */
 const AT_GROUND = 1;
 /** How far ahead he watches for fire (u). */
@@ -166,7 +170,7 @@ export class InfantryController implements EnemyController {
         : { aimPoint: target.transform.position };
       return { ...IDLE_COMMAND, ...(move === undefined ? {} : { move }), ...aim };
     }
-    const dodge = stepAside(self, world, this.def.dodgeWithin);
+    const dodge = stepAside(self, world, this.def.dodgeWithin, this.mode === 'advance');
     if (dodge !== undefined) {
       this.enter('advance');
       this.spot = undefined;
@@ -237,6 +241,10 @@ export class InfantryController implements EnemyController {
     if (seen && this.caughtInTheOpen(self)) {
       this.takeCover(self, target, world);
     }
+    if (this.spotTakenUp(self, world)) {
+      this.corner = undefined;
+      this.arrive(self, target, seen);
+    }
     const step = this.follower.update(self.transform);
     if (step.status === 'replan' && this.spot !== undefined) {
       this.headFor(this.spot, self, target, world);
@@ -245,7 +253,7 @@ export class InfantryController implements EnemyController {
     } else if (this.spot !== undefined && (step.status === 'arrived' || step.status === 'idle')) {
       this.arrive(self, target, seen);
     }
-    const command = walk(self, world, this.squad, step);
+    const command = walk(self, world, this.squad, step, this.follower.remaining);
     if (command.move !== undefined && this.fireAhead(self, command.move, world)) {
       return this.stopShort(self, target, world, tick);
     }
@@ -258,6 +266,13 @@ export class InfantryController implements EnemyController {
     return this.def.fireOnMove
       ? { ...command, ...this.aimAndFire(self, target, world, seen) }
       : command;
+  }
+
+  /** A tank has parked on the place he was making for: as near as he'll get. */
+  private spotTakenUp(self: VehicleView, world: SimQueries): boolean {
+    const { spot } = this;
+    const near = spot !== undefined && spot.distanceTo(self.transform.position) < SPOT_IN_VIEW;
+    return near && underHull(world, spot);
   }
 
   private caughtInTheOpen(self: VehicleView): boolean {
@@ -371,7 +386,7 @@ export class InfantryController implements EnemyController {
     reach: number,
   ): CornerSearch {
     const { minRange, spacing } = this.squad.defOf(this.team);
-    const unsafe = (place: Vec2): boolean => inFire(world, place);
+    const unsafe = (place: Vec2): boolean => inFire(world, place) || underHull(world, place);
     const taken = this.squad.spotsBut(self.id);
     // Changing places: not the corner he is at, nor back where he came from.
     const left = [
@@ -665,6 +680,7 @@ function walk(
   world: SimQueries,
   squad: Squad,
   step: FollowStep,
+  path: readonly Vec2[],
 ): VehicleCommand {
   const { position, heading } = self.transform;
   let move = Vec2.ZERO;
@@ -672,8 +688,10 @@ function walk(
     move = step.toward
       .sub(position)
       .normalize()
-      .add(elbowRoom(self, world, squad))
-      .add(clearOfHulls(self, world));
+      .add(elbowRoom(self, world, squad));
+    // The next waypoint he can get to; the point he steers for is a step ahead, maybe inside a hull.
+    const goal = path.find((point) => !underHull(world, point)) ?? step.toward;
+    move = roundHulls(self, world, move, goal);
   } else if (step.status === 'unsticking') {
     move = Vec2.fromHeading(heading + Math.PI - (step.turn * Math.PI) / 4);
   }
@@ -699,22 +717,52 @@ function elbowRoom(self: VehicleView, world: SimQueries, squad: Squad): Vec2 {
   return push;
 }
 
-/** A push away from a vehicle he is running beside: it won't feel him, and may turn. */
-function clearOfHulls(self: VehicleView, world: SimQueries): Vec2 {
+/**
+ * `way` led round any vehicle right beside him (it won't feel him, and may
+ * turn): along its side rather than into it, and a little away. With the hull
+ * between him and `goal` he goes round the end he is already nearer: simply
+ * sliding would bring him to the point closest to the goal and hold him there.
+ */
+function roundHulls(self: VehicleView, world: SimQueries, way: Vec2, goal: Vec2): Vec2 {
   const at = self.transform.position;
-  let push = Vec2.ZERO;
+  let led = way;
   for (const { def, transform } of world.vehicles()) {
     if (def.infantry !== undefined) {
       continue;
     }
     const nearest = closestPointOnHull(def.hull, transform, at);
     const gap = nearest.distanceTo(at);
-    if (gap < HULL_ROOM) {
-      const away = gap > 1e-6 ? at.sub(nearest) : at.sub(transform.position);
-      push = push.add(away.normalize().scale(2 * (1 - gap / HULL_ROOM)));
+    if (gap >= HULL_ROOM) {
+      continue;
     }
+    const center = transform.position;
+    const away = (gap > 1e-6 ? at.sub(nearest) : at.sub(center)).normalize();
+    const into = led.dot(away);
+    if (into < 0) {
+      const onward = goal.sub(center);
+      const beyond = onward.dot(away) < 0;
+      const offset = at.sub(center);
+      const right = Vec2.fromHeading(away.heading() + Math.PI / 2);
+      const nearRight = offset.x * onward.z - offset.z * onward.x;
+      const turn = right.x * onward.z - right.z * onward.x;
+      led = beyond
+        ? right.scale(nearRight * turn >= 0 ? 1 : -1)
+        : led.sub(away.scale(into)).normalize();
+    }
+    led = led.add(away.scale(1 - gap / HULL_ROOM));
   }
-  return push;
+  return led;
+}
+
+/** A tank is standing on or right by `place`: nobody can stand there. */
+function underHull(world: SimQueries, place: Vec2): boolean {
+  return world
+    .vehicles()
+    .some(
+      ({ def, transform }) =>
+        def.infantry === undefined &&
+        closestPointOnHull(def.hull, transform, place).distanceTo(place) < STANDING_ROOM,
+    );
 }
 
 /**
@@ -722,7 +770,12 @@ function clearOfHulls(self: VehicleView, world: SimQueries): Vec2 {
  * one he clears early, so it needn't stop. From an enemy at speed walking is
  * no use: he jumps, or not (`runOver.ts`).
  */
-function stepAside(self: VehicleView, world: SimQueries, within: number): Vec2 | undefined {
+function stepAside(
+  self: VehicleView,
+  world: SimQueries,
+  within: number,
+  passing: boolean,
+): Vec2 | undefined {
   for (const vehicle of world.vehicles()) {
     if (vehicle.def.infantry !== undefined) {
       continue;
@@ -731,7 +784,8 @@ function stepAside(self: VehicleView, world: SimQueries, within: number): Vec2 |
     const moving = speed >= CREEP.from;
     const way = moving ? vehicle.linearVelocity.heading() : vehicle.transform.heading;
     const friend = vehicle.faction === self.faction;
-    const matters = friend || (moving && speed <= CREEP.to);
+    // In front of a parked one he doesn't stay, but he may walk by.
+    const matters = friend ? moving || !passing : moving && speed <= CREEP.to;
     const aside = matters && inLane(vehicle, self, way, moving ? within : FRIEND_ROOM);
     if (aside) {
       return aside;

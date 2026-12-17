@@ -21,8 +21,8 @@ import { fallAt, type SoldierPose } from './soldierMotion';
 
 /** His knees give as he goes down (rad of bend per rad of tipping). */
 const BUCKLE = 0.5;
-/** Lying dead, his middle is this far (u) off the floor. */
-const LYING_HEIGHT = 0.09;
+/** Lying dead on his pack, his middle is this far (u) off the floor. */
+const LYING_HEIGHT = 0.21;
 
 /** Each joint's parent, and where it sits against it (u) when he stands straight. */
 const RIG: Readonly<

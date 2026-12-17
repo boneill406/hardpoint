@@ -48,8 +48,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 - **Guns:** the limits belong to the weapons. Rifle: `magazine` of 20, bursts of three or four. Squad gun: `MACHINE_GUN` tuned (45% damage, 80% heat capacity); he holds the trigger until it overheats. Whoever is changing magazines or cooling keeps his head down (`VehicleView.gunSpent`).
 - **Movement:** dashes of at most 7 u from corner to corner toward his team's ground (`ai/bounds`), a turn or two of shooting from each. Seen on a longer run, he breaks for the closest cover. Teams press 2 u nearer each time they move, and no longer cross the arena to do it.
 - **Found by tracing:** breaking for the nearest cover sent men straight back to the corner they had just left. They now don't go back there, and see a short dash through.
+- **On the ground** his elbows and gun went into the floor and lit up in the "seen through cover" color (Brendan). He now lies propped on his elbows; a test checks every part of every soldier against the floor.
+- **Found by soak runs:** men stood for good in front of their own parked tank, nudged aside and walking back. They now walk past it and go round hulls by the end they are nearer. The first fix only slid them along the hull, to the point closest to their goal, where they rocked to and fro for good. A spot a tank has parked on no longer counts as a spot.
 - **Measured:** running in your view 13–28% of the time (was 22–35%). Damage in 20 s to a tank that sits still: rifles 46, rockets 54, guns 88 (was 56; 107 was too much), flamers 75.
-- Checks: tests pass; soak runs with squads and of the slice. Not played by hand.
+- Checks: tests pass; soak runs clean: 120 with squads, 40 of the slice, 15 floors of rooms. No friendly run-overs in 24 measured minutes. Not played by hand.
 
 ### Infantry, step 6: cover for real, a proper run, softer gunners — 2026-12-17
 - **Asked for by Brendan:** running looks off; they don't stick to cover or peek realistically; not smart enough; gunners too hard; dive away from napalm landing beside them.

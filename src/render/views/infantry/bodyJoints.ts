@@ -27,9 +27,10 @@ export interface BodyJoints {
 
 /** Keeps the toes out of the floor (u): below it, they'd show as if seen through cover. */
 const LIFT = 0.012;
-const LYING_HEIGHT = 0.1;
-/** Lying down, his arms reach forward past his head (rad). */
-const PRONE_ARMS = 1.5;
+/** Lying down: how high his middle is (u), his chest raised on his elbows, gun and face ahead (rad). */
+const LYING = { height: 0.14, chest: -0.3, arms: -(Math.PI / 2 - 0.3), head: -0.95 };
+/** Going down or getting up, his toes swing below his heels: this much higher half way (u). */
+const TIPPING = 0.045;
 /** Leaning into a run, and over his gun when crouched (rad). */
 const LEAN = { run: 0.3, crouch: 0.16 };
 const FLAT_OUT = 2.6;
@@ -55,7 +56,11 @@ export function bodyJoints(pose: SoldierPose, kit: SoldierKit): BodyJoints {
   const flying = HIP.height - FLIGHT.drop - FLIGHT.bounce * Math.cos(2 * pose.stride + 1);
   const run = clamp((pose.speed - 1.6) / 0.8, 0, 1);
   const hips = Math.max(planted, planted + (flying - planted) * run);
-  const height = (hips - HIP.height + LIFT) * upright + pose.prone * LYING_HEIGHT + pose.lift;
+  const height =
+    (hips - HIP.height + LIFT) * upright +
+    pose.prone * LYING.height +
+    TIPPING * 4 * pose.prone * upright +
+    pose.lift;
   const swing = Math.cos(pose.stride) * pace * upright;
   const lean = (LEAN.run * pace * (1 - pose.crouch) + LEAN.crouch * pose.crouch) * upright;
   // A flamer sprays as he comes; a tube stays on its shoulder.
@@ -69,13 +74,13 @@ export function bodyJoints(pose: SoldierPose, kit: SoldierKit): BodyJoints {
     back: -pose.prone * HIP.height,
     pelvis: { pitch: 0, yaw: pelvisYaw, roll: SWAY.roll * Math.sin(pose.stride) * pace * upright },
     // On the pelvis, but facing his aim whichever way his legs go.
-    chest: { pitch: lean, yaw: chestYaw - pelvisYaw, roll: 0 },
+    chest: { pitch: lean + LYING.chest * pose.prone, yaw: chestYaw - pelvisYaw, roll: 0 },
     // The gun stays level though he leans, and points ahead of him when he lies on it.
     arms: {
-      pitch: CARRY.pitch * carried - lean - PRONE_ARMS * pose.prone,
+      pitch: CARRY.pitch * carried - lean + LYING.arms * pose.prone,
       yaw: CARRY.yaw * carried,
     },
-    head: { pitch: -lean * 0.8 - pose.prone * 0.6, yaw: -chestYaw },
+    head: { pitch: -lean * 0.8 + LYING.head * pose.prone, yaw: -chestYaw },
     legs,
     gunDrop: Math.max(0, -height) * upright,
   };

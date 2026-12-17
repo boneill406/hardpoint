@@ -572,6 +572,25 @@ describe('a squad at war', () => {
     expect(first?.distanceTo(new Vec2(-3, 18))).toBeLessThan(2);
   });
 
+  it('gets round a tank that parks across his way', async () => {
+    const made = await field();
+    const brain = new InfantryController(RIFLE_AI, new Squad(RIFLE_AI.squad));
+    const man = made.add(RIFLEMAN, 'insurgent', new Vec2(0, 23), brain);
+    made.add({ ...PLAYER_TANK, health: 1000 }, 'player', new Vec2(0, -20), fireless);
+    made.run(60);
+    const from = man.transform.position;
+    const way = aiDebugOf(brain)?.spot?.sub(from).normalize() ?? Vec2.ZERO;
+    // Turned so its long side is across the line he is walking.
+    const tank = createVehicle(INSURGENT_TANK, {
+      transform: { position: from.add(way.scale(2.2)), heading: way.heading() + Math.PI / 2 },
+      faction: 'insurgent',
+      controller: new ScriptedController(() => fireless),
+    });
+    made.sim.world.add(tank);
+    made.run(60 * 5);
+    expect(man.transform.position.sub(from).dot(way)).toBeGreaterThan(5);
+  });
+
   it('napalm landing beside one makes him dive clear, and get up again', async () => {
     const made = await field();
     const man = made.add(RIFLEMAN, 'insurgent', new Vec2(1.7, 12));
