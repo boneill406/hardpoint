@@ -38,6 +38,8 @@ import { SLICE_WAVES } from '../sim/defs/waves';
 import type { RunOutcome } from '../sim/modes/GameMode';
 import { WaveSurvivalMode } from '../sim/modes/WaveSurvivalMode';
 import { RapierPhysicsWorld } from '../sim/physics/RapierPhysicsWorld';
+import type { Squad } from '../sim/ai/Squad';
+import { InfantryController } from '../sim/vehicles/controllers/InfantryController';
 import { PlayerController } from '../sim/vehicles/controllers/PlayerController';
 import type { WeaponMount } from '../sim/combat/WeaponMount';
 import { Vehicle } from '../sim/vehicles/Vehicle';
@@ -201,6 +203,7 @@ export class GameSession {
                 playerId,
                 enemies: debug.enemies,
                 infantry: debug.infantry,
+                squad: debug.squad,
                 player,
               }),
             mode: new ModeGroup([
@@ -296,7 +299,10 @@ export class GameSession {
       this.overlay?.recordHit(point, damage);
     }
     // Brief bars over enemies only: your own health is on the HUD (P5).
-    const enemies = vehicles.filter((vehicle) => vehicle.faction !== this.playerTank.faction);
+    // None for soldiers: two hits and they're down.
+    const enemies = vehicles.filter(
+      (vehicle) => vehicle.faction !== this.playerTank.faction && vehicle.infantry === undefined,
+    );
     this.overlay?.update(enemies, projector, frameSeconds);
     this.aiLabels?.update(vehicles, projector.vehicle);
     this.paintMarkers.update(
@@ -318,8 +324,22 @@ export class GameSession {
   /** Enemies, and gates in their spawn warning, for the off-screen arrows (M5-6b). */
   private edgeTargets(vehicles: readonly Vehicle[]): EdgeTarget[] {
     const { renderer } = this.deps;
+    const { faction, transform } = this.playerTank;
+    const distance = (vehicle: Vehicle): number =>
+      vehicle.transform.position.distanceTo(transform.position);
+    const seen = new Set<Squad>();
     const enemies = vehicles
-      .filter((vehicle) => vehicle.faction !== this.playerTank.faction)
+      .filter((vehicle) => vehicle.faction !== faction)
+      .sort((a, b) => distance(a) - distance(b))
+      .filter(({ controller }) => {
+        // One arrow per squad, at its nearest soldier.
+        const squad = controller instanceof InfantryController ? controller.squad : undefined;
+        const first = squad === undefined || !seen.has(squad);
+        if (squad !== undefined) {
+          seen.add(squad);
+        }
+        return first;
+      })
       .map((vehicle): EdgeTarget => ({
         key: `enemy-${vehicle.id}`,
         kind: 'enemy',
@@ -437,7 +457,7 @@ export class GameSession {
     } else if (hit.destroyed && this.surfaces.get(hit.target) === 'metal') {
       renderer.explode(hit.target, hit.point);
     } else if (hit.destroyed) {
-      renderer.squadDown(hit.target, hit.point);
+      renderer.soldierDown(hit.target, hit.point);
     }
     const player = this.playerTank.id;
     if (hit.target === player) {
@@ -452,7 +472,12 @@ export class GameSession {
     if (near && hit.target !== player && this.surfaces.get(hit.target) === 'metal') {
       renderer.shake(SHAKE_TRAUMA.nearbyKill);
     }
-    if (hit.attacker === player && hit.target !== player) {
+    // No freeze per soldier: sweeping a squad would stutter.
+    if (
+      hit.attacker === player &&
+      hit.target !== player &&
+      this.surfaces.get(hit.target) === 'metal'
+    ) {
       onPlayerKill();
     }
   }

@@ -388,7 +388,7 @@ export class Renderer {
         ? [
             {
               ...drawn,
-              ...entity.hull,
+              ...entity.def.hull,
               strength: burnStrength(entity.burning.secondsLeft),
             },
           ]
@@ -906,10 +906,10 @@ export class Renderer {
     this.vfx.breakCrate(point, width, depth, CRATE_HEIGHT);
   }
 
-  /** A squad's last soldier went down: a puff of dust, no explosion. */
-  squadDown(id: EntityId, fallback: Vec2): void {
+  /** A soldier went down: a little dust, no explosion. */
+  soldierDown(id: EntityId, fallback: Vec2): void {
     const point = this.bridge.drawnTransform(id)?.position ?? fallback;
-    this.vfx.burst('dust', point, 0.2, Vec2.ZERO);
+    this.vfx.burst('dustSmall', point, 0.2, Vec2.ZERO);
   }
 
   /** Two vehicles rammed each other (`VehiclesCollided`): sparks and grit where they met. `strength`: `clashStrength`. */

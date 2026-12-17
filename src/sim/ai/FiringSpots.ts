@@ -23,6 +23,8 @@ export type SpotDef = Pick<
 export interface SpotSearch {
   /** Reposition: prefer spots next to cover, and move at least `minMove`. */
   readonly repositioning: boolean;
+  /** Where not to crowd; its own side's vehicles when left out. */
+  readonly apartFrom?: readonly Vec2[];
   /** Where an ally has the target pinned from (`pinnedFrom`): prefer spots well round from it. */
   readonly pinnedFrom?: Vec2 | undefined;
 }
@@ -49,10 +51,13 @@ export function chooseFiringSpot(
   if (grid === undefined) {
     return undefined;
   }
-  const allies = world
-    .vehicles()
-    .filter((vehicle) => vehicle.id !== self.id && vehicle.faction === self.faction)
-    .map((vehicle) => vehicle.transform.position);
+  const allies =
+    search.apartFrom ??
+    world
+      .vehicles()
+      .filter((vehicle) => vehicle.id !== self.id && vehicle.faction === self.faction)
+      .filter((vehicle) => vehicle.def.infantry === undefined)
+      .map((vehicle) => vehicle.transform.position);
   const here = self.transform.position;
   const scored: { spot: Vec2; cost: number }[] = [];
   for (const spot of candidates(target.transform.position, def)) {

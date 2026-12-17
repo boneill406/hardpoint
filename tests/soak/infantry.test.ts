@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { LIGHT, RIFLES, SCOUT_CAR } from '../../src/sim/defs/enemies';
+import {
+  FLAME_SQUAD,
+  GUN_SQUAD,
+  LIGHT,
+  RIFLE_SQUAD,
+  ROCKET_TEAM,
+  SCOUT_CAR,
+} from '../../src/sim/defs/enemies';
 import { SLICE_WAVES } from '../../src/sim/defs/waves';
 import type { WaveSurvivalDef } from '../../src/sim/modes/WaveDef';
 import type { PilotKind } from './pilots';
@@ -16,11 +23,11 @@ const PILOTS: readonly PilotKind[] = ['hunter', 'wild'];
 const WAVES: WaveSurvivalDef = {
   ...SLICE_WAVES,
   waves: [
-    { lineups: [[{ at: 0, enemies: [RIFLES], from: 'one-gate' }]], repair: 0.2 },
+    { lineups: [[{ at: 0, enemies: [RIFLE_SQUAD], from: 'one-gate' }]], repair: 0.2 },
     {
       lineups: [
         [
-          { at: 0, enemies: [RIFLES, RIFLES], from: 'one-gate' },
+          { at: 0, enemies: [ROCKET_TEAM, GUN_SQUAD], from: 'one-gate' },
           { at: 3, enemies: [LIGHT], from: 'one-gate' },
         ],
       ],
@@ -29,9 +36,9 @@ const WAVES: WaveSurvivalDef = {
     {
       lineups: [
         [
-          { at: 0, enemies: [LIGHT, RIFLES], from: 'one-gate' },
-          { at: 4, enemies: [RIFLES, SCOUT_CAR], from: 'one-gate' },
-          { at: 8, enemies: [RIFLES, RIFLES, LIGHT], from: 'spread' },
+          { at: 0, enemies: [LIGHT, RIFLE_SQUAD], from: 'one-gate' },
+          { at: 4, enemies: [FLAME_SQUAD, SCOUT_CAR], from: 'one-gate' },
+          { at: 8, enemies: [ROCKET_TEAM, GUN_SQUAD, LIGHT], from: 'spread' },
         ],
       ],
       repair: 0,

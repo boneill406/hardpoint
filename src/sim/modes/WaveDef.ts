@@ -8,6 +8,14 @@ export interface EnemyDef {
   readonly vehicle: VehicleDef;
   readonly ai: AiDef | ScoutAiDef | InfantryAiDef;
   readonly threat: ThreatDef;
+  /** Soldiers who come with it: a squad, counted and scored as one enemy (infantry plan). */
+  readonly followers?: readonly SoldierDef[];
+}
+
+/** One more soldier of a squad. */
+export interface SoldierDef {
+  readonly vehicle: VehicleDef;
+  readonly ai: InfantryAiDef;
 }
 
 /** What one enemy adds to a fight's difficulty (`fightScore`, P63), against the player's tank with its default weapons. */

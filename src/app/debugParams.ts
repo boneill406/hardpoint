@@ -1,3 +1,4 @@
+import { isSquadKind, SQUADS, type SquadKind } from './squads';
 import { PAD_SCHEMES, type PadSchemeName } from '../input/bindings';
 import { CAMERA_PRESETS, type CameraPresetName } from '../render/camera/SliceCamera';
 import type { FaceRule } from '../sim/combat/ArmorDef';
@@ -51,8 +52,10 @@ export interface DebugParams {
   readonly seed: number | undefined;
   /** Hunting insurgents in the debug scene (`?enemies=0..3`, default 1), from the top, left, right gates. */
   readonly enemies: number;
-  /** Rifle squads in the debug scene (`?infantry=0..3`, default 0; infantry plan), from the left, right, top gates. */
+  /** Squads on foot in the debug scene (`?infantry=0..3`, default 0; infantry plan), from the left, right, top gates. */
   readonly infantry: number;
+  /** Which kind (`?squad=rifles|rockets|guns|flamers`). */
+  readonly squad: SquadKind;
   /** `?dummies=on` adds the M3 armor dummies. */
   readonly dummies: boolean;
   /** `?respawn=off` stops the sandbox bringing your tank back 2 s after it's destroyed (walker spike; on by default). */
@@ -182,12 +185,21 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
   },
   {
     name: 'infantry',
-    label: 'Sandbox rifle squads',
+    label: 'Sandbox squads',
     group: 'Game',
     kind: 'choice',
     options: ['0', '1', '2', '3'],
     default: '0',
-    help: 'Sandbox only, prototype: squads on foot. Drive through them, or use the machine gun',
+    help: 'Sandbox only, prototype: soldiers on foot, from the side gates',
+  },
+  {
+    name: 'squad',
+    label: 'Squad kind',
+    group: 'Game',
+    kind: 'choice',
+    options: Object.keys(SQUADS),
+    default: 'rifles',
+    help: 'What the sandbox squads carry',
   },
   {
     name: 'dummies',
@@ -429,6 +441,12 @@ export function readDebugParams(search: string): DebugParams {
     warn('infantry', infantryText, `a whole number 0–${MAX_ENEMIES}`);
   }
 
+  const squad = params.get('squad');
+  const squadValid = squad !== null && isSquadKind(squad);
+  if (squad !== null && !squadValid) {
+    warn('squad', squad, Object.keys(SQUADS).join(' | '));
+  }
+
   const mode = params.get('mode');
   const modeValid = mode !== null && isGameModeName(mode);
   if (mode !== null && !modeValid) {
@@ -502,6 +520,7 @@ export function readDebugParams(search: string): DebugParams {
     seed: seedValid ? seed : undefined,
     enemies: enemiesValid ? enemies : DEFAULT_ENEMIES,
     infantry: infantryValid ? infantry : 0,
+    squad: squadValid ? squad : 'rifles',
     dummies: params.get('dummies') === 'on',
     respawn: params.get('respawn') !== 'off',
     ai: params.get('ai') === 'on',

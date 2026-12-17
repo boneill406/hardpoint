@@ -104,7 +104,7 @@ export class RoomClearMode implements GameMode {
       phase: this.phase,
       cleared: this.clearedFights,
       fights: this.fights,
-      enemiesLeft: this.spawner.remaining + this.enemies.size,
+      enemiesLeft: this.spawner.remaining + this.spawner.enemiesAmong(this.enemies),
       difficulty: floorDifficulty(this.floor),
       justCleared:
         this.phase === 'exploring' && this.clearedFights > 0 && this.phaseTicks < clearedTicks,

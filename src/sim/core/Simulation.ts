@@ -32,7 +32,7 @@ import { NAV_GRID } from '../defs/ai';
 import { capsuleAxis, segmentDistance } from './segments';
 import type { ArenaDef } from '../arena/ArenaDef';
 import { PhysicsBridge } from '../physics/PhysicsBridge';
-import type { CastHit, PhysicsWorld, Segment } from '../physics/PhysicsWorld';
+import type { BodyHandle, CastHit, PhysicsWorld, Segment } from '../physics/PhysicsWorld';
 import type { GameMode, ModeContext } from '../modes/GameMode';
 import { Vehicle } from '../vehicles/Vehicle';
 import { triggerHeld, type PlayerId, type VehicleCommand } from '../vehicles/VehicleCommand';
@@ -210,7 +210,7 @@ export class Simulation {
     this.bodies.pushVelocities(vehicles);
     this.physics.step(TICK_SECONDS);
     this.bodies.pullState(vehicles);
-    this.scatterSquads(vehicles);
+    this.scatterSoldiers(vehicles);
     for (const vehicle of vehicles) {
       const depthNow = this.barrelDepth(vehicle, vehicle.turret.heading);
       vehicle.aimTurret(
@@ -270,6 +270,7 @@ export class Simulation {
           new Projectile(shot.origin, shot.heading, shot.mount.weapon.def, vehicle.id, {
             arc: this.arcLaunch(vehicle, shot),
             trigger: shot.mount.hardpoint.trigger,
+            side: vehicle.faction,
             ...(burst === undefined ? {} : { burst }),
             ...this.homingTarget(shot),
           }),
@@ -301,27 +302,27 @@ export class Simulation {
   }
 
   /**
-   * Vehicles drive through squads (infantry plan): soldiers in the way leap
+   * Vehicles drive through soldiers (infantry plan): those in the way leap
    * aside, and stay down a while if it was an enemy's. Nobody is hurt.
    */
-  private scatterSquads(vehicles: readonly Vehicle[]): void {
-    for (const squad of vehicles) {
-      const { infantry } = squad;
+  private scatterSoldiers(vehicles: readonly Vehicle[]): void {
+    for (const soldier of vehicles) {
+      const { infantry } = soldier;
       if (infantry === undefined) {
         continue;
       }
       infantry.step(TICK_SECONDS);
-      if (squad.isLeaping) {
+      if (soldier.isLeaping) {
         continue;
       }
       for (const vehicle of vehicles) {
-        const leap = leapFrom(squad, vehicle);
+        const leap = leapFrom(soldier, vehicle);
         if (leap === undefined) {
           continue;
         }
-        squad.shove(leap.scale(infantry.def.dive.speed), infantry.def.dive.deceleration);
-        if (vehicle.faction !== squad.faction) {
-          infantry.pin();
+        soldier.shove(leap.scale(infantry.def.dive.speed), infantry.def.dive.deceleration);
+        if (vehicle.faction !== soldier.faction) {
+          infantry.pin(infantry.def.pinSeconds);
         }
         break;
       }
@@ -458,6 +459,7 @@ export class Simulation {
         vehicle.muzzlePosition(mount),
         mount.weapon.def.barrel.radius,
         ignore,
+        this.bodies.soldiers(vehicle.faction),
       );
       mount.setClearance(hit?.fraction ?? 1);
     }
@@ -530,11 +532,8 @@ export class Simulation {
         } else if (target instanceof Prop) {
           this.hitCover(target, projectile, result.hit.point);
         }
-        // The struck tank or barricade took the direct hit; its own blast spares it. A squad
-        // took it on one soldier, so the rest still get the blast.
-        const spared =
-          target instanceof Prop || (target instanceof Vehicle && target.infantry === undefined);
-        const direct = spared ? target.id : undefined;
+        // The struck tank or barricade took the direct hit; its own blast spares it.
+        const direct = target instanceof Vehicle || target instanceof Prop ? target.id : undefined;
         this.explode(projectile, direct);
         this.reportBeam(projectile);
         continue;
@@ -559,13 +558,25 @@ export class Simulation {
   private sweep(projectile: Projectile, from: Vec2, to: Vec2, radius: number): CastHit | undefined {
     let start = from;
     let ignore = this.bodies.bodyOf(projectile.owner);
+    const own = projectile.side === undefined ? undefined : this.bodies.soldiers(projectile.side);
+    // Soldiers stand close together, so ones already gone through are skipped, not cast from.
+    const skip = (body: BodyHandle): boolean => {
+      const entity = this.bodies.entityOf(body);
+      const passed = entity !== undefined && projectile.hasPassed(entity.id);
+      return own?.(body) === true || (passed && isSoldier(entity));
+    };
     for (let pass = 0; pass < MAX_SWEEP_PASSES; pass++) {
-      const hit = this.physics.castCircle(start, to, radius, ignore);
+      const hit = this.physics.castCircle(start, to, radius, ignore, skip);
       if (hit === undefined) {
         return undefined;
       }
       const struck = this.bodies.entityOf(hit.body);
       const center = start.lerp(to, hit.fraction);
+      if (struck !== undefined && this.goesThrough(projectile, struck)) {
+        this.pierceThrough(projectile, struck, hit);
+        start = center;
+        continue;
+      }
       const passes =
         struck !== undefined &&
         (struck.id === projectile.owner ||
@@ -617,7 +628,7 @@ export class Simulation {
       if (target.id === shooter.id || target.health.depleted) {
         continue;
       }
-      const touch = hullInCone(target.hull, target.transform, cone);
+      const touch = hullInCone(target.def.hull, target.transform, cone);
       if (touch === undefined || !this.lineReaches(shot.origin, target, touch)) {
         continue;
       }
@@ -691,7 +702,7 @@ export class Simulation {
       if (target.health.depleted) {
         continue;
       }
-      const nearest = closestPointOnHull(target.hull, target.transform, point);
+      const nearest = closestPointOnHull(target.def.hull, target.transform, point);
       if (nearest.distanceTo(point) > napalm.douseRadius) {
         continue;
       }
@@ -839,7 +850,7 @@ export class Simulation {
     patch: { readonly hazard: Hazard; readonly fire: FirePatch },
   ): boolean {
     const center = patch.hazard.transform.position;
-    const nearest = closestPointOnHull(vehicle.hull, vehicle.transform, center);
+    const nearest = closestPointOnHull(vehicle.def.hull, vehicle.transform, center);
     return nearest.distanceTo(center) <= patch.fire.def.radius;
   }
 
@@ -885,6 +896,11 @@ export class Simulation {
     });
   }
 
+  /** A shell meeting a soldier (`WeaponDef.throughInfantry`). */
+  private goesThrough(projectile: Projectile, struck: Entity): boolean {
+    return projectile.weapon.throughInfantry === true && isSoldier(struck);
+  }
+
   /** Tanks and crates can be pierced; pillars (and walls, which aren't entities) stop every shot. */
   private pierceable(entity: Entity): boolean {
     return entity instanceof Vehicle || (entity instanceof Prop && entity.destructible);
@@ -909,7 +925,11 @@ export class Simulation {
     if (target instanceof Vehicle) {
       this.damageVehicle(target, projectile, hit, part);
     }
-    projectile.pierce(target.id);
+    if (this.goesThrough(projectile, target)) {
+      projectile.passThrough(target.id);
+    } else {
+      projectile.pierce(target.id);
+    }
   }
 
   /**
@@ -1124,7 +1144,7 @@ export class Simulation {
       if (target.faction === vehicle.faction || target.health.depleted) {
         continue;
       }
-      const touch = hullInCone(target.hull, target.transform, cone);
+      const touch = hullInCone(target.def.hull, target.transform, cone);
       if (touch !== undefined && this.lineReaches(from, target, touch)) {
         seen.push(target.id);
       }
@@ -1250,8 +1270,14 @@ export class Simulation {
       if (spared.includes(target.id)) {
         continue;
       }
-      const nearest = closestPointOnHull(target.hull, target.transform, point);
+      const nearest = closestPointOnHull(target.def.hull, target.transform, point);
       const amount = splashDamage(splash, nearest.distanceTo(point));
+      if (target.infantry !== undefined) {
+        const { pinSeconds, margin } = target.infantry.def.nearMiss;
+        if (nearest.distanceTo(point) <= splash.radius + margin) {
+          target.infantry.pin(pinSeconds);
+        }
+      }
       if (amount <= 0 || !this.blastReaches(point, target)) {
         continue;
       }
@@ -1318,7 +1344,7 @@ export class Simulation {
       if (target.faction === side && !(target.controller instanceof SentryController)) {
         continue;
       }
-      const nearest = closestPointOnHull(target.hull, target.transform, point);
+      const nearest = closestPointOnHull(target.def.hull, target.transform, point);
       if (nearest.distanceTo(point) <= emp.radius) {
         target.disabled.apply(emp.seconds, emp.speedFactor);
         struck.push(target.id);
@@ -1625,7 +1651,7 @@ export class Simulation {
       ) {
         return false;
       }
-      const nearest = closestPointOnHull(vehicle.hull, vehicle.transform, center);
+      const nearest = closestPointOnHull(vehicle.def.hull, vehicle.transform, center);
       return nearest.distanceTo(center) <= mine.def.triggerRadius;
     });
   }
@@ -1661,11 +1687,12 @@ export class Simulation {
     const end =
       inward.length() > 1e-6 ? aim.add(inward.scale(Math.min(1, 0.1 / inward.length()))) : aim;
     let from = start;
+    const skip = this.bodies.soldiers(undefined, target.id);
     for (let pass = 0; pass < MAX_SPLASH_PASSES; pass++) {
       if (from.distanceTo(end) < SPLASH_RAY_RADIUS) {
         return true;
       }
-      const hit = this.physics.castCircle(from, end, SPLASH_RAY_RADIUS, undefined);
+      const hit = this.physics.castCircle(from, end, SPLASH_RAY_RADIUS, undefined, skip);
       const struck = hit === undefined ? undefined : this.bodies.entityOf(hit.body);
       if (hit === undefined || struck?.id === target.id) {
         return true;
@@ -1675,7 +1702,7 @@ export class Simulation {
       }
       // Another tank: carry on from inside it, ignoring its body.
       const ignore = this.bodies.bodyOf(struck.id);
-      const beyond = this.physics.castCircle(hit.point, end, SPLASH_RAY_RADIUS, ignore);
+      const beyond = this.physics.castCircle(hit.point, end, SPLASH_RAY_RADIUS, ignore, skip);
       const next = beyond === undefined ? undefined : this.bodies.entityOf(beyond.body);
       if (beyond === undefined || next?.id === target.id) {
         return true;
@@ -1728,4 +1755,8 @@ export class Simulation {
       this.physics.addStaticBox({ ...wall, heading: 0 });
     }
   }
+}
+
+function isSoldier(entity: Entity | undefined): boolean {
+  return entity instanceof Vehicle && entity.infantry !== undefined;
 }

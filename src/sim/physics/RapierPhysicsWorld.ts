@@ -32,9 +32,9 @@ export const CONTACT_PREDICTION_DISTANCE = 2 * MAX_VEHICLE_SPEED * TICK_SECONDS 
  * Who bumps into whom, as Rapier collision groups: what a collider is (high 16
  * bits) and what it meets (low 16). A pair touches only if each meets the other.
  */
-const GROUP = { scenery: 1, vehicle: 2, squad: 4 } as const;
+const GROUP = { scenery: 1, vehicle: 2, soldier: 4 } as const;
 const VEHICLE_GROUPS = (GROUP.vehicle << 16) | GROUP.scenery | GROUP.vehicle;
-const SQUAD_GROUPS = (GROUP.squad << 16) | GROUP.scenery | GROUP.squad;
+const SOLDIER_GROUPS = (GROUP.soldier << 16) | GROUP.scenery;
 const SCENERY_GROUPS = (GROUP.scenery << 16) | 0xffff;
 
 function loadRapier(): Promise<void> {
@@ -146,7 +146,7 @@ export class RapierPhysicsWorld implements PhysicsWorld {
     this.world.createCollider(
       shape
         .setMass(spec.mass)
-        .setCollisionGroups(spec.passable === true ? SQUAD_GROUPS : VEHICLE_GROUPS)
+        .setCollisionGroups(spec.passable === true ? SOLDIER_GROUPS : VEHICLE_GROUPS)
         .setFriction(0)
         .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
         .setRestitution(0)
@@ -231,7 +231,13 @@ export class RapierPhysicsWorld implements PhysicsWorld {
     };
   }
 
-  castCircle(from: Vec2, to: Vec2, radius: number, ignore?: BodyHandle): CastHit | undefined {
+  castCircle(
+    from: Vec2,
+    to: Vec2,
+    radius: number,
+    ignore?: BodyHandle,
+    skip?: (body: BodyHandle) => boolean,
+  ): CastHit | undefined {
     const move = to.sub(from);
     const hit = this.world.castShape(
       { x: from.x, y: from.z },
@@ -246,6 +252,7 @@ export class RapierPhysicsWorld implements PhysicsWorld {
       undefined,
       undefined,
       ignore === undefined ? undefined : this.body(ignore),
+      skip === undefined ? undefined : (collider) => !skip(this.bodyOfCollider(collider.handle)),
     );
     if (hit === null) {
       return undefined;

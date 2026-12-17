@@ -1,9 +1,8 @@
 import { lerpAngle } from '../../../sim/core/angles';
 import { clamp } from '../../../sim/core/scalar';
-import { Vec2 } from '../../../sim/core/Vec2';
-import type { SoldierSpot } from '../../../sim/vehicles/InfantryDef';
+import type { Vec2 } from '../../../sim/core/Vec2';
 
-/** One soldier as drawn. The sim only knows the squad; this is how it looks on the ground. */
+/** One soldier as drawn. The sim knows where he is and which way he faces; the rest is for show. */
 export interface SoldierPose {
   readonly position: Vec2;
   readonly heading: number;
@@ -15,30 +14,21 @@ export interface SoldierPose {
   readonly prone: number;
 }
 
-/** How quickly a soldier closes on their place in the formation (per s): they trail it a little on the move. */
-const KEEP_UP = 10;
-/** How quickly they turn (per s), drop and get up (per s). */
-const TURN = 9;
-const DROP = 7;
+/** How quickly he turns, and drops or gets up (per s). */
+const TURN = 14;
+const DROP = 9;
 /** Stride angle per u walked (rad): about one step every 0.45 u. */
 const STRIDE_PER_UNIT = 7;
 /** Speed (u/s) at which the legs swing fully. */
 const FULL_STRIDE_SPEED = 2.2;
-/** Further than this (u) from their place, they were put there, not walking. */
-const TELEPORT = 4;
-
-/** Where `spot` is with the squad at `center` facing `heading`. */
-export function soldierPlace(spot: SoldierSpot, center: Vec2, heading: number): Vec2 {
-  return center
-    .add(Vec2.fromHeading(heading).scale(spot.forward))
-    .add(Vec2.fromHeading(heading + Math.PI / 2).scale(spot.right));
-}
+/** Further than this (u) in one frame, he was put there, not walking. */
+const TELEPORT = 2;
 
 export function standingAt(place: Vec2, heading: number): SoldierPose {
   return { position: place, heading, stride: 0, effort: 0, prone: 0 };
 }
 
-/** One frame: the soldier makes for `place` and turns to `heading`, or lies down where they land. */
+/** One frame: the soldier is now at `place`, facing `heading`, upright or (`pinned`) flat on the ground. */
 export function stepSoldier(
   pose: SoldierPose,
   place: Vec2,
@@ -52,11 +42,10 @@ export function stepSoldier(
   if (pose.position.distanceTo(place) > TELEPORT) {
     return standingAt(place, heading);
   }
-  const position = pose.position.lerp(place, ease(KEEP_UP, seconds));
-  const walked = position.distanceTo(pose.position);
+  const walked = place.distanceTo(pose.position);
   const effort = clamp(walked / seconds / FULL_STRIDE_SPEED, 0, 1);
   return {
-    position,
+    position: place,
     heading: lerpAngle(pose.heading, heading, ease(TURN, seconds)),
     stride: (pose.stride + walked * STRIDE_PER_UNIT) % (2 * Math.PI),
     effort: pose.effort + (effort - pose.effort) * ease(12, seconds),

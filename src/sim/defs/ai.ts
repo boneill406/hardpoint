@@ -3,6 +3,7 @@ import type { NavGridOptions } from '../ai/NavGrid';
 import type { InfantryAiDef } from '../ai/InfantryAiDef';
 import type { ScoutAiDef } from '../ai/ScoutAiDef';
 import type { SentryAiDef } from '../ai/SentryAiDef';
+import type { SquadAiDef } from '../ai/SquadAiDef';
 import { degToRad } from '../core/angles';
 
 // AI tuning (GDD §5, M4 plan). Starting values: edit and save to try them in play.
@@ -165,34 +166,85 @@ export const SCOUT_AI: ScoutAiDef = {
   rush: { beyond: 6, findsWithin: 4, scatter: 1.5 },
 };
 
-/**
- * A rifle squad (infantry plan): stands in the open only to shoot. It stops at
- * a spot by cover if there is one, fires for a few seconds, then moves to the
- * next, so catch it between spots or drive through it.
- */
+/** A squad at rifle range (infantry plan). Nobody strays more than `leash` from its ground. */
+const RIFLE_GROUND: SquadAiDef = {
+  spots: {
+    rings: [8, 10, 12],
+    samplesPerRing: 24,
+    allySpacing: 5,
+    allyPenalty: 8,
+    coverRadius: 2,
+    coverBonus: 14,
+    minMove: 4,
+    flank: { penalty: 0, angle: degToRad(90) },
+  },
+  leash: 3.6,
+  spacing: 1.3,
+  minRange: 5,
+  holdTime: 12,
+  lostTime: 1,
+};
+
+/** A flame squad fights from close up, but never right under your tracks. */
+const FLAME_GROUND: SquadAiDef = {
+  ...RIFLE_GROUND,
+  spots: { ...RIFLE_GROUND.spots, rings: [4, 5.5], coverBonus: 0, minMove: 2 },
+  minRange: 2.8,
+  holdTime: 5,
+};
+
+/** A rifleman: shoots for a few seconds, ducks behind cover if any is near, comes up again. */
 export const RIFLE_AI: InfantryAiDef = {
   kind: 'infantry',
+  squad: RIFLE_GROUND,
   driving: {
     ...INSURGENT_AI.driving,
     lookAhead: 1,
     slowRadius: 0.5,
-    arriveRadius: 0.4,
+    arriveRadius: 0.3,
   },
-  spots: {
-    rings: [8, 10, 12],
-    samplesPerRing: 24,
-    allySpacing: 3,
-    allyPenalty: 6,
-    coverRadius: 2,
-    coverBonus: 6,
-    minMove: 3,
-    flank: { penalty: 0, angle: degToRad(90) },
+  maxRange: 15,
+  shootTime: 3,
+  duckToReload: false,
+  fireOnMove: false,
+  hide: {
+    chance: 1,
+    searchRadius: 5,
+    maxDrive: 6.5,
+    halfWidth: 0.25,
+    coverRadius: 1,
+    minFromTarget: 4,
+    lingerTime: 1.5,
+    maxTime: 6,
   },
-  replanInterval: 0.5,
-  maxRange: 14,
-  standTime: 4,
-  lostSightTime: 1,
-  gun: { tolerance: degToRad(5), holdSlack: 2, aimLead: 0.4, allyCheckRadius: 0.5 },
+  dodgeWithin: 4,
+  gun: { tolerance: degToRad(5), holdSlack: 2, aimLead: 0.4 },
+};
+
+/** Fires one rocket, then keeps out of sight until the next is loaded. */
+export const ROCKET_AI: InfantryAiDef = {
+  ...RIFLE_AI,
+  maxRange: 17,
+  duckToReload: true,
+  hide: { ...RIFLE_AI.hide, searchRadius: 6, maxDrive: 8, lingerTime: 0.5, maxTime: 8 },
+  gun: { tolerance: degToRad(3), holdSlack: 3, aimLead: 0.5 },
+};
+
+/** Sets up and stays: long bursts from one place, turning slowly (his def), so go round him. */
+export const GUNNER_AI: InfantryAiDef = {
+  ...RIFLE_AI,
+  shootTime: 9,
+  gun: { tolerance: degToRad(4), holdSlack: 4, aimLead: 0.2 },
+};
+
+/** Walks at you with the flame on. */
+export const FLAME_AI: InfantryAiDef = {
+  ...RIFLE_AI,
+  squad: FLAME_GROUND,
+  maxRange: 4.8,
+  fireOnMove: true,
+  dodgeWithin: 2.5,
+  gun: { tolerance: degToRad(12), holdSlack: 2, aimLead: 0 },
 };
 
 /**

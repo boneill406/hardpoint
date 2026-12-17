@@ -45,7 +45,9 @@ export class WorldQueries implements SimQueries {
       return false;
     }
     const ignore = line.viewer === undefined ? undefined : this.bodies.bodyOf(line.viewer);
-    const hit = this.physics.castCircle(from, to, SIGHT.radius, ignore);
+    // Nobody hides behind a soldier.
+    const skip = this.bodies.soldiers(undefined, line.target);
+    const hit = this.physics.castCircle(from, to, SIGHT.radius, ignore, skip);
     if (hit === undefined) {
       return true;
     }
@@ -72,14 +74,20 @@ export class WorldQueries implements SimQueries {
     shooter?: EntityId,
   ): VehicleView | undefined {
     const ignore = shooter === undefined ? undefined : this.bodies.bodyOf(shooter);
-    const hit = this.physics.castCircle(from, to, radius, ignore);
+    const hit = this.physics.castCircle(from, to, radius, ignore, this.ownSoldiers(shooter));
     const entity = hit === undefined ? undefined : this.bodies.entityOf(hit.body);
     return entity instanceof Vehicle ? entity : undefined;
   }
 
   firstHitPoint(from: Vec2, to: Vec2, radius: number, ignore?: EntityId): Vec2 | undefined {
     const body = ignore === undefined ? undefined : this.bodies.bodyOf(ignore);
-    return this.physics.castCircle(from, to, radius, body)?.point;
+    return this.physics.castCircle(from, to, radius, body, this.ownSoldiers(ignore))?.point;
+  }
+
+  /** A side's own shots pass its soldiers, so they are never in the way of its guns. */
+  private ownSoldiers(id: EntityId | undefined): ((body: number) => boolean) | undefined {
+    const side = id === undefined ? undefined : this.vehicle(id)?.faction;
+    return side === undefined ? undefined : this.bodies.soldiers(side);
   }
 
   findPath(from: Vec2, to: Vec2, forVehicle?: EntityId): readonly Vec2[] | undefined {
@@ -92,7 +100,7 @@ export class WorldQueries implements SimQueries {
         ? []
         : this.world
             .ofType(Vehicle)
-            .filter((vehicle) => vehicle.id !== forVehicle)
+            .filter((vehicle) => vehicle.id !== forVehicle && vehicle.infantry === undefined)
             .map((vehicle) => vehicle.transform.position);
     const fires = this.world.ofType(Hazard).flatMap((hazard) =>
       hazard.fire?.alight === true

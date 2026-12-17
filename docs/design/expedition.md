@@ -171,7 +171,7 @@ About 15 of these, mirrored and turned, placed by kind. The difficulty score (P6
 
 ## 5. Enemies
 
-**Infantry** (one-unit squads picked by Brendan, 2026-12-17; now planned in [`../plans/infantry.md`](../plans/infantry.md))
+**Infantry** (individual soldiers in squads, Brendan 2026-12-17; planned in [`../plans/infantry.md`](../plans/infantry.md))
 
 | Way to build it | Gains | Costs |
 |---|---|---|

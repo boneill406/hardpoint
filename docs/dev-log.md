@@ -43,6 +43,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry, step 2: individual soldiers, and all four squads — 2026-12-17
+- **Asked for by Brendan:** soldiers as individuals who may stray a little, shells going through them, cover and covering fire. Plan rewritten: [`plans/infantry.md`](plans/infantry.md). Still on branch `infantry-1-squad`, sandbox only.
+- **Built:** one `Vehicle` per soldier (T-177) with its own `InfantryController`; a shared `Squad` holds their ground, spots taken and who covers (T-178). Shells go through (T-180), friends' shots pass them (T-181), they run from a tank and dive if reached (T-179), and a near miss pins them. Rocket team, machine gun and flame squad added.
+- **Interface:** `PhysicsWorld.castCircle` takes an optional `skip` filter, on top of step 1's `passable` option.
+- **Try it:** `?mode=sandbox&infantry=2&enemies=0&squad=rifles|rockets|guns|flamers`, or the dev panel.
+- **Found by tests:** a soldier who had shot long enough picked the same spot again (now at least 1.5 u away); the flame squad did 115 damage in 20 s, over the 90 allowed.
+- **Found by measuring:** riflemen hid only 3–10% of the time, so cover counts for more and they go further for it: now 20–25%. Two could duck to the same spot; taken ones are now left alone.
+- **Found by soak runs:** a rifleman stood still for good: he stopped a step short of his spot, couldn't see from there, and chose the same spot again. He now picks another.
+- Checks: soaks clean, 160 runs with all four squads and 160 of the slice's own waves. Looked at on screen; not played by hand.
+
 ### Infantry, step 1: a rifle squad prototype, and the plan for the rest — 2026-12-17
 - **Asked for by Brendan:** one-unit squads, several kinds, and a first prototype. Plan: [`plans/infantry.md`](plans/infantry.md). On branch `infantry-1-squad` until he has approved the plan; the `PhysicsWorld` interface gains a `passable` option on vehicle bodies.
 - **Built:** five riflemen as one vehicle def (T-177). A direct hit fells one at most, blasts and fire reach all. Vehicles drive through them: they leap aside and are pinned for 2 s (T-179). Their circle shrinks as they fall (T-178). `InfantryController` walks to a spot by cover, shoots for 4 s, moves on, and holds still in smoke.

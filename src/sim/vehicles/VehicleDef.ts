@@ -43,7 +43,7 @@ export interface VehicleDef {
    * sentry). Left out, it lasts until destroyed.
    */
   readonly lifetime?: number;
-  /** Set for a squad on foot: soldiers share its health, and vehicles drive through it. */
+  /** Set for a soldier on foot: vehicles drive through him, shells pass through him. */
   readonly infantry?: InfantryDef;
 }
 

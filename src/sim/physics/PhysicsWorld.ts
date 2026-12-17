@@ -40,8 +40,8 @@ export interface VehicleBodySpec {
    */
   readonly anchored?: boolean;
   /**
-   * A squad on foot: walls, cover and other squads stop it, vehicles and their
-   * barrels pass through. Shots still hit it.
+   * A soldier on foot: only walls and cover stop him; vehicles, their barrels
+   * and other soldiers pass through. Shots still hit him.
    */
   readonly passable?: boolean;
 }
@@ -126,9 +126,16 @@ export interface PhysicsWorld {
    * Sweeps a circle of `radius` from `from` to `to` and returns the first body
    * it touches, ignoring `ignore` (the shooter). A swept cast can't skip
    * through thin walls at any speed, and tests the bodies' real oriented
-   * shapes, so nothing registers in empty space (GDD §11).
+   * shapes, so nothing registers in empty space (GDD §11). Bodies for which
+   * `skip` is true are passed as well (soldiers, for sight and for shells).
    */
-  castCircle(from: Vec2, to: Vec2, radius: number, ignore?: BodyHandle): CastHit | undefined;
+  castCircle(
+    from: Vec2,
+    to: Vec2,
+    radius: number,
+    ignore?: BodyHandle,
+    skip?: (body: BodyHandle) => boolean,
+  ): CastHit | undefined;
 
   /** Removes a body and its collider (a destroyed crate or tank). */
   removeBody(handle: BodyHandle): void;

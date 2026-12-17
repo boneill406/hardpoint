@@ -1,3 +1,4 @@
+import type { Faction } from '../vehicles/Faction';
 import type { EntityId, EntitySnapshot } from '../core/Entity';
 import { Entity } from '../core/Entity';
 import { Vec2 } from '../core/Vec2';
@@ -50,6 +51,7 @@ export interface ArcLaunch {
 
 /** What the simulation knows about a shot at firing, beyond where and which way. */
 export interface ProjectileLaunch {
+  readonly side?: Faction;
   readonly arc?: ArcLaunch;
   readonly burst?: number;
   readonly trigger?: WeaponSlot;
@@ -91,6 +93,8 @@ export class Projectile extends Entity {
   readonly trigger: WeaponSlot | undefined;
   /** A homing rocket's target (`projectile.homing`), if it has one. */
   readonly target: EntityId | undefined;
+  /** Whose shot it is: it passes that side's soldiers, even once its shooter is gone. */
+  readonly side: Faction | undefined;
 
   constructor(
     /** Where it left the muzzle; the view's motion streak never reaches back past it. */
@@ -106,6 +110,7 @@ export class Projectile extends Entity {
     this.burst = launch.burst;
     this.trigger = launch.trigger ?? launch.arc?.trigger;
     this.target = launch.target;
+    this.side = launch.side;
     this.guiding = weapon.projectile.guidance !== undefined;
     this.grenade =
       weapon.grenade === undefined
@@ -127,6 +132,11 @@ export class Projectile extends Entity {
   /** Whether it has already passed through `id` (the sweep ignores it from then on). */
   hasPassed(id: EntityId): boolean {
     return this.passed.includes(id);
+  }
+
+  /** It went through a soldier (`WeaponDef.throughInfantry`), and loses nothing by it. */
+  passThrough(id: EntityId): void {
+    this.passed.push(id);
   }
 
   /** It went through `id`: one pierce used, and it carries on weaker. */

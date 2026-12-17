@@ -18,10 +18,9 @@ export interface WeaponDef {
   readonly barrel: BarrelDef;
   /**
    * Muzzle offsets across the barrel's end (u, to the right). One for a single
-   * barrel; a twin gun lists two and alternates between them shot by shot. A
-   * squad lists one per soldier, some further `forward` than others.
+   * barrel; a twin gun lists two and alternates between them shot by shot.
    */
-  readonly muzzles: readonly { readonly right: number; readonly forward?: number }[];
+  readonly muzzles: readonly { readonly right: number }[];
   /** Base damage per hit, before the target's armor multiplier. */
   readonly damage: number;
   readonly projectile: {
@@ -248,6 +247,11 @@ export interface WeaponDef {
     /** u/s²; the same for every target for now (later perhaps per chassis: grip, braced legs). */
     readonly deceleration: number;
   };
+  /**
+   * A solid shell: goes straight through soldiers at full strength, felling each
+   * one in its way (Brendan: they aren't armored). Uses up no `pierce`.
+   */
+  readonly throughInfantry?: boolean;
   /**
    * Slugs that punch through (the gauss gun, weapons design §10): the shot
    * passes through up to `count` tanks or crates, damaging each tank it passes

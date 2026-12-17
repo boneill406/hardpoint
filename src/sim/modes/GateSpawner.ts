@@ -5,10 +5,9 @@ import type { EntityId } from '../core/Entity';
 import { secondsToTicks } from '../core/time';
 import type { Transform } from '../core/Transform';
 import { Vec2 } from '../core/Vec2';
-import { createEnemyController } from '../vehicles/controllers/createEnemyController';
 import { Vehicle } from '../vehicles/Vehicle';
-import { createVehicle } from '../vehicles/VehicleFactory';
 import type { ModeContext } from './GameMode';
+import { placeEnemy } from './placeEnemy';
 import type { EnemyDef, SpawnGroupDef, WaveSurvivalDef } from './WaveDef';
 
 /**
@@ -34,6 +33,8 @@ interface SpawnUnit {
  */
 export class GateSpawner {
   private units: SpawnUnit[] = [];
+  /** Which enemy each vehicle brought in belongs to, named by its first one. */
+  private readonly enemyOf = new Map<EntityId, EntityId>();
   /** Gates used so far this wave, so later units prefer the others. */
   private readonly usedGates = new Set<string>();
   private readonly warningTicks: number;
@@ -71,6 +72,11 @@ export class GateSpawner {
         ? group.enemies.map((enemy) => unit([enemy]))
         : [unit(group.enemies)];
     });
+  }
+
+  /** How many enemies the vehicles `ids` are: the soldiers of a squad count as one between them. */
+  enemiesAmong(ids: ReadonlySet<EntityId>): number {
+    return new Set([...ids].map((id) => this.enemyOf.get(id) ?? id)).size;
   }
 
   /** Stops all pending spawns (the run ended). */
@@ -164,14 +170,14 @@ export class GateSpawner {
 
   private spawn(context: ModeContext, gate: GateDef, enemies: readonly EnemyDef[]): EntityId[] {
     const spots = this.spots(gate, enemies.length);
-    return enemies.flatMap(({ vehicle, ai }, i) => {
+    return enemies.flatMap((enemy, i) => {
       const transform = spots[i];
       if (transform === undefined) {
         return [];
       }
-      const controller = createEnemyController(ai);
-      const tank = createVehicle(vehicle, { transform, faction: 'insurgent', controller });
-      return [context.world.add(tank).id];
+      const ids = placeEnemy(enemy, transform).map((vehicle) => context.world.add(vehicle).id);
+      ids.forEach((id) => this.enemyOf.set(id, ids[0] ?? id));
+      return ids;
     });
   }
 

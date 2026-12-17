@@ -19,7 +19,7 @@ import { DEFAULT_REACTOR } from '../defs/reactor';
 import { Infantry } from './Infantry';
 import { Knockback } from './Knockback';
 import { Lifetime } from './Lifetime';
-import type { HullDef, VehicleDef } from './VehicleDef';
+import type { VehicleDef } from './VehicleDef';
 import type { WeaponDef } from '../combat/WeaponDef';
 import type { VehicleView } from './VehicleView';
 
@@ -70,7 +70,7 @@ export class Vehicle extends Entity implements VehicleView {
   readonly reactor: Reactor;
   /** Time left before it shuts down (a deployed sentry); unlimited for tanks. */
   readonly lifetime: Lifetime;
-  /** Set if this is a squad on foot (infantry plan). */
+  /** Set if this is a soldier on foot (infantry plan). */
   readonly infantry: Infantry | undefined;
   private activeCommand: VehicleCommand = IDLE_COMMAND;
 
@@ -87,8 +87,7 @@ export class Vehicle extends Entity implements VehicleView {
     this.armor = new ArmorProfile(def.armor);
     this.reactor = new Reactor(def.reactor ?? DEFAULT_REACTOR);
     this.lifetime = new Lifetime(def.lifetime);
-    this.infantry =
-      def.infantry === undefined ? undefined : new Infantry(def.infantry, this.health);
+    this.infantry = def.infantry === undefined ? undefined : new Infantry(def.infantry);
     this.mountList = def.hardpoints.flatMap((hardpoint) => {
       const weapon = def.loadout[hardpoint.id];
       return weapon === undefined ? [] : [new WeaponMount(hardpoint, weapon, this.reactor)];
@@ -121,11 +120,6 @@ export class Vehicle extends Entity implements VehicleView {
 
   private hardpointIndex(mount: WeaponMount): number {
     return this.def.hardpoints.indexOf(mount.hardpoint);
-  }
-
-  /** Its collision shape now: the def's, except that a squad's closes in as soldiers fall. */
-  get hull(): HullDef {
-    return this.infantry?.footprint ?? this.def.hull;
   }
 
   get pinned(): boolean {
@@ -191,7 +185,7 @@ export class Vehicle extends Entity implements VehicleView {
     this.angular = velocities.angular;
   }
 
-  /** The command as it reaches the tracks: a pinned squad stays put; an EMP scales throttle, turn and walking down. */
+  /** The command as it reaches the tracks: a pinned soldier stays put; an EMP scales throttle, turn and walking down. */
   private slowedCommand(): VehicleCommand {
     if (this.pinned) {
       return IDLE_COMMAND;
@@ -218,7 +212,7 @@ export class Vehicle extends Entity implements VehicleView {
     this.knockback.shove(velocity, deceleration);
   }
 
-  /** Still sliding from a shove (a squad getting out from under a tank). */
+  /** Still sliding from a shove (a soldier getting out from under a tank). */
   get isLeaping(): boolean {
     return this.knockback.active;
   }
@@ -308,14 +302,11 @@ export class Vehicle extends Entity implements VehicleView {
         continue;
       }
       if (wants && mount.weapon.tryFire()) {
-        // A squad's muzzles are its soldiers' rifles: a fallen one's turn passes in silence.
-        if (this.infantry === undefined || mount.muzzle < this.infantry.standing) {
-          shots.push({
-            mount,
-            origin: this.launchPoint(mount),
-            heading: this.shotHeading(mount, rng),
-          });
-        }
+        shots.push({
+          mount,
+          origin: this.launchPoint(mount),
+          heading: this.shotHeading(mount, rng),
+        });
         mount.advanceMuzzle();
       }
     }

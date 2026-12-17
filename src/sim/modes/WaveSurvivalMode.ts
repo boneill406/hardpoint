@@ -223,7 +223,7 @@ export class WaveSurvivalMode implements GameMode {
     if (this.phase !== 'banner' && this.phase !== 'fighting') {
       return 0;
     }
-    return this.spawner.remaining + this.enemies.size;
+    return this.spawner.remaining + this.spawner.enemiesAmong(this.enemies);
   }
 
   private secondsLeft(): number {

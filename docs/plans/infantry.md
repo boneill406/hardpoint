@@ -1,98 +1,109 @@
-# Infantry: squads on foot
+# Infantry: soldiers on foot
 
-_Asked for by Brendan 2026-12-17: one-unit squads approved, several kinds wanted (rockets, machine gun, flamethrower), and a first prototype. Post-slice work: the waves and the rooms don't use squads yet. Everything marked **proposed** is Claude's, for Brendan to confirm or change._
+_Asked for by Brendan 2026-12-17: several kinds of squad, and a prototype. The first version was one unit drawn as five soldiers; Brendan found it odd that they all moved together, so it was rebuilt the same day as individual soldiers. Post-slice work: waves and rooms don't use squads yet. Everything marked **proposed** is Claude's, for Brendan to confirm or change._
 
-**Goal:** enemies that ask for a different answer than a tank does. Today the cannon is the right answer to everything. A squad should make you reach for the machine gun, a blast, or the throttle.
+**Goal:** enemies that ask for a different answer than a tank does. A squad should make you reach for the machine gun, a blast, or the throttle.
 
-## How a squad works
+## How soldiers work
 
-A squad is one unit with one mind, drawn as several soldiers who share its health.
+Each soldier is a unit of its own, with its own health, gun and mind. A squad only agrees on roughly where to fight, which spots are taken, and who covers whom.
 
 | You do | What happens |
 |---|---|
-| Hit it with a shell | One soldier falls, however big the shell |
-| Machine-gun it | One soldier falls every 3 rounds: five are gone in about 1.3 s |
-| Land a blast on it (rocket, grenade, mortar, mine) | Everyone in the radius takes it |
-| Burn it | Everyone burns |
-| Drive at it | They leap aside and lie pinned for 2 s: no moving, no firing. You aren't slowed and nobody is hurt |
-| Lay a mine or fire an EMP | Nothing: a soldier is too light for the one and has no electronics for the other |
-| Pop smoke | It stays put and holds fire |
+| Fire a shell at them (light or heavy cannon, gauss, railgun) | It goes through, felling every soldier on its line, and still hits the tank behind at full strength |
+| Machine-gun them | Two rounds each |
+| Land a blast (rocket, grenade, mortar, mine) | Hurts everyone in the radius. Those just outside it are pinned for 1.2 s |
+| Burn them | Each one in the fire burns |
+| Drive at them | They run out of your way. One you reach dives aside and is pinned for 2 s, unhurt: no moving, no firing |
+| Lay a mine or fire an EMP | Nothing: too light for the one, no electronics for the other |
+| Pop smoke | They stay put and hold fire |
 
-- Fewer soldiers means less fire: each has his own gun, and it falls silent with him.
-- The space a squad fills shrinks as soldiers fall, so you can't hit where nobody is left.
-- Nothing gory: a hit soldier drops, lies there for a second and fades.
+**What each soldier does**
+1. Picks a spot within 3.6 u of the squad's ground, at least 1.3 u from anyone else's, beside cover if there is any.
+2. Stands and shoots for about 3 s. Times and walking speeds differ by up to a fifth, so they don't move in step.
+3. Ducks behind cover nearby, or else moves at least 1.5 u.
+4. Comes back up and shoots again.
 
-## The squads (proposed)
+**Covering fire:** at most half the squad, rounded up, is moving or hiding at once while the others shoot. Every 12 s, or when it loses sight of you, the squad picks new ground.
 
-Each needs a different answer, otherwise it is only a new picture.
+```mermaid
+stateDiagram-v2
+  [*] --> Advance
+  Advance --> Engage: at the spot, target in sight
+  Engage --> Cover: shot long enough, others covering, cover near
+  Engage --> Advance: no cover near, or lost sight
+  Cover --> Advance: rested and loaded
+  Advance --> Pinned: dived aside, or a near miss
+  Engage --> Pinned
+  Cover --> Pinned
+  Pinned --> Advance: back up
+```
 
-| | **Rifles** (built) | **Machine gun** | **Rocket team** | **Flame squad** |
+## The squads (all built, numbers proposed)
+
+| | **Rifles** | **Rocket team** | **Machine gun** | **Flame squad** |
 |---|---|---|---|---|
-| Soldiers | 5 | 4: gunner, loader, 2 rifles | 3: launcher, loader, rifle | 4: flamer, 3 rifles |
-| Threat | Chip damage that adds up if ignored | Steady fire down one lane | One big rocket, about 20 armor | Burns you up close |
-| How it fights | Walks to a spot by cover, shoots for 4 s, moves on | Sets up for 1.5 s, then covers about 60° in front of it. Has to pack up to turn | Keeps back behind cover, kneels with 1 s of warning, fires, hides for 6 s | Waits round a corner, then rushes you |
-| Your answer | Machine gun, or drive through | Go round it, or lob over its cover | Move when the sign shows. Killing one while it aims stops the shot | Keep your distance, shoot it on the way in |
-| What it teaches | Use your second gun | Flanking | Dodging | Backing up |
-| Work | Done | S–M: set-up state, facing limit | S–M: kneel, hide between shots | S: the flamethrower exists; a rush like the Humvee's |
+| Soldiers | 5 rifles | Launcher (red), 2 rifles | Gunner (teal), 3 rifles | Flamer (orange), 3 rifles |
+| Special weapon | None | One rocket, 1 s warning, 5 s reload | Bursts, 1 s warning, turns slowly | Short flame, sets you alight |
+| How it fights | As above | Fires, then hides until loaded | Stays 9 s in one place | Closes to 3–5 u, fires while walking |
+| Your answer | Machine gun, or drive at them | Kill the launcher first; dodge | Go round the gunner | Back off and shoot |
+| Damage in 20 s to a tank that sits still | About 25 | About 28 | About 66 | About 50 |
 
-**Later, if these are fun:** a mortar team (shares work with the mortar truck), engineers who lay mines or put up barricades, a sniper with a laser line you can see.
+Anyone can fall first, so killing the specialist leaves only rifles.
 
-### Choices within them
-- **Who carries the special weapon.** The squad's leader is always the last to fall, so a rocket team stays dangerous until it is gone. The other way, the carrier can fall first and the rest only have rifles: more realistic, but luck decides. _Proposed: last to fall, and drawn in a different color so you can see what it is._
-- **Pinning by near misses.** A blast close by could pin a squad too, which makes grenades and mortars better at stopping a machine gun. _Proposed: add it with the machine gun squad._
-- **Damage from driving over them.** _Proposed: none._ You get 2 s of silence instead. With damage, driving over everything would beat the machine gun.
+**Later, if these are fun:** a mortar team, engineers who lay mines or put up barricades, a sniper with a laser line you can see.
 
 ## How it is built
 
-A squad is a `Vehicle` with an `infantry` block in its def, not a new kind of entity. Weapons, damage, spawning, AI sight, health bars and stats then work with no code of their own.
-
 ```mermaid
 flowchart LR
-  def["RIFLE_SQUAD def<br/>legs, rifles, 5 soldiers"] --> v[Vehicle]
-  v --> inf["Infantry<br/>who is standing, pinned?"]
-  ai["InfantryController<br/>walk, stand, shoot"] --> v
-  v -->|reads| view["InfantryView<br/>5 soldiers in formation"]
+  enemy["EnemyDef<br/>leader + followers"] --> place[placeEnemy]
+  place --> v["One Vehicle per soldier"]
+  place --> sq["Squad, shared<br/>ground, spots taken, who covers"]
+  c["InfantryController<br/>one per soldier"] --> v
+  c <--> sq
+  v -->|reads| view["InfantryView<br/>one figure"]
 ```
 
 | Piece | What it does |
 |---|---|
-| `vehicles/InfantryDef`, `Infantry` | Soldiers' places, how many are standing, the circle they fill, pinned time |
-| `vehicles/runOver` | Is a vehicle driving into them, and which way do they leap |
-| `controllers/InfantryController`, `ai/InfantryAiDef` | Walk to a spot, stand and shoot, move on. Shares spot choice, paths, aim and smoke with the tanks |
-| `defs/infantry` | The squad and its rifles |
-| `PhysicsWorld`: new `passable` option on a vehicle body | Walls, cover and other squads stop it. Vehicles and barrels pass through. Shots hit it |
-| `render/views/InfantryView`, `infantry/` | The figures: they trail their place in the formation, swing their legs, drop, fall |
+| `vehicles/InfantryDef`, `Infantry`, `runOver` | A soldier's kit, pinned time, and the dive aside |
+| `ai/Squad`, `SquadAiDef` | What the soldiers of one squad share |
+| `ai/soldierSpots`, `controllers/InfantryController`, `ai/InfantryAiDef` | One soldier's spot and decisions |
+| `modes/placeEnemy`, `EnemyDef.followers` | Puts a tank or a whole squad in the world. A squad counts as one enemy |
+| `defs/infantry`, `ai`, `enemies` | Soldiers, weapons, habits, squads |
+| `WeaponDef.throughInfantry` | Shells that pass through soldiers |
+| `PhysicsWorld`: `passable` bodies and a `skip` filter on `castCircle` | Only scenery stops soldiers; shots can ignore some of them |
+| `render/views/InfantryView`, `infantry/` | The figure |
 
 ### Decisions
 
 | # | Decision | Choice | Other options, and why not |
 |---|---|---|---|
-| I1 | What a squad is in code | A `Vehicle` def (T-177) | *Its own entity*: a better name, but weapons, AI, damage and spawning would all need a second version |
-| I2 | What shots hit | One circle round the soldiers still standing (T-178) | *A circle per soldier*: exact, but five bodies to keep together, and a shell flies through the gaps |
-| I3 | Big shells | A direct hit takes one soldier at most | *Full damage*: one cannon shell would clear a squad, so the machine gun would still have no job |
-| I4 | Driving through them | They leap aside, pinned, unhurt (T-179) | *Solid*: five people would stop a tank. *Crushed*: gory, and better than any gun |
-| I5 | Size | Soldiers drawn about a fifth bigger than true to scale | True scale is hard to see from this camera |
+| I1 | What a soldier is in code | A `Vehicle` def (T-177) | *Its own entity*: a better name, but weapons, AI, damage and spawning would need a second version |
+| I2 | One unit or individuals | Individuals with a shared `Squad` (T-178) | *One unit*: cheaper, but they moved as one block |
+| I3 | Shells | Go through soldiers (T-180) | *Stop at the first*: soldiers would shield tanks |
+| I4 | Driving at them | They get out of the way; pinned, unhurt (T-179) | *Solid*: people would stop a tank. *Crushed*: gory, and better than any gun |
+| I5 | Friends in the way | Their own side's shots pass them, and they pass each other (T-181) | *Solid*: squads would jam in gaps and hold fire for each other |
+| I6 | Size | Drawn about a fifth bigger than true to scale | True scale is hard to see from this camera |
 
 ## Build order
 
-1. ✅ **Rifle squad** (prototype, sandbox only: `?mode=sandbox&infantry=1..3`)
-2. ⬜ Brendan plays it; numbers and feel settled
-3. ⬜ **Rocket team**: the one that changes how you fight, so it comes before the machine gun
-4. ⬜ **Machine gun squad**, with pinning by near misses
-5. ⬜ **Flame squad**
-6. ⬜ **Into the rooms:** measure each squad's threat (`fightScore.test.ts`), add them to `ROOM_ENCOUNTERS`, long soak. They suit the hand-made rooms best, behind low walls
-7. ⬜ **Polish:** grouped drawing so many squads stay cheap, leaping and reloading movements, sounds with the sound work
-
-Each step can be played before the next starts.
+1. ✅ Rifle squad as one unit (replaced)
+2. ✅ Individual soldiers: own spots, cover, covering fire, dodging, pinning by near misses
+3. ✅ Rocket team, machine gun and flame squad (sandbox only)
+4. ⬜ Brendan plays them; numbers and feel settled
+5. ⬜ **Into the rooms:** measure each squad's threat (`fightScore.test.ts`), add them to `ROOM_ENCOUNTERS`, long soak
+6. ⬜ **Formations** (Brendan: advanced, later): a line when shooting, a file through gaps, a wedge in the open. Would be places offered by the `Squad`, which soldiers may still leave for cover
+7. ⬜ **Polish:** grouped drawing, kneeling and reloading movements, sounds with the sound work
 
 ## Open questions for Brendan
-1. Are these the right four, in this order?
-2. Is driving through them fun, and is 2 s of pinning right?
-3. Can you tell the soldiers apart from the ground and the crates at a glance?
-4. Is the rifle squad too weak, too strong, or right? Alone it should be harmless, two with a tank should not.
-5. Should the summary count squads or soldiers?
+1. Do they feel like individuals now, or too scattered? (`leash` in `defs/ai.ts`)
+2. Is driving at them fun, and is 2 s of pinning right?
+3. Can you tell the specialists apart at a glance?
+4. Which squads are too weak or too strong?
+5. Should the summary count squads or soldiers? Today it counts soldiers.
 
-## Known limits of the prototype
-- The threat numbers (`RIFLES` in `defs/enemies.ts`) are a guess, so no wave or room may use squads yet.
-- Squads pick spots by cover but stand where they can see you, so they don't hide while waiting.
-- A squad costs 15 draws, plus 15 for shadows: about a tank. Fine for three or four.
+## Known limits
+- Threat numbers in `defs/enemies.ts` are guesses, so no wave or room may use squads yet.
+- Each soldier costs about 6 draws, shadows included: a second rifle squad took a scene from 163 to 215. Many squads need grouped drawing first.

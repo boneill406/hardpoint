@@ -310,6 +310,7 @@ export const LIGHT_CANNON: WeaponDef = {
   projectile: { speed: 80, radius: 0.06, lifetime: 2, look: 'shell' },
   spread: 0,
   breaksCover: true,
+  throughInfantry: true,
   limiters: [{ kind: 'reload', seconds: 0.9 }],
   visualScale: 0.8,
 };
@@ -330,6 +331,7 @@ export const HEAVY_CANNON: WeaponDef = {
   projectile: { speed: 110, radius: 0.08, lifetime: 2, look: 'shell' },
   spread: 0,
   breaksCover: true,
+  throughInfantry: true,
   limiters: [{ kind: 'reload', seconds: 2.5 }],
   // Slides (speed² / 2 × 15): insurgent (mass 20) 4.5 u/s → ~0.68 u; player tank (30) ~0.3 u; walker (40) ~0.17 u.
   knockback: { impulse: 90, deceleration: 15 },
@@ -468,6 +470,7 @@ export const GAUSS_GUN: WeaponDef = {
   spread: 0,
   // Goes through crates and leaves them standing (Brendan, 2026-12-10); chips them later, with crate health.
   breaksCover: false,
+  throughInfantry: true,
   limiters: [
     { kind: 'semi' },
     { kind: 'magazine', rounds: 4, interval: 21 / 60, reloadSeconds: 2.5 },
@@ -497,6 +500,7 @@ export const RAILGUN: WeaponDef = {
   spread: 0,
   // Pierced, left standing (as the gauss gun); chipped later, with crate health.
   breaksCover: false,
+  throughInfantry: true,
   limiters: [
     {
       kind: 'release',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Vec2 } from '../../../../src/sim/core/Vec2';
+import { Squad } from '../../../../src/sim/ai/Squad';
 import { RIFLE_AI } from '../../../../src/sim/defs/ai';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../../src/sim/vehicles/VehicleCommand';
 import { InfantryController } from '../../../../src/sim/vehicles/controllers/InfantryController';
@@ -14,7 +15,7 @@ function scene(from: Vec2): {
   const world = new FakeWorld();
   world.add(fakeVehicle(1, 'player', Vec2.ZERO));
   const me = world.add(fakeVehicle(2, 'insurgent', from));
-  const leader = new InfantryController(RIFLE_AI);
+  const leader = new InfantryController(RIFLE_AI, new Squad(RIFLE_AI.squad));
   let tick = 0;
   const decide = (ticks = 1): VehicleCommand => {
     let command = IDLE_COMMAND;
@@ -41,7 +42,7 @@ describe('InfantryController', () => {
     const s = scene(new Vec2(0, 18));
     const command = s.decide(40);
     expect(s.leader.debug.state).toBe('advance');
-    expect(command.move?.length()).toBeCloseTo(1);
+    expect(command.move?.length()).toBeGreaterThan(0.7);
     expect(command.firePrimary).toBe(false);
     expect(s.leader.debug.spot?.length()).toBeLessThanOrEqual(RIFLE_AI.maxRange);
   });
@@ -56,10 +57,20 @@ describe('InfantryController', () => {
 
   it('moves on after standing long enough', () => {
     const s = inPosition();
-    s.decide(RIFLE_AI.standTime * 60 + 40);
-    expect(s.leader.debug.state).toBe('advance');
-    const spot = s.leader.debug.spot ?? Vec2.ZERO;
-    expect(spot.distanceTo(s.me.transform.position)).toBeGreaterThan(RIFLE_AI.spots.minMove - 0.01);
+    s.decide(RIFLE_AI.shootTime * 1.2 * 60 + 5);
+    expect(s.leader.debug.state).not.toBe('engage');
+  });
+
+  it('goes elsewhere when it cannot see from the spot it reached', () => {
+    const s = scene(new Vec2(0, 18));
+    s.decide(40);
+    const first = s.leader.debug.spot ?? Vec2.ZERO;
+    // A step short of it, behind something: every other place sees the target.
+    const short = first.add(new Vec2(0.2, 0));
+    s.me.transform = { position: short, heading: 0 };
+    s.world.sight = (from) => from.distanceTo(short) > 0.05;
+    s.decide(40);
+    expect(s.leader.debug.spot?.distanceTo(short)).toBeGreaterThan(1);
   });
 
   it('holds fire with its own side in the way', () => {

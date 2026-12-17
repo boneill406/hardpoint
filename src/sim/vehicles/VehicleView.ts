@@ -21,7 +21,7 @@ export interface VehicleView {
   readonly turret: { readonly heading: number };
   /** The main gun's reload: 0 just fired … 1 ready. Crews know when they can shoot again. */
   readonly mainGunReload: number;
-  /** A squad face down after being driven over: it can't move or fire. Always false for vehicles. */
+  /** A soldier face down after a near miss or a tank: he can't move or fire. Always false for vehicles. */
   readonly pinned: boolean;
   /** Where the turret pivots now: where sight and aim are measured from. */
   turretPivot(): Vec2;

@@ -1,6 +1,7 @@
 import { Prop } from '../arena/Prop';
 import type { Entity, EntityId } from '../core/Entity';
 import type { World } from '../core/World';
+import type { Faction } from '../vehicles/Faction';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { BodyHandle, ColliderHandle, PhysicsWorld } from './PhysicsWorld';
 
@@ -31,18 +32,12 @@ export class PhysicsBridge {
   /** Every barrel collider, for telling a barrel hit from a hull hit. */
   private readonly barrelColliders = new Set<ColliderHandle>();
 
-  /** How wide each vehicle's body was made. */
-  private readonly widths = new Map<EntityId, number>();
-
   constructor(private readonly physics: PhysicsWorld) {}
 
   /** Adds bodies for new vehicles and props, and removes bodies whose entity has left the world. */
   sync(world: World): void {
     const live = new Set<EntityId>();
     for (const entity of world.all()) {
-      if (entity instanceof Vehicle && this.hasShrunk(entity)) {
-        this.rebuild(entity.id);
-      }
       if (!this.bodies.has(entity.id)) {
         const handle = this.createBody(entity);
         if (handle === undefined) {
@@ -65,15 +60,8 @@ export class PhysicsBridge {
           this.barrelColliders.delete(collider);
         }
         this.barrels.delete(id);
-        this.widths.delete(id);
       }
     }
-  }
-
-  /** A squad that has lost soldiers since its body was made. */
-  private hasShrunk(vehicle: Vehicle): boolean {
-    const width = this.widths.get(vehicle.id);
-    return vehicle.infantry !== undefined && width !== undefined && width !== vehicle.hull.width;
   }
 
   /**
@@ -159,6 +147,22 @@ export class PhysicsBridge {
     return this.owners.get(handle);
   }
 
+  /**
+   * A cast filter that looks past soldiers (infantry plan): all of them, or
+   * only `side`'s own. `except` is never skipped.
+   */
+  soldiers(side?: Faction, except?: EntityId): (handle: BodyHandle) => boolean {
+    return (handle) => {
+      const entity = this.owners.get(handle);
+      return (
+        entity instanceof Vehicle &&
+        entity.infantry !== undefined &&
+        entity.id !== except &&
+        (side === undefined || entity.faction === side)
+      );
+    };
+  }
+
   /** Number of bodies currently tracked (for tests and debugging). */
   get size(): number {
     return this.bodies.size;
@@ -193,9 +197,7 @@ export class PhysicsBridge {
 
   private createBody(entity: Entity): BodyHandle | undefined {
     if (entity instanceof Vehicle) {
-      const { hull } = entity;
-      const { mass } = entity.def;
-      this.widths.set(entity.id, hull.width);
+      const { hull, mass } = entity.def;
       return this.physics.addVehicleBody({
         transform: entity.transform,
         length: hull.length,
