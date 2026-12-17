@@ -17,13 +17,16 @@ _Started 2026-12-16 from Brendan's answers to [`expansion.md`](expansion.md), se
 | Between runs | Unlock options, not power |
 | Customization | Parts, and armor placed by face. Reactor weapons and armor come later |
 | Rooms | A mix of sizes, shapes and kinds, designed on purpose, with more obstacles and hazards, all tied to a theme |
-| Enemies | More kinds |
+| Enemies | More kinds. First: mortar truck, infantry squad, ace medium tank, and a wheeled rocket carrier (Brendan's idea). The shield carrier wasn't picked |
+| Retrying a floor | Free at first |
 
-Still open: backtracking, and whether a retry costs anything.
+Still open: **the setting** (none of the first three won him over) and backtracking.
 
 ## 1. Setting
 
-**Proposal: the lost column.** A relief column was sent to take back a mountain fortress, the Hardpoint, from the insurgents. It went silent. You are the one machine sent after it.
+_Not decided. Brendan, 2026-12-16: none of these yet, keep brainstorming. The other sections use the lost column only as an example._
+
+**First proposal: the lost column.** A relief column was sent to take back a mountain fortress, the Hardpoint, from the insurgents. It went silent. You are the one machine sent after it.
 
 | Floor | Place | What it's made of | Its own hazard |
 |---|---|---|---|
@@ -63,7 +66,7 @@ flowchart LR
 
 **Backtracking:** side rooms are one door off the main path, so there's little to drive back through. If it still drags, clicking a cleared room on the map could take you there.
 
-**Retrying a floor:** Claude suggests it's **free at first**. You already lose the floor's cards, money and about 4 minutes. Any fee makes the second try harder than the one you just lost, and that snowballs. If free turns out to have no tension, take a **share** (about 25%) rather than a flat fee, since a share can never leave you unable to pay.
+**Retrying a floor:** **free at first** (decided). You already lose the floor's cards, money and about 4 minutes. Any fee makes the second try harder than the one you just lost, and that snowballs. If free turns out to have no tension, take a **share** (about 25%) rather than a flat fee, since a share can never leave you unable to pay.
 
 A retry should build a **new layout**, so you can't just learn the floor by heart.
 
@@ -182,8 +185,10 @@ How a squad would play:
 |---|---|---|---|
 | 1 | **Mortar truck** | Sitting behind one crate | S–M: the mortar exists |
 | 2 | **Infantry squad** | One gun for everything | M |
-| 3 | **Shield carrier** | Shooting whatever is in front | M |
+| 3 | **Rocket Humvee** (Brendan) | Treating every scout alike: this one stops to fire, with a warning | S: the scout and the light missile pod exist |
 | 4 | **Ace**, a medium tank like yours | Nobody fights as well as you do | S–M |
+| 5 | **Stryker** with a bigger rocket launcher (Brendan) | Staying at long range | M: a new body, and an AI that fights from wheels |
+| Not picked | **Shield carrier** | Shooting whatever is in front | M |
 | Final boss | **The walker** | Everything | L: its body and legs exist |
 
 A new enemy gets its two difficulty numbers by measuring it, so the room generator can use it from day one.

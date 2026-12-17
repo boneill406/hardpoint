@@ -23,7 +23,7 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
   - **Order:** spike wrap-up plan first; these fixes then land on `main`.
 
 ## To discuss: where the game goes next (2026-12-16)
-[`design/expansion.md`](design/expansion.md) has options and trade-offs for the end game, modes, enemies, art and the rest, with five questions at its end. Brendan answered sections 1–6 the same day ([`design/expedition.md`](design/expedition.md)); still to come: sections 7 on, and his view of the proposals there (setting, cards, rooms, infantry, whether a retry costs anything).
+[`design/expansion.md`](design/expansion.md) has options and trade-offs for the end game, modes, enemies, art and the rest, with five questions at its end. Brendan answered sections 1–6 the same day ([`design/expedition.md`](design/expedition.md)); still to come: sections 7 on, and his view of the proposals there (cards, rooms, infantry). Retries are free at first; **the setting is open**, keep brainstorming it with him.
 
 ## To discuss: enemy medium tanks and enemy utilities (Brendan, 2026-12-16)
 Should enemies include medium tanks? Who carries a utility: every medium and heavy, only heavies, or only the player? Today only the player's tank has a utility mount, and the enemy AI can't use one. Claude's suggestion, not decided: a medium as a rare rival to the player, after the slice; utilities given per enemy type where they give it a trick (rival: smoke; scout: mines), not by weight.
