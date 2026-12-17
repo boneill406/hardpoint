@@ -26,6 +26,11 @@ Still open: **the setting** (none of the first three won him over) and backtrack
 
 _Not decided. Brendan, 2026-12-16: none of these yet, keep brainstorming. The other sections use the lost column only as an example._
 
+**What it has to be (Brendan, 2026-12-16):**
+- The player belongs to a **proper military**. No scavengers.
+- The enemy can be another proper military, insurgents, aliens and so on.
+- Not too historical, and not cheesy sci-fi.
+
 **First proposal: the lost column.** A relief column was sent to take back a mountain fortress, the Hardpoint, from the insurgents. It went silent. You are the one machine sent after it.
 
 | Floor | Place | What it's made of | Its own hazard |
