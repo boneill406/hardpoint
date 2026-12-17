@@ -83,7 +83,7 @@ const BODY = {
 };
 
 /** A soldier with `weapon`. Any of them is dropped by a shell passing through, and tanks drive past them. */
-function soldier(name: string, kit: SoldierKit, weapon: WeaponDef): VehicleDef {
+function soldier(name: string, kit: SoldierKit, weapon: WeaponDef, height = 0.625): VehicleDef {
   return {
     name,
     mass: 1,
@@ -113,7 +113,7 @@ function soldier(name: string, kit: SoldierKit, weapon: WeaponDef): VehicleDef {
         at: { forward: 0, right: 0 },
         size: 'medium',
         trigger: 'primary',
-        height: 0.55,
+        height,
       },
     ],
     loadout: { hands: weapon },
@@ -123,7 +123,12 @@ function soldier(name: string, kit: SoldierKit, weapon: WeaponDef): VehicleDef {
 
 export const RIFLEMAN: VehicleDef = soldier('Rifleman', 'rifle', RIFLE);
 
-export const ROCKET_SOLDIER: VehicleDef = soldier('Rocket soldier', 'rocket', SHOULDER_ROCKET);
+export const ROCKET_SOLDIER: VehicleDef = soldier(
+  'Rocket soldier',
+  'rocket',
+  SHOULDER_ROCKET,
+  0.82,
+);
 
 const GUNNER = soldier('Machine gunner', 'machine-gun', SQUAD_GUN);
 /** A heavy gun: he swings it round slower than a rifle, so you can still get past his side, but not stroll. */

@@ -85,7 +85,7 @@ flowchart LR
 | `defs/infantry`, `ai`, `enemies` | Soldiers, weapons, habits, squads |
 | `WeaponDef.throughInfantry` | Shells that pass through soldiers |
 | `PhysicsWorld`: `passable` bodies and a `skip` filter on `castCircle` | Only scenery stops soldiers; shots can ignore some of them |
-| `render/views/InfantryView`, `infantry/` | The figure |
+| `render/views/InfantryView`, `infantry/` | The figure: `soldierBody` (its shapes), `softShapes` (rounded parts), `soldierMotion` (walk, stance, fall; pure, tested) |
 
 ### Decisions
 
@@ -118,4 +118,4 @@ flowchart LR
 
 ## Known limits
 - Threat numbers in `defs/enemies.ts` are guesses, so no wave or room may use squads yet.
-- Each soldier costs about 6 draws, shadows included: a second rifle squad took a scene from 163 to 215. Many squads need grouped drawing first.
+- Each soldier costs 5 draws, plus 5 for shadows: about 100 for two rifle squads. Many squads need grouped drawing first.

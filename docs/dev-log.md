@@ -43,6 +43,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry, step 4: soldiers that look like soldiers — 2026-12-17
+- **Asked for by Brendan:** "right now they look like lego people".
+- **Built:** rounded, tapered bodies with true proportions: helmet with a brim, goggles, vest, pouches, pack, gloves, knee pads, boots, and a recognizable gun each (rifle, machine gun with ammo box, shoulder tube, flame gun with two fuel bottles and a hose). Still built in code, colored by vertex (`infantry/softShapes`, `soldierBody`).
+- **Movement:** legs bend at the hip and knee and turn to the way he walks while his chest stays on his aim; he leans into a run and stands left foot forward.
+- **Found on screen:** boots a hair below the floor showed in the "seen through cover" color. A test now keeps them above it.
+- **Cost:** 5 draws a soldier instead of 3, plus as many for shadows. 60 fps here with two squads.
+- Checks: tests pass; looked at in both views. Drawing only, so no soak runs.
+
 ### Infantry, step 3: tactics, for soldiers and light tanks — 2026-12-17
 - **Asked for by Brendan:** a bit more damage by fire rate, engage from farther, and real cover: slicing the pie, staying close to walls, enemy vehicles too ("they don't feel like they use strategy"). Then: friendly fire on, a flamer's tank explodes, a quicker machine gunner with the light machine gun.
 - **Soldiers:** fight round corners (`ai/Corners`), walk unseen and close to walls (`ai/Exposure`, T-183) on their own finer nav grid, and fight as two teams, one firing while the other goes round (`Squad`, `TeamGround`). Rifles 0.8 a shot as before, every 0.55 s instead of 0.9; range 15 → 21 u.
