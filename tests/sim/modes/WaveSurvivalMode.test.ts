@@ -92,7 +92,13 @@ class Run {
 }
 
 async function startRun(
-  options: { def?: WaveSurvivalDef; seed?: number; startWave?: number; playerHealth?: number } = {},
+  options: {
+    def?: WaveSurvivalDef;
+    seed?: number;
+    startWave?: number;
+    playerHealth?: number;
+    start?: Vec2;
+  } = {},
 ): Promise<Run> {
   const mode = new WaveSurvivalMode(
     {
@@ -104,7 +110,10 @@ async function startRun(
   const simulation = new Simulation({
     seed: options.seed ?? 1,
     physics: await RapierPhysicsWorld.create(),
-    arena: SLICE_ARENA,
+    arena:
+      options.start === undefined
+        ? SLICE_ARENA
+        : { ...SLICE_ARENA, playerStart: { position: options.start, heading: 0 } },
     mode,
   });
   const run = new Run(simulation, mode);
@@ -330,6 +339,27 @@ function block(run: Run, name: string): number {
 const WARNING = seconds(SLICE_WAVES.timing.warning);
 
 describe('WaveSurvivalMode: gate warnings and blocked gates (M5-2)', () => {
+  it('nothing comes out of a gate the player is near, even with the others blocked (P65)', async () => {
+    const left = SLICE_ARENA.gates.find((gate) => gate.name === 'left');
+    if (left === undefined) throw new Error('no left gate');
+    const near = left.position.add(Vec2.fromHeading(left.heading).scale(7)); // past `clearance`, inside `playerDistance`
+    for (let seed = 1; seed <= 12; seed++) {
+      const run = await startRun({ seed, startWave: 2, start: near });
+      run.step(BANNER + seconds(6));
+      expect(run.spawns.length).toBeGreaterThan(0);
+      expect(run.spawns.map(gateOf)).not.toContain('left');
+      run.simulation.dispose();
+    }
+    const run = await startRun({ start: near });
+    const blockers = [block(run, 'right'), block(run, 'top')];
+    run.step(BANNER + seconds(3));
+    expect(run.spawns).toEqual([]);
+    blockers.forEach((id) => run.simulation.world.remove(id));
+    run.step(WARNING + 1);
+    expect(run.spawns).toHaveLength(1);
+    run.simulation.dispose();
+  });
+
   it("a group's gate glows 1 s before its tanks come out of that gate", async () => {
     const run = await startRun();
     run.step(BANNER);

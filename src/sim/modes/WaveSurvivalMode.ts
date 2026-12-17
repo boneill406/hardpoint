@@ -1,5 +1,6 @@
 import type { EntityId } from '../core/Entity';
 import { secondsToTicks, TICK_RATE } from '../core/time';
+import type { Vec2 } from '../core/Vec2';
 import { PlayerController } from '../vehicles/controllers/PlayerController';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { PlayerId } from '../vehicles/VehicleCommand';
@@ -117,7 +118,9 @@ export class WaveSurvivalMode implements GameMode {
     if (this.ended !== undefined) {
       return;
     }
-    if (this.playerVehicle === undefined || context.world.get(this.playerVehicle) === undefined) {
+    const player =
+      this.playerVehicle === undefined ? undefined : context.world.get(this.playerVehicle);
+    if (player === undefined) {
       this.end(context, 'defeat');
       return;
     }
@@ -125,7 +128,7 @@ export class WaveSurvivalMode implements GameMode {
     switch (this.phase) {
       case 'banner':
       case 'fighting':
-        this.updateWave(context);
+        this.updateWave(context, player.transform.position);
         break;
       case 'cleared':
         if (this.phaseTicks >= this.ticks.cleared) {
@@ -165,11 +168,11 @@ export class WaveSurvivalMode implements GameMode {
   }
 
   /** Banner and fighting: spawn what is due, drop the dead, check for a clear. */
-  private updateWave(context: ModeContext): void {
+  private updateWave(context: ModeContext, player: Vec2): void {
     if (this.phase === 'banner' && this.phaseTicks >= this.ticks.banner) {
       this.phase = 'fighting';
     }
-    for (const id of this.spawner.update(context, this.phaseTicks)) {
+    for (const id of this.spawner.update(context, this.phaseTicks, player)) {
       this.enemies.add(id);
     }
     for (const id of [...this.enemies]) {

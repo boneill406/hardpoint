@@ -94,6 +94,31 @@ describe('RoomClearMode', () => {
     }
   });
 
+  it('never brings enemies in on the side you came from (P66)', async () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const run = await setUp(seed);
+      const used: string[] = [];
+      run.sim.events.on('GateWarning', ({ gate }) => used.push(gate));
+      driveTo(run, firstFight(run));
+      const room = run.floor.rooms[run.mode.status.room];
+      const door = run.floor.doors.find(
+        (d) => d.rooms.includes(0) && d.rooms.includes(room?.id ?? -1),
+      );
+      if (room === undefined || door === undefined) throw new Error('no way in');
+      tick(run, 60 * 8);
+      run.sim.events.flush();
+      const inward = room.center.sub(door.box.center);
+      const deep = inward.length();
+      expect(used.length, `seed ${seed}`).toBeGreaterThan(0);
+      for (const name of used) {
+        const gate = run.floor.arena.gates.find((g) => g.name === name);
+        if (gate === undefined) throw new Error(`no gate ${name}`);
+        const ahead = gate.position.sub(door.box.center).dot(inward) / deep;
+        expect(ahead, `seed ${seed} ${name}`).toBeGreaterThan(2);
+      }
+    }
+  });
+
   it('shuts you in when you enter a room, then its enemies come', async () => {
     const run = await setUp();
     driveTo(run, firstFight(run));

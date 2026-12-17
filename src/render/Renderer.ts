@@ -194,6 +194,8 @@ export class Renderer {
   private readonly coverStages = new Map<EntityId, number>();
   /** Each damaged tank's fraction of a smoke puff owed (`steadyPuffs`); dropped when it's gone. */
   private readonly smokeOwed = new Map<EntityId, number>();
+  /** Which of a vehicle's twin vents smokes next: 1 or -1. */
+  private readonly smokeSide = new Map<EntityId, 1 | -1>();
   /** Each laser now charging, and the seed its sparks are scattered by (`chargeMotes`). */
   private charges: ReadonlyMap<string, number> = new Map();
   private arenaView: ArenaView;
@@ -398,6 +400,7 @@ export class Renderer {
     for (const id of this.smokeOwed.keys()) {
       if (!present.has(id)) {
         this.smokeOwed.delete(id);
+        this.smokeSide.delete(id);
       }
     }
     for (const entity of entities) {
@@ -417,14 +420,11 @@ export class Renderer {
       const forward = Vec2.fromHeading(drawn.heading);
       const vent = damageVent(entity.def.look);
       const deck = drawn.position.add(forward.scale(length * vent.forward));
-      const onDeck = (): Vec2 =>
+      const right = Vec2.fromHeading(drawn.heading + Math.PI / 2);
+      const onDeck = (side: number): Vec2 =>
         deck
           .add(forward.scale((Math.random() * 2 - 1) * vent.along))
-          .add(
-            Vec2.fromHeading(drawn.heading + Math.PI / 2).scale(
-              (Math.random() * 2 - 1) * vent.across,
-            ),
-          );
+          .add(right.scale(side * (vent.apart ?? 0) + (Math.random() * 2 - 1) * vent.across));
       const puffs = steadyPuffs(
         this.smokeOwed.get(entity.id) ?? 0,
         look.smokePerSecond,
@@ -433,22 +433,26 @@ export class Renderer {
       this.smokeOwed.set(entity.id, puffs.carry);
       const smoke = look.heavySmoke ? 'damageSmokeHeavy' : 'damageSmoke';
       for (let i = 0; i < puffs.count; i++) {
-        this.vfx.burst(smoke, onDeck(), vent.height, Vec2.ZERO);
+        // Twin vents take turns, so both plumes stay steady.
+        const side = this.smokeSide.get(entity.id) ?? 1;
+        this.smokeSide.set(entity.id, side === 1 ? -1 : 1);
+        this.vfx.burst(smoke, onDeck(side), vent.height, Vec2.ZERO);
       }
       // Sparks from anywhere on the hull, not just the deck (Brendan, P6c).
       const onHull = (): Vec2 =>
         drawn.position
           .add(forward.scale((Math.random() - 0.5) * length * 0.9))
-          .add(
-            Vec2.fromHeading(drawn.heading + Math.PI / 2).scale(
-              (Math.random() - 0.5) * width * 0.9,
-            ),
-          );
+          .add(right.scale((Math.random() - 0.5) * width * 0.9));
       if (Math.random() < look.sparksPerSecond * frameSeconds) {
         this.vfx.burst('damageSparks', onHull(), HULL_SPARK_HEIGHT, Vec2.ZERO);
       }
       if (Math.random() < look.smolderPerSecond * frameSeconds) {
-        this.vfx.burst('damageEmbers', onDeck(), vent.height - EMBERS_BELOW_SMOKE, Vec2.ZERO);
+        this.vfx.burst(
+          'damageEmbers',
+          onDeck(Math.random() < 0.5 ? -1 : 1),
+          vent.height - EMBERS_BELOW_SMOKE,
+          Vec2.ZERO,
+        );
       }
     }
   }

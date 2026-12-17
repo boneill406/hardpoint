@@ -1,4 +1,5 @@
 import type { ArenaDef, BoxDef } from '../arena/ArenaDef';
+import type { ArenaPlanDef } from '../arena/generateArena';
 import { Vec2 } from '../core/Vec2';
 import type { PropKind } from '../arena/Prop';
 
@@ -67,4 +68,28 @@ export const SLICE_ARENA: ArenaDef = {
     crate(-18, 16),
     crate(18, 16),
   ],
+};
+
+/** How each wave run's arena is laid out (P65; GDD §6): the slice arena's room, with cover of its own. */
+export const WAVE_ARENA: ArenaPlanDef = {
+  base: SLICE_ARENA,
+  cover: {
+    pairs: [10, 11],
+    pillarShare: 0.33,
+    pillarSizes: [
+      { width: 2, depth: 2 },
+      { width: 3, depth: 3 },
+      { width: 1.5, depth: 5 },
+      { width: 4, depth: 1.5 },
+    ],
+    crateSize: CRATE,
+    gap: 3,
+    // The side gates must be equally hard to hold off.
+    symmetry: 'mirror',
+    entryClear: 5,
+  },
+  pillars: [6, 8],
+  crates: [12, 16],
+  coverWithin: 10,
+  tries: 1000,
 };

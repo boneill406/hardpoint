@@ -42,6 +42,18 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P65–P67: shared weapons, fresh wave arenas, roomier rooms, smoke from the vents — 2026-12-16
+- **Shared weapons (P65, Brendan's question):** `tuneWeapon(base, tuning)` gives a weapon other numbers. The four enemy guns are now the player's light cannon, heavy cannon and machine gun through it (`defs/enemyWeapons.ts`). They come to what they were, but for the heavy's cannon (30.25 damage, was 30), slightly thinner light tank shells, and the heavy's gun drawn as the player's heavy cannon. `enemyWeapons.test.ts` pins them (T-174). Upgrades can use the same function.
+- **Enemy machine guns overheat** instead of emptying a hidden magazine, so the barrel glows when it is safe to come out. Same 12-round bursts and rate (300 and 252 rounds a minute, measured before and after). They cool right down before firing again; re-arming part way would make later bursts short.
+- **Gates (P65):** the spawner only picks gates at least 9 u from the player, checked each time, and waits for a blocked far one rather than use a near one. Rooms mode checked only as the doors shut; now both modes share the rule.
+- **Wave arenas (P65, Brendan):** `generateArena` strews new cover each run in the same room (T-175). The first version left whole halves bare, so layouts with any spot more than 10 u from cover are rejected. The waves' lineups are still the hand-written ones. The sandbox keeps the hand-made arena.
+- **Rooms (P66, Brendan: too small to use cover, enemies everywhere):** 40 × 34 u, more cover, and nothing comes from the wall you came in by.
+- **Smoke (P67, Brendan):** from the two slatted vents in turn. The player's tank had no `look` set, so it first got the other tanks' spot; it is `medium` now.
+- **Run length:** about 2 minutes is the target now, in the GDD and vision.
+- **Difficulty check** (AI pilot, default tank): waves 25 of 80 runs won, 24 before; rooms 23 of 60, 17 before (bigger rooms; could be chance).
+- @@SOAK@@
+- **New [`playtest-plan.md`](playtest-plan.md):** what to play, and what to look for.
+
 ### P64: longer Humvee that keeps its distance — 2026-12-16
 - **Brendan:** decent now, but too short and squat. 1.9 → 2.15 u long, same width, wheels further apart; the collision box grows with it.
 - **Brendan:** fire from slightly further away. It circles at 8 u (was 6.5) and fires from 13 u (was 11). Both changed, because it spends most of its time at circling distance, so the trigger range alone would hardly show.

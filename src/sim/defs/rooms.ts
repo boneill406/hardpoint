@@ -11,13 +11,14 @@ import { SLICE_WAVES } from './waves';
 export const ROOM_FLOOR: FloorPlanDef = {
   rooms: 7,
   grid: { cols: 3, rows: 4 },
-  room: { width: 32, depth: 26 },
+  // 1.6 × the floor of the first rooms (32 × 26), which left no distance to use cover in (P66, Brendan).
+  room: { width: 40, depth: 34 },
   wall: { thickness: 1, height: 2 },
   doorWidth: 6,
   loopChance: 0.35,
   gatesPerRoom: 4,
   cover: {
-    pairs: [4, 7],
+    pairs: [6, 10],
     pillarShare: 0.4,
     pillarSizes: [
       { width: 2, depth: 2 },
@@ -68,5 +69,4 @@ export const ROOM_RUN: RoomClearDef = {
   encounters: ROOM_ENCOUNTERS,
   repair: 0.25,
   enterDepth: 3.5,
-  gateDistance: 9,
 };

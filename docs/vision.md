@@ -33,7 +33,7 @@ Desktop browsers, keyboard + mouse or Xbox controller. A personal project, possi
 One tracked chassis, one loadout (cannon primary + machine gun secondary), three enemy types (scout, light tank and heavy tank, with pathfinding AI; one until 2026-12-15, when playtests found it repetitive), one arena.
 
 - **Mode:** wave survival. Escalating waves of enemy tanks; **win** by clearing the final wave; **lose** when your tank is destroyed; instant restart.
-- **Success test:** a 3–5 minute run that is fun to replay.
+- **Success test:** a run of about 2 minutes that is fun to replay (was 3–5; changed 2026-12-16).
 
 ## Game modes (future)
 Modes share the same vehicles, combat and AI; they differ in spawning and win conditions.

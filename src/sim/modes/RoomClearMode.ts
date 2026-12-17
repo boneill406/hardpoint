@@ -1,7 +1,9 @@
+import type { GateDef } from '../arena/ArenaDef';
 import type { DoorDef, FloorDef, RoomDef } from '../arena/FloorDef';
 import { Prop } from '../arena/Prop';
 import type { EntityId } from '../core/Entity';
 import { secondsToTicks } from '../core/time';
+import type { Vec2 } from '../core/Vec2';
 import { PlayerController } from '../vehicles/controllers/PlayerController';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { VehicleDef } from '../vehicles/VehicleDef';
@@ -26,8 +28,6 @@ export interface RoomClearDef {
   readonly repair: number;
   /** How far (u) inside a room the player must be before its doors shut behind it. */
   readonly enterDepth: number;
-  /** Enemies come out of gates at least this far (u) from the player, if any are. */
-  readonly gateDistance: number;
 }
 
 /** `exploring`: no fight on, doors open. `locked`: the doors just shut. `fighting`: enemies are coming. */
@@ -215,16 +215,11 @@ export class RoomClearMode implements GameMode {
     if (fight === undefined) {
       throw new Error(`No fight planned for room ${this.room.id}`);
     }
-    const gates = context.arena.def.gates.filter((gate) => this.room.gates.includes(gate.name));
-    const far = gates.filter(
-      (gate) => gate.position.distanceTo(player.transform.position) >= this.def.gateDistance,
-    );
     this.enemies.clear();
-    // Spread groups need a gate each, so only leave the near ones out when enough are left.
     this.spawner.beginWave(
       fight.lineup,
       secondsToTicks(this.def.timing.banner),
-      far.length >= 2 ? far : gates,
+      this.gatesAhead(context, player.transform.position),
     );
     context.events.emit('WaveStarted', {
       wave: this.clearedFights + 1,
@@ -233,11 +228,31 @@ export class RoomClearMode implements GameMode {
     });
   }
 
+  /**
+   * The room's gates, but for any on the wall the player came in through
+   * (P66): that side stays safe all fight, so there is somewhere to fall back
+   * to and cover has a far side.
+   */
+  private gatesAhead(context: ModeContext, player: Vec2): GateDef[] {
+    const { center, width, depth } = this.room;
+    const { x, z } = player.sub(center);
+    const bySide = width / 2 - Math.abs(x) < depth / 2 - Math.abs(z);
+    const behind = (gate: GateDef): boolean => {
+      const at = gate.position.sub(center);
+      return bySide
+        ? Math.abs(at.x - Math.sign(x) * (width / 2)) < 1
+        : Math.abs(at.z - Math.sign(z) * (depth / 2)) < 1;
+    };
+    const gates = context.arena.def.gates.filter((gate) => this.room.gates.includes(gate.name));
+    const ahead = gates.filter((gate) => !behind(gate));
+    return ahead.length > 0 ? ahead : gates;
+  }
+
   private fight(context: ModeContext, player: Vehicle): void {
     if (this.phase === 'locked' && this.phaseTicks >= secondsToTicks(this.def.timing.banner)) {
       this.phase = 'fighting'; // the spawner's clock runs on from the doors shutting
     }
-    for (const id of this.spawner.update(context, this.phaseTicks)) {
+    for (const id of this.spawner.update(context, this.phaseTicks, player.transform.position)) {
       this.enemies.add(id);
     }
     for (const id of [...this.enemies]) {

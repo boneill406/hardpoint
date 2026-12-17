@@ -3,7 +3,7 @@ import { angleDelta, degToRad } from '../../../../src/sim/core/angles';
 import { Vec2 } from '../../../../src/sim/core/Vec2';
 import type { AiDef } from '../../../../src/sim/ai/AiDef';
 import { HEAVY_AI, INSURGENT_AI } from '../../../../src/sim/defs/ai';
-import { INSURGENT_CANNON } from '../../../../src/sim/defs/weapons';
+import { LIGHT_TANK_CANNON } from '../../../../src/sim/defs/enemyWeapons';
 import { AiController } from '../../../../src/sim/vehicles/controllers/AiController';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../../src/sim/vehicles/VehicleCommand';
 import { FakeWorld, fakeVehicle, type FakeVehicle } from '../../ai/fakeWorld';
@@ -257,7 +257,7 @@ describe('AiController: Engage', () => {
     arriveAndEngage(s);
     s.player.linearVelocity = new Vec2(5, 0);
     const { aimPoint } = s.decide();
-    const { speed } = INSURGENT_CANNON.projectile;
+    const { speed } = LIGHT_TANK_CANNON.projectile;
     const flight = s.player.transform.position.distanceTo(s.me.turretPivot()) / speed;
     expect(aimPoint?.x).toBeCloseTo(5 * flight * 0.5, 9);
     expect(aimPoint?.z).toBeCloseTo(s.player.transform.position.z, 9);

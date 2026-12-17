@@ -1,17 +1,8 @@
 import { degToRad } from '../core/angles';
 import type { HardpointDef, VehicleDef } from '../vehicles/VehicleDef';
 import { HEAVY_ARMOR, SCOUT_ARMOR, TANK_ARMOR } from './armor';
-import {
-  LIGHT_CANNON,
-  HEAVY_MG,
-  HEAVY_TANK_CANNON,
-  HEAVY_TANK_MG,
-  INSURGENT_CANNON,
-  MACHINE_GUN,
-  MINE_LAYER,
-  MISSILE_POD,
-  SCOUT_MG,
-} from './weapons';
+import { HEAVY_TANK_CANNON, HEAVY_TANK_MG, LIGHT_TANK_CANNON, SCOUT_MG } from './enemyWeapons';
+import { LIGHT_CANNON, HEAVY_MG, MACHINE_GUN, MINE_LAYER, MISSILE_POD } from './weapons';
 
 // Vehicle tuning (GDD §3, §5; M2 plan D3, D4). Starting values: edit and save,
 // and Vite reloads the game with the new numbers.
@@ -54,6 +45,7 @@ const REAR: HardpointDef = {
 
 export const PLAYER_TANK: VehicleDef = {
   name: 'Player tank',
+  look: 'medium',
   mass: 30,
   hull: { length: 2.4, width: 1.6 },
   health: 100,
@@ -115,7 +107,7 @@ export const INSURGENT_TANK: VehicleDef = {
   },
   maxRecoil: 'medium',
   hardpoints: [{ ...MAIN_GUN, at: { forward: 0.36, right: 0 }, size: 'medium' }],
-  loadout: { main: INSURGENT_CANNON },
+  loadout: { main: LIGHT_TANK_CANNON },
 };
 
 /**

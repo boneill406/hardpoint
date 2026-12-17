@@ -5,6 +5,7 @@ import {
   damageVent,
   steadyPuffs,
 } from '../../src/render/views/tank/damageLook';
+import { PLAYER_TANK } from '../../src/sim/defs/vehicles';
 
 describe('damageEffects', () => {
   it('a healthy tank shows nothing; below half it smokes; below a quarter it also sparks and smolders', () => {
@@ -64,6 +65,11 @@ describe('steadyPuffs', () => {
 });
 
 describe('damageVent', () => {
+  it('is the two intakes on the player’s tank, clear of the plain hatch between them (P67)', () => {
+    const { apart = 0, across } = damageVent(PLAYER_TANK.look);
+    expect(apart - across).toBeGreaterThan(0.17); // half the hatch's width
+  });
+
   it('is the hood on the Humvee, whose engine is in front, and the rear deck on tanks', () => {
     expect(damageVent('scout').forward).toBeGreaterThan(0);
     for (const look of ['light', 'medium', 'heavy', undefined] as const) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Weapon } from '../../../../src/sim/combat/Weapon';
-import { SCOUT_MG } from '../../../../src/sim/defs/weapons';
+import { SCOUT_MG } from '../../../../src/sim/defs/enemyWeapons';
 import { WindupLimiter } from '../../../../src/sim/combat/limiters/WindupLimiter';
 
 const TICK = 1 / 60;

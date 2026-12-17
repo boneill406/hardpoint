@@ -78,5 +78,8 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P62 | Readability check: thinner black and wreck smoke; sparks and a shake when vehicles ram; laser sparks gather at random; wider Humvee with a sloping back (2026-12-16) | Done, to playtest |
 | P63 | Rooms mode: difficulty score for fights, and fights generated to match each room's difficulty (2026-12-16) | Done, to playtest |
 | P64 | Humvee slightly longer, 1.9 → 2.15 u; circles at 8 u and fires from 13 u (were 6.5 and 11) (2026-12-16) | Done, to playtest |
+| P65 | Enemies carry the player's weapons, tuned down; their machine guns overheat and glow. Waves: new cover every run, and no enemies from a gate within 9 u of you (2026-12-16) | Done, to playtest |
+| P66 | Rooms: 40 × 34 u (were 32 × 26) with more cover, and no enemies from the wall you came in by (2026-12-16) | Done, to playtest |
+| P67 | Damage smoke from the player's two engine vents, not the hatch between them (2026-12-16) | Done, to playtest |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

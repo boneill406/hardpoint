@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HEAVY_TANK_MG, SCOUT_MG } from '../../src/sim/defs/enemyWeapons';
 import {
   gunHeight,
   launchPitch,
@@ -25,8 +26,8 @@ describe('gunHeight', () => {
     expect(heightOn(PLAYER_TANK, 'main', guns.LIGHT_CANNON)).toBeCloseTo(0.87, 9);
     expect(heightOn(PLAYER_TANK, 'main', guns.CHAIN_GUN)).toBeCloseTo(0.87, 9);
     expect(heightOn(PLAYER_TANK, 'coax', guns.MACHINE_GUN)).toBeCloseTo(0.82, 9);
-    expect(heightOn(HEAVY_TANK, 'coax', guns.HEAVY_TANK_MG)).toBeCloseTo(1.17, 9);
-    expect(heightOn(SCOUT, 'roof', guns.SCOUT_MG)).toBeCloseTo(0.95, 9);
+    expect(heightOn(HEAVY_TANK, 'coax', HEAVY_TANK_MG)).toBeCloseTo(1.17, 9);
+    expect(heightOn(SCOUT, 'roof', SCOUT_MG)).toBeCloseTo(0.95, 9);
   });
 
   it('is higher for pods, which ride above the axis', () => {

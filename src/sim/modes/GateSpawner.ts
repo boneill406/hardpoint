@@ -38,6 +38,7 @@ export class GateSpawner {
   private readonly usedGates = new Set<string>();
   private readonly warningTicks: number;
   private gates: readonly GateDef[] | undefined;
+  private player = Vec2.ZERO;
 
   constructor(private readonly def: Pick<WaveSurvivalDef, 'timing' | 'slots'>) {
     this.warningTicks = secondsToTicks(def.timing.warning);
@@ -77,8 +78,9 @@ export class GateSpawner {
     this.units = [];
   }
 
-  /** Warns and spawns what is due at `waveTick`; returns the ids of tanks spawned. */
-  update(context: ModeContext, waveTick: number): EntityId[] {
+  /** Warns and spawns what is due at `waveTick`, away from `player`; returns the ids of tanks spawned. */
+  update(context: ModeContext, waveTick: number, player: Vec2): EntityId[] {
+    this.player = player;
     const spawned: EntityId[] = [];
     for (const unit of [...this.units]) {
       if (unit.state === 'scheduled' && waveTick >= unit.dueTick) {
@@ -100,7 +102,7 @@ export class GateSpawner {
 
   /** Picks a free gate and starts its warning; with none free, waits. */
   private announce(context: ModeContext, unit: SpawnUnit, waveTick: number): void {
-    const free = (this.gates ?? context.arena.def.gates).filter((gate) =>
+    const free = this.gatesAway(context).filter((gate) =>
       this.isClear(context, gate, unit.enemies.length),
     );
     const named = free.find((gate) => gate.name === unit.gateName);
@@ -119,6 +121,18 @@ export class GateSpawner {
       count: unit.enemies.length,
       seconds: this.def.timing.warning,
     });
+  }
+
+  /**
+   * The gates far enough from the player (P65). A blocked one is worth waiting
+   * for rather than coming out behind the player; only with every gate near
+   * are they all allowed.
+   */
+  private gatesAway(context: ModeContext): readonly GateDef[] {
+    const gates = this.gates ?? context.arena.def.gates;
+    const { playerDistance } = this.def.slots;
+    const away = gates.filter((gate) => gate.position.distanceTo(this.player) >= playerDistance);
+    return away.length > 0 ? away : gates;
   }
 
   /** A random gate among `candidates`, ones unused this wave first. */

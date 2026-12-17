@@ -22,12 +22,14 @@ stateDiagram-v2
 |---|---|---|---|
 | D1 | How rooms are joined | **One continuous map**, all built at the start | *Load one room at a time*: cheaper, and rooms could be any size, but it needs a transition and you can't see what's ahead. *Endless streaming*: suits a survival mode, not "clear the floor" |
 | D2 | Layout | Rooms grow one at a time on a 3 × 4 grid from the seed, and some neighbors get a second way round (35%) | *Hand-made floors*: better paced, but few. *Hand-made rooms joined at random* (Robokill, Spelunky): likely the best long-term mix; the generator's output (`FloorDef`) already allows it |
-| D3 | Room size | All 32 × 26 u, close to the slice's arena, so its enemies and tuning carry over | Mixed sizes (corridors, big halls) would add variety; needs the grid to allow rooms two cells wide |
-| D4 | Cover | 4–7 pieces placed, each with a mirrored or turned twin, so rooms look designed. Every door, gate and the middle are checked reachable on the enemies' own routing grid | Templates per room type: see D2 |
+| D3 | Room size | All 40 × 34 u since P66 (were 32 × 26, too small to use cover in: Brendan) | Mixed sizes (corridors, big halls) would add variety; needs the grid to allow rooms two cells wide |
+| D4 | Cover | 6–10 pieces placed (4–7 until P66), each with a mirrored or turned twin, so rooms look designed. Every door, gate and the middle are checked reachable on the enemies' own routing grid | Templates per room type: see D2 |
 | D5 | Enemies | ~~The slice's five waves, by how far the room is from the start~~ Generated to a difficulty score that rises with distance from the start (P63, below) | Own encounters per room (guards already inside, ambushes): the next thing to add if the mode is fun |
 | D6 | Doors | `Prop`s that stand in the doorway or don't: shots, sight and routes needed nothing new | Sliding doors with their own entity: looks better, can come later on the render side |
 | D7 | Repair | 25% per room cleared | Pickups, or a repair room |
 | D8 | Map | Top left: cleared rooms, the ones you can reach, doors. The rest stays hidden | Show the whole floor; or no map |
+
+**Where enemies come from (P65, P66):** gates on any wall but the one you came in by, and at least 9 u from you when they are picked. So the way you came in stays safe, and cover has a far side.
 
 ## Build order
 1. ✅ `generateFloor` (layout, cover, reachability check), tested on 40 seeds

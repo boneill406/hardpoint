@@ -83,3 +83,21 @@ Keyboard and mouse, M1 MacBook Air, Chrome except run 4.
 - They aim where you are, not where you're going (`aimLead` 0), so steady driving dodges most shots.
 - Every enemy is the same tank, so each wave is the same fight with more of them.
 - Speed: the first three runs never dropped below 60. Safari dips to 50, with one 67 ms frame.
+
+## 2026-12-16 · Brendan, five rooms runs (P64, before the bigger rooms of P66)
+
+| Run | Result | Time | Primary | Secondary | Utility | Damage taken | Defeated by |
+|---|---|---|---|---|---|---|---|
+| 1 | Lost, 4 of 6 rooms, 17 kills | 2:21 | Heavy cannon 20 / 22 (91%), 688 | Grenade launcher 22 / 42 (52%), 267 | Barricade, 1 | 200 | Light tank |
+| 2 | Lost, 4 of 6, 10 kills | 2:26 | Heavy cannon 9 / 13 (69%), 297 | Grenade launcher 22 / 43 (51%), 264 | Barricade, 1 | 193.2 | Light tank |
+| 3 | **Won**, 20 kills | 2:39 | Light cannon 49 / 50 (98%), 798 | Machine gun 215 / 273 (79%), 342 | Barricade, 2 | 205.2 | — |
+| 4 | Lost, 1 of 6, 5 kills | 0:31 | Light cannon 12 / 16 (75%), 220 | Machine gun 58 / 76 (76%), 92 | Mines, 2 | 125 | Scout |
+| 5 | Lost, 3 of 6, 8 kills | 1:14 | Light cannon 19 / 21 (90%), 313 | Machine gun 82 / 117 (70%), 120 | Mines, 3 | 152.6 | Heavy tank |
+
+Seeds not captured. Order of play not stated.
+
+**Brendan:** hard to use cover strategically, because the rooms are so small and enemies spawn everywhere.
+
+**What the numbers say**
+- The win cost 205 armor on a floor rated 210, so the score fits a run that goes well.
+- The defeats cost far more than the rooms were rated. Run 4 lost 125 in its first two rooms. The score doesn't know about room size or being surrounded, which is what Brendan describes: both changed in P66.

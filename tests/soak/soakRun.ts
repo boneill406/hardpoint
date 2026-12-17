@@ -5,7 +5,10 @@ import { capsuleAxis, segmentDistance } from '../../src/sim/core/segments';
 import { Simulation } from '../../src/sim/core/Simulation';
 import type { SimEvents } from '../../src/sim/core/SimEvents';
 import { Vec2 } from '../../src/sim/core/Vec2';
-import { SLICE_ARENA } from '../../src/sim/defs/arenas';
+import { generateArena } from '../../src/sim/arena/generateArena';
+import { Rng } from '../../src/sim/core/Rng';
+import { NAV_GRID } from '../../src/sim/defs/ai';
+import { WAVE_ARENA } from '../../src/sim/defs/arenas';
 import { SLICE_WAVES } from '../../src/sim/defs/waves';
 import { Prop } from '../../src/sim/arena/Prop';
 import { WaveSurvivalMode } from '../../src/sim/modes/WaveSurvivalMode';
@@ -108,7 +111,7 @@ export async function soakRun(
   const simulation = new Simulation({
     seed: options.seed,
     physics: await RapierPhysicsWorld.create(),
-    arena: SLICE_ARENA,
+    arena: generateArena(new Rng(options.seed), WAVE_ARENA, NAV_GRID),
     mode,
   });
   try {

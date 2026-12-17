@@ -31,7 +31,7 @@ Five questions for you are at the [end](#15-what-i-need-from-you).
 
 ## 2. The shape of a run
 
-Runs last about 2 minutes today, against a target of 3–5.
+Runs last about 2 minutes, which is now the target (it was 3–5 until 2026-12-16).
 
 | Topic | Options | Trade-off | Pick |
 |---|---|---|---|

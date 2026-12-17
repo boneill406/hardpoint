@@ -4,7 +4,7 @@ _Hardpoint (working title). Scope: vertical slice only. Accepted — 2026-11-18.
 _See `vision.md` for pillars, `architecture.md` for structure._
 
 ## 1. Slice summary
-The player drives one tracked tank through **5 escalating waves** of insurgent tanks in a single arena. Clear wave 5 to win; lose when your tank is destroyed. A run lasts 3–5 minutes and ends with a summary screen and instant restart.
+The player drives one tracked tank through **5 escalating waves** of insurgent tanks in a single arena. Clear wave 5 to win; lose when your tank is destroyed. A run lasts about 2 minutes (was a target of 3–5; changed 2026-12-16 to what plays well) and ends with a summary screen and instant restart.
 
 **Pillar check:** directional armor + breakable cover → *Position is power*. Weighty driving, juice and clear telegraphs → *Heavy and readable*. Cannon + machine gun + mines with distinct roles → *Few weapons, each distinct*.
 
@@ -13,7 +13,7 @@ The player drives one tracked tank through **5 escalating waves** of insurgent t
 ```
 Title ("Press any key / A") → Wave 1 → breather → Wave 2 → … → Wave 5 → Victory summary
                                      ↘ tank destroyed → Defeat summary
-Summary → Restart (instant, same arena) | Title
+Summary → Restart (instant, new arena) | Title
 ```
 
 | Step | Details |
@@ -105,7 +105,7 @@ Weaker than the player by design, so numbers carry the threat.
 | Drive speed / turn | 4.0 u/s / 1.4 rad/s; reverse 60%; 0.5 s to top speed, 0.15 s to stop, 0.2 s gear change; smaller than the player: 2.0 × 1.35 u (M7-2b; was the same 2.4 × 1.6) |
 | Mass / track grip | 20 / 50 u/s² (lighter than the player, so it can be shoved; grip 50 means a full-speed ram knocks it ~1 u sideways rather than skating ~6 u) |
 | Turret traverse | 1.8 rad/s |
-| Weapon | Cannon: 12 base damage, 2 s reload (M7-2; was 2.4), 3° aim spread, aims half way toward where you're heading (M7-2; was straight at you), 0.5 s windup (telegraph) before each shot |
+| Weapon | The player's light cannon, weakened (P65): 12 base damage, 2 s reload (M7-2; was 2.4), 3° aim spread, aims half way toward where you're heading (M7-2; was straight at you), 0.5 s windup (telegraph) before each shot |
 | Visual | Same primitive tank, insurgent colors, distinct silhouette detail |
 
 Kills to expect with the light cannon: front = 4 hits (16.25 each), side = 3 hits (25 each), rear = 2 hits (37.5 each). Rear is ×1.5 (Brendan, 2026-12-13; was ×1.25, which with the old 50-damage cannon gave a one-shot rear kill): flanking saves one or two hits. Machine gun alone needs 30 side hits, a whole heat bar, or 47 front hits, so it finishes and flanks rather than winning head-on (M7-2; was 20 and 31). A mine at its center deals 40 (no armor faces).
@@ -118,8 +118,8 @@ Slow and tough in front: go round it, or lure it over mines. First appears in wa
 | Armor (health) | 120: front ×0.48, side ×0.85, rear ×1.5. Light cannon: 10 front hits, 6 side, 4 rear. The glowing engine grille marks the weak rear |
 | Drive speed / turn | 2.5 u/s / 0.8 rad/s; 2.9 × 1.8 u; mass 60 |
 | Turret traverse | 1.3 rad/s |
-| Cannon | 30 damage, 4 s reload, 2° spread, **1 s warning** before each shot |
-| Machine gun | 1 damage, 12 rounds in 1 s, then 1.5 s; no warning sign. On the turret's roof, so it points where the cannon does |
+| Cannon | The player's heavy cannon, weakened, without its shove (P65): 30 damage, 4 s reload, 2° spread, **1 s warning** before each shot |
+| Machine gun | The player's, weakened (P65): 1 damage, overheats after 12 rounds (1 s), then 1.5 s cooling, its barrel glowing; no warning sign. On the turret's roof, so it points where the cannon does |
 | Behavior | With you in sight within 12 u it turns to face you and **keeps coming** until 4.5 u away, firing. It never hides or flanks, and never drives off because you got behind it |
 
 ### Scout (M7-2b)
@@ -129,7 +129,7 @@ A Humvee: fast, fragile, and never still. It circles you with its gun on you; le
 |---|---|
 | Armor (health) | 30: front and side ×1.0, rear ×1.25. Light cannon: 2 hits, or 1 from behind |
 | Drive speed / turn | 6.5 u/s. Wheels: it turns only while rolling, in a circle no tighter than 1.8 u; 2.15 × 1.3 u (P62, P64); mass 8, so you can shove it |
-| Machine gun | 1 damage, 12 rounds in 1 s, then 1.5 s; a 0.5 s warning sign before each **burst**, not each round |
+| Machine gun | As the heavy's, with a 0.5 s warning sign before each **burst**, not each round |
 | Behavior | Circles at about 8 u (6.5 or 9.5 u where cover is in the way), firing within 13 u (P64; was 6.5 and 11). Turns back when the way round is blocked. Holds fire when an ally is in its line of fire |
 
 ### AI behavior
@@ -151,10 +151,10 @@ The light and heavy tanks; the scout only circles.
 
 ## 6. Arena
 - About **46 × 46 units** (prototype was 38 × 38), enclosed by walls.
-- **3 spawn gates** (left, right, top). Player starts bottom-center.
+- **3 spawn gates** (left, right, top). Enemies only use gates at least 9 u from the player, so none appears right behind it (P65). Player starts bottom-center.
 - **Indestructible pillars/wall segments (6–8):** create lanes and angles that persist all run.
 - **Breakable crates (12–16):** cannon destroys them; they **stay destroyed for the rest of the run**, so the arena opens up as waves progress. Pillars keep minimum cover. If wave 5 feels coverless in playtests, raise the crate count before revisiting rebuild.
-- Layout is defined in `defs/arenas.ts` (typed data). Blender-authored arenas come later.
+- **The cover is laid out anew each run** (P65), from the seed: left and right always match, every gate can be reached, and nowhere is more than 10 u from cover. The room, gates and start stay the same, and so do the waves' lineups. Rules in `defs/arenas.ts` (`WAVE_ARENA`); the hand-made arena there serves the sandbox and tests. Blender-authored arenas come later.
 
 ## 7. Camera, HUD and readability
 - **Camera:** high angle between top-down and isometric: **58° elevation, 34 u from the focus, 43° vertical field of view** (chosen in play over the prototype's ≈82° / 23 u / 38°, which stays available as `?cam=proto`). Smoothed follow from the prototype: the focus eases after the player (`1 − e^(−3.2·dt)` per frame). Framing: the camera travels until a wall's top edge reaches the screen edge, so every wall and corner can come into view; past the side walls the view shows terrain, never void.

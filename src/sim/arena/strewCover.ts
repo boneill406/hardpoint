@@ -8,9 +8,6 @@ export interface RoomCover {
   readonly crates: readonly BoxDef[];
 }
 
-/** How a room's halves match: left and right, or turned half round. */
-type Symmetry = 'mirror' | 'turn';
-
 /** Places tried for one piece before it is given up. */
 const PLACE_TRIES = 10;
 
@@ -25,7 +22,7 @@ export function strewCover(
   entries: readonly Vec2[],
   def: CoverDef,
 ): RoomCover {
-  const symmetry: Symmetry = rng.chance(0.5) ? 'mirror' : 'turn';
+  const symmetry = def.symmetry ?? (rng.chance(0.5) ? 'mirror' : 'turn');
   const pillars: BoxDef[] = [];
   const crates: BoxDef[] = [];
   const free = (piece: BoxDef): boolean =>

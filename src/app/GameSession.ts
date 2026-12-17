@@ -23,7 +23,9 @@ import type { EntityId } from '../sim/core/Entity';
 import { Hazard } from '../sim/hazards/Hazard';
 import { Simulation } from '../sim/core/Simulation';
 import type { Vec2 } from '../sim/core/Vec2';
-import { SLICE_ARENA } from '../sim/defs/arenas';
+import { SLICE_ARENA, WAVE_ARENA } from '../sim/defs/arenas';
+import type { ArenaDef } from '../sim/arena/ArenaDef';
+import { generateArena } from '../sim/arena/generateArena';
 import type { FloorDef } from '../sim/arena/FloorDef';
 import { generateFloor } from '../sim/arena/generateFloor';
 import { Rng } from '../sim/core/Rng';
@@ -191,7 +193,7 @@ export class GameSession {
     this.simulation = new Simulation({
       seed,
       physics,
-      arena: this.rooms?.floor.arena ?? SLICE_ARENA,
+      arena: this.rooms?.floor.arena ?? (this.waves ? waveArena(seed) : SLICE_ARENA),
       ...(run === undefined
         ? {
             populate: (sim: Simulation) =>
@@ -694,6 +696,11 @@ function findPlayerTankIn(simulation: Simulation, playerId: PlayerId): Vehicle |
       (vehicle) =>
         vehicle.controller instanceof PlayerController && vehicle.controller.playerId === playerId,
     );
+}
+
+/** Each wave run gets its own arena; the sandbox keeps the hand-made one. */
+function waveArena(seed: number): ArenaDef {
+  return generateArena(new Rng(seed), WAVE_ARENA, NAV_GRID);
 }
 
 /** A room-clearing run on the floor `seed` makes: the same seed is the same floor and fights. */

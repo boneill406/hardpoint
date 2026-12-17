@@ -10,6 +10,7 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 
 ## To fix (walker spike)
 - **Floating thin marks:** Brendan is watching for them (2026-12-11: probably Safari stale paint from moving overlays, like the swarm lock-box trail he saw; both fixed); get a screenshot if they come back.
+- **Weapon looks (Brendan, 2026-12-16, not urgent):** revisit some guns. Machine guns, the heavy one at least, have an ammo box on their side; the ammo would be inside the tank, not outside the turret.
 - **Cosmetics pass:** laser charge sound (its look: done in P57, Brendan to judge). (Burning tanks and autocannon casings: done in P49, Brendan to judge.)
 
 ## Playtest 2026-12-13 (Brendan, on the target Mac)
@@ -33,7 +34,7 @@ Should enemies include medium tanks? Who carries a utility: every medium and hea
 - **Walker, keep or drop:** it has its Mantis body and walking legs now (2026-12-16). Play it: `?arsenal=on&chassis=walker`.
 
 ## Questions to ask again once Brendan has played (2026-12-16)
-Range, mounts and recoil (P41, P42): follow [`playtest-plan.md`](playtest-plan.md).
+Follow [`playtest-plan.md`](playtest-plan.md): it covers everything below, and P65–P67.
 
 He hadn't tested any of these yet.
 - **Scout:** good as is, too dangerous, or too weak?

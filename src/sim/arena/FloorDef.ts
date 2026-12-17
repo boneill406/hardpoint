@@ -53,6 +53,8 @@ export interface FloorPlanDef {
   readonly difficulty: { readonly first: number; readonly last: number };
 }
 
+export type CoverSymmetry = 'mirror' | 'turn';
+
 /** How a room's cover is strewn: pieces are placed with a mirror twin, so rooms look designed. */
 export interface CoverDef {
   /** Pieces tried for each half of the room (few find no place). */
@@ -63,6 +65,8 @@ export interface CoverDef {
   readonly crateSize: number;
   /** Between pieces, so the widest tank drives through. */
   readonly gap: number;
+  /** How a room's halves match: left and right, or turned half round. Either, if left out. */
+  readonly symmetry?: CoverSymmetry;
   /** Kept clear in front of doors and gates. */
   readonly entryClear: number;
 }

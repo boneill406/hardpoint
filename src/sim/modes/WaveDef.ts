@@ -69,6 +69,11 @@ export interface SpawnSlotsDef {
   readonly clearance: number;
   /** …or while a barricade is within this of one: more than half the longest hull's diagonal. */
   readonly barricadeClearance: number;
+  /**
+   * Enemies only come out of gates at least this far from the player (P65), so
+   * nothing appears right behind it; unless every gate is nearer.
+   */
+  readonly playerDistance: number;
 }
 
 /** Everything a wave-survival run is made of (rule 8: content is data). */

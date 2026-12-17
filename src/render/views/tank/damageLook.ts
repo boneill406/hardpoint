@@ -22,21 +22,34 @@ export const DAMAGE_LOOK = {
 /**
  * Where a damaged vehicle's smoke and embers come out (P6e, P38): its engine,
  * `forward` × hull length ahead of center (negative = behind), within `across`
- * u of the middle and `along` u fore and aft, `height` u up.
+ * u of the middle and `along` u fore and aft, `height` u up. With `apart`, it
+ * is two vents, that far (u) either side of the middle.
  */
 export interface DamageVent {
   readonly forward: number;
   readonly across: number;
+  readonly apart?: number;
   readonly along: number;
   readonly height: number;
 }
 
 const REAR_DECK: DamageVent = { forward: -0.38, across: 0.26, along: 0.1, height: 0.82 };
+/** The player's tank: the slatted intakes either side of its plain engine hatch (P67, Brendan). */
+const TWIN_INTAKES: DamageVent = {
+  forward: -0.33,
+  across: 0.11,
+  apart: 0.38,
+  along: 0.16,
+  height: 0.82,
+};
 /** The Humvee's engine is in front, under the hood (Brendan, P38). */
 const HOOD: DamageVent = { forward: 0.27, across: 0.2, along: 0.12, height: 0.6 };
 
 export function damageVent(look: TankLook | undefined): DamageVent {
-  return look === 'scout' ? HOOD : REAR_DECK;
+  if (look === 'scout') {
+    return HOOD;
+  }
+  return look === 'medium' ? TWIN_INTAKES : REAR_DECK;
 }
 
 export interface DamageEffects {

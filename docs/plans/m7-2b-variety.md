@@ -70,7 +70,7 @@ Each task is merged and playable on its own.
 | 1b | **Smarter enemies** (see below) | Being flanked; enemies that duck behind cover | ✅ built |
 | 2 | **Heavy and light bodies** (D7) | Telling the three tanks apart by shape; the heavy's weak spot | ✅ built |
 | 3 | **Scout:** wheels, controller and Humvee body (D2, D3), already in the lineups | Being circled | ✅ built |
-| 4 | **Final waves:** tune the lineups (scouts joined them in task 3) | Full runs; 3–5 minutes is the target | Wave 5 eased (P60); waiting on Brendan's runs |
+| 4 | **Final waves:** tune the lineups (scouts joined them in task 3) | Full runs; about 2 minutes is the target (was 3–5) | Wave 5 eased (P60); waiting on Brendan's runs |
 
 **Testing:** unit tests for wheels (no turning on the spot), burst warnings, lineup picks (same seed, same waves), hits to kill per face, and the scout keeping its distance. Soak runs cover every lineup, and check that scouts and heavies never get stuck. Frame rate at the busiest lineup in Chrome must stay at 60.
 

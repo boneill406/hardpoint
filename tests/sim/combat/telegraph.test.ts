@@ -5,7 +5,8 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
-import { LIGHT_CANNON, INSURGENT_CANNON } from '../../../src/sim/defs/weapons';
+import { LIGHT_TANK_CANNON } from '../../../src/sim/defs/enemyWeapons';
+import { LIGHT_CANNON } from '../../../src/sim/defs/weapons';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
@@ -29,12 +30,12 @@ function hold(weapon: Weapon, ticks: number, held: (tick: number) => boolean = (
 
 describe('Weapon with a windup', () => {
   it('the windup comes after the reload, never during it: shots every 2 + 0.5 s', () => {
-    const { shots } = hold(new Weapon(INSURGENT_CANNON), 400);
+    const { shots } = hold(new Weapon(LIGHT_TANK_CANNON), 400);
     expect(shots).toEqual([30, 30 + 120 + 30, 30 + 2 * (120 + 30)]);
   });
 
   it('a telegraph starts 30 ticks before each shot', () => {
-    const { shots, telegraphs } = hold(new Weapon(INSURGENT_CANNON), 200);
+    const { shots, telegraphs } = hold(new Weapon(LIGHT_TANK_CANNON), 200);
     expect(telegraphs).toEqual([
       [0, 'started'],
       [150, 'started'],
@@ -43,7 +44,7 @@ describe('Weapon with a windup', () => {
   });
 
   it('releasing mid-windup cancels the telegraph and the shot', () => {
-    const { shots, telegraphs } = hold(new Weapon(INSURGENT_CANNON), 40, (tick) => tick < 10);
+    const { shots, telegraphs } = hold(new Weapon(LIGHT_TANK_CANNON), 40, (tick) => tick < 10);
     expect(shots).toEqual([]);
     expect(telegraphs).toEqual([
       [0, 'started'],
