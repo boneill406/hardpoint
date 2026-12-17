@@ -322,14 +322,17 @@ export class GameSession {
       .map((vehicle): EdgeTarget => ({
         key: `enemy-${vehicle.id}`,
         kind: 'enemy',
-        at: renderer.screenPositionOf(vehicle.id, EDGE_HEIGHT),
+        at: renderer.edgePoint(
+          (renderer.drawnTransformOf(vehicle.id) ?? vehicle.transform).position,
+          EDGE_HEIGHT,
+        ),
       }));
     const gates = this.edges.warnedGates.map((name): EdgeTarget => {
       const gate = this.simulation.arena?.def.gates.find((candidate) => candidate.name === name);
       return {
         key: `gate-${name}`,
         kind: 'gate',
-        at: gate && renderer.groundToScreen(gate.position, EDGE_HEIGHT),
+        at: gate && renderer.edgePoint(gate.position, EDGE_HEIGHT),
       };
     });
     return [...gates, ...enemies];

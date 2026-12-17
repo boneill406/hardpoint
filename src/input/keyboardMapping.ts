@@ -10,6 +10,8 @@ export interface KeyboardMouseState {
   readonly mouseButtons: ReadonlySet<number>;
   /** Ground point under the cursor, or undefined if the cursor isn't over the ground. */
   readonly aimPoint: Vec2 | undefined;
+  /** The cursor from the middle of the screen, if it is what's looking around (`LookIntent.pointer`). */
+  readonly pointer?: { readonly x: number; readonly y: number } | undefined;
 }
 
 /**
@@ -36,5 +38,14 @@ export function keyboardIntent(
     firePrimary: held(bindings.firePrimary) || clicked(bindings.mousePrimary),
     fireSecondary: held(bindings.fireSecondary) || clicked(bindings.mouseSecondary),
     fireUtility: held(bindings.fireUtility),
+    ...(bindings.look === undefined
+      ? {}
+      : {
+          look: {
+            turn: axis(held(bindings.look.right), held(bindings.look.left)),
+            range: axis(held(bindings.look.farther), held(bindings.look.nearer)),
+            pointer: state.pointer,
+          },
+        }),
   };
 }

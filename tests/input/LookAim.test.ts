@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { KEYBOARD_BINDINGS, LOOK_AIM, LOOK_KEYBOARD_BINDINGS } from '../../src/input/bindings';
+import { keyboardIntent } from '../../src/input/keyboardMapping';
+import { LookAim } from '../../src/input/LookAim';
+import { moveFacing } from '../../src/input/moveFacing';
+import { Vec2 } from '../../src/sim/core/Vec2';
+
+const LIMITS = { min: 4, max: 14 };
+const STILL = { turn: 0, range: 0, pointer: undefined };
+
+describe('LookAim', () => {
+  it('a tap right nudges the aim clockwise by under a degree; holding swings it fast', () => {
+    const aim = new LookAim(LOOK_AIM);
+    aim.update({ ...STILL, turn: 1 }, LIMITS, 1 / 60);
+    expect(aim.heading).toBeGreaterThan(0);
+    expect(aim.heading).toBeLessThan(Math.PI / 180);
+    for (let i = 0; i < 60; i++) aim.update({ ...STILL, turn: 1 }, LIMITS, 1 / 60);
+    const before = aim.heading;
+    aim.update({ ...STILL, turn: 1 }, LIMITS, 1 / 60);
+    expect((aim.heading - before) * 60).toBeCloseTo(LOOK_AIM.fastTurn);
+  });
+
+  it('up sends lobs farther, down nearer, within what the weapon reaches', () => {
+    const aim = new LookAim(LOOK_AIM);
+    aim.update({ ...STILL, range: 1 }, LIMITS, 5);
+    expect(aim.range).toBe(14);
+    aim.update({ ...STILL, range: -1 }, LIMITS, 5);
+    expect(aim.range).toBe(4);
+  });
+
+  it('turns faster the farther the cursor is from the middle, and not at all in the still zone', () => {
+    const turned = (x: number): number => {
+      const aim = new LookAim(LOOK_AIM);
+      aim.update({ ...STILL, pointer: { x, y: 0 } }, LIMITS, 0.1);
+      return aim.heading;
+    };
+    expect(turned(0.05)).toBeCloseTo(0);
+    expect(turned(0.3)).toBeGreaterThan(0);
+    expect(turned(0.7)).toBeGreaterThan(2 * turned(0.3));
+    expect(turned(-0.7)).toBeCloseTo(-turned(0.7));
+  });
+
+  it('cursor height sets the lob distance: high is far, low is near', () => {
+    const aim = new LookAim(LOOK_AIM);
+    const at = (y: number): number => {
+      aim.update({ ...STILL, pointer: { x: 0, y } }, LIMITS, 1 / 60);
+      return aim.range;
+    };
+    expect(at(0.9)).toBe(14);
+    expect(at(0)).toBeCloseTo(9);
+    expect(at(-0.9)).toBe(4);
+  });
+});
+
+describe('look bindings', () => {
+  const read = (key: string, bindings = LOOK_KEYBOARD_BINDINGS) =>
+    keyboardIntent(
+      { keys: new Set([key]), mouseButtons: new Set(), aimPoint: undefined },
+      bindings,
+    );
+
+  it('arrows look instead of driving; overhead they still drive', () => {
+    expect(read('ArrowLeft')).toMatchObject({ drive: { turn: 0 }, look: { turn: -1 } });
+    expect(read('ArrowUp')).toMatchObject({ drive: { throttle: 0 }, look: { range: 1 } });
+    expect(read('KeyW')).toMatchObject({ drive: { throttle: 1 }, look: { range: 0 } });
+    expect(read('ArrowLeft', KEYBOARD_BINDINGS).look).toBeUndefined();
+  });
+});
+
+describe('moveFacing', () => {
+  it('forward walks where the camera faces, and right is to its right', () => {
+    const facingRight = Math.PI / 2;
+    const ahead = moveFacing(new Vec2(0, 1), facingRight);
+    expect([ahead.x, ahead.z].map((n) => Math.round(n))).toEqual([1, 0]);
+    const right = moveFacing(new Vec2(1, 0), facingRight);
+    expect(right.z).toBeCloseTo(-1);
+  });
+});

@@ -43,6 +43,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-17 · Spike: chase and first-person views (branch `spike-first-person`, not merged)
+- **What:** Brendan asked whether the game could be first person. V steps through overhead, chase (behind the tank) and first person (turret roof, or the walker's cockpit); `?view=top|chase|first` picks the starting one. Render, input and UI only: the sim is unchanged.
+- **Controls (Brendan):** WASD drives; the trackpad looks (distance from the middle of the screen = turn speed, a still zone in the middle, height = lob distance) or the arrow keys do; whichever was used last is in charge. A walker's W walks where you look.
+- **How:** `LookAim` (pure, tested) holds the look heading and lob range; `LookCamera` poses the same Babylon camera `SliceCamera` uses. Straight shots aim at the mid-screen crosshair, a lob lands at a ring on the floor. `HullCompass` shows the hull against the view; edge arrows point at enemies behind you.
+- **Known gaps:** no controller support; no radar; difficulty, sky, walls and models not touched; the ring shows one lobbed weapon if two are fitted; with a lob fitted, a walker's arms meet at the lob distance. `architecture.md`, GDD and trade-offs wait for a decision to keep it.
+
+
 ### P74: floors rated 190 — 2026-12-17
 - Brendan, after P73: 190, between 171 and the old 210 (last room 55.3). Not tested separately, as he asked; P73 measured 37 pilot wins of 60 at 189.
 

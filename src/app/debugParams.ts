@@ -2,6 +2,7 @@ import { PAD_SCHEMES, type PadSchemeName } from '../input/bindings';
 import { CAMERA_PRESETS, type CameraPresetName } from '../render/camera/SliceCamera';
 import type { FaceRule } from '../sim/combat/ArmorDef';
 import { CHASSIS, ENEMY_CHASSIS, type ChassisName } from './playerVehicle';
+import type { ViewMode } from '../render/camera/lookPose';
 import type { SilhouetteStyle } from '../render/views/tank/TankSilhouette';
 
 /** Debug switches read from the page URL, e.g. `http://localhost:5173/?fps=20&interp=off&pad=direct`. */
@@ -16,6 +17,8 @@ export interface DebugParams {
   readonly grid: boolean;
   /** Camera preset (`?cam=slice|proto`), to compare framings in play. */
   readonly cam: CameraPresetName;
+  /** The view a run starts in (`?view=top|chase|first`, spike); V switches during play. */
+  readonly view: ViewMode;
   /**
    * Armor face rule for every tank (`?armor=direction|struck`, M3 plan D5), to
    * compare in play; undefined keeps each def's own (`struck` since the M3 pick).
@@ -328,6 +331,16 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     help: "Slice framing or the prototype's",
   },
   {
+    name: 'view',
+    label: 'View',
+    group: 'Camera and controls',
+    kind: 'choice',
+    options: ['top', 'chase', 'first'],
+    optionLabels: { top: 'overhead', chase: 'behind the tank', first: 'first person' },
+    default: 'top',
+    help: 'Experiment: V switches during play. Trackpad or arrows look, WASD drives',
+  },
+  {
     name: 'pad',
     label: 'Pad scheme',
     group: 'Camera and controls',
@@ -394,6 +407,12 @@ export function readDebugParams(search: string): DebugParams {
   const camValid = cam !== null && isCameraPresetName(cam);
   if (cam !== null && !camValid) {
     warn('cam', cam, Object.keys(CAMERA_PRESETS).join(' | '));
+  }
+
+  const view = params.get('view');
+  const viewValid = view !== null && isViewMode(view);
+  if (view !== null && !viewValid) {
+    warn('view', view, VIEW_MODES.join(' | '));
   }
 
   const armor = params.get('armor');
@@ -474,6 +493,7 @@ export function readDebugParams(search: string): DebugParams {
     pad: padValid ? pad : DEFAULT_PAD_SCHEME,
     grid: params.get('grid') === 'on',
     cam: camValid ? cam : 'slice',
+    view: viewValid ? view : 'top',
     armor: armorValid ? armor : undefined,
     hp: params.get('hp') !== 'off',
     mode: modeValid ? mode : 'waves',
@@ -505,6 +525,12 @@ function isPadSchemeName(value: string): value is PadSchemeName {
 
 function isCameraPresetName(value: string): value is CameraPresetName {
   return Object.hasOwn(CAMERA_PRESETS, value);
+}
+
+const VIEW_MODES: readonly ViewMode[] = ['top', 'chase', 'first'];
+
+function isViewMode(value: string): value is ViewMode {
+  return (VIEW_MODES as readonly string[]).includes(value);
 }
 
 function isFaceRule(value: string): value is FaceRule {

@@ -14,6 +14,13 @@ export interface KeyboardBindings {
   /** `MouseEvent.button` values: 0 = left, 2 = right. */
   readonly mousePrimary: readonly number[];
   readonly mouseSecondary: readonly number[];
+  /** Looking around, in the chase and first-person views only (spike). */
+  readonly look?: {
+    readonly left: readonly string[];
+    readonly right: readonly string[];
+    readonly farther: readonly string[];
+    readonly nearer: readonly string[];
+  };
 }
 
 export const KEYBOARD_BINDINGS: KeyboardBindings = {
@@ -27,6 +34,33 @@ export const KEYBOARD_BINDINGS: KeyboardBindings = {
   mousePrimary: [0],
   mouseSecondary: [2],
 };
+
+/** Chase and first-person views (spike, Brendan): WASD drives, the arrows look around and set the lob distance. */
+export const LOOK_KEYBOARD_BINDINGS: KeyboardBindings = {
+  ...KEYBOARD_BINDINGS,
+  forward: ['KeyW'],
+  back: ['KeyS'],
+  left: ['KeyA'],
+  right: ['KeyD'],
+  look: {
+    left: ['ArrowLeft'],
+    right: ['ArrowRight'],
+    farther: ['ArrowUp'],
+    nearer: ['ArrowDown'],
+  },
+};
+
+/** Look speeds (spike): a tap nudges the aim, holding swings it. */
+export const LOOK_AIM = {
+  slowTurn: 0.5,
+  fastTurn: 2.6,
+  rampSeconds: 0.4,
+  rangeRate: 9,
+  pointer: { still: 0.06, full: 0.8, curve: 1.6, reach: 0.7 },
+} as const;
+
+/** Steps through the overhead, chase and first-person views (spike). */
+export const VIEW_KEY = 'KeyV';
 
 /**
  * Indices in the browser's "standard" gamepad mapping (an Xbox pad reports it).
