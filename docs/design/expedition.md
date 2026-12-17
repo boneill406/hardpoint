@@ -147,7 +147,7 @@ So: cards, then the shop, then salvage from elites and bosses only. A salvaged w
 | Fuel barrel | Yes | Until hit | No | **Explodes** |
 | Mud | Slows you | No | No | No |
 
-Low walls, bushes and barrels add the most, because nothing built does what they do.
+Low walls, bushes and barrels add the most, because nothing built does what they do. The longer list, with hazards and a proposed first batch: [`props.md`](props.md).
 
 **How rooms would be made:** drawn as text, so both of us can edit them. This one is a 32 × 26 u crossroads at 2 u a character (`#` wall, `B` boulder, `c` crate, `~` bush, `D` door, `G` gate):
 

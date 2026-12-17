@@ -43,6 +43,9 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Props and hazards brainstorm (2026-12-17)
+Docs only: [`design/props.md`](design/props.md), from Brendan's request for rocks, trees, obstacles and hazards. Sorted by what each one stops, what it does to a fight and how much exists already, with a proposed first batch. Waiting on Brendan's picks.
+
 ### Infantry, step 10: ways to die — 2026-12-17
 - **Asked for by Brendan:** dead soldiers looked like toys knocked over. All of them tipped stiffly backward, gun still in both hands.
 - **Built:** how he goes down depends on what killed him and from which side (`infantry/deathOf` → `deaths`, pure, tested). Shot: flung back, spun, crumpled, to his knees and then his face, or pitched forward if hit from behind. Shell: knocked back about a body length. Blast: thrown through the air. Run over: flattened at once. Fire: flails, sinks to his knees, curls up. Half are mirrored. Lying already, he just goes limp.
