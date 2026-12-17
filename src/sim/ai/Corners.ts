@@ -31,6 +31,8 @@ export interface CornerSearch {
   /** Others' places: kept `spacing` away from, and out of the line of fire. */
   readonly taken: readonly Vec2[];
   readonly spacing: number;
+  /** Places that won't do: fire. */
+  readonly unsafe?: (place: Vec2) => boolean;
 }
 
 /** Hard against cover: a blocked cell this near (u) counts. */
@@ -83,6 +85,9 @@ export function findCorners(
       search.taken.every((other) => other.distanceTo(hide) >= search.spacing);
     const peek = usable ? peekFrom(grid, hide, at, def) : undefined;
     if (peek !== undefined && laneClear(peek, at, search.taken)) {
+      if (search.unsafe?.(hide) === true || search.unsafe?.(peek) === true) {
+        continue;
+      }
       found.push({ hide, peek });
     }
   }

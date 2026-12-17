@@ -1,6 +1,6 @@
 import { NavGrid } from '../../../src/sim/ai/NavGrid';
 import type { BoxDef } from '../../../src/sim/arena/ArenaDef';
-import type { SimQueries, SightLine } from '../../../src/sim/core/SimQueries';
+import type { Fire, SimQueries, SightLine } from '../../../src/sim/core/SimQueries';
 import type { Transform } from '../../../src/sim/core/Transform';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { FOOT_GRID, NAV_GRID } from '../../../src/sim/defs/ai';
@@ -18,6 +18,7 @@ export interface FakeVehicle extends VehicleView {
   turret: { heading: number };
   mainGunReload: number;
   pinned: boolean;
+  flameRange: number;
   health: { current: number; max: number; depleted: boolean };
 }
 
@@ -37,6 +38,7 @@ export function fakeVehicle(
     health: { current: 60, max: 60, depleted: false },
     turret: { heading },
     pinned: false,
+    flameRange: 0,
     mainGunReload: 1,
     turretPivot: () => vehicle.transform.position,
   };
@@ -48,6 +50,7 @@ export class FakeWorld implements SimQueries {
   readonly navGrid: NavGrid;
   readonly footGrid: NavGrid;
   readonly list: FakeVehicle[] = [];
+  burning: readonly Fire[] = [];
   /** Decides every sight query; default: always clear. */
   sight: (from: Vec2, to: Vec2, line?: SightLine) => boolean = () => true;
 
@@ -60,6 +63,10 @@ export class FakeWorld implements SimQueries {
   add(vehicle: FakeVehicle): FakeVehicle {
     this.list.push(vehicle);
     return vehicle;
+  }
+
+  fires(): readonly Fire[] {
+    return this.burning;
   }
 
   vehicles(): readonly VehicleView[] {

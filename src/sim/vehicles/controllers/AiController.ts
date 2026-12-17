@@ -1,6 +1,7 @@
 import type { AiDef } from '../../ai/AiDef';
 import { chooseCoverSpot } from '../../ai/CoverSpots';
 import { chooseFiringSpot } from '../../ai/FiringSpots';
+import { mindSoldiers } from '../../ai/mindSoldiers';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
 import { allyInLineOfFire, canSee, leadPoint, nearestHostile, onlyClear } from '../../ai/gunnery';
 import { pinnedFrom } from '../../ai/pinnedFrom';
@@ -75,7 +76,11 @@ export class AiController implements EnemyController {
     };
   }
 
-  decide({ tick, vehicle, world }: ControllerContext): VehicleCommand {
+  decide(context: ControllerContext): VehicleCommand {
+    return mindSoldiers(this.choose(context), context.vehicle, context.world);
+  }
+
+  private choose({ tick, vehicle, world }: ControllerContext): VehicleCommand {
     const target = nearestHostile(world, vehicle);
     if (target === undefined) {
       this.mode = 'idle';

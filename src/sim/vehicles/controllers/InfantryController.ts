@@ -1,4 +1,5 @@
 import { chooseCorner, peekFrom, type Corner } from '../../ai/Corners';
+import { inFire, inFlamerReach, wayOut } from '../../ai/fireSense';
 import { friendInFlame } from '../../ai/friendlyLines';
 import { allyInLineOfFire, canSee, leadPoint, nearestHostile } from '../../ai/gunnery';
 import type { InfantryAiDef } from '../../ai/InfantryAiDef';
@@ -11,6 +12,7 @@ import type { SimQueries } from '../../core/SimQueries';
 import { TICK_SECONDS } from '../../core/time';
 import { Vec2 } from '../../core/Vec2';
 import { IDLE_COMMAND, type VehicleCommand } from '../VehicleCommand';
+import { inLane } from '../lane';
 import type { VehicleView } from '../VehicleView';
 import type { AiDebug, AiState, EnemyController } from './AiDebug';
 import type { ControllerContext } from './Controller';
@@ -31,14 +33,18 @@ const LOADED = 0.999;
 const ELBOW_ROOM = 0.7;
 /** This near (u) the middle of the squad's ground, he is there. */
 const AT_GROUND = 1;
+/** How far ahead he watches for fire (u). */
+const FIRE_LOOKAHEAD = 0.9;
 /** A friend in the line of fire this long, and he finds another place to shoot from (s). */
 const BLOCKED_TIME = 0.8;
 /** Stepping to a place right beside him, this near (u) is there. */
 const STEP_ARRIVE = 0.1;
 /** Leaning out or stepping back takes at most this long (s); longer, something is wrong with the corner. */
 const STEP_TIME = 2.5;
-/** A vehicle coming at him slower than this (u/s) is no reason to jump. */
-const RUSH_SPEED = 1;
+/** He walks aside from an enemy vehicle this fast (u/s). Slower is no danger; from a faster one he must jump. */
+const CREEP = { from: 0.3, to: 3 };
+/** He keeps this much (u) in front of a friendly tank clear, even when it is standing. */
+const FRIEND_ROOM = 1.5;
 
 type Aim = Pick<VehicleCommand, 'aimPoint' | 'firePrimary'>;
 
@@ -113,7 +119,16 @@ export class InfantryController implements EnemyController {
     if (self.pinned) {
       return this.stayDown('pinned');
     }
-    const dodge = dodgeFrom(self, target, this.def.dodgeWithin);
+    if (this.threatenedByFire(self, target, world)) {
+      this.moveOn();
+      const move = wayOut(world, self, target);
+      const fire = seen && this.inRange(self, target) && !inFire(world, self.transform.position);
+      const aim = fire
+        ? this.aimAndFire(self, target, world, seen)
+        : { aimPoint: target.transform.position };
+      return { ...IDLE_COMMAND, ...(move === undefined ? {} : { move }), ...aim };
+    }
+    const dodge = stepAside(self, world, this.def.dodgeWithin);
     if (dodge !== undefined) {
       this.enter('advance');
       this.spot = undefined;
@@ -136,6 +151,15 @@ export class InfantryController implements EnemyController {
         this.spot = undefined;
     }
     return this.advance(self, target, world, tick, seen);
+  }
+
+  /**
+   * Standing in or right by fire, or in reach of your flamethrower: he drops
+   * everything and gets clear. A flamer himself comes close regardless.
+   */
+  private threatenedByFire(self: VehicleView, target: VehicleView, world: SimQueries): boolean {
+    const here = self.transform.position;
+    return inFire(world, here) || (self.flameRange === 0 && inFlamerReach(target, here));
   }
 
   private enter(mode: AiState): void {
@@ -181,6 +205,9 @@ export class InfantryController implements EnemyController {
       this.arrive(self, target, seen);
     }
     const command = walk(self, world, this.squad, step);
+    if (command.move !== undefined && this.fireAhead(self, command.move, world)) {
+      return this.stopShort(self, target, world, tick);
+    }
     if (!seen || !this.inRange(self, target)) {
       // Gun trained on where the target is, so he comes round the corner ready.
       const near = this.distance(self, target) <= this.def.maxRange;
@@ -189,6 +216,29 @@ export class InfantryController implements EnemyController {
     return this.def.fireOnMove
       ? { ...command, ...this.aimAndFire(self, target, world, seen) }
       : command;
+  }
+
+  /** The next step or two of his way has caught fire since he chose it. */
+  private fireAhead(self: VehicleView, move: Vec2, world: SimQueries): boolean {
+    const ahead = self.transform.position.add(move.normalize().scale(FIRE_LOOKAHEAD));
+    return inFire(world, ahead);
+  }
+
+  /** Stands where he is and looks for another way; if the fire is at the spot itself, another spot. */
+  private stopShort(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+    tick: number,
+  ): VehicleCommand {
+    if (this.spot !== undefined && (tick + self.id) % Math.round(RETRY_TIME / TICK_SECONDS) === 0) {
+      if (inFire(world, this.spot)) {
+        this.moveOn();
+      } else {
+        this.headFor(this.spot, self, target, world);
+      }
+    }
+    return { ...IDLE_COMMAND, aimPoint: target.transform.position };
   }
 
   /** At the place he was making for: behind his corner, or somewhere open to shoot from. */
@@ -239,10 +289,11 @@ export class InfantryController implements EnemyController {
       return undefined;
     }
     const { minRange, spacing } = squad.defOf(team);
+    const unsafe = (place: Vec2): boolean => inFire(world, place);
     const taken = squad.spotsBut(self.id);
     // Changing places: not the corner he is at.
     const left = this.shifting ? [...taken, self.transform.position] : taken;
-    const search = { center, reach, minRange, maxRange, taken: left, spacing };
+    const search = { center, reach, minRange, maxRange, taken: left, spacing, unsafe };
     return chooseCorner(world, grid, self, target, peek, search);
   }
 
@@ -323,7 +374,7 @@ export class InfantryController implements EnemyController {
     seen: boolean,
   ): VehicleCommand {
     const { corner } = this;
-    if (corner === undefined) {
+    if (corner === undefined || inFire(world, corner.hide) || inFire(world, corner.peek)) {
       this.moveOn();
       return IDLE_COMMAND;
     }
@@ -368,7 +419,12 @@ export class InfantryController implements EnemyController {
     }
     const out =
       corner === undefined || self.transform.position.distanceTo(corner.peek) <= STEP_ARRIVE;
-    if (corner === undefined || out || this.modeTicks * TICK_SECONDS >= STEP_TIME) {
+    if (
+      corner === undefined ||
+      out ||
+      inFire(world, corner.peek) ||
+      this.modeTicks * TICK_SECONDS >= STEP_TIME
+    ) {
       this.moveOn();
       this.shifting = true;
       return IDLE_COMMAND;
@@ -458,20 +514,25 @@ function elbowRoom(self: VehicleView, world: SimQueries, squad: Squad): Vec2 {
   return push;
 }
 
-/** Straight out of the way of a hostile vehicle bearing down on him; undefined if none is. */
-function dodgeFrom(self: VehicleView, target: VehicleView, within: number): Vec2 | undefined {
-  const apart = self.transform.position.sub(target.transform.position);
-  const velocity = target.linearVelocity;
-  const speed = velocity.length();
-  if (speed < RUSH_SPEED || apart.length() > within) {
-    return undefined;
+/**
+ * On foot out of the way of a vehicle; undefined if none needs it. A friendly
+ * one he clears early, so it needn't stop. From an enemy at speed walking is
+ * no use: he jumps, or not (`runOver.ts`).
+ */
+function stepAside(self: VehicleView, world: SimQueries, within: number): Vec2 | undefined {
+  for (const vehicle of world.vehicles()) {
+    if (vehicle.def.infantry !== undefined) {
+      continue;
+    }
+    const speed = vehicle.linearVelocity.length();
+    const moving = speed >= CREEP.from;
+    const way = moving ? vehicle.linearVelocity.heading() : vehicle.transform.heading;
+    const friend = vehicle.faction === self.faction;
+    const matters = friend || (moving && speed <= CREEP.to);
+    const aside = matters && inLane(vehicle, self, way, moving ? within : FRIEND_ROOM);
+    if (aside) {
+      return aside;
+    }
   }
-  const way = velocity.scale(1 / speed);
-  const right = Vec2.fromHeading(way.heading() + Math.PI / 2);
-  const aside = apart.dot(right);
-  const clear = target.def.hull.width / 2 + self.def.hull.width;
-  if (apart.dot(way) <= 0 || Math.abs(aside) > clear) {
-    return undefined;
-  }
-  return right.scale(aside < 0 ? -1 : 1);
+  return undefined;
 }

@@ -13,9 +13,9 @@ Each soldier is a unit of its own, with its own health, gun and mind. A squad on
 | Fire a shell at them (light or heavy cannon, gauss, railgun) | It goes through, felling every soldier on its line, and still hits the tank behind at full strength |
 | Machine-gun them | Two rounds each |
 | Land a blast (rocket, grenade, mortar, mine) | Hurts everyone in the radius. Those just outside it are pinned for 1.2 s |
-| Burn them | Each one in the fire burns |
+| Burn them | Each one in the fire burns. They keep out of burning ground and your flamethrower's reach, go a long way round, and run if it lands beside them |
 | Shoot the flamer | His fuel goes up: anyone right beside him falls, others nearby burn, a tank is only singed |
-| Drive at them | They run out of your way. One you reach dives aside and is pinned for 2 s, unhurt: no moving, no firing |
+| Drive at them | A slow tank they walk away from. From a fast one most jump clear at the last moment (about two in three) and lie there for 2 s, no moving or firing. Anyone you catch dies, also one still lying there. You aren't slowed |
 | Lay a mine or fire an EMP | Nothing: too light for the one, no electronics for the other |
 | Pop smoke | They stay put and hold fire |
 
@@ -30,6 +30,7 @@ Each soldier is a unit of its own, with its own health, gun and mind. A squad on
 - **Two teams.** The base team opens fire. Only then does the flank team move, to ground well round from it, so you can't hide from or face both.
 - **They take turns.** Every 12 s, or when it loses sight of you, a team picks new ground, and it waits for the other to be shooting before it goes.
 - **Covering fire.** Nobody steps back or moves unless somebody else is shooting.
+- **Friendly tanks mind them.** Their routes go round men they can see, and they brake for one in front; men step out of their way. One a crew can't see may still be run over.
 - **Ground is picked by its corners:** a place with room for four to fight from cover beats a nearer one without.
 
 ```mermaid
@@ -94,7 +95,7 @@ flowchart LR
 | I1 | What a soldier is in code | A `Vehicle` def (T-177) | *Its own entity*: a better name, but weapons, AI, damage and spawning would need a second version |
 | I2 | One unit or individuals | Individuals with a shared `Squad` (T-178) | *One unit*: cheaper, but they moved as one block |
 | I3 | Shells | Go through soldiers (T-180) | *Stop at the first*: soldiers would shield tanks |
-| I4 | Driving at them | They get out of the way; pinned, unhurt (T-179) | *Solid*: people would stop a tank. *Crushed*: gory, and better than any gun |
+| I4 | Driving at them | Whoever is caught dies, under either side's tanks; with luck he jumps clear first (Brendan, T-179) | *Unhurt* (first version): you expect it to kill. *Always jump*: you would never catch one |
 | I5 | Friends in the way | Friendly fire hits them (Brendan), so they keep out of each other's lines; bodies pass each other (T-181) | *Shots pass friends* (first version): flames that spare the man in front look wrong |
 | I6 | Size | Drawn about a fifth bigger than true to scale | True scale is hard to see from this camera |
 

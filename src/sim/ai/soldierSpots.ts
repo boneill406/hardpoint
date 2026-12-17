@@ -2,6 +2,7 @@ import type { SimQueries } from '../core/SimQueries';
 import { Vec2 } from '../core/Vec2';
 import type { VehicleView } from '../vehicles/VehicleView';
 import { coverNear } from './CoverSpots';
+import { inFire } from './fireSense';
 import { laneClear } from './friendlyLines';
 import type { Squad, Team } from './Squad';
 
@@ -50,6 +51,7 @@ export function chooseSoldierSpot(
       grid.isOpenAt(spot) &&
       taken.every((other) => other.distanceTo(spot) >= spacing) &&
       laneClear(spot, at, taken) &&
+      !inFire(world, spot) &&
       world.lineOfSight(spot, at, sight);
     if (usable) {
       const bonus = coverNear(grid, spot, COVER_RADIUS) ? COVER_BONUS : 0;

@@ -21,6 +21,8 @@ export interface VehicleView {
   readonly turret: { readonly heading: number };
   /** The main gun's reload: 0 just fired … 1 ready. Crews know when they can shoot again. */
   readonly mainGunReload: number;
+  /** How far its flamethrower reaches (u); 0 without one. You can see it carries one. */
+  readonly flameRange: number;
   /** A soldier face down after a near miss or a tank: he can't move or fire. Always false for vehicles. */
   readonly pinned: boolean;
   /** Where the turret pivots now: where sight and aim are measured from. */

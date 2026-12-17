@@ -1,4 +1,5 @@
 import { allyInLineOfFire, canSee, leadPoint, nearestHostile, onlyClear } from '../../ai/gunnery';
+import { mindSoldiers } from '../../ai/mindSoldiers';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
 import { allyBefore, SmokeWatch } from '../../ai/SmokeWatch';
 import type { ScoutAiDef } from '../../ai/ScoutAiDef';
@@ -50,7 +51,11 @@ export class ScoutController implements EnemyController {
     };
   }
 
-  decide({ tick, vehicle, world }: ControllerContext): VehicleCommand {
+  decide(context: ControllerContext): VehicleCommand {
+    return mindSoldiers(this.choose(context), context.vehicle, context.world);
+  }
+
+  private choose({ tick, vehicle, world }: ControllerContext): VehicleCommand {
     const target = nearestHostile(world, vehicle);
     this.idle = target === undefined;
     if (target === undefined) {

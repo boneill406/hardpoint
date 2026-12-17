@@ -1,4 +1,4 @@
-import { leapFrom } from '../vehicles/runOver';
+import { meet } from '../vehicles/runOver';
 import { NavGrid } from '../ai/NavGrid';
 import { Arena } from '../arena/Arena';
 import { Prop } from '../arena/Prop';
@@ -219,7 +219,7 @@ export class Simulation {
     this.bodies.pushVelocities(vehicles);
     this.physics.step(TICK_SECONDS);
     this.bodies.pullState(vehicles);
-    this.scatterSoldiers(vehicles);
+    this.runOverSoldiers(vehicles);
     for (const vehicle of vehicles) {
       const depthNow = this.barrelDepth(vehicle, vehicle.turret.heading);
       vehicle.aimTurret(
@@ -311,31 +311,58 @@ export class Simulation {
   }
 
   /**
-   * Vehicles drive through soldiers (infantry plan): those in the way leap
-   * aside, and stay down a while if it was an enemy's. Nobody is hurt.
+   * Vehicles drive through soldiers (infantry plan) and kill those they catch.
+   * With luck he jumps clear in time, and stays down a while after.
    */
-  private scatterSoldiers(vehicles: readonly Vehicle[]): void {
+  private runOverSoldiers(vehicles: readonly Vehicle[]): void {
     for (const soldier of vehicles) {
       const { infantry } = soldier;
-      if (infantry === undefined) {
+      if (infantry === undefined || soldier.health.depleted) {
         continue;
       }
       infantry.step(TICK_SECONDS);
-      if (soldier.isLeaping) {
-        continue;
-      }
+      const { dive } = infantry.def;
+      let charged = false;
       for (const vehicle of vehicles) {
-        const leap = leapFrom(soldier, vehicle);
-        if (leap === undefined) {
+        const meeting = meet(soldier, vehicle, dive.warning);
+        if (meeting === undefined) {
           continue;
         }
-        soldier.shove(leap.scale(infantry.def.dive.speed), infantry.def.dive.deceleration);
-        if (vehicle.faction !== soldier.faction) {
+        if (meeting.kind === 'crushed') {
+          this.crush(soldier, vehicle);
+          break;
+        }
+        charged = true;
+        // Already down, he can't jump again.
+        if (!infantry.pinned && infantry.jumps(() => this.rng.chance(dive.chance))) {
+          soldier.shove(meeting.way.scale(dive.speed), dive.deceleration);
           infantry.pin(infantry.def.pinSeconds);
         }
-        break;
+      }
+      if (!charged) {
+        infantry.settle();
       }
     }
+  }
+
+  /** `vehicle` ran `soldier` over. Like burning, it is no weapon's shot, but the kill counts. */
+  private crush(soldier: Vehicle, vehicle: Vehicle): void {
+    const result = this.damage.resolveSplash(soldier, Number.MAX_VALUE);
+    if (result === undefined) {
+      return;
+    }
+    this.reportHit({
+      target: soldier.id,
+      attacker: vehicle.id,
+      weapon: 'Run over',
+      face: result.face,
+      damage: result.damage,
+      healthLeft: result.healthLeft,
+      destroyed: result.destroyed,
+      point: soldier.transform.position,
+      burning: true,
+    });
+    this.world.remove(soldier.id);
   }
 
   /** Debug actions (walker spike weapon picker), first thing in the tick. */

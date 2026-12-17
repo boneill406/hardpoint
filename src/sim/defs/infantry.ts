@@ -79,7 +79,7 @@ export const HAND_FLAMER: WeaponDef = {
 const BODY = {
   pinSeconds: 2,
   nearMiss: { pinSeconds: 1.2, margin: 1 },
-  dive: { speed: 5, deceleration: 10 },
+  dive: { speed: 5.5, deceleration: 10, warning: 0.4, chance: 0.65 },
 };
 
 /** A soldier with `weapon`. Any of them is dropped by a shell passing through, and tanks drive past them. */

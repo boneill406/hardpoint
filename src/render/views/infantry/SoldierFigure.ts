@@ -70,7 +70,7 @@ export class SoldierFigure {
     const upright = 1 - pose.prone;
     this.body.rotation.x = (pose.prone * Math.PI) / 2;
     this.leanForward(LEAN * pose.effort * upright);
-    this.body.position.y = pose.prone * LYING_HEIGHT + LIFT * upright;
+    this.body.position.y = pose.prone * LYING_HEIGHT + LIFT * upright + pose.lift;
     // Lying down, the feet go back so the middle stays where it stood.
     this.body.position.z = -pose.prone * HIP.height;
     this.hips.rotation.y = pose.hips * upright;

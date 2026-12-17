@@ -122,6 +122,10 @@ export class Vehicle extends Entity implements VehicleView {
     return this.def.hardpoints.indexOf(mount.hardpoint);
   }
 
+  get flameRange(): number {
+    return Math.max(0, ...this.mounts.map((mount) => mount.weapon.def.cone?.range ?? 0));
+  }
+
   get pinned(): boolean {
     return this.infantry?.pinned ?? false;
   }

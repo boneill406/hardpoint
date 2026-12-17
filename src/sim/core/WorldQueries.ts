@@ -1,14 +1,20 @@
 import { Exposure } from '../ai/Exposure';
 import type { NavGrid } from '../ai/NavGrid';
 import { Pathfinder } from '../ai/Pathfinder';
-import { FIRE_AVOIDANCE, MINE_AVOIDANCE, SIGHT, VEHICLE_AVOIDANCE } from '../defs/ai';
+import {
+  FIRE_AVOIDANCE,
+  MINE_AVOIDANCE,
+  SIGHT,
+  SOLDIER_AVOIDANCE,
+  VEHICLE_AVOIDANCE,
+} from '../defs/ai';
 import { Hazard } from '../hazards/Hazard';
 import type { PhysicsBridge } from '../physics/PhysicsBridge';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { VehicleView } from '../vehicles/VehicleView';
 import type { EntityId } from './Entity';
-import type { SightLine, SimQueries, Stealth } from './SimQueries';
+import type { Fire, SightLine, SimQueries, Stealth } from './SimQueries';
 import { segmentDistance } from './segments';
 import type { Vec2 } from './Vec2';
 import type { World } from './World';
@@ -112,19 +118,17 @@ export class WorldQueries implements SimQueries {
             .ofType(Vehicle)
             .filter((vehicle) => vehicle.id !== forVehicle && vehicle.infantry === undefined)
             .map((vehicle) => vehicle.transform.position);
-    const fires = this.world.ofType(Hazard).flatMap((hazard) =>
-      hazard.fire?.alight === true
-        ? [
-            {
-              center: hazard.transform.position,
-              reach: hazard.fire.def.radius + FIRE_AVOIDANCE.margin,
-            },
-          ]
-        : [],
-    );
+    const men = onFoot ? [] : this.ownSoldiersSeenBy(forVehicle);
+    const fires = this.fires().map(({ center, radius }) => ({
+      center,
+      reach: radius + FIRE_AVOIDANCE.margin,
+    }));
+    // A tank may drive through if it must; for a man there is hardly a worse way to go.
+    const fireCost = onFoot ? FIRE_AVOIDANCE.onFoot : FIRE_AVOIDANCE.cost;
     const mines = this.minesSeenBy(forVehicle);
     const exposure = stealth && this.exposureTo(stealth.watcher, grid);
-    const clear = others.length === 0 && fires.length === 0 && mines.length === 0;
+    const clear =
+      others.length === 0 && men.length === 0 && fires.length === 0 && mines.length === 0;
     if (clear && exposure === undefined) {
       return this.pathfinder.findPath(grid, from, to);
     }
@@ -132,15 +136,25 @@ export class WorldQueries implements SimQueries {
     return this.pathfinder.findPath(grid, from, to, (cell) => {
       const center = grid.centerOf(cell);
       const nearTank = others.some((position) => position.distanceTo(center) < radius);
+      const nearMan = men.some((man) => man.distanceTo(center) < SOLDIER_AVOIDANCE.radius);
       const nearFire = fires.some((fire) => fire.center.distanceTo(center) < fire.reach);
       const nearMine = mines.some((mine) => mine.center.distanceTo(center) < mine.reach);
       return (
         (nearTank ? cost : 0) +
-        (nearFire ? FIRE_AVOIDANCE.cost : 0) +
+        (nearMan ? SOLDIER_AVOIDANCE.cost : 0) +
+        (nearFire ? fireCost : 0) +
         (nearMine ? MINE_AVOIDANCE.cost : 0) +
         (exposure !== undefined && stealth !== undefined ? exposure.cost(cell, stealth.def) : 0)
       );
     });
+  }
+
+  fires(): readonly Fire[] {
+    return this.world
+      .ofType(Hazard)
+      .flatMap(({ fire, transform }) =>
+        fire?.alight === true ? [{ center: transform.position, radius: fire.def.radius }] : [],
+      );
   }
 
   /** Worked out once per watcher's cell, until cover breaks or it moves on. */
@@ -156,6 +170,23 @@ export class WorldQueries implements SimQueries {
     const exposure = new Exposure(grid, from);
     this.exposures = [exposure, ...this.exposures].slice(0, KEPT_EXPOSURES);
     return exposure;
+  }
+
+  /** Where the men of `forVehicle`'s own side are that it can see: it drives around them. */
+  private ownSoldiersSeenBy(forVehicle: EntityId | undefined): readonly Vec2[] {
+    const viewer = forVehicle === undefined ? undefined : this.vehicle(forVehicle);
+    if (viewer === undefined) {
+      return [];
+    }
+    return this.vehicles()
+      .filter((man) => man.def.infantry !== undefined && man.faction === viewer.faction)
+      .filter((man) =>
+        this.lineOfSight(viewer.transform.position, man.transform.position, {
+          viewer: viewer.id,
+          target: man.id,
+        }),
+      )
+      .map((man) => man.transform.position);
   }
 
   /**

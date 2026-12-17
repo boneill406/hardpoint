@@ -43,6 +43,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry, step 5: afraid of fire, and run over — 2026-12-17
+- **Asked for by Brendan:** soldiers ran straight into napalm; running one over should kill him, though he can jump clear; friendly tanks should avoid them but kill them if they do hit them.
+- **Fire:** burning ground and the reach of your flamethrower are places they won't go: not for a firing spot, a corner or a route. One who finds fire beside him drops everything and runs (`ai/fireSense`).
+- **Run over** (T-179): any vehicle moving faster than 0.5 u/s kills a soldier it catches. He sees it coming 0.4 s before and jumps clear about two times in three, headfirst, then lies there for 2 s, where he can still be caught. It counts as a kill in the summary, but as no weapon's hit.
+- **Friendly tanks** route around men they can see and brake for one in front (`ai/mindSoldiers`); men step out of their way.
+- **Measured:** an AI driver chasing soldiers ran over about 2 for every 3 who jumped. Three friendly tanks among ten men for a minute ran over one at most.
+- Checks: 1,525 tests pass; soak runs with squads, of the slice and of rooms; looked at on screen, not played by hand.
+
 ### Infantry, step 4: soldiers that look like soldiers — 2026-12-17
 - **Asked for by Brendan:** "right now they look like lego people".
 - **Built:** rounded, tapered bodies with true proportions: helmet with a brim, goggles, vest, pouches, pack, gloves, knee pads, boots, and a recognizable gun each (rifle, machine gun with ammo box, shoulder tube, flame gun with two fuel bottles and a hose). Still built in code, colored by vertex (`infantry/softShapes`, `soldierBody`).

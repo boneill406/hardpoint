@@ -29,12 +29,16 @@ export const SIGHT = { radius: 0.1 };
  */
 export const VEHICLE_AVOIDANCE = { radius: 2.5, cost: 4 };
 
+/** The same for a tank near soldiers of its own side that it can see: it would kill them. */
+export const SOLDIER_AVOIDANCE = { radius: 1.8, cost: 10 };
+
 /**
  * Path cost near burning napalm (walker spike): cells within `margin` u of a
  * fire patch's edge cost `cost` extra, so the AI drives round fire when it
- * reasonably can, and through it when there is no other way.
+ * reasonably can, and through it when there is no other way. Soldiers go a very
+ * long way round.
  */
-export const FIRE_AVOIDANCE = { margin: 1.2, cost: 12 };
+export const FIRE_AVOIDANCE = { margin: 1.2, cost: 12, onFoot: 150 };
 
 /**
  * Path cost near enemy mines the AI can see (walker spike; Brendan): cells

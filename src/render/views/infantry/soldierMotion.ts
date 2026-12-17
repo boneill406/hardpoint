@@ -14,6 +14,8 @@ export interface SoldierPose {
   readonly hips: number;
   /** 0 upright … 1 flat on the ground (pinned). */
   readonly prone: number;
+  /** How far (u) off the ground he is, jumping clear of a tank. */
+  readonly lift: number;
 }
 
 /** How quickly he turns, and drops or gets up (per s). */
@@ -27,7 +29,7 @@ const FULL_STRIDE_SPEED = 2.2;
 const TELEPORT = 2;
 
 export function standingAt(place: Vec2, heading: number): SoldierPose {
-  return { position: place, heading, stride: 0, effort: 0, hips: 0, prone: 0 };
+  return { position: place, heading, stride: 0, effort: 0, hips: 0, prone: 0, lift: 0 };
 }
 
 /** One frame: the soldier is now at `place`, facing `heading`, upright or (`pinned`) flat on the ground. */
@@ -47,15 +49,30 @@ export function stepSoldier(
   const walked = place.distanceTo(pose.position);
   const { turn, direction } =
     walked > 1e-4 ? legsFor(place.sub(pose.position).heading(), heading) : STILL;
+  const speed = walked / seconds;
+  // Jumping, he goes headfirst; on the ground he stays the way he landed.
+  const jumping = pinned && speed > JUMP.slowest;
+  const down = pinned ? pose.heading : heading;
+  const toward = jumping ? place.sub(pose.position).heading() : down;
   const effort = clamp(walked / seconds / FULL_STRIDE_SPEED, 0, 1);
   return {
     position: place,
-    heading: lerpAngle(pose.heading, heading, ease(TURN, seconds)),
+    heading: lerpAngle(pose.heading, toward, ease(jumping ? JUMP.turn : TURN, seconds)),
     stride: (pose.stride + direction * walked * STRIDE_PER_UNIT) % (2 * Math.PI),
     hips: pose.hips + (turn - pose.hips) * ease(TURN, seconds),
     effort: pose.effort + (effort - pose.effort) * ease(12, seconds),
+    lift: pose.lift + ((jumping ? jumpHeight(speed) : 0) - pose.lift) * ease(JUMP.turn, seconds),
     prone: pose.prone + ((pinned ? 1 : 0) - pose.prone) * ease(DROP, seconds),
   };
+}
+
+/** A jump is faster (u/s) than he walks: it starts at `fastest` and slows till he is down. */
+const JUMP = { slowest: 2.9, fastest: 5.5, height: 0.4, turn: 25 };
+
+/** Up and down again as the leap slows, since the sim only says how fast he slides. */
+function jumpHeight(speed: number): number {
+  const through = clamp((JUMP.fastest - speed) / (JUMP.fastest - JUMP.slowest), 0, 1);
+  return JUMP.height * 4 * through * (1 - through);
 }
 
 const STILL = { turn: 0, direction: 1 };

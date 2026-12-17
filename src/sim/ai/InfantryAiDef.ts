@@ -31,7 +31,7 @@ export interface InfantryAiDef {
   readonly peek?: PeekDef;
   /** How far out of his way he goes to walk unseen and close to walls. */
   readonly stealth: StealthDef;
-  /** Jumps aside when a hostile vehicle comes at him within this (u). */
+  /** Walks aside when a vehicle comes at him within this (u). */
   readonly dodgeWithin: number;
   readonly gun: {
     /** Fires once facing within this of the aim... */

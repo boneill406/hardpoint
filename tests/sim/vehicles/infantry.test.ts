@@ -6,7 +6,7 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { angleDelta } from '../../../src/sim/core/angles';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { RIFLE_AI } from '../../../src/sim/defs/ai';
+import { INSURGENT_AI, RIFLE_AI } from '../../../src/sim/defs/ai';
 import { FLAME_SQUAD, GUN_SQUAD, RIFLE_SQUAD, ROCKET_TEAM } from '../../../src/sim/defs/enemies';
 import { FLAME_SOLDIER, RIFLEMAN } from '../../../src/sim/defs/infantry';
 import { Squad } from '../../../src/sim/ai/Squad';
@@ -16,6 +16,8 @@ import { aiDebugOf } from '../../../src/sim/vehicles/controllers/AiDebug';
 import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import {
   EMP_LAUNCHER,
+  FLAME_PROJECTOR,
+  FLAMETHROWER,
   HEAVY_ROCKET,
   LIGHT_CANNON,
   MACHINE_GUN,
@@ -25,6 +27,7 @@ import { Hazard } from '../../../src/sim/hazards/Hazard';
 import { Mine } from '../../../src/sim/hazards/Mine';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import type { Controller } from '../../../src/sim/vehicles/controllers/Controller';
+import { AiController } from '../../../src/sim/vehicles/controllers/AiController';
 import { InfantryController } from '../../../src/sim/vehicles/controllers/InfantryController';
 import type { Faction } from '../../../src/sim/vehicles/Faction';
 import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
@@ -192,48 +195,90 @@ describe('shooting soldiers', () => {
 describe('driving through soldiers', () => {
   const start = new Vec2(0, -6);
 
-  it('an enemy tank is not slowed, hurts nobody, and the soldier ends up beside its path', async () => {
-    const alone = await field();
-    const free = alone.add(PLAYER_TANK, 'player', start, drive(1));
-    alone.run(150);
+  /** A soldier who always, or never, jumps in time. */
+  const nerve = (chance: number): VehicleDef => {
+    const { infantry } = RIFLEMAN;
+    if (infantry === undefined) throw new Error('A rifleman is a soldier');
+    return { ...RIFLEMAN, infantry: { ...infantry, dive: { ...infantry.dive, chance } } };
+  };
+  const ahead = new Vec2(0.2, 2);
+
+  it.each(['insurgent', 'player'] as const)(
+    'a tank kills an %s soldier it catches, and is not slowed',
+    async (side) => {
+      const alone = await field();
+      const free = alone.add(PLAYER_TANK, 'player', start, drive(1));
+      alone.run(150);
+      const { sim, add, run, hits } = await field();
+      const man = add(nerve(0), side, ahead);
+      const tank = add(PLAYER_TANK, 'player', start, drive(1));
+      run(150);
+      expect(tank.transform.position.z).toBeCloseTo(free.transform.position.z, 6);
+      expect(hits).toHaveLength(1);
+      expect(hits[0]).toMatchObject({ target: man.id, weapon: 'Run over', destroyed: true });
+      expect(sim.world.get(man.id)).toBeUndefined();
+    },
+  );
+
+  it('one who jumps in time lands beside its path, unhurt', async () => {
     const { add, run, hits } = await field();
-    const soldier = add(RIFLEMAN, 'insurgent', new Vec2(0.2, 2));
+    const man = add(nerve(1), 'insurgent', ahead);
     const tank = add(PLAYER_TANK, 'player', start, drive(1));
     run(150);
-    expect(tank.transform.position.z).toBeCloseTo(free.transform.position.z, 6);
+    expect(tank.transform.position.z).toBeGreaterThan(5);
     expect(hits).toEqual([]);
-    expect(Math.abs(soldier.transform.position.x)).toBeGreaterThan(1);
+    expect(Math.abs(man.transform.position.x)).toBeGreaterThan(1);
   });
 
-  it('pins it: no moving or firing until it gets up again', async () => {
+  it('on the ground after a jump, he is caught by the next one', async () => {
+    const { add, run, hits } = await field();
+    const man = add(nerve(1), 'insurgent', ahead);
+    add(PLAYER_TANK, 'player', start, drive(1));
+    while (!man.pinned) run(1);
+    run(40);
+    const beside = man.transform.position.add(new Vec2(0, -2.2));
+    add(PLAYER_TANK, 'player', beside, drive(1));
+    run(60);
+    expect(hits.some(({ target, destroyed }) => target === man.id && destroyed)).toBe(true);
+  });
+
+  it('a tank standing still hurts nobody', async () => {
+    const { add, run, hits } = await field();
+    add(nerve(0), 'insurgent', new Vec2(0, 1.4));
+    add(PLAYER_TANK, 'player', Vec2.ZERO);
+    run(60);
+    expect(hits).toEqual([]);
+  });
+
+  it('jumping pins him: no moving or firing until he gets up again', async () => {
     const { add, run, shots } = await field();
-    const soldier = add(RIFLEMAN, 'insurgent', new Vec2(0.2, 2), fireAt(new Vec2(0, 20)));
-    const tank = add(PLAYER_TANK, 'player', start, drive(1));
-    while (!soldier.pinned) run(1);
+    const man = add(nerve(1), 'insurgent', ahead, fireAt(new Vec2(0, 20)));
+    add(PLAYER_TANK, 'player', start, drive(1));
+    while (!man.pinned) run(1);
     let pinnedTicks = 0;
     let firedDown = 0;
-    while (soldier.pinned && pinnedTicks < 600) {
+    while (man.pinned && pinnedTicks < 600) {
       shots.length = 0;
       run(1);
       pinnedTicks++;
       // Back up on this very tick, he may shoot.
-      firedDown += soldier.pinned ? shots.length : 0;
+      firedDown += man.pinned ? shots.length : 0;
     }
     expect(firedDown).toBe(0);
     expect(pinnedTicks).toBeGreaterThanOrEqual((RIFLEMAN.infantry?.pinSeconds ?? 0) * 60 - 1);
-    expect(tank.transform.position.z).toBeGreaterThan(5);
     run(90);
     expect(shots.length).toBeGreaterThan(0);
   });
 
-  it('its own tanks only make it step aside', async () => {
-    const { add, run } = await field();
-    const soldier = add(RIFLEMAN, 'insurgent', new Vec2(0.2, 2));
-    add(INSURGENT_TANK, 'insurgent', start, drive(1));
-    let pinned = false;
-    run(240, () => (pinned ||= soldier.pinned));
-    expect(pinned).toBe(false);
-    expect(Math.abs(soldier.transform.position.x)).toBeGreaterThan(1);
+  it('a tank of his own side stops for one its crew can see', async () => {
+    const { add, run, hits } = await field();
+    const man = add(nerve(0), 'insurgent', new Vec2(0, 3));
+    add(INSURGENT_TANK, 'insurgent', start, new AiController(INSURGENT_AI));
+    add({ ...PLAYER_TANK, health: 1000 }, 'player', new Vec2(0, 22));
+    run(60 * 10);
+    expect(hits.filter(({ target, weapon }) => target === man.id && weapon === 'Run over')).toEqual(
+      [],
+    );
   });
 
   it('a gun barrel swings over soldiers instead of stopping against them', async () => {
@@ -357,24 +402,18 @@ describe('a squad at war', () => {
     expect(cameBack.size).toBeGreaterThan(1);
   });
 
-  it('one jumps out of the way of a tank coming at him before it gets there', async () => {
-    const { add, run } = await field();
+  it('one walks out of the way of a tank creeping up on him', async () => {
+    const { add, run, hits } = await field();
     const squad = new Squad(RIFLE_AI.squad);
     const man = add(
       RIFLEMAN,
       'insurgent',
-      new Vec2(0.3, 8),
+      new Vec2(0.3, 5),
       new InfantryController(RIFLE_AI, squad),
     );
-    add(PLAYER_TANK, 'player', Vec2.ZERO, drive(1));
-    let pinned = false;
-    let furthest = 0;
-    run(150, () => {
-      pinned ||= man.pinned;
-      furthest = Math.max(furthest, Math.abs(man.transform.position.x));
-    });
-    expect(pinned).toBe(false);
-    expect(furthest).toBeGreaterThan(1);
+    add(PLAYER_TANK, 'player', Vec2.ZERO, drive(0.3));
+    run(180);
+    expect(hits.filter(({ target }) => target === man.id)).toEqual([]);
   });
 
   it.each([
@@ -393,6 +432,39 @@ describe('a squad at war', () => {
     expect(total).toBeGreaterThan(10);
     // The machine gunner's gun is as good as yours: don't sit still in front of it.
     expect(total).toBeLessThan(squad === GUN_SQUAD ? 170 : 90);
+  });
+
+  it.each([
+    ['napalm', FLAME_PROJECTOR],
+    ['a flamethrower', FLAMETHROWER],
+  ])('they keep out of %s', async (_name, weapon) => {
+    const made = await field();
+    const men = place(made, RIFLE_SQUAD, new Vec2(0, 18));
+    // Sweeps the ground between them the whole time, without aiming at anyone.
+    const sweep = new ScriptedController((tick) => fireAt(new Vec2(6 * Math.sin(tick / 40), 9)));
+    made.add({ ...shooter(weapon), health: 1000 }, 'player', new Vec2(0, 2), sweep);
+    made.run(60 * 20);
+    expect(men.filter((man) => man.health.depleted)).toEqual([]);
+  });
+
+  it('one standing by fire as it is lit runs from it', async () => {
+    const made = await field();
+    const man = made.add(
+      RIFLEMAN,
+      'insurgent',
+      new Vec2(2.2, 12),
+      new InfantryController(RIFLE_AI, new Squad(RIFLE_AI.squad)),
+    );
+    const lob = fireAt(new Vec2(0, 12));
+    made.add(shooter(FLAME_PROJECTOR), 'player', Vec2.ZERO, lob);
+    const spots: Vec2[] = [];
+    made.run(60 * 4, () => {
+      for (const hazard of made.sim.world.ofType(Hazard)) spots.push(hazard.transform.position);
+    });
+    expect(spots.length).toBeGreaterThan(0);
+    expect(man.health.depleted).toBe(false);
+    const near = Math.min(...spots.map((spot) => spot.distanceTo(man.transform.position)));
+    expect(near).toBeGreaterThan(0.9);
   });
 
   it('plays out the same twice', async () => {

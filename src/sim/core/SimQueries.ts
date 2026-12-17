@@ -14,6 +14,12 @@ export interface SightLine {
   readonly throughSmoke?: boolean;
 }
 
+/** A patch of burning ground. */
+export interface Fire {
+  readonly center: Vec2;
+  readonly radius: number;
+}
+
 /** Keeping out of sight on the way somewhere. */
 export interface Stealth {
   readonly watcher: Vec2;
@@ -67,6 +73,8 @@ export interface SimQueries {
     forVehicle?: EntityId,
     stealth?: Stealth,
   ): readonly Vec2[] | undefined;
+  /** Ground that is burning now. */
+  fires(): readonly Fire[];
   /** The current navigation grid (replaced when cover breaks), undefined without an arena. */
   readonly navGrid: NavGrid | undefined;
   /** The same for soldiers, who fit closer to walls and through narrower gaps. */
