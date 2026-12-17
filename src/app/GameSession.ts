@@ -1,6 +1,7 @@
 import type { Renderer } from '../render/Renderer';
 import {
   blastScale,
+  clashStrength,
   CASINGS,
   casingOf,
   casingScaleOf,
@@ -11,6 +12,7 @@ import {
   type ImpactSurface,
   type CasingKind,
 } from '../render/vfx/effects';
+import { meetingPoint } from '../render/vfx/meetingPoint';
 import { Projectile } from '../sim/combat/Projectile';
 import { TICK_RATE } from '../sim/core/time';
 import { TickQueue } from './TickQueue';
@@ -404,6 +406,21 @@ export class GameSession {
     }
   }
 
+  /** Vehicles rammed each other: sparks where they met, and a shake if you were one of them (GDD §8). */
+  private clash({ a, b, impulse }: SimEvents['VehiclesCollided']): void {
+    const strength = clashStrength(impulse);
+    const first = this.simulation.world.get(a);
+    const second = this.simulation.world.get(b);
+    // Either may have been destroyed on the same tick: its explosion shows instead.
+    if (strength === 0 || !(first instanceof Vehicle) || !(second instanceof Vehicle)) {
+      return;
+    }
+    this.deps.renderer.clash(meetingPoint(first, second), strength);
+    if (this.playerTank.id === a || this.playerTank.id === b) {
+      this.deps.renderer.shake(SHAKE_TRAUMA.clash * strength);
+    }
+  }
+
   /** Hit flash on the tank hit; shake when the player is hit or a tank dies nearby; hit-stop on the player's kills (M6-1b). */
   private feelHit(hit: SimEvents['Hit']): void {
     const { renderer, onPlayerKill } = this.deps;
@@ -548,6 +565,7 @@ export class GameSession {
     events.on('BeamFired', ({ shooter, weapon, from, to }) =>
       renderer.beam(from, to, this.scaleOfWeapon(shooter, weapon)),
     );
+    events.on('VehiclesCollided', (impact) => this.clash(impact));
     events.on('Explosion', ({ point, radius, attacker, weapon }) => {
       renderer.blast(point, radius, this.lookOfWeapon(attacker, weapon));
       if (point.distanceTo(this.playerTank.transform.position) <= SHAKE_TRAUMA.nearbyRadius) {

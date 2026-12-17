@@ -2,33 +2,61 @@ import { Vec2 } from '../../sim/core/Vec2';
 import type { ScatterSpot } from './Scatter';
 
 /**
- * The laser drawing in power as it charges (P57): `count` sparks that start on
- * a ring `radius` u round the emitter and spiral into it, one after another,
- * the last arriving as the beam fires. `turn`: how far round (rad) each swings
- * on its way; `share`: how much of the charge one spark's trip takes.
+ * The laser gathering power as it charges (P57; P62, Brendan: not a spiral but
+ * a random build-up). `count` sparks appear at random moments, in random
+ * places within `radius` u of the emitter, and are pulled straight in, each at
+ * its own pace. Those that have arrived jitter in a knot (`knot` u) that thickens
+ * until the beam fires. `trip`: how much of the charge one spark's way in takes.
  */
-export const CHARGE_MOTES = { count: 9, radius: 0.75, turn: 2.2, share: 0.55 } as const;
+export const CHARGE_MOTES = {
+  count: 26,
+  radius: [0.3, 0.95],
+  trip: [0.2, 0.5],
+  /** How far up or down (u) from the emitter they start. */
+  rise: 0.35,
+  knot: 0.1,
+} as const;
 
-/** Where the sparks are at `progress` (0 … 1) of a charge at `muzzle`. */
-export function chargeMotes(muzzle: Vec2, height: number, progress: number): ScatterSpot[] {
-  const { count, radius, turn, share } = CHARGE_MOTES;
+/**
+ * Where the sparks are at `progress` (0 … 1) of a charge at `muzzle`. `seed`
+ * (a whole number) keeps each spark on its own path from frame to frame; a new
+ * one each charge, so no two look alike.
+ */
+export function chargeMotes(
+  muzzle: Vec2,
+  height: number,
+  progress: number,
+  seed: number,
+): ScatterSpot[] {
+  const { count, radius, trip, rise, knot } = CHARGE_MOTES;
   const spots: ScatterSpot[] = [];
   for (let i = 0; i < count; i++) {
-    const leaves = ((1 - share) * i) / (count - 1);
-    const trip = (progress - leaves) / share;
-    if (trip <= 0 || trip > 1) {
+    const random = (salt: number): number => noise(seed, i, salt);
+    const takes = between(trip, random(0));
+    const leaves = (1 - takes) * random(1);
+    const way = (progress - leaves) / takes;
+    if (way <= 0) {
       continue;
     }
-    // Slow to leave and fast to arrive, as if pulled in.
-    const distance = radius * (1 - trip * trip);
-    // Spread round the ring out of order, so it doesn't look like a sweeping hand.
-    const angle = ((i * 4) / count) * 2 * Math.PI + turn * trip;
+    // Slow to leave and fast to arrive, as if pulled in; then it stays in the knot.
+    const out = way < 1 ? 1 - way * way : 0;
+    const away = Vec2.fromHeading(2 * Math.PI * random(2));
     spots.push({
-      position: muzzle.add(Vec2.fromHeading(angle).scale(distance)),
-      height,
-      radius: 0,
+      position: muzzle.add(away.scale(between(radius, random(3)) * out)),
+      height: height + (random(4) * 2 - 1) * rise * out,
+      radius: out === 0 ? knot : 0,
       chance: 1,
     });
   }
   return spots;
+}
+
+function between([low, high]: readonly [number, number], share: number): number {
+  return low + (high - low) * share;
+}
+
+/** The same scattered-looking number (0 … 1) every time for the same spark. */
+function noise(seed: number, spark: number, salt: number): number {
+  const wave = Math.sin(seed * 12.9898 + spark * 78.233 + salt * 37.719) * 43758.5453;
+  return wave - Math.floor(wave);
 }

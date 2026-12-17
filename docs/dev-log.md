@@ -42,6 +42,22 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P62: readability check, ram sparks, laser sparks, wider Humvee — 2026-12-16
+- **Readability check (M6 task 11, GDD §7):** measured instead of judged by eye. A shell, a tracer and each enemy were drawn at up to 18 spots in and behind each effect; the score is how much of their contrast with the floor is left in the worst spot (100% = as clear as in the open).
+
+| In the worst spot | Before | Now |
+|---|---|---|
+| Scout behind a badly hurt tank's black smoke | 17% | 50% |
+| Light tank behind it | 28% | 54% |
+| Scout behind a wreck's smoke, 2 s after it blew up | 15% | 33% |
+| Light tank behind it | 28% | 37% |
+
+- **Fix:** black smoke is as dark as before where it leaves the engine but thins as it spreads; a wreck's column is less dense (0.62 → 0.42).
+- **Fine as they were:** shell impacts (69% or more), muzzle flashes (90%), breaking crates (71%). A shell inside a fireball drops to about 15%, but only for the third of a second the fireball lasts, so left alone. Tracers scored 39% or more everywhere. Not measured: several effects stacked, and playground weapons.
+- **Found missing:** GDD §8 lists sparks and a shake when vehicles ram each other. The sim has sent the event since M2, but nothing drew it. Now sparks and grit fly where the hulls meet, and the camera shakes if you are in it. Real rams measure 20 to 130 (mass × u/s); below 12 nothing shows.
+- **Laser charge (Brendan: not a spiral, a random accumulation):** 26 sparks appear at random times and places around the emitter, are pulled in at their own pace, and gather in a growing knot. Every charge is different.
+- **Humvee (Brendan: looks like a truck, make it wider):** 1.1 → 1.3 u wide, in the sim too, so it is slightly easier to hit. The narrow body between the wheels now nearly covers them, and the open bed, the most truck-like part, is a sloping back with a hatch.
+
 ### P61: barrels heat from the tip — 2026-12-16
 - **Brendan:** a gradient, hottest at the tip, the base barely or not hot. The whole barrel used to glow one color.
 - **How** (`BarrelHeat`): the glow's colors sit in a tiny ramp texture, cold to full heat. Each vertex is given its share of the heat by its place along the barrel (`heatAlong`: none over the first fifth, all of it at the tip), and scaling the texture by the gun's heat moves the whole barrel through the ramp. Nothing is redrawn per frame.

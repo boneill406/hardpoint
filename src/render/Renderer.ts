@@ -27,6 +27,7 @@ import { AiDebugView } from './debug/AiDebugView';
 import { NavGridView } from './debug/NavGridView';
 import { ArenaView } from './views/ArenaView';
 import {
+  CLASH,
   impactEffects,
   FLAME_BURSTS,
   blastScale,
@@ -193,6 +194,8 @@ export class Renderer {
   private readonly coverStages = new Map<EntityId, number>();
   /** Each damaged tank's fraction of a smoke puff owed (`steadyPuffs`); dropped when it's gone. */
   private readonly smokeOwed = new Map<EntityId, number>();
+  /** Each laser now charging, and the seed its sparks are scattered by (`chargeMotes`). */
+  private charges: ReadonlyMap<string, number> = new Map();
   private arenaView: ArenaView;
   private arenaDef: ArenaDef;
   private readonly showGrid: boolean;
@@ -693,6 +696,7 @@ export class Renderer {
    */
   private chargeGlows(entities: readonly Entity[]): void {
     const motes: ScatterSpot[] = [];
+    const charging = new Map<string, number>();
     for (const entity of entities) {
       if (!(entity instanceof Vehicle)) {
         continue;
@@ -705,10 +709,15 @@ export class Renderer {
           const height = view?.muzzlePose?.(mount.hardpoint.id)?.height ?? FLIGHT_HEIGHT.laser;
           this.vfx.burst('laserCharge', muzzle, height, Vec2.ZERO, 0.4 + 1.2 * prime.progress);
           this.vfx.laserChargeLight(muzzle, height, prime.progress);
-          motes.push(...chargeMotes(muzzle, height, prime.progress));
+          const key = `${entity.id}-${mount.hardpoint.id}`;
+          // Cosmetic randomness, so `Math.random`: each charge scatters its sparks anew.
+          const seed = this.charges.get(key) ?? Math.floor(Math.random() * 1000);
+          charging.set(key, seed);
+          motes.push(...chargeMotes(muzzle, height, prime.progress, seed));
         }
       }
     }
+    this.charges = charging;
     this.vfx.laserMotes(motes);
   }
 
@@ -881,6 +890,14 @@ export class Renderer {
   /** A crate was destroyed (M6-4): it breaks into chunks, dust and splinters. */
   breakCrate(point: Vec2, width: number, depth: number): void {
     this.vfx.breakCrate(point, width, depth, CRATE_HEIGHT);
+  }
+
+  /** Two vehicles rammed each other (`VehiclesCollided`): sparks and grit where they met. `strength`: `clashStrength`. */
+  clash(point: Vec2, strength: number): void {
+    const [small, large] = CLASH.scale;
+    const scale = small + (large - small) * strength;
+    this.vfx.burst('sparks', point, CLASH.height, Vec2.ZERO, scale);
+    this.vfx.burst('dustSmall', point, CLASH.height, Vec2.ZERO, scale);
   }
 
   /** A tank took damage (`Hit`): it flashes white-hot. */

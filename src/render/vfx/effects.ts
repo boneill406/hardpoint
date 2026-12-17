@@ -590,7 +590,7 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
     count: 2,
     lifetime: [2.3, 3],
     size: [0.24, 0.32],
-    growth: 6.5,
+    growth: 5.5,
     speed: [1.2, 1.7],
     lift: 1,
     spread: 0.35,
@@ -601,9 +601,16 @@ export const EFFECTS: Readonly<Record<EffectName, BurstEffectDef>> = {
       [1, 0.3],
     ],
     color: { start: [0.06, 0.06, 0.06, 0.8], end: [0.16, 0.15, 0.15, 0] },
+    // Black where it leaves the engine, thin once it has spread: solid all the way up,
+    // it hid a tank behind it (P62; a scout kept 17% of its contrast).
+    colors: [
+      [0, [0.06, 0.06, 0.06, 0.8]],
+      [0.12, [0.07, 0.07, 0.07, 0.7]],
+      [0.35, [0.1, 0.1, 0.1, 0.3]],
+      [1, [0.16, 0.15, 0.15, 0]],
+    ],
     blend: 'alpha',
     stretched: false,
-    fadeFrom: 0.5,
   },
   // A badly damaged tank shorting out (P6d): small sparks like an impact's, but
   // more of them and living long enough to see (Brendan: visible, not big).
@@ -1088,8 +1095,8 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     color: { start: [1, 0.45, 0.3, 1], end: [1, 0.1, 0.05, 0] },
     blend: 'add',
     stretched: false,
-    // Several lasers at once: 9 sparks × ~7 frames each.
-    capacity: 300,
+    // Four lasers at once: 26 sparks × ~7 frames each.
+    capacity: 800,
   },
   groundFire: {
     texture: 'soft',
@@ -1225,6 +1232,18 @@ export const FLAME_LIGHT = { intensity: 1.2 } as const;
 /** Screen shake (M6-1b, plan D6): trauma decays over ~0.5 s; full trauma nudges the camera 0.6 u. */
 export const SHAKE = { decayPerSecond: 2, maxOffset: 0.6, frequency: 9 } as const;
 
+/**
+ * Vehicles ramming each other (GDD §8, P62). Impulses are mass × u/s: below
+ * `from` (a nudge, or tanks rubbing past each other) nothing shows; at `full`
+ * the sparks and the shake are at their biggest.
+ */
+export const CLASH = { from: 12, full: 130, height: 0.5, scale: [0.6, 1.2] } as const;
+
+/** How hard a ram is, 0 … 1; 0: not worth showing. */
+export function clashStrength(impulse: number): number {
+  return Math.min(1, Math.max(0, (impulse - CLASH.from) / (CLASH.full - CLASH.from)));
+}
+
 /** Trauma per event (GDD §8: cannon fire small, player hit medium, nearby kill medium). */
 export const SHAKE_TRAUMA = {
   playerCannon: 0.4,
@@ -1234,6 +1253,8 @@ export const SHAKE_TRAUMA = {
   nearbyKill: 0.5,
   /** A kill counts as "nearby" within this distance (u) of the player. */
   nearbyRadius: 12,
+  /** A ram you are in, at full force (`CLASH`); less for a weaker one. */
+  clash: 0.4,
   /** A missile going off within `nearbyRadius` (walker spike): a light thump each, so a salvo rumbles. */
   missileBlast: 0.18,
   /** Each gauss shot (walker spike): a short, sharp crack. */
@@ -1282,8 +1303,9 @@ export const SMOKE_COLUMN: SmokeColumnDef = {
   growth: 2.6,
   rise: [1.2, 2.2],
   jitter: 0.5,
-  color: { start: [0.18, 0.17, 0.16, 0.62], end: [0.35, 0.34, 0.32, 0] },
-  fadeFrom: 0.25,
+  // 0.62 hid a scout driving through it (P62).
+  color: { start: [0.18, 0.17, 0.16, 0.42], end: [0.35, 0.34, 0.32, 0] },
+  fadeFrom: 0.1,
 };
 
 /** A burn mark left on the floor where a tank died (M6-3): it fades out over `fadeSeconds`. */

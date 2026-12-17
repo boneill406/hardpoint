@@ -174,7 +174,7 @@ The light and heavy tanks; the scout only circles.
 - Spent shell casings: a stream of small brass casings from the MG, a big case popped from the cannon (render-only, pooled particles).
 - Explosion and smoke via Babylon particle presets; crate break-apart into a few chunks.
 - Tread marks and MG heat glow (from prototype).
-- Vehicle clash: sparks and a shake scaled by impact strength when vehicles collide (`VehiclesCollided` event, M2 plan D1).
+- Vehicle clash: sparks where vehicles ram each other, and a shake if you are one of them, scaled by impact strength (`VehiclesCollided` event, M2 plan D1; built in P62). Nudges show nothing.
 - Hull pitches back when accelerating, dips forward when braking, and rocks on a gear change (the look of inertia). Pulled forward into M2-6 with the primitive tank view.
 - ~~Placeholder sound effects~~: moved to the post-slice backlog (Brendan, 2026-12-14); the slice signs off without sound.
 

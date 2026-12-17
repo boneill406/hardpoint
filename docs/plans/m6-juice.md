@@ -1,6 +1,6 @@
 # M6 Plan — Feel and effects ("juice")
 
-_Approved by Brendan 2026-11-24. Status: **in progress** (update the task table as work lands). Milestone definition: [`milestones.md`](../milestones.md) § M6._
+_Approved by Brendan 2026-11-24. Status: **built** (2026-12-16; sound moved to after the slice). Milestone definition: [`milestones.md`](../milestones.md) § M6._
 
 **Goal:** hits feel heavy and the screen stays readable.
 **Done when:** every GDD §8 item and the §7 silhouettes and shadows are in; effects never hide projectiles or enemies.
@@ -65,7 +65,7 @@ Everything in M6 is **render, audio or app side**. The simulation doesn't change
 | 8 | M6-6 Sounds (D4, D5) | `m6-6-sound` | Moved to the post-slice backlog (Brendan, 2026-12-14); D4, D5 stand for then |
 | 9 | M6-5 Bloom (D15) | `m6-5-bloom` | ✅ |
 | 10 | M6-7b Silhouettes (style chosen then, D17) | `m6-7b-silhouettes` | ✅ (style chosen in play via the dev panel) |
-| 11 | Follow-ups pass (D18) and readability check (D19); done-when | — | ⬜ |
+| 11 | Follow-ups pass (D18) and readability check (D19); done-when | `p62-readability` | ✅ readability measured and ram effect added (P62); the rest of D18 was answered in playtests (`pending.md`) |
 
 ## Tests
 Effects aren't unit-tested (rendering rule), but the math behind them is, as with the HUD: shake decay, recoil spring, casing arcs and bounce, trail fade, distance falloff and pan for sound, voice limiting, hit-stop timing in `GameFlow`/frame logic, pool reuse (never more than the cap). Everything else is checked in play.
