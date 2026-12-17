@@ -21,7 +21,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | No `CHANGELOG.md` | T-28 | First shareable build (slice sign-off, M7) | M0 |
 | EMP thrown from the turret: "not quite right" (Brendan, 2026-12-10), to adjust later | T-149 | A pass on deployables' launch feel | Walker spike |
 | Safari stale paint: swarm lock boxes and floating thin marks, fixed 2026-12-11 by removing CSS filters, opacity fades and blurred shadows from moving overlays; confirm in play | — | Brendan sees neither again | Walker spike |
-| Two scouts nosing into the same gap can block each other for over 10 s before one backs out (soak seed 58, wild pilot, patient: 1 run in 320) | — | Seen in play, or the next work on the scout's driving | P65 |
+| Two scouts nosing into the same gap can block each other for over 10 s before one backs out (soak seed 58, wild pilot, patient: 1 run in 320). Same family: a light tank keeps pushing at a gap that a barricade and a walker standing still have plugged (every-weapon soak, walker with barricades, wild pilot, seed 10) | — | Seen in play, or the next work on how enemies drive | P65 |
 | Barricade destroyed effect: fine for now, Brendan wants to revisit it | — | A cosmetics pass on deployables | Walker spike |
 
 ## Known environment issues
@@ -42,6 +42,17 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+### P69–P72: enemies and smoke, your vehicle on the summary, a utility for the walker, the laser's charge — 2026-12-16
+- **Brendan:** when smoke goes up, enemies drive right into it without shooting; a heavy died that way. Cause: an enemy that finds no spot with a view of you drives straight at you, and nothing has a view through smoke.
+- **Now, while only smoke hides you** (picked by Brendan from three options): a light tank backs behind cover and waits for the smoke to go; a heavy, or a light tank with no cover near, stands and fires at where it last saw you; a Humvee charges through that place firing, circles, and charges again. Hit while blind, any of them aims where the shot came from (T-176). It replaces the half-the-time 1.5 s of blind fire (T-151).
+- `ai/SmokeWatch` keeps what a crew knows (last place, hit lately); both enemy controllers use it. Tuning: `engage.smoke` and `rush` in `defs/ai.ts`. New AI state `blind`, shown by `?ai=on`.
+- **Found by watching one of each in the real sim:** the light tank left its cover the moment a wall hid you too, again and again, so it now waits for as long as the smoke stands between you and where it was. The Humvee dithered beside you after its first pass, so it takes a stretch of its circle between charges.
+- **Summary (P70):** a Vehicle row with the same kind of picture as the kills.
+- **Walker (P71):** a utility hardpoint behind its hips. The model first hung a third arm there, seen on the summary picture; hull mounts now draw nothing, as on the tank.
+- **Laser (P72, Brendan):** the beam fired before its sparks had gathered: the last were timed to arrive exactly as it fired, with trails still fading. All are in by 75% of the charge now. The charge is still 0.5 s.
+- **Bug caught by a test:** an enemy's first look at its own health counted as being hit, so for its first 2 s it would have fired out of hiding.
+- Checks: 1,462 tests; waves and rooms soak 169 of 169; every-weapon soak 235 of 236 (run before the last fixes; the one failure is the plugged gap in the follow-ups, reproduced after them). The AI pilot wins 31 of 80 wave runs, as before: its loadout has no smoke. The laser's charge was checked by test, not on screen.
 
 ### P65–P68: shared weapons, fresh wave arenas, roomier rooms, smoke from the vents, fire that dies down — 2026-12-16
 - **Shared weapons (P65, Brendan's question):** `tuneWeapon(base, tuning)` gives a weapon other numbers. The four enemy guns are now the player's light cannon, heavy cannon and machine gun through it (`defs/enemyWeapons.ts`). They come to what they were, but for the heavy's cannon (30.25 damage, was 30), slightly thinner light tank shells, and the heavy's gun drawn as the player's heavy cannon. `enemyWeapons.test.ts` pins them (T-174). Upgrades can use the same function.

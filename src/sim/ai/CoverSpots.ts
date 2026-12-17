@@ -11,12 +11,14 @@ const PATH_CHECKS = 4;
  * The nearest place to hide from `target` (M7-2b1b): open ground close by,
  * beside cover, that the target can't see across a hull's width. Undefined
  * when there is nothing near enough, and then the tank simply fights on.
+ * With `throughSmoke`, smoke doesn't count as hidden: it won't last.
  */
 export function chooseCoverSpot(
   world: SimQueries,
   self: VehicleView,
   target: VehicleView,
   def: HideDef,
+  throughSmoke = false,
 ): Vec2 | undefined {
   const grid = world.navGrid;
   if (grid === undefined) {
@@ -31,7 +33,7 @@ export function chooseCoverSpot(
       grid.isOpenAt(spot) &&
       spot.distanceTo(threat) >= def.minFromTarget &&
       coverNear(grid, spot, def.coverRadius) &&
-      hidden(world, self, target, spot, def.halfWidth);
+      hidden(world, self, target, spot, def.halfWidth, throughSmoke);
     if (!usable) {
       continue;
     }
@@ -67,6 +69,7 @@ function hidden(
   target: VehicleView,
   spot: Vec2,
   halfWidth: number,
+  throughSmoke: boolean,
 ): boolean {
   const threat = target.transform.position;
   const across = Vec2.fromHeading(spot.sub(threat).heading() + Math.PI / 2);
@@ -75,6 +78,7 @@ function hidden(
       !world.lineOfSight(spot.add(across.scale(offset)), threat, {
         viewer: self.id,
         target: target.id,
+        throughSmoke,
       }),
   );
 }

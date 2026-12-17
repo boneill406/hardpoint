@@ -80,8 +80,7 @@ export const INSURGENT_AI: AiDef = {
     coverRadius: 2,
     coverBonus: 4,
     minMove: 3,
-    // Walker spike starting values: half the time, for 1.5 s, ±1.5 u.
-    blindFire: { chance: 0.5, seconds: 1.5, scatter: 1.5 },
+    smoke: { hides: true, scatter: 1.5, answerFor: 2 },
     // M7-2b1b (Brendan: enemies don't use cover or flank). Hides after about half its shots.
     hide: {
       chance: 0.5,
@@ -122,6 +121,7 @@ export const HEAVY_AI: AiDef = {
     hide: { ...INSURGENT_AI.engage.hide, chance: 0 },
     flank: { ...INSURGENT_AI.engage.flank, penalty: 0 },
     push: { closeTo: 4.5, clearAhead: 1 },
+    smoke: { ...INSURGENT_AI.engage.smoke, hides: false },
   },
 };
 
@@ -161,6 +161,7 @@ export const SCOUT_AI: ScoutAiDef = {
     aimLead: 0.5,
     allyCheckRadius: 0.25,
   },
+  rush: { beyond: 6, findsWithin: 4, scatter: 1.5 },
 };
 
 /**

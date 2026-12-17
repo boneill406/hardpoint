@@ -269,12 +269,15 @@ function menuFor(
         tone: flow.outcome === 'victory' ? 'good' : 'bad',
         tables: [
           {
-            rows: summaryRows(session.stats.summary(), session.status, (vehicle, note) => {
-              const def = session.vehicleDefs.get(vehicle);
-              return def === undefined
-                ? []
-                : [{ ...renderer.vehicleProfile(def), name: vehicle, note }];
-            }),
+            rows: [
+              ['Vehicle', { pictures: [vehiclePicture(session.playerTank.def, renderer)] }],
+              ...summaryRows(session.stats.summary(), session.status, (vehicle, note) => {
+                const def = session.vehicleDefs.get(vehicle);
+                return def === undefined
+                  ? []
+                  : [{ ...renderer.vehicleProfile(def), name: vehicle, note }];
+              }),
+            ],
           },
           ...(performanceShown === undefined ? [] : [performanceShown]),
         ],
@@ -285,6 +288,12 @@ function menuFor(
     case 'ending':
       return undefined;
   }
+}
+
+/** What you drove, for the summary (P70). "Player tank" would read oddly to the player. */
+function vehiclePicture(def: VehicleDef, renderer: Renderer): MenuPicture {
+  const name = def.look === 'medium' ? 'Medium tank' : def.name;
+  return { ...renderer.vehicleProfile(def), name, note: name };
 }
 
 async function start(): Promise<void> {

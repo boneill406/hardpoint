@@ -42,7 +42,7 @@ describe('Walker def', () => {
     }
   });
 
-  it('builds with both arms fitted: heavy MG primary, missile pod secondary', () => {
+  it('builds with both arms and a utility fitted: heavy MG, missile pod, mines', () => {
     const walker = createVehicle(WALKER, {
       transform: { position: Vec2.ZERO, heading: 0 },
       faction: 'player',
@@ -51,6 +51,7 @@ describe('Walker def', () => {
     expect(walker.mounts.map((mount) => mount.weapon.def.name)).toEqual([
       'Heavy machine gun',
       'Missile pod',
+      'Mine layer',
     ]);
   });
 

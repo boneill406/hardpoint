@@ -141,6 +141,7 @@ The light and heavy tanks; the scout only circles.
 | **Engage** | Stop; **turn hull to keep front armor toward the player**; track with turret; fire when aligned and line of sight is clear | Reposition if line of sight is lost > 1.5 s, the player gets behind it, or its barrel is blocked on the way round to them for 1 s |
 | **Cover** (light tank, M7-2b) | After about half its shots, if cover is close: pull back out of your sight (in reverse if it's behind), wait for the reload, come out. 4 s at most | Advance |
 | **Reposition** | Pick a new firing spot (prefer behind cover relative to the player) | Advance |
+| **Blind** (only smoke hides the player, P69) | Never drives in. Light tank: backs behind cover close by, silent, until the smoke goes. Heavy, or no cover near: stands and fires at where the player last was. Hit meanwhile: shoots back where the shot came from. The scout charges through that place, firing | Advance on seeing the player, or once the smoke is gone |
 
 **Flanking (light tank, M7-2b):** while another enemy already has you in its sights, a light tank still on its way prefers a spot well round to your side, up to a 24 u longer drive, over the nearest one.
 

@@ -4,6 +4,7 @@ import { chooseFiringSpot } from '../../ai/FiringSpots';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
 import { allyInLineOfFire, canSee, leadPoint, nearestHostile, onlyClear } from '../../ai/gunnery';
 import { pinnedFrom } from '../../ai/pinnedFrom';
+import { allyBefore, SmokeWatch } from '../../ai/SmokeWatch';
 import { angleDelta, wrapAngle } from '../../core/angles';
 import { clamp } from '../../core/scalar';
 import type { SimQueries } from '../../core/SimQueries';
@@ -26,7 +27,7 @@ const LOADED = 1 - 1e-6;
 /**
  * Drives an enemy tank (architecture.md §4, M4 plan): Advance to a firing
  * spot, Engage from it, perhaps take Cover while it reloads (M7-2b1b),
- * Reposition when the spot stops working. It only returns
+ * Reposition when the spot stops working; Blind while smoke hides the target (P69). It only returns
  * a `VehicleCommand`, exactly like the player's controller, so it drives,
  * aims and fires under the same rules as the player.
  *
@@ -42,11 +43,9 @@ export class AiController implements EnemyController {
   private holding = false;
   private needsSpot = true;
   private allyInLine = false;
-  /** Where it last aimed at the target while it could see it (blind fire into smoke). */
-  private lastSeen: Vec2 | undefined;
-  private sawTarget = false;
-  /** Ticks of blind fire left. */
-  private blindTicks = 0;
+  private readonly smoke = new SmokeWatch();
+  /** Blind: it has somewhere to hide, or is there. */
+  private hasCover = false;
   private wasLoaded = true;
   /** Ticks the turret has been off target without turning. */
   private gunBlockedTicks = 0;
@@ -84,6 +83,24 @@ export class AiController implements EnemyController {
     }
     const justFired = this.wasLoaded && vehicle.mainGunReload < LOADED;
     this.wasLoaded = vehicle.mainGunReload >= LOADED;
+    const { maxRange } = this.def.engage;
+    const seen = canSee(world, vehicle, target);
+    this.smoke.update(world, vehicle, target, seen);
+    const distance = vehicle.transform.position.distanceTo(target.transform.position);
+    // In hiding it stays put until the smoke is gone, though a wall now hides the target as well.
+    const waiting =
+      this.mode === 'blind' &&
+      this.hasCover &&
+      !seen &&
+      this.smoke.stillThere(world, vehicle, target);
+    if ((this.smoke.blind || waiting) && distance <= maxRange) {
+      return this.fightBlind(vehicle, target, world, tick);
+    }
+    if (this.mode === 'blind') {
+      this.mode = 'advance';
+      this.needsSpot = true;
+      this.follower.stop();
+    }
     if (this.mode === 'reposition') {
       return this.reposition(vehicle, target, world, tick);
     }
@@ -94,7 +111,7 @@ export class AiController implements EnemyController {
       return this.takeCover(vehicle, target, world, tick);
     }
     if (this.mode === 'engage') {
-      return this.engage(vehicle, target, world, tick);
+      return this.engage(vehicle, target, world);
     }
     return this.advance(vehicle, target, world, tick);
   }
@@ -109,7 +126,7 @@ export class AiController implements EnemyController {
     const distance = self.transform.position.distanceTo(target.transform.position);
     if (distance <= standWithin && canSee(world, self, target)) {
       this.startEngage();
-      return this.engage(self, target, world, tick);
+      return this.engage(self, target, world);
     }
     const replanTicks = Math.round(this.def.engage.replanInterval / TICK_SECONDS);
     // Staggered by id, so several enemies don't all plan on the same tick (plan D3).
@@ -171,13 +188,18 @@ export class AiController implements EnemyController {
     if (spot === undefined) {
       return;
     }
+    this.mode = 'cover';
+    this.coverTicks = 0;
+    this.hiddenTicks = 0;
+    this.headForCover(self, spot, world);
+  }
+
+  /** Sets off for a hidden spot, in reverse if it lies behind. */
+  private headForCover(self: VehicleView, spot: Vec2, world: SimQueries): void {
     const { position, heading } = self.transform;
     const path = world.findPath(position, spot, self.id) ?? [];
     const first = path[0] ?? spot;
-    this.mode = 'cover';
     this.spot = spot;
-    this.coverTicks = 0;
-    this.hiddenTicks = 0;
     this.backward = Math.abs(angleDelta(heading, first.sub(position).heading())) > Math.PI / 2;
     this.follower.stop();
     this.follower.setPath(path, position, false);
@@ -268,18 +290,9 @@ export class AiController implements EnemyController {
    * fire when aligned and in sight (plan D9). Leaves when sight is lost for a
    * while, when the target gets behind it, or when it drifts out of range (D10).
    */
-  private engage(
-    self: VehicleView,
-    target: VehicleView,
-    world: SimQueries,
-    tick: number,
-  ): VehicleCommand {
+  private engage(self: VehicleView, target: VehicleView, world: SimQueries): VehicleCommand {
     const { engage } = this.def;
     const seen = canSee(world, self, target);
-    this.updateBlindFire(self, target, world, seen, tick);
-    if (this.blindTicks > 0) {
-      return this.fireBlind(self, world, tick);
-    }
     this.ticksWithoutSight = seen ? 0 : this.ticksWithoutSight + 1;
     const toTarget = target.transform.position.sub(self.transform.position);
     const offNose = angleDelta(self.transform.heading, toTarget.heading());
@@ -291,12 +304,16 @@ export class AiController implements EnemyController {
       this.startReposition();
       return IDLE_COMMAND;
     }
-    const turn =
-      Math.abs(offNose) > engage.hullTolerance
-        ? clamp(offNose / this.def.driving.fullTurnAngle, -1, 1)
-        : 0;
+    const turn = this.turnToward(offNose);
     const throttle = seen ? this.pushThrottle(self, world, offNose, distance) : 0;
     return { ...IDLE_COMMAND, throttle, turn, ...this.aimAndFire(self, target, world, seen) };
+  }
+
+  /** Turns the hull's front toward something `offNose` (rad) away, once it is far enough off. */
+  private turnToward(offNose: number): number {
+    return Math.abs(offNose) > this.def.engage.hullTolerance
+      ? clamp(offNose / this.def.driving.fullTurnAngle, -1, 1)
+      : 0;
   }
 
   /**
@@ -358,70 +375,67 @@ export class AiController implements EnemyController {
     this.allyInLine = onTarget && allyInLineOfFire(world, self, target, engage.allyCheckRadius);
     const fire = onTarget && !this.allyInLine;
     this.holding = fire;
-    if (seen) {
-      this.lastSeen = aimPoint;
-    }
     // Every gun it has: a heavy tank's machine gun follows the same turret (M7-2b).
     return { aimPoint, firePrimary: fire, fireSecondary: fire };
   }
 
   /**
-   * The moment smoke (and only smoke) hides the target, roll once whether to
-   * fire blind at where it last saw it (Brendan: "sometimes"). Seeing it
-   * again ends blind fire.
+   * Smoke hides the target (P69, Brendan: they drove into it without
+   * shooting, and died there). Never follows it in. A light tank backs behind
+   * cover; a heavy, or one with no cover near, stands and shells where the
+   * target last was. Hit meanwhile, either shoots back.
    */
-  private updateBlindFire(
+  private fightBlind(
     self: VehicleView,
     target: VehicleView,
     world: SimQueries,
-    seen: boolean,
     tick: number,
-  ): void {
-    const justLost = this.sawTarget && !seen;
-    this.sawTarget = seen;
-    if (seen) {
-      this.blindTicks = 0;
-      return;
+  ): VehicleCommand {
+    const { smoke, hide } = this.def.engage;
+    if (this.mode !== 'blind') {
+      this.mode = 'blind';
+      this.holding = false;
+      this.spot = undefined;
+      const spot = smoke.hides ? chooseCoverSpot(world, self, target, hide, true) : undefined;
+      if (spot !== undefined) {
+        this.headForCover(self, spot, world);
+      }
+      this.hasCover = spot !== undefined;
     }
-    if (this.blindTicks > 0) {
-      this.blindTicks--;
-      return;
+    const gun = this.fireBlind(self, world, tick);
+    const step = this.hasCover ? this.followToCover(self, world) : undefined;
+    if (step?.status === 'gave-up' || step?.status === 'replan') {
+      this.hasCover = false;
     }
-    const { blindFire } = this.def.engage;
-    if (!justLost || this.lastSeen === undefined || blindFire.chance <= 0) {
-      return;
+    if (step?.status === 'driving' || step?.status === 'unsticking') {
+      return { ...this.drive(self, step), ...gun };
     }
-    const sight = { viewer: self.id, target: target.id, throughSmoke: true };
-    const onlySmoke = world.lineOfSight(self.turretPivot(), target.transform.position, sight);
-    if (onlySmoke && roll(self.id, tick) < blindFire.chance) {
-      this.blindTicks = Math.round(blindFire.seconds / TICK_SECONDS);
-    }
+    const offNose =
+      gun.aimPoint === undefined
+        ? 0
+        : angleDelta(self.transform.heading, gun.aimPoint.sub(self.transform.position).heading());
+    return { ...IDLE_COMMAND, ...gun, turn: this.turnToward(offNose) };
   }
 
-  /** Shooting into smoke at where the target was, the aim wandering side to side. */
-  private fireBlind(self: VehicleView, world: SimQueries, tick: number): VehicleCommand {
-    const lastSeen = this.lastSeen ?? self.transform.position;
-    const pivot = self.turretPivot();
-    const across = Vec2.fromHeading(lastSeen.sub(pivot).heading() + Math.PI / 2);
-    // About one sweep a second, out of step between tanks.
-    const wander = Math.sin(tick * 0.1 + self.id * 1.7) * this.def.engage.blindFire.scatter;
-    const aimPoint = lastSeen.add(across.scale(wander));
-    const aimError = angleDelta(self.turret.heading, aimPoint.sub(pivot).heading());
-    const { turretTolerance, holdSlack } = this.def.engage;
-    const tolerance = turretTolerance * (this.holding ? holdSlack : 1);
-    // Blind, it can't see allies in the smoke either; the ally check still uses shot lines.
-    this.allyInLine = this.allyInLineAt(self, aimPoint, world);
-    const fire = Math.abs(aimError) <= tolerance && !this.allyInLine;
+  /** Aims where the target last was; fires there unless it is in hiding and nothing has hit it lately. */
+  private fireBlind(
+    self: VehicleView,
+    world: SimQueries,
+    tick: number,
+  ): Pick<VehicleCommand, 'aimPoint' | 'firePrimary' | 'fireSecondary'> {
+    const { smoke, turretTolerance, holdSlack, allyCheckRadius } = this.def.engage;
+    const aimPoint = this.smoke.aimPoint(self, smoke.scatter, tick);
+    if (aimPoint === undefined) {
+      return { aimPoint, firePrimary: false, fireSecondary: false };
+    }
+    const error = angleDelta(self.turret.heading, aimPoint.sub(self.turretPivot()).heading());
+    const onTarget =
+      (!this.hasCover || this.smoke.hitWithin(smoke.answerFor)) &&
+      Math.abs(error) <= turretTolerance * (this.holding ? holdSlack : 1);
+    this.allyInLine = onTarget && allyBefore(world, self, aimPoint, allyCheckRadius);
+    const fire = onTarget && !this.allyInLine;
     this.holding = fire;
-    return { ...IDLE_COMMAND, aimPoint, firePrimary: fire };
-  }
-
-  /** The same check toward a point: any ally a shot along the turret would hit before it. */
-  private allyInLineAt(self: VehicleView, point: Vec2, world: SimQueries): boolean {
-    const pivot = self.turretPivot();
-    const end = pivot.add(Vec2.fromHeading(self.turret.heading).scale(pivot.distanceTo(point)));
-    const hit = world.firstVehicleHit(pivot, end, this.def.engage.allyCheckRadius, self.id);
-    return hit !== undefined && hit.faction === self.faction;
+    return { aimPoint, firePrimary: fire, fireSecondary: fire };
   }
 
   private reposition(
@@ -496,8 +510,6 @@ export class AiController implements EnemyController {
     this.mode = 'reposition';
     this.holding = false;
     this.allyInLine = false;
-    this.blindTicks = 0;
-    this.sawTarget = false;
   }
 
   /**

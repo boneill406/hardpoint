@@ -48,7 +48,11 @@ export class WalkerModel {
     this.buildPelvis(palette);
     this.buildTorso(palette);
     for (const mount of mounts) {
-      this.buildArm(mount, palette);
+      if (mount.hardpoint.on === 'turret') {
+        this.buildArm(mount, palette);
+      } else {
+        this.fitToHips(mount, palette);
+      }
     }
 
     const guns = [...this.guns.values()];
@@ -218,6 +222,13 @@ export class WalkerModel {
       palette,
       TUBE,
     );
+    this.guns.set(hardpoint.id, gun);
+  }
+
+  /** The utility behind the hips: no arm, and as on the tank nothing to see; it says where throws start (P71). */
+  private fitToHips({ hardpoint, weapon }: WeaponMount, palette: Palette): void {
+    const at = [hardpoint.at.right, hardpoint.height, hardpoint.at.forward] as const;
+    const gun = new FittedGun(this.parts, hardpoint.id, weapon.def, this.pelvis, at, palette, TUBE);
     this.guns.set(hardpoint.id, gun);
   }
 }

@@ -6,12 +6,17 @@ import type { ScatterSpot } from './Scatter';
  * a random build-up). `count` sparks appear at random moments, in random
  * places within `radius` u of the emitter, and are pulled straight in, each at
  * its own pace. Those that have arrived jitter in a knot (`knot` u) that thickens
- * until the beam fires. `trip`: how much of the charge one spark's way in takes.
+ * until the beam fires. `trip`: how much of the gathering one spark's way in takes.
  */
 export const CHARGE_MOTES = {
   count: 26,
   radius: [0.3, 0.95],
   trip: [0.2, 0.5],
+  /**
+   * Every spark is in by this much of the charge (P72, Brendan: the beam cut
+   * them short). What's left shows the full knot, and lets their trails fade.
+   */
+  gatheredBy: 0.75,
   /** How far up or down (u) from the emitter they start. */
   rise: 0.35,
   knot: 0.1,
@@ -28,13 +33,14 @@ export function chargeMotes(
   progress: number,
   seed: number,
 ): ScatterSpot[] {
-  const { count, radius, trip, rise, knot } = CHARGE_MOTES;
+  const { count, radius, trip, gatheredBy, rise, knot } = CHARGE_MOTES;
+  const gathering = progress / gatheredBy;
   const spots: ScatterSpot[] = [];
   for (let i = 0; i < count; i++) {
     const random = (salt: number): number => noise(seed, i, salt);
     const takes = between(trip, random(0));
     const leaves = (1 - takes) * random(1);
-    const way = (progress - leaves) / takes;
+    const way = (gathering - leaves) / takes;
     if (way <= 0) {
       continue;
     }

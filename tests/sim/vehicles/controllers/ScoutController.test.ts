@@ -103,6 +103,29 @@ describe('ScoutController', () => {
     expect(late).toBeGreaterThan(0);
   });
 
+  it('when smoke hides the player it charges through where it last saw them, firing (P69)', () => {
+    const s = scene(new Vec2(8, 0));
+    s.me.turret.heading = -Math.PI / 2;
+    s.decide();
+    s.world.sight = (_from, _to, line) => line?.throughSmoke === true;
+    let shots = 0;
+    for (let i = 0; i < 90; i++) {
+      const command = s.decide();
+      const aim = command.aimPoint ?? Vec2.ZERO;
+      s.me.turret.heading = aim.sub(s.me.transform.position).heading();
+      shots += command.firePrimary ? 1 : 0;
+    }
+    expect(shots).toBeGreaterThan(40);
+    // Out the other side of the player, not round them.
+    expect(s.scout.debug.spot?.x).toBeCloseTo(-SCOUT_AI.rush.beyond, 6);
+    expect(s.scout.debug.spot?.z).toBeCloseTo(0, 6);
+    s.world.sight = () => true;
+    for (let i = 0; i < 31; i++) s.decide();
+    expect(
+      SCOUT_AI.circle.radii.some((r) => Math.abs(r - (s.scout.debug.spot?.length() ?? 0)) < 1e-6),
+    ).toBe(true);
+  });
+
   it('with nobody to fight it idles', () => {
     const s = scene();
     s.player.health.depleted = true;

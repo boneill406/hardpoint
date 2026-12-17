@@ -247,6 +247,7 @@ export const WALKER: VehicleDef = {
     pivotForward: 0,
   },
   maxRecoil: 'medium',
-  hardpoints: [RIGHT_ARM, LEFT_ARM],
-  loadout: { 'right-arm': HEAVY_MG, 'left-arm': MISSILE_POD },
+  // Utility behind the hips, like the tank's (P71, Brendan).
+  hardpoints: [RIGHT_ARM, LEFT_ARM, { ...REAR, at: { forward: -1.3, right: 0 } }],
+  loadout: { 'right-arm': HEAVY_MG, 'left-arm': MISSILE_POD, rear: MINE_LAYER },
 };

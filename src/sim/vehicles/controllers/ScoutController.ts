@@ -1,5 +1,6 @@
 import { allyInLineOfFire, canSee, leadPoint, nearestHostile, onlyClear } from '../../ai/gunnery';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
+import { allyBefore, SmokeWatch } from '../../ai/SmokeWatch';
 import type { ScoutAiDef } from '../../ai/ScoutAiDef';
 import { angleDelta } from '../../core/angles';
 import type { SimQueries } from '../../core/SimQueries';
@@ -18,6 +19,7 @@ const STOW_DISTANCE = 10;
  * shoot. It never stops: it picks a point part of the way round its target,
  * drives there, and picks the next, its gun on the target all the while. When
  * cover makes the way round too long, it turns back and circles the other way.
+ * When smoke hides its target it charges through instead, firing (P69).
  *
  * Deterministic: decisions depend only on the tick, the world and its own state.
  */
@@ -29,6 +31,11 @@ export class ScoutController implements EnemyController {
   private holding = false;
   private allyInLine = false;
   private idle = false;
+  private readonly smoke = new SmokeWatch();
+  /** Where it is driving to through the smoke (P69); kept until it gets there or sees the target. */
+  private rush: Vec2 | undefined;
+  /** Between charges it takes a stretch of its circle, to come again from further off. */
+  private charging = true;
 
   constructor(private readonly def: ScoutAiDef) {
     this.follower = new PathFollower(def.driving, TICK_SECONDS);
@@ -49,7 +56,24 @@ export class ScoutController implements EnemyController {
     if (target === undefined) {
       return IDLE_COMMAND;
     }
-    return { ...this.circle(vehicle, target, world, tick), ...this.shoot(vehicle, target, world) };
+    this.watchSmoke(vehicle, target, world);
+    return {
+      ...this.circle(vehicle, target, world, tick),
+      ...this.shoot(vehicle, target, world, tick),
+    };
+  }
+
+  private watchSmoke(self: VehicleView, target: VehicleView, world: SimQueries): void {
+    this.smoke.update(world, self, target, canSee(world, self, target));
+    const at = target.transform.position;
+    const near = self.transform.position.distanceTo(at) <= this.def.rush.findsWithin;
+    if (this.smoke.blind && near) {
+      this.smoke.foundAt(at);
+    }
+    if (!this.smoke.blind) {
+      this.rush = undefined;
+      this.charging = true;
+    }
   }
 
   private circle(
@@ -68,6 +92,10 @@ export class ScoutController implements EnemyController {
       if (step.status === 'gave-up') {
         this.turnBack(self);
       }
+      if (step.status !== 'replan') {
+        this.rush = undefined;
+        this.charging = !this.charging;
+      }
       this.pickPoint(self, target, world);
       step = this.follow(self, world);
     }
@@ -82,6 +110,11 @@ export class ScoutController implements EnemyController {
 
   /** The next point round the target: this way if the road allows, else the other way. */
   private pickPoint(self: VehicleView, target: VehicleView, world: SimQueries): void {
+    const through = this.smoke.blind && this.charging ? this.throughSmoke(self, world) : undefined;
+    if (through !== undefined) {
+      this.setPoint(self, through);
+      return;
+    }
     const onward = this.pointRound(self, target, world, this.way(self));
     if (onward !== undefined) {
       this.setPoint(self, onward);
@@ -93,6 +126,23 @@ export class ScoutController implements EnemyController {
     const position = target.transform.position;
     const path = world.findPath(self.transform.position, position, self.id) ?? [];
     this.setPoint(self, back ?? { point: position, path });
+  }
+
+  /** Straight at where the target last was and out the other side, or just to it if there's no way past. */
+  private throughSmoke(
+    self: VehicleView,
+    world: SimQueries,
+  ): { readonly point: Vec2; readonly path: readonly Vec2[] } | undefined {
+    const { lastSeen } = this.smoke;
+    if (lastSeen === undefined) {
+      return undefined;
+    }
+    const here = self.transform.position;
+    const onward = Vec2.fromHeading(lastSeen.sub(here).heading()).scale(this.def.rush.beyond);
+    const past = lastSeen.add(onward);
+    this.rush ??= world.navGrid?.isOpenAt(past) === true ? past : lastSeen;
+    const path = world.findPath(here, this.rush, self.id);
+    return path === undefined || path.length === 0 ? undefined : { point: this.rush, path };
   }
 
   private setPoint(
@@ -145,10 +195,14 @@ export class ScoutController implements EnemyController {
     self: VehicleView,
     target: VehicleView,
     world: SimQueries,
+    tick: number,
   ): Partial<VehicleCommand> {
     const { gun } = this.def;
     const pivot = self.turretPivot();
     const inRange = pivot.distanceTo(target.transform.position) <= gun.range;
+    if (inRange && this.smoke.blind) {
+      return this.shootBlind(self, world, tick);
+    }
     if (!inRange || !canSee(world, self, target)) {
       this.holding = false;
       this.allyInLine = false;
@@ -158,6 +212,20 @@ export class ScoutController implements EnemyController {
     const error = Math.abs(angleDelta(self.turret.heading, aimPoint.sub(pivot).heading()));
     const onTarget = error <= gun.tolerance * (this.holding ? gun.holdSlack : 1);
     this.allyInLine = onTarget && allyInLineOfFire(world, self, target, gun.allyCheckRadius);
+    this.holding = onTarget && !this.allyInLine;
+    return { aimPoint, firePrimary: this.holding };
+  }
+
+  private shootBlind(self: VehicleView, world: SimQueries, tick: number): Partial<VehicleCommand> {
+    const { gun, rush } = this.def;
+    const aimPoint = this.smoke.aimPoint(self, rush.scatter, tick);
+    if (aimPoint === undefined) {
+      return {};
+    }
+    const heading = aimPoint.sub(self.turretPivot()).heading();
+    const error = Math.abs(angleDelta(self.turret.heading, heading));
+    const onTarget = error <= gun.tolerance * (this.holding ? gun.holdSlack : 1);
+    this.allyInLine = onTarget && allyBefore(world, self, aimPoint, gun.allyCheckRadius);
     this.holding = onTarget && !this.allyInLine;
     return { aimPoint, firePrimary: this.holding };
   }

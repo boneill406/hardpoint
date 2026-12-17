@@ -410,64 +410,90 @@ describe('AiController: smarter enemies (M7-2b1b)', () => {
   });
 });
 
-describe('AiController: smoke (walker spike)', () => {
-  const blind = (chance: number): AiDef => ({
-    ...INSURGENT_AI,
-    engage: { ...ENGAGE, blindFire: { ...ENGAGE.blindFire, chance } },
-  });
-  /** Smoke from here on: only lines that look through smoke are clear. */
-  const smokeFalls = (s: Scene): void => {
-    s.world.sight = (_from, _to, line) => line?.throughSmoke === true;
+describe('AiController: smoke (P69)', () => {
+  /** Smoke from here on: only lines that look through smoke are clear, but for `hidden` places. */
+  const smokeFalls = (s: Scene, hidden: (from: Vec2) => boolean = () => false): void => {
+    s.world.sight = (from, _to, line) => line?.throughSmoke === true && !hidden(from);
   };
-  /** Runs `ticks` decisions, the turret following the aim each time; counts trigger pulls. */
-  const track = (s: Scene, ticks: number): { fired: number; aims: Vec2[] } => {
-    let fired = 0;
-    const aims: Vec2[] = [];
-    for (let i = 0; i < ticks; i++) {
+  /** Runs `ticks` decisions, the turret following the aim each time. */
+  const track = (s: Scene, ticks: number): VehicleCommand[] =>
+    Array.from({ length: ticks }, () => {
       const command = s.decide();
-      fired += command.firePrimary ? 1 : 0;
       if (command.aimPoint !== undefined) {
-        aims.push(command.aimPoint);
         s.me.turret.heading = command.aimPoint.sub(s.me.turretPivot()).heading();
       }
-    }
-    return { fired, aims };
-  };
+      return command;
+    });
+  const shots = (commands: readonly VehicleCommand[]): number =>
+    commands.filter((command) => command.firePrimary).length;
 
-  it('when smoke hides the player and the roll says so, it fires blind at where it last saw them for 1.5 s', () => {
-    const s = scene(new Vec2(0, 15), blind(1));
-    arriveAndEngage(s);
+  it('a heavy stands and keeps firing at where it last saw the player, never driving in', () => {
+    const s = scene(new Vec2(0, 10), HEAVY_AI);
     track(s, 5);
     smokeFalls(s);
-    const window = track(s, ENGAGE.blindFire.seconds * 60);
-    expect(window.fired).toBeGreaterThan(0);
+    track(s, 30);
+    s.player.transform = { position: new Vec2(6, 0), heading: 0 }; // moved off, unseen
+    const commands = track(s, 300);
+    expect(s.ai.debug.state).toBe('blind');
+    expect(commands.every((command) => command.throttle === 0)).toBe(true);
+    expect(shots(commands)).toBeGreaterThan(200);
+    for (const { aimPoint } of commands) {
+      expect(aimPoint?.length()).toBeLessThanOrEqual(HEAVY_AI.engage.smoke.scatter + 1e-9);
+    }
+  });
+
+  it('hit by a shot out of the smoke, it aims where the shot came from', () => {
+    const s = scene(new Vec2(0, 10), HEAVY_AI);
+    track(s, 5);
+    smokeFalls(s);
+    track(s, 30);
+    const moved = new Vec2(6, 0);
+    s.player.transform = { position: moved, heading: 0 };
+    s.me.health.current -= 10;
+    const [command] = track(s, 1);
+    expect(command?.aimPoint?.distanceTo(moved)).toBeLessThanOrEqual(1.5 + 1e-9);
+  });
+
+  it('a light tank backs behind cover and holds its fire, but shoots back when hit', () => {
+    const cover = { center: new Vec2(0, 8), width: 3, depth: 1.5 };
+    const s = scene(new Vec2(3, 10), INSURGENT_AI, new FakeWorld([cover]));
+    track(s, 5);
+    const behind = (from: Vec2): boolean => Math.abs(from.x) < 1.6 && from.z > 9;
+    smokeFalls(s, behind);
+    const hiding = track(s, 60);
+    expect(s.ai.debug.state).toBe('blind');
+    expect(behind(s.ai.debug.spot ?? Vec2.ZERO)).toBe(true);
+    expect(hiding.slice(25).some(({ throttle, turn }) => throttle !== 0 || turn !== 0)).toBe(true);
+    expect(shots(hiding.slice(25))).toBe(0);
+    s.me.health.current -= 10;
+    expect(shots(track(s, 60))).toBeGreaterThan(0);
+  });
+
+  it('with no cover near, a light tank stands and fires like the heavy', () => {
+    const s = scene(new Vec2(0, 10));
+    track(s, 5);
+    smokeFalls(s);
+    const commands = track(s, 120).slice(30);
+    expect(commands.every((command) => command.throttle === 0)).toBe(true);
+    expect(shots(commands)).toBeGreaterThan(0);
+  });
+
+  it('goes back to fighting as soon as it sees the player again', () => {
+    const s = scene(new Vec2(0, 10), HEAVY_AI);
+    track(s, 5);
+    smokeFalls(s);
+    track(s, 60);
+    s.world.sight = () => true;
+    track(s, 2);
     expect(s.ai.debug.state).toBe('engage');
-    // Its aim wanders round the player's last spot, never further than the scatter.
-    for (const aim of window.aims) {
-      expect(aim.distanceTo(s.player.transform.position)).toBeLessThanOrEqual(
-        ENGAGE.blindFire.scatter + 1e-9,
-      );
-    }
-    // Then it gives up shooting and, after the usual lost-sight time, moves.
-    const after = track(s, 2);
-    expect(after.fired).toBe(0);
-    track(s, ENGAGE.lostSightTime * 60);
-    expect(s.ai.debug.state).not.toBe('engage');
   });
 
-  it('when the roll says no, it holds fire as soon as smoke hides the player', () => {
-    const s = scene(new Vec2(0, 15), blind(0));
-    arriveAndEngage(s);
-    track(s, 5);
-    smokeFalls(s);
-    expect(track(s, 60).fired).toBe(0);
-  });
-
-  it('never fires blind at a wall: only smoke counts', () => {
-    const s = scene(new Vec2(0, 15), blind(1));
-    arriveAndEngage(s);
+  it('only smoke counts: behind a wall it goes looking as before, and never fires', () => {
+    const s = scene(new Vec2(0, 10), HEAVY_AI);
     track(s, 5);
     s.world.sight = () => false;
-    expect(track(s, 60).fired).toBe(0);
+    const commands = track(s, 200);
+    expect(shots(commands.slice(1))).toBe(0);
+    expect(s.ai.debug.state).not.toBe('blind');
   });
 });

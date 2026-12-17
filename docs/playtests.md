@@ -119,3 +119,29 @@ Seeds not captured. Order of play not stated.
 **What the numbers say**
 - The heavy rocket did 35 damage a landed shot and the fewest shots of any primary (9): too slow for a crowd, as Brendan says.
 - Both wins so far in rooms cost 183 and 205 armor, on floors rated 210.
+
+## 2026-12-16 · Brendan, first rooms runs as the walker
+
+Not stated whether any of them was after P66's bigger rooms.
+
+| Run | Result | Time | Primary | Secondary | Damage taken | Defeated by |
+|---|---|---|---|---|---|---|
+| 1 | **Won**, 14 kills (2 heavies) | 2:41 | Gauss gun 37 / 41 (90%), 596 | Flamethrower 11 / 14 (79%), 283 | 218.9 | — |
+| 2 | Lost, 4 of 6 rooms, 12 kills | 2:05 | Chain gun 182 / 315 (58%), 294 | Missile pod 37 / 50 (74%), 372 | 242.6 | Heavy tank |
+| 3 | **Won**, 15 kills (2 heavies) | 2:51 | Autocannon 81 / 114 (71%), 640 | Heavy machine gun 126 / 177 (71%), 320 | 214.4 | — |
+
+**Brendan:** "first try with the walker was a success". Asked for a utility slot on it (P71) and for the vehicle on the summary (P70).
+
+**What the numbers say:** 2 wins of 3, against 2 of 9 in the tank. It has 140 armor to the tank's 100, and each repair is a share of that, so the same floor is easier in it. The floor's difficulty doesn't count that.
+
+### Same evening, as the tank
+
+| Result | Time | Kills | Primary | Secondary | Utility | Damage taken | Defeated by |
+|---|---|---|---|---|---|---|---|
+| Lost, 5 of 6 rooms, floor rated 210 | 3:05 | 17 (13 light, 3 Humvees, 1 heavy) | Laser 18 / 34 (53%), 710 | Grenade launcher 27 / 50 (54%), 348 | Smoke 2 used | 207.8 | Light tank |
+| Lost, 5 of 6 rooms, floor rated 210 | 2:33 | 18 (12 light, 5 Humvees, 1 heavy) | Laser 22 / 22 (100%), 651 | Machine gun 232 / 281 (83%), 355 | Smoke 1 used | 202.6 | Light tank |
+| Lost, 3 of 6 rooms, floor rated 210 | 1:09 | 9 (6 light, 2 Humvees, 1 heavy) | Laser 10 / 10 (100%), 338 | Machine gun 147 / 190 (77%), 243 | Smoke 1 used | 156.2 | Light tank |
+
+**Brendan, on the laser:** "fires before the particles fully converge" (P72).
+
+**What the numbers say:** the first two runs ended in the last room with 203 to 208 armor lost, on floors rated 210; the third in the fourth room. In the tank that is 2 wins of 12 so far, and the walker 2 of 3. The rating covers the whole floor, so these floors cost a little more than it says. The tank has 100 armor and repairs 25 after each room, so at most 225 for a six-room floor, less whatever is wasted by repairing near full. A floor rated 210 leaves almost nothing spare; the walker, on 140 with repairs of 35, has up to 315.
