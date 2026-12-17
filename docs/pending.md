@@ -28,6 +28,12 @@ Now also in the waves (about 1 in 3 lineups) and the rooms: are those fights as 
 
 [`plans/infantry.md`](plans/infantry.md): individual soldiers and four kinds of squad: `?mode=sandbox&infantry=2&enemies=0&squad=rifles|rockets|guns|flamers`. Five open questions in the plan. New to judge: running, cover and peeking, the softer gunner. He may send video clips to match movement to, or pick a motion-captured model instead (T-185).
 
+## Soldiers burning and falling (Claude, 2026-12-17)
+Infantry 11: flames on soldiers, more falls, loose limbs, slumping against walls. Do they read well, and is anything goofy?
+
+## Ask later (Brendan, 2026-12-17)
+Props (below) and playing as a soldier (branch `infantry-9-play`, half built): ask him before working on either.
+
 ## Props to pick (Claude, 2026-12-17)
 [`design/props.md`](design/props.md): is the proposed first batch right (barrels, sandbags, bushes, then boulders and wrecks as looks)? Three questions at its end.
 

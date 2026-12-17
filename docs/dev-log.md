@@ -43,6 +43,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry 11: burning soldiers, more falls, a limited ragdoll (2026-12-17)
+Render only; the sim is unchanged.
+- **Fire:** a soldier on fire, alive or dead, burns from places on his own body (`SoldierFigure.flamePoints`, `vfx/soldierFlames`, scatters `soldierFire` and `soldierSmoke`), not from a tank-sized hull. Dead, he burns 2.2 s, dies down over 2.2 s and chars (`BodyFire`, `SOLDIER_FIRE`). The dead have no view, so `RenderBridge.fallen` (`FallenSoldiers`) keeps them for the fire. A man who burns, dies burning, or carried a flamer's fuel falls alight.
+- **Falls:** 16 more (`deaths.ts`; poses in `fallPoses.ts`, six new resting ones solved numerically to lie on the floor). Every cause has at least three ways to go from each side.
+- **Ragdoll on a leash:** `LooseBody`, where each joint follows the fall on a spring, with limits, a jerk from the hit and limbs bounced back off the floor. `layOut` makes each body lie a little differently, still resting on the floor. `rig.ts` does the skeleton math without Babylon's skeleton.
+- **Walls:** `GameSession.deathAt` asks how much floor is clear behind him; too little and he slumps against the wall, or goes down at its foot, instead of into it. His gun stops there too.
+- **Fixed:** a soldier killed lying down no longer jumps half a meter forward.
+- **Checked:** 1,562 tests pass (new: `LooseBody.test.ts`, more in `deaths`, `SoldierFigure`, `InfantryView`); every fall and the fire viewed on scratch pages; a sandbox fight with flamers at 60 fps with no errors. T-188 (supersedes T-187).
+
 ### Props and hazards brainstorm (2026-12-17)
 Docs only: [`design/props.md`](design/props.md), from Brendan's request for rocks, trees, obstacles and hazards. Sorted by what each one stops, what it does to a fight and how much exists already, with a proposed first batch. Waiting on Brendan's picks.
 
