@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { markOpacity, trackPoints } from '../../src/render/vfx/treadMath';
-import { heatDim, heatGlow } from '../../src/render/views/tank/tankMotion';
+import { heatAlong, heatDim, heatGlow } from '../../src/render/views/tank/tankMotion';
 
 describe('trackPoints', () => {
   it('facing +z, the right track is toward +x and the left toward −x', () => {
@@ -54,5 +54,18 @@ describe('heatDim', () => {
     expect(heatDim(0)).toBe(1);
     expect(heatDim(1)).toBeCloseTo(0.2, 9);
     expect(heatDim(2)).toBeCloseTo(0.2, 9);
+  });
+});
+
+describe('heatAlong (P61)', () => {
+  it('is all of the heat at the tip, and none at the base', () => {
+    expect(heatAlong(0, -0.9, 0)).toBeCloseTo(1, 9);
+    expect(heatAlong(-0.9, -0.9, 0)).toBeLessThanOrEqual(0);
+  });
+
+  it('climbs evenly from base to tip', () => {
+    const [a, b, c] = [-0.6, -0.4, -0.2].map((place) => heatAlong(place, -0.9, 0));
+    expect((b ?? 0) - (a ?? 0)).toBeGreaterThan(0);
+    expect((c ?? 0) - (b ?? 0)).toBeCloseTo((b ?? 0) - (a ?? 0), 9);
   });
 });

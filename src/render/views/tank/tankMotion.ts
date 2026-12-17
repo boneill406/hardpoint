@@ -134,6 +134,22 @@ export function heatDim(heat: number): number {
   return 1 - 0.8 * Math.min(1, Math.max(0, heat));
 }
 
+/** The share of a barrel, from its base, that stays cold however hot the gun is. */
+const COLD_BASE = 0.2;
+
+/**
+ * What share of a gun's heat reaches `place`, between a barrel's `base` and
+ * `tip` (P61, Brendan: hottest at the tip, the base barely or not hot): 1 at
+ * the tip, falling evenly. Below 0 means cold. Not clamped here, since it is
+ * blended between a tube's two ends and must stay a straight line.
+ */
+export function heatAlong(place: number, base: number, tip: number): number {
+  if (tip <= base) {
+    return 1;
+  }
+  return ((place - base) / (tip - base) - COLD_BASE) / (1 - COLD_BASE);
+}
+
 /**
  * Barrels in the chain gun's cluster. Six look the same every 60°, so turning
  * more than 30° a frame would seem to stand still or run backwards; at full

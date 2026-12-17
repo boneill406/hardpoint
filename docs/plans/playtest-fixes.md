@@ -74,5 +74,6 @@ _Approved by Brendan 2026-12-13. Step 5 of `plans/spike-wrapup.md`; the 2026-12-
 | P58 | Heavy tank: dark louvered engine deck, dull glow only in the rear exhaust (2026-12-16) | Done, to playtest |
 | P59 | Shaders compiled while loading, so the first shot no longer freezes the game once per browser (2026-12-16) | Done |
 | P60 | Wave 5 eased: one heavy at most, more time between groups, 30% repair before it (2026-12-16) | Done, to playtest |
+| P61 | Hot barrels glow from the tip, fading to cold steel at the base (2026-12-16) | Done, to playtest |
 
 Crosshair indicators (heat, reload, charge round the reticle) follow as their own track (Brendan).

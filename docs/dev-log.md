@@ -42,6 +42,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P61: barrels heat from the tip — 2026-12-16
+- **Brendan:** a gradient, hottest at the tip, the base barely or not hot. The whole barrel used to glow one color.
+- **How** (`BarrelHeat`): the glow's colors sit in a tiny ramp texture, cold to full heat. Each vertex is given its share of the heat by its place along the barrel (`heatAlong`: none over the first fifth, all of it at the tip), and scaling the texture by the gun's heat moves the whole barrel through the ramp. Nothing is redrawn per frame.
+- Every gun with a heat bar, on any vehicle, and the sentry's. The missile pod's glow shows its charge, not heat, so it still lights evenly.
+- **Issue:** the tip first came out duller than the middle, because Babylon multiplies the glow by the steel's color, which darkens as it heats. `useEmissiveAsIllumination` keeps them apart.
+
 ### P60: wave 5 eased — 2026-12-16
 - **Why:** Brendan won a handful of 15 runs, and the two-heavies lineup beat an AI pilot every time.
 - **Now (Brendan's pick):** A has one light fewer and more time between groups; B is spaced out; C has one heavy with scouts and a light instead of two heavies. Repair before it is 30% (the others stay 20%; Claude suggested 50%).

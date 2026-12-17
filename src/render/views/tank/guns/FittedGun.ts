@@ -6,6 +6,7 @@ import type { Point3 } from '../convexLoft';
 import type { Palette } from '../palettes';
 import type { TankParts } from '../TankParts';
 import { heatDim, heatGlow, spinBlur } from '../tankMotion';
+import { BarrelHeat } from './BarrelHeat';
 import { GunContext } from './GunContext';
 import { GUN_MODELS } from './gunModels';
 
@@ -22,6 +23,8 @@ export class FittedGun {
   private readonly hot: StandardMaterial;
   private readonly blur: StandardMaterial | undefined;
   private readonly steel: Color3;
+  /** Runs the glow along the barrel, on guns that heat up; a charging pod glows all over instead. */
+  private readonly along: BarrelHeat | undefined;
   private heat = 0;
   private readonly length: number;
 
@@ -48,6 +51,12 @@ export class FittedGun {
     }
     this.spinners = context.spinners;
     this.blur = context.blur;
+    if (weapon.limiters.some((limiter) => limiter.kind === 'heat')) {
+      const along = new BarrelHeat(parts.scene);
+      along.paint(this.node, this.blur === undefined ? [this.hot] : [this.hot, this.blur]);
+      this.node.onDisposeObservable.addOnce(() => along.dispose());
+      this.along = along;
+    }
   }
 
   /**
@@ -91,8 +100,11 @@ export class FittedGun {
 
   /** Its heat, on top of the vehicle's hit flash (0 … 1). */
   glow(flash: number): void {
-    const [r, g, b] = heatGlow(this.heat);
-    this.hot.diffuseColor.copyFrom(this.steel).scaleInPlace(heatDim(this.heat));
+    this.along?.set(this.heat);
+    // The whole gun's own share: none where the heat runs along the barrel.
+    const even = this.along === undefined ? this.heat : 0;
+    const [r, g, b] = heatGlow(even);
+    this.hot.diffuseColor.copyFrom(this.steel).scaleInPlace(heatDim(even));
     this.hot.emissiveColor.set(
       Math.min(1, flash + r),
       Math.min(1, flash * 0.92 + g),

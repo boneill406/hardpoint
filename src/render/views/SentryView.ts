@@ -15,7 +15,7 @@ import { SENTRY_GUN_HEIGHT } from './muzzlePose';
 import { LEG_LENGTH, SENTRY_LEGS, sentryPose } from './sentryMotion';
 import { SentryController } from '../../sim/vehicles/controllers/SentryController';
 import { SentryLamp } from './SentryLamp';
-import { heatGlow } from './tank/tankMotion';
+import { BarrelHeat } from './tank/guns/BarrelHeat';
 
 /**
  * Proportions (u; Brendan: smaller than a tank, on 3–4 legs, a small
@@ -66,6 +66,7 @@ export class SentryView implements EntityView {
   private readonly armor: StandardMaterial;
   private readonly steel: StandardMaterial;
   private readonly barrel: StandardMaterial;
+  private readonly barrelHeat: BarrelHeat;
   private readonly lamp: StandardMaterial;
   private readonly mount: WeaponMount | undefined;
   private readonly gunRest: number;
@@ -106,6 +107,8 @@ export class SentryView implements EntityView {
     this.recoilShape =
       this.mount === undefined ? { kick: 0, returnTime: 1 } : gunRecoil(this.mount.weapon.def);
     this.buildTurret(scene, name, barrelLength, barrelRadius);
+    this.barrelHeat = new BarrelHeat(scene);
+    this.barrelHeat.paint(this.gun, [this.barrel]);
     this.pose(0);
   }
 
@@ -133,8 +136,8 @@ export class SentryView implements EntityView {
     const flash = HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration);
     this.armor.emissiveColor.set(flash, flash, flash);
     this.steel.emissiveColor.set(flash, flash, flash);
-    const [r, g, b] = heatGlow(this.heat());
-    this.barrel.emissiveColor.set(flash + r, flash + g, flash + b);
+    this.barrelHeat.set(this.heat());
+    this.barrel.emissiveColor.set(flash, flash, flash);
     // The controller aims only while it has an enemy in sight and range.
     const locked = this.vehicle.command.aimPoint !== undefined;
     const lit = this.blinker.update(this.vehicle.lifetime.fraction, frame.seconds);
@@ -169,6 +172,7 @@ export class SentryView implements EntityView {
 
   dispose(): void {
     this.root.dispose(false, true);
+    this.barrelHeat.dispose();
   }
 
   private heat(): number {
