@@ -32,7 +32,7 @@ export class LookCamera {
     const eye = toBabylonPosition(at, rig.height + shake.y * SHAKE_SCALE);
     const ahead = toBabylonPosition(Vec2.fromHeading(heading), -Math.tan(rig.pitch));
     this.camera.fov = rig.fov;
-    this.camera.minZ = 0.1;
+    this.camera.minZ = rig.near ?? 0.1;
     this.camera.maxZ = 400;
     this.camera.position = eye;
     this.camera.setTarget(eye.add(new Vector3(ahead.x, ahead.y, ahead.z)));

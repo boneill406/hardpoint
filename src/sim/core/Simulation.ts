@@ -215,6 +215,7 @@ export class Simulation {
     }
     for (const vehicle of vehicles) {
       vehicle.drive(TICK_SECONDS);
+      vehicle.stopAtHulls(vehicles, TICK_SECONDS);
     }
     this.bodies.sync(this.world);
     this.bodies.pushVelocities(vehicles);

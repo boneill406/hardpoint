@@ -6,6 +6,7 @@ import {
   LOOK_AIM,
   PAD_RANGE,
   VIEW_KEY,
+  KIT_KEYS,
   PAD_SCHEMES,
   WALKER_PAD_SCHEME,
 } from '../input/bindings';
@@ -21,7 +22,10 @@ import { intentToCommand } from '../input/intentToCommand';
 import { KeyboardMouseDevice } from '../input/KeyboardMouseDevice';
 import { MenuInput } from '../input/MenuInput';
 import type { MenuAction } from '../input/menuMapping';
-import { LOOK_RIGS, type ViewMode } from '../render/camera/lookPose';
+import { rigFor, type ViewMode } from '../render/camera/lookPose';
+import { SOLDIER_KITS, SOLDIER_WEAPONS } from '../sim/defs/playerSoldier';
+import type { SoldierKit } from '../sim/vehicles/InfantryDef';
+import { kitRefit, nextView } from './onFoot';
 import { CAMERA_PRESETS } from '../render/camera/SliceCamera';
 import { Renderer } from '../render/Renderer';
 import { Arena } from '../sim/arena/Arena';
@@ -144,6 +148,12 @@ const VIEW_LABEL: Readonly<Record<ViewMode, string>> = {
   top: 'Overhead view',
   chase: 'Chase view: trackpad or arrows look, up and down set lob distance',
   first: 'First person: trackpad or arrows look, up and down set lob distance',
+};
+/** On foot, the keys too. */
+const FOOT_LABEL: Readonly<Record<ViewMode, string>> = {
+  top: 'Overhead view · 1–4 change weapon',
+  chase: 'Over the shoulder · 1–4 change weapon',
+  first: 'First person · 1–4 change weapon',
 };
 
 /** The one local player in the slice. */
@@ -349,7 +359,8 @@ async function start(): Promise<void> {
   window.addEventListener('resize', () => renderer.resize());
 
   // Walker spike: twin-stick driving and its own pad layout, whatever `?pad=` says.
-  const twinStick = debug.chassis === 'walker';
+  const onFoot = debug.chassis === 'soldier';
+  const twinStick = debug.chassis === 'walker' || onFoot;
   const padScheme = twinStick ? WALKER_PAD_SCHEME : PAD_SCHEMES[debug.pad];
   const gamepad = new GamepadDevice(padScheme);
   const keyboard = new KeyboardMouseDevice(canvas, (x, y) => renderer.screenToGround(x, y));
@@ -397,29 +408,32 @@ async function start(): Promise<void> {
   const weaponChoice: WeaponChoice = {};
   const pendingDebug: SimDebugAction[] = [];
   // Only in the playground (`?arsenal=on`, ADR-0007): the slice has its fixed loadout.
-  const weaponPicker = debug.arsenal
-    ? new WeaponPicker(
-        document.body,
-        Object.entries(WEAPONS).map(([id, def]) => ({
-          id,
-          name: def.name,
-          slots: slotsOn(session.playerTank.def, def),
-          blocked: blockedSlots(session.playerTank.def, def),
-        })),
-        (slot, weaponId) => {
-          weaponChoice[slot] = weaponId;
-          pendingDebug.push(...refitsFor(session.playerTank, slot, weaponId));
-          if (flow.state === 'loadout') {
-            menu.show(
-              loadoutMenu(session.playerTank.def, shownWeapons(session.playerTank, weaponChoice)),
-            );
-          }
-        },
-      )
-    : undefined;
+  const weaponPicker =
+    debug.arsenal && !onFoot
+      ? new WeaponPicker(
+          document.body,
+          Object.entries(WEAPONS).map(([id, def]) => ({
+            id,
+            name: def.name,
+            slots: slotsOn(session.playerTank.def, def),
+            blocked: blockedSlots(session.playerTank.def, def),
+          })),
+          (slot, weaponId) => {
+            weaponChoice[slot] = weaponId;
+            pendingDebug.push(...refitsFor(session.playerTank, slot, weaponId));
+            if (flow.state === 'loadout') {
+              menu.show(
+                loadoutMenu(session.playerTank.def, shownWeapons(session.playerTank, weaponChoice)),
+              );
+            }
+          },
+        )
+      : undefined;
   const showWeapons = (): void =>
     weaponPicker?.show(shownWeapons(session.playerTank, weaponChoice));
   showWeapons();
+  /** On foot: the gun last picked, kept on restart. */
+  let soldierKit: SoldierKit = 'rifle';
   const gate = new InputGate();
   /** True while a new session is being built: input is ignored, nothing ticks. */
   let switching = false;
@@ -428,6 +442,9 @@ async function start(): Promise<void> {
   const queueChoice = (): void => {
     pendingDebug.length = 0;
     pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
+    if (onFoot) {
+      pendingDebug.push(kitRefit(session.playerTank, soldierKit));
+    }
   };
   const newRun = async (next: 'title' | 'loadout' | 'playing'): Promise<void> => {
     switching = true;
@@ -509,9 +526,17 @@ async function start(): Promise<void> {
   faceTurret();
   window.addEventListener('keydown', (event) => {
     if (event.code === VIEW_KEY && !event.repeat && flow.state === 'playing') {
-      // First person only through `?view=first`: Brendan found it too hard to switch into by accident.
-      setView(view === 'top' ? 'chase' : 'top');
-      viewToast.show(VIEW_LABEL[view]);
+      // First person only through `?view=first` in a tank: Brendan found it too hard to switch
+      // into by accident. On foot it is one of three.
+      setView(nextView(view, onFoot));
+      viewToast.show((onFoot ? FOOT_LABEL : VIEW_LABEL)[view]);
+    }
+    const kit = KIT_KEYS.indexOf(event.code);
+    const picked = SOLDIER_KITS[kit];
+    if (onFoot && picked !== undefined && !event.repeat && flow.state === 'playing') {
+      soldierKit = picked;
+      pendingDebug.push(kitRefit(session.playerTank, picked));
+      viewToast.show(SOLDIER_WEAPONS[picked].name);
     }
   });
   /** How near and far the fitted lobbed weapons reach; undefined with none. */
@@ -551,7 +576,7 @@ async function start(): Promise<void> {
       return;
     }
     const walker = tank.def.locomotion.kind === 'legged';
-    const rig = LOOK_RIGS[view === 'chase' ? 'chase' : walker ? 'firstWalker' : 'first'];
+    const rig = rigFor(view, onFoot ? 'foot' : walker ? 'walker' : 'tank');
     const { heading } = lookAim;
     const pivot = tank.turretPivot();
     renderer.look({
@@ -689,7 +714,8 @@ async function start(): Promise<void> {
     const barrel = barrelPoint(pivot.add(toDrawn), LOOK_REACH);
     crosshair.update(reticle, renderer.groundToScreen(barrel, CROSSHAIR_HEIGHT));
     steerDot.update(keyboard.lookPointer);
-    compass.update(drawn.heading - lookAim.heading);
+    // A soldier's body turns with his look: no hull to show.
+    compass.update(onFoot ? undefined : drawn.heading - lookAim.heading);
     const landing = lookPoint();
     const lobbed = tank.mounts.find((mount) => mount.weapon.def.projectile.arc !== undefined);
     const preview = lobbed && session.simulation.lobPreview(tank, lobbed, landing);

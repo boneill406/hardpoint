@@ -10,9 +10,16 @@ export interface LookRig {
   readonly pitch: number;
   /** Vertical field of view (rad). */
   readonly fov: number;
+  /** Nothing nearer than this (u) is drawn; a soldier's own gun is closer than a tank's barrel. */
+  readonly near?: number;
+  /** Looking out of his own eyes: his body is hidden, his hands and gun shown. */
+  readonly eyes?: boolean;
 }
 
 const DEG = Math.PI / 180;
+
+/** A soldier's eyes (u). */
+export const EYE_HEIGHT = 0.88;
 
 export const LOOK_RIGS = {
   /** Above every wall and pillar (2.5 u), so one at the tank's back never blocks the view. */
@@ -21,4 +28,26 @@ export const LOOK_RIGS = {
   first: { ahead: 0.1, height: 1.5, pitch: 5 * DEG, fov: 60 * DEG },
   /** The walker's cockpit stands taller. */
   firstWalker: { ahead: 0.55, height: 1.85, pitch: 7 * DEG, fov: 60 * DEG },
+  /** Over a soldier's shoulder, but still above the pillars. */
+  chaseFoot: { ahead: -3.4, height: 2.7, pitch: 24 * DEG, fov: 58 * DEG },
+  /** His own eyes: a crate (1.1 u) hides what is behind it, from him as well as from them. */
+  firstFoot: {
+    ahead: 0.04,
+    height: EYE_HEIGHT,
+    pitch: 1.5 * DEG,
+    fov: 62 * DEG,
+    near: 0.02,
+    eyes: true,
+  },
 } as const satisfies Record<string, LookRig>;
+
+/** The rig for `view` on a tank, on the walker's legs, or on foot. */
+export function rigFor(view: 'chase' | 'first', rider: 'tank' | 'walker' | 'foot'): LookRig {
+  if (rider === 'foot') {
+    return view === 'chase' ? LOOK_RIGS.chaseFoot : LOOK_RIGS.firstFoot;
+  }
+  if (view === 'chase') {
+    return LOOK_RIGS.chase;
+  }
+  return rider === 'walker' ? LOOK_RIGS.firstWalker : LOOK_RIGS.first;
+}

@@ -55,8 +55,10 @@ describe('readDebugParams', () => {
     });
     expect(readDebugParams('?chassis=heavy')).toMatchObject({
       chassis: 'tank',
-      warnings: ["Ignoring ?chassis=heavy: the enemies' vehicles need ?mode=sandbox"],
+      warnings: ['Ignoring ?chassis=heavy: it needs ?mode=sandbox'],
     });
+    expect(readDebugParams('?mode=sandbox&chassis=soldier').chassis).toBe('soldier');
+    expect(readDebugParams('?chassis=soldier').chassis).toBe('tank');
   });
 
   it('defaults everything when there is no query string (pad: triggers, camera: slice, hp: on)', () => {

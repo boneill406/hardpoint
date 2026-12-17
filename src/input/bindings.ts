@@ -62,6 +62,9 @@ export const LOOK_AIM = {
 /** Switches between the overhead and chase views. */
 export const VIEW_KEY = 'KeyV';
 
+/** On foot: pick a weapon, in the order of `SOLDIER_KITS`. */
+export const KIT_KEYS: readonly string[] = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
+
 /**
  * Indices in the browser's "standard" gamepad mapping (an Xbox pad reports it).
  * https://w3c.github.io/gamepad/#remapping

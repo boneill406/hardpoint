@@ -43,6 +43,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry 9: play as a soldier in the sandbox (2026-12-17)
+[Plan](plans/infantry-play.md). `?mode=sandbox&chassis=soldier`: walk twin-stick, 1–4 change weapon, V cycles overhead, over the shoulder and first person (your arms and gun at the bottom of the screen; eyes below crate height, so cover hides things from you too).
+- **Every soldier now stops at hulls** (`stopAtHulls`), enemies included: before, men walked through parked tanks. Their bodies still pass through vehicles in the physics, so being run over is unchanged.
+- **Issues:** the first held-gun placement put the rocket tube across the whole view and the rifle stock in your face; moved per gun (`HELD`). Pushing the guns forward brought the elbows into the edges of the view, so they stay close.
+- **Checked:** tests `stopAtHulls`, `playerSoldier`, `onFoot`, `lookPose`, `debugParams`; viewed in all three views with all four guns at 60 fps; soaks: 182 of 183 clean (slice 160, squads, rooms); the one failure is seed 21, wild, patient, the scout stuck by a player wedged in a corner, which fails the same way on `main` (open follow-up). Switching gun gives you the new one full (T-189).
+
 ### Infantry 12: bodies kept out of cover; laser kills; kills weakest first (2026-12-17)
 From Brendan's play: dead soldiers sometimes went into crates, and ones killed by the laser flailed as if burning, with no flames. He also asked for the summary's kill pictures from weakest to strongest: `weakestFirst` orders them by the kind's health (`tests/app/weakestFirst.test.ts`).
 - **Out of cover:** before he falls, `SoldierFigure` works out where his head, hands, knees and feet will lie; `clearOfCover` checks each along the line from where he stood (a sim query through `Death.probe`, cover only, not vehicles) and slides the body out over the fall. The wall check behind him (slumping against it) stays.

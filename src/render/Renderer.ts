@@ -346,6 +346,10 @@ export class Renderer {
     this.vfx.drawEmpBolts(frameSeconds, this.boltLocator);
     this.chargeGlows(entities);
     const followed = this.bridge.drawnTransform(followId);
+    const self = this.bridge.viewOf(followId);
+    if (self instanceof InfantryView) {
+      self.seeThrough(this.lookView?.rig.eyes === true);
+    }
     if (followed !== undefined) {
       const shake = this.shaker.update(frameSeconds);
       if (this.lookView === undefined) {

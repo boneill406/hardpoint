@@ -2,7 +2,7 @@ import { isSquadKind, SQUADS, type SquadKind } from './squads';
 import { PAD_SCHEMES, type PadSchemeName } from '../input/bindings';
 import { CAMERA_PRESETS, type CameraPresetName } from '../render/camera/SliceCamera';
 import type { FaceRule } from '../sim/combat/ArmorDef';
-import { CHASSIS, ENEMY_CHASSIS, type ChassisName } from './playerVehicle';
+import { CHASSIS, SANDBOX_CHASSIS, type ChassisName } from './playerVehicle';
 import type { ViewMode } from '../render/camera/lookPose';
 import type { SilhouetteStyle } from '../render/views/tank/TankSilhouette';
 
@@ -44,8 +44,8 @@ export interface DebugParams {
    */
   readonly arsenal: boolean;
   /**
-   * The player's vehicle (`?chassis=tank|light|heavy|scout|walker`): the enemies'
-   * vehicles need `?mode=sandbox` (P31), the walker `?arsenal=on`.
+   * The player's vehicle (`?chassis=tank|light|heavy|scout|walker|soldier`): the enemies'
+   * vehicles and the soldier need `?mode=sandbox` (P31), the walker `?arsenal=on`.
    */
   readonly chassis: ChassisName;
   /**
@@ -164,9 +164,9 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     group: 'Game',
     kind: 'choice',
     options: CHASSIS,
-    optionLabels: { tank: 'player tank' },
+    optionLabels: { tank: 'player tank', soldier: 'on foot' },
     default: 'tank',
-    help: "Light, heavy, scout: the enemies' own (sandbox only). Walker: needs Playground",
+    help: "Light, heavy, scout: the enemies' own; on foot: 1–4 pick a weapon (sandbox only). Walker: needs Playground",
   },
   {
     name: 'seed',
@@ -359,9 +359,9 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     group: 'Camera and controls',
     kind: 'choice',
     options: ['top', 'chase', 'first'],
-    optionLabels: { top: 'overhead', chase: 'behind the tank', first: 'first person' },
+    optionLabels: { top: 'overhead', chase: 'from behind', first: 'first person' },
     default: 'top',
-    help: 'V switches between overhead and chase. Trackpad or arrows look, WASD drives',
+    help: 'V switches between overhead and chase, and first person on foot. Trackpad or arrows look, WASD drives',
   },
   {
     name: 'pad',
@@ -483,9 +483,9 @@ export function readDebugParams(search: string): DebugParams {
   if (needsArsenal) {
     warnings.push('Ignoring ?chassis=walker: the walker needs ?arsenal=on (the playground)');
   }
-  const needsSandbox = chassisValid && ENEMY_CHASSIS.includes(chassis) && mode !== 'sandbox';
+  const needsSandbox = chassisValid && SANDBOX_CHASSIS.includes(chassis) && mode !== 'sandbox';
   if (needsSandbox) {
-    warnings.push(`Ignoring ?chassis=${chassis}: the enemies' vehicles need ?mode=sandbox`);
+    warnings.push(`Ignoring ?chassis=${chassis}: it needs ?mode=sandbox`);
   }
 
   const waveText = params.get('wave');

@@ -105,6 +105,17 @@ export function buildSoldier(scene: Scene, faction: Faction, kit: SoldierKit): M
   ]);
 }
 
+/** Just the gun and the arms holding it, where he'd hold them: what he sees of himself. */
+export function buildHeldGun(scene: Scene, faction: Faction, kit: SoldierKit): Mesh {
+  const uniform = UNIFORMS[faction];
+  const grip = kit === 'rocket' ? ROCKET_GRIP : RIFLE_GRIP;
+  return merge([
+    ...arm(scene, uniform, grip.left, -1),
+    ...arm(scene, uniform, grip.right, 1),
+    ...gun(scene, kit),
+  ]);
+}
+
 /** His gun alone, for when he has dropped it. */
 export function buildGun(scene: Scene, kit: SoldierKit): Mesh {
   return merge(gun(scene, kit));

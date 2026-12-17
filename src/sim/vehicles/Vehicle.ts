@@ -1,3 +1,4 @@
+import { stopAtHulls } from './stopAtHulls';
 import { ArmorProfile } from '../combat/ArmorProfile';
 import { Health } from '../combat/Health';
 import { WeaponMount, type Shot } from '../combat/WeaponMount';
@@ -196,6 +197,13 @@ export class Vehicle extends Entity implements VehicleView {
     );
     this.linear = velocities.linear.add(this.knockback.step(dt));
     this.angular = velocities.angular;
+  }
+
+  /** On foot: what is left of his step with `vehicles` in the way. A leap carries him regardless. */
+  stopAtHulls(vehicles: readonly Vehicle[], dt: number): void {
+    if (this.infantry !== undefined && !this.isLeaping) {
+      this.linear = stopAtHulls(this, this.linear, vehicles, dt);
+    }
   }
 
   /** The command as it reaches the tracks: a pinned soldier stays put; an EMP scales throttle, turn and walking down. */

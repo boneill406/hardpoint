@@ -32,7 +32,7 @@ Now also in the waves (about 1 in 3 lineups) and the rooms: are those fights as 
 Infantry 11: flames on soldiers, more falls, loose limbs, slumping against walls. Do they read well, and is anything goofy?
 
 ## Ask later (Brendan, 2026-12-17)
-Props (below) and playing as a soldier (branch `infantry-9-play`, half built): ask him before working on either.
+Props (below): ask him before working on them. **Playing as a soldier** was built while he was away (Infantry 9): `?mode=sandbox&chassis=soldier`, 1–4 change weapon, V cycles three views. Ask how it feels: speed, toughness, the guns, the first-person view.
 
 ## Props to pick (Claude, 2026-12-17)
 [`design/props.md`](design/props.md): is the proposed first batch right (barrels, sandbags, bushes, then boulders and wrecks as looks)? Three questions at its end.
