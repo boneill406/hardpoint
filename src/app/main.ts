@@ -1,7 +1,16 @@
 import { FireLatch } from '../input/FireLatch';
 import { GamepadDevice } from '../input/GamepadDevice';
-import { AIM_ASSIST, PAD_RANGE, PAD_SCHEMES, WALKER_PAD_SCHEME } from '../input/bindings';
+import {
+  AIM_ASSIST,
+  LOOK_AIM,
+  PAD_RANGE,
+  VIEW_KEY,
+  PAD_SCHEMES,
+  WALKER_PAD_SCHEME,
+} from '../input/bindings';
 import { aimAssistTurn, assistTarget } from '../input/aimAssist';
+import { LookAim, type RangeLimits } from '../input/LookAim';
+import { moveFacing } from '../input/moveFacing';
 import { PadRange } from '../input/PadRange';
 import { padButtonName } from '../input/padButtonName';
 import type { PlayerIntent } from '../input/PlayerIntent';
@@ -11,11 +20,13 @@ import { intentToCommand } from '../input/intentToCommand';
 import { KeyboardMouseDevice } from '../input/KeyboardMouseDevice';
 import { MenuInput } from '../input/MenuInput';
 import type { MenuAction } from '../input/menuMapping';
+import { LOOK_RIGS, type ViewMode } from '../render/camera/lookPose';
 import { CAMERA_PRESETS } from '../render/camera/SliceCamera';
 import { Renderer } from '../render/Renderer';
 import { Arena } from '../sim/arena/Arena';
 import { lerpAngle } from '../sim/core/angles';
 import { FixedClock } from '../sim/core/FixedClock';
+import type { Transform } from '../sim/core/Transform';
 import { Vec2 } from '../sim/core/Vec2';
 import type { EntityId } from '../sim/core/Entity';
 import { aimLinePlan, arcPoints, rangedAimPoint, type FloorBounds } from './padAim';
@@ -40,6 +51,9 @@ import { hudState } from '../ui/hudState';
 import { FpsCounter } from '../ui/FpsCounter';
 import { DevPanel } from '../ui/DevPanel';
 import { Hud } from '../ui/Hud';
+import { SteerDot } from '../ui/SteerDot';
+import { HullCompass } from '../ui/HullCompass';
+import { Toast } from '../ui/Toast';
 import { WeaponPicker } from '../ui/WeaponPicker';
 import {
   MenuScreen,
@@ -120,6 +134,16 @@ const FIRE_BUTTON = {
 } as const satisfies Record<WeaponSlot, string>;
 /** No arena (never in play): nothing clips the pad aim. */
 const UNBOUNDED_FLOOR: FloorBounds = { halfWidth: 1e6, halfDepth: 1e6 };
+
+/** Chase and first person: how far out (u) the crosshair sits for guns that fire straight. */
+const LOOK_REACH = 26;
+/** Lob range with nothing lobbed fitted: unused, but a sane aim distance. */
+const NO_LOB: RangeLimits = { min: 12, max: 12 };
+const VIEW_LABEL: Readonly<Record<ViewMode, string>> = {
+  top: 'Overhead view',
+  chase: 'Chase view: trackpad or arrows look, up and down set lob distance',
+  first: 'First person: trackpad or arrows look, up and down set lob distance',
+};
 
 /** The one local player in the slice. */
 const PLAYER_ID: PlayerId = 1;
@@ -321,10 +345,8 @@ async function start(): Promise<void> {
   const twinStick = debug.chassis === 'walker';
   const padScheme = twinStick ? WALKER_PAD_SCHEME : PAD_SCHEMES[debug.pad];
   const gamepad = new GamepadDevice(padScheme);
-  const input = new InputManager([
-    new KeyboardMouseDevice(canvas, (x, y) => renderer.screenToGround(x, y)),
-    gamepad,
-  ]);
+  const keyboard = new KeyboardMouseDevice(canvas, (x, y) => renderer.screenToGround(x, y));
+  const input = new InputManager([keyboard, gamepad]);
   const menuInput = new MenuInput();
   const fpsCounter = new FpsCounter(document.body);
   // Every URL option in one place (` or the DEV tab); applying rewrites the URL and reloads.
@@ -408,6 +430,7 @@ async function start(): Promise<void> {
     session = await GameSession.create(seedFor(debug), deps);
     showArena();
     clock = new FixedClock();
+    faceTurret();
     runPerformance = new RunPerformance();
     queueChoice();
     hud.resetWeapons();
@@ -460,6 +483,76 @@ async function start(): Promise<void> {
       pauseOnLeave();
     }
   });
+
+  // Chase and first-person views: V switches between overhead and chase.
+  let view: ViewMode = debug.view;
+  const lookAim = new LookAim(LOOK_AIM);
+  const compass = new HullCompass(document.body);
+  const steerDot = new SteerDot(document.body, LOOK_AIM.pointer.still);
+  const viewToast = new Toast(document.body);
+  const faceTurret = (): void => lookAim.face(session.playerTank.turret.heading);
+  const setView = (next: ViewMode): void => {
+    if (view === 'top') {
+      faceTurret();
+    }
+    view = next;
+    keyboard.setLooking(view !== 'top');
+  };
+  keyboard.setLooking(view !== 'top');
+  faceTurret();
+  window.addEventListener('keydown', (event) => {
+    if (event.code === VIEW_KEY && !event.repeat && flow.state === 'playing') {
+      // First person only through `?view=first`: Brendan found it too hard to switch into by accident.
+      setView(view === 'top' ? 'chase' : 'top');
+      viewToast.show(VIEW_LABEL[view]);
+    }
+  });
+  /** How near and far the fitted lobbed weapons reach; undefined with none. */
+  const lobLimits = (): RangeLimits | undefined => {
+    const arcs = session.playerTank.mounts.flatMap(
+      (mount) => mount.weapon.def.projectile.arc ?? [],
+    );
+    return arcs.length === 0
+      ? undefined
+      : {
+          min: Math.min(...arcs.map((arc) => arc.minRange)),
+          max: Math.max(...arcs.map((arc) => arc.maxRange)),
+        };
+  };
+  /** The look's aim: `range` u out, inside the walls, where a lobbed shot should land. */
+  const lookPoint = (): Vec2 =>
+    rangedAimPoint(
+      session.playerTank.transform.position,
+      Vec2.fromHeading(lookAim.heading),
+      lookAim.range,
+      session.simulation.arena ?? UNBOUNDED_FLOOR,
+    );
+  const lookIntent = (intent: PlayerIntent, playing: boolean, seconds: number): PlayerIntent => {
+    if (view === 'top' || !playing) {
+      return intent;
+    }
+    if (intent.look !== undefined) {
+      lookAim.update(intent.look, lobLimits() ?? NO_LOB, seconds);
+    }
+    return { ...intent, aim: { kind: 'point', point: lookPoint() } };
+  };
+  /** Points the renderer's camera for this frame. */
+  const poseCamera = (): void => {
+    const tank = session.playerTank;
+    if (view === 'top' || flow.state === 'title' || flow.state === 'loadout') {
+      renderer.look(undefined);
+      return;
+    }
+    const walker = tank.def.locomotion.kind === 'legged';
+    const rig = LOOK_RIGS[view === 'chase' ? 'chase' : walker ? 'firstWalker' : 'first'];
+    const { heading } = lookAim;
+    const pivot = tank.turretPivot();
+    renderer.look({
+      rig,
+      heading,
+      pivot: pivot.sub(tank.transform.position),
+    });
+  };
 
   const handleMenu = (actions: readonly MenuAction[]): void => {
     if (switching) {
@@ -544,8 +637,18 @@ async function start(): Promise<void> {
     if (flow.state !== 'playing' || drawn === undefined) {
       crosshair.update(undefined, undefined);
       aimLine.update(undefined);
+      compass.update(undefined);
+      steerDot.update(undefined);
+      renderer.markLanding(undefined);
       return;
     }
+    if (view !== 'top') {
+      showLookCrosshair(drawn);
+      return;
+    }
+    compass.update(undefined);
+    steerDot.update(undefined);
+    renderer.markLanding(undefined);
     if (padAim !== undefined) {
       showStickCrosshair(padAim, drawn.position);
       return;
@@ -562,6 +665,38 @@ async function start(): Promise<void> {
       mouseAim === undefined || reticle === undefined
         ? undefined
         : aimLineShape(mouseAim, reticle, toDrawn, 'mouse'),
+    );
+  };
+  /**
+   * Chase and first person: the crosshair is where straight shots go,
+   * mid-screen; a lobbed weapon's landing is a ring on the floor instead, at
+   * the distance the up and down arrows set.
+   */
+  const showLookCrosshair = (drawn: Transform): void => {
+    const tank = session.playerTank;
+    const toDrawn = drawn.position.sub(tank.transform.position);
+    const pivot = tank.turretPivot();
+    const ahead = Vec2.fromHeading(lookAim.heading).scale(LOOK_REACH);
+    const far = { point: pivot.add(ahead), locked: undefined };
+    const reticle = renderer.groundToScreen(far.point.add(toDrawn), CROSSHAIR_HEIGHT);
+    const barrel = barrelPoint(pivot.add(toDrawn), LOOK_REACH);
+    crosshair.update(reticle, renderer.groundToScreen(barrel, CROSSHAIR_HEIGHT));
+    steerDot.update(keyboard.lookPointer);
+    compass.update(drawn.heading - lookAim.heading);
+    const landing = lookPoint();
+    const lobbed = tank.mounts.find((mount) => mount.weapon.def.projectile.arc !== undefined);
+    const preview = lobbed && session.simulation.lobPreview(tank, lobbed, landing);
+    renderer.markLanding(preview?.landing.add(toDrawn));
+    aimLine.update(
+      reticle === undefined
+        ? undefined
+        : {
+            ...aimLineShape(far, reticle, toDrawn, 'mouse', landing),
+            // The arc crosses the crosshair on its way up: don't cut it there.
+            ...(lobbed === undefined
+              ? {}
+              : { stopRadius: 0, rangeLabel: `${Math.round(lookAim.range)} u` }),
+          },
     );
   };
   /** Where the barrel points, `reach` u out from the drawn tank (interpolated turret heading). */
@@ -611,6 +746,7 @@ async function start(): Promise<void> {
     reticle: ScreenXY,
     toDrawn: Vec2,
     device: 'pad' | 'mouse',
+    lobAt: Vec2 = pad.point,
   ): AimLineShape => {
     const tank = session.playerTank;
     const plan = aimLinePlan(
@@ -627,7 +763,7 @@ async function start(): Promise<void> {
     const paths = plan.flatMap((line): AimPath[] => {
       const mount = tank.mounts.find((candidate) => candidate.hardpoint.trigger === line.slots[0]);
       const path =
-        mount === undefined ? undefined : aimPath(mount, line.lobbed, pad, reticle, toDrawn);
+        mount === undefined ? undefined : aimPath(mount, line.lobbed, pad, reticle, toDrawn, lobAt);
       if (path === undefined) {
         return [];
       }
@@ -649,13 +785,14 @@ async function start(): Promise<void> {
     pad: PadAim,
     reticle: ScreenXY,
     toDrawn: Vec2,
+    lobAt: Vec2,
   ): Omit<AimPath, 'tag'> | undefined => {
     const tank = session.playerTank;
     const { simulation } = session;
     const onScreen = (point: Vec2, height: number): ScreenXY | undefined =>
       renderer.groundToScreen(point.add(toDrawn), height);
     if (lobbed) {
-      const preview = simulation.lobPreview(tank, mount, pad.point);
+      const preview = simulation.lobPreview(tank, mount, lobAt);
       if (preview === undefined) {
         return undefined;
       }
@@ -801,10 +938,17 @@ async function start(): Promise<void> {
       gate.block(); // just started or resumed: wait for the starting key to be let go
     }
     const steadyPlay = before === 'playing' && flow.state === 'playing';
-    const intent = padAimIntent(gate.filter(input.read(nowMs)), steadyPlay, elapsedSeconds);
-    const command = steadyPlay
-      ? fireLatch.apply(intentToCommand(intent, session.playerTank.transform, twinStick))
-      : IDLE_COMMAND;
+    const raw = gate.filter(input.read(nowMs));
+    const intent =
+      view === 'top'
+        ? padAimIntent(raw, steadyPlay, elapsedSeconds)
+        : lookIntent(raw, steadyPlay, elapsedSeconds);
+    const wanted = intentToCommand(intent, session.playerTank.transform, twinStick);
+    const faced =
+      view === 'top' || wanted.move === undefined
+        ? wanted
+        : { ...wanted, move: moveFacing(wanted.move, lookAim.heading) };
+    const command = steadyPlay ? fireLatch.apply(faced) : IDLE_COMMAND;
     runPerformance.frame(elapsedSeconds, flow.ticking);
     const { simulation } = session;
     hitStop.update(elapsedSeconds);
@@ -826,6 +970,9 @@ async function start(): Promise<void> {
     flow.update(elapsedSeconds);
 
     if (flow.state !== shownState) {
+      if (flow.state === 'playing') {
+        keyboard.setLooking(view !== 'top'); // the cursor was on a menu: wait for it to move
+      }
       shownState = flow.state;
       const content = menuFor(
         flow.state,
@@ -847,11 +994,12 @@ async function start(): Promise<void> {
       navGrid: simulation.navGrid,
       vehicles: simulation.world.ofType(Vehicle),
     });
-    renderer.setSilhouettes(
-      session.silhouetted(),
-      simulation.world.all(),
-      session.outlinedInSmoke(),
-    );
+    poseCamera();
+    const shown = session.silhouetted();
+    if (view === 'first') {
+      shown.delete(session.playerTank.id); // you're inside it
+    }
+    renderer.setSilhouettes(shown, simulation.world.all(), session.outlinedInSmoke());
     renderer.render(simulation.world.all(), clock.alpha, session.playerTank.id, elapsedSeconds);
     const run = session.status;
     hud.setVisible(flow.state !== 'title' && flow.state !== 'loadout');
@@ -867,6 +1015,7 @@ async function start(): Promise<void> {
     }
     roomMap?.setVisible(inPlay || flow.state === 'paused');
     banner.update(run === undefined || !inPlay ? undefined : runHudState(run).banner);
+    viewToast.update(elapsedSeconds);
     session.updateOverlays(elapsedSeconds);
     showCrosshair(steadyPlay ? command.aimPoint : undefined);
     lastCpuSeconds = (performance.now() - cpuStarted) / 1000;

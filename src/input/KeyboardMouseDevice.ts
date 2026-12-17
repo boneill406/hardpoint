@@ -1,5 +1,5 @@
 import type { Vec2 } from '../sim/core/Vec2';
-import { KEYBOARD_BINDINGS, type KeyboardBindings } from './bindings';
+import { KEYBOARD_BINDINGS, LOOK_KEYBOARD_BINDINGS, type KeyboardBindings } from './bindings';
 import type { InputDevice } from './InputDevice';
 import { keyboardIntent } from './keyboardMapping';
 import type { PlayerIntent } from './PlayerIntent';
@@ -20,12 +20,15 @@ export class KeyboardMouseDevice implements InputDevice {
   private readonly tappedKeys = new Set<string>();
   private readonly tappedButtons = new Set<number>();
   private cursor: { readonly x: number; readonly y: number } | undefined;
+  /** The cursor is looking around: it has moved since the arrow keys were last used. */
+  private pointerLooks = false;
+  private looking = false;
   private readonly listeners = new AbortController();
 
   constructor(
-    canvas: HTMLCanvasElement,
+    private readonly canvas: HTMLCanvasElement,
     private readonly screenToGround: ScreenToGround,
-    private readonly bindings: KeyboardBindings = KEYBOARD_BINDINGS,
+    private readonly overhead: KeyboardBindings = KEYBOARD_BINDINGS,
   ) {
     const { signal } = this.listeners;
     window.addEventListener('keydown', (event) => this.onKey(event, true), { signal });
@@ -45,14 +48,39 @@ export class KeyboardMouseDevice implements InputDevice {
     return this.activityMs;
   }
 
+  /** Chase and first-person views: arrows and mouse travel look around instead of driving and pointing. */
+  setLooking(looking: boolean): void {
+    this.looking = looking;
+    this.pointerLooks = false; // wherever the cursor was left, don't start spinning
+  }
+
+  /** The cursor from the middle of the canvas, -1 … 1 (right and up positive), while it looks around. */
+  get lookPointer(): { readonly x: number; readonly y: number } | undefined {
+    if (!this.looking || !this.pointerLooks || this.cursor === undefined) {
+      return undefined;
+    }
+    const { clientWidth, clientHeight } = this.canvas;
+    return {
+      x: (this.cursor.x / clientWidth) * 2 - 1,
+      y: 1 - (this.cursor.y / clientHeight) * 2,
+    };
+  }
+
+  private get bindings(): KeyboardBindings {
+    return this.looking ? LOOK_KEYBOARD_BINDINGS : this.overhead;
+  }
+
   read(): PlayerIntent {
     const aimPoint =
-      this.cursor === undefined ? undefined : this.screenToGround(this.cursor.x, this.cursor.y);
+      this.cursor === undefined || this.looking
+        ? undefined
+        : this.screenToGround(this.cursor.x, this.cursor.y);
     const intent = keyboardIntent(
       {
         keys: new Set([...this.keys, ...this.tappedKeys]),
         mouseButtons: new Set([...this.mouseButtons, ...this.tappedButtons]),
         aimPoint,
+        pointer: this.lookPointer,
       },
       this.bindings,
     );
@@ -73,6 +101,9 @@ export class KeyboardMouseDevice implements InputDevice {
     event.preventDefault();
     if (down) {
       this.keys.add(event.code);
+      if (event.code.startsWith('Arrow')) {
+        this.pointerLooks = false;
+      }
       this.tappedKeys.add(event.code);
     } else {
       this.keys.delete(event.code);
@@ -82,6 +113,7 @@ export class KeyboardMouseDevice implements InputDevice {
 
   private onPointerMove(event: PointerEvent): void {
     this.cursor = { x: event.offsetX, y: event.offsetY };
+    this.pointerLooks = true;
     this.activityMs = event.timeStamp;
   }
 
@@ -101,9 +133,11 @@ export class KeyboardMouseDevice implements InputDevice {
   }
 
   private isBound(code: string): boolean {
-    const { forward, back, left, right, firePrimary, fireSecondary, fireUtility } = this.bindings;
-    return [forward, back, left, right, firePrimary, fireSecondary, fireUtility].some((codes) =>
-      codes.includes(code),
+    const { forward, back, left, right, firePrimary, fireSecondary, fireUtility, look } =
+      this.bindings;
+    const looks = look === undefined ? [] : Object.values(look);
+    return [forward, back, left, right, firePrimary, fireSecondary, fireUtility, ...looks].some(
+      (codes) => codes.includes(code),
     );
   }
 }

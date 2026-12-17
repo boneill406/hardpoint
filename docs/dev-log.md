@@ -43,6 +43,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### View 1: chase view merged from the spike — 2026-12-17
+- **Asked for by Brendan:** the chase camera, to see soldiers up close. From `spike/first-person`.
+- **What:** V switches between overhead and chase (behind the tank); `?view=top|chase|first` picks the starting one. First person is reachable only that way: he found it very difficult. Render, input and UI only: the sim is unchanged.
+- **Controls:** WASD drives; the trackpad or mouse looks (distance from the middle of the screen = turn speed, a still zone in the middle, height = lob distance) or the arrow keys do; whichever was used last is in charge. A walker's W walks where you look.
+- **How:** `LookAim` (pure, tested) holds the look heading and lob range; `LookCamera` poses the same Babylon camera `SliceCamera` uses. Straight shots aim at the mid-screen crosshair, a lob lands at a ring on the floor. `HullCompass` shows the hull against the view; edge arrows point at enemies behind you.
+- **Known gaps (T-182):** no controller support, radar, sky, or close-up detail on walls and models; fights aren't eased for it.
+
 ### Infantry, step 2: individual soldiers, and all four squads — 2026-12-17
 - **Asked for by Brendan:** soldiers as individuals who may stray a little, shells going through them, cover and covering fire. Plan rewritten: [`plans/infantry.md`](plans/infantry.md). Still on branch `infantry-1-squad`, sandbox only.
 - **Built:** one `Vehicle` per soldier (T-177) with its own `InfantryController`; a shared `Squad` holds their ground, spots taken and who covers (T-178). Shells go through (T-180), friends' shots pass them (T-181), they run from a tank and dive if reached (T-179), and a near miss pins them. Rocket team, machine gun and flame squad added.

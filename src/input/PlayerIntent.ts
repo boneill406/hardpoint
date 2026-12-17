@@ -20,6 +20,19 @@ export type AimIntent =
   | { readonly kind: 'direction'; readonly direction: Vec2; readonly distance?: number }
   | { readonly kind: 'none' };
 
+/** Looking around in the chase and first-person views (spike, `LookAim`). */
+export interface LookIntent {
+  /** Arrow keys: -1 left … 1 right. */
+  readonly turn: number;
+  /** Arrow keys: -1 nearer … 1 farther, for lobbed shots. */
+  readonly range: number;
+  /**
+   * Where the cursor is from the middle of the screen, -1 … 1 (right and up
+   * positive); undefined while the arrow keys are in charge.
+   */
+  readonly pointer: { readonly x: number; readonly y: number } | undefined;
+}
+
 /**
  * What one input device says the player wants this frame (architecture.md §7).
  * Keyboard/mouse and gamepad both produce this, so nothing downstream knows
@@ -36,6 +49,8 @@ export interface PlayerIntent {
   /** D-pad up / down held (pad only): step the aim range (P6, `PadRange`). */
   readonly rangeUp?: boolean;
   readonly rangeDown?: boolean;
+  /** Set only by the keyboard and mouse, in the chase and first-person views. */
+  readonly look?: LookIntent;
 }
 
 export const NO_INTENT: PlayerIntent = {

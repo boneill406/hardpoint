@@ -11,7 +11,8 @@ import {
   Scene,
   Vector3,
 } from '@babylonjs/core';
-import type { AbstractMesh } from '@babylonjs/core';
+import { Constants, MeshBuilder, StandardMaterial } from '@babylonjs/core';
+import type { AbstractMesh, Mesh } from '@babylonjs/core';
 import type { NavGrid } from '../sim/ai/NavGrid';
 import type { Arena } from '../sim/arena/Arena';
 import type { ArenaDef } from '../sim/arena/ArenaDef';
@@ -21,6 +22,7 @@ import { Vec2 } from '../sim/core/Vec2';
 import { Vehicle } from '../sim/vehicles/Vehicle';
 import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import { SliceCamera, type CameraPreset, type GroundBounds } from './camera/SliceCamera';
+import { LookCamera, type LookView } from './camera/LookCamera';
 import { fromBabylonPosition, toBabylonPosition } from './coords';
 import { RenderBridge, type RenderBridgeOptions } from './RenderBridge';
 import { AiDebugView } from './debug/AiDebugView';
@@ -170,6 +172,14 @@ const DEPLOYED: readonly ImpactLook[] = ['mine', 'smoke', 'sentry', 'barricade']
 /** Spark bursts a second on a mine an EMP has knocked out. */
 const MINE_CRACKLE_RATE = 2;
 
+/** Beyond the arena: near black from above, a dusk haze where the horizon shows. */
+const BACKDROP = {
+  top: new Color4(0.07, 0.08, 0.09, 1),
+  look: new Color4(0.36, 0.4, 0.46, 1),
+};
+/** Puts something behind the camera this many screens out to its side, for the edge arrows. */
+const FAR_ASIDE = 10;
+
 /** Frames drawn before the game appears (`Renderer.warmUp`). */
 const WARM_UP_FRAMES = 12;
 /** No entity has this id: the camera follows nothing. */
@@ -183,11 +193,34 @@ function groundBounds(arena: Arena): GroundBounds {
   return { minX: -edgeX, maxX: edgeX, minZ: -edgeZ, maxZ: edgeZ, edgeHeight };
 }
 
+/** A bright ring on the floor. */
+function landingRing(scene: Scene): Mesh {
+  const ring = MeshBuilder.CreateTorus(
+    'landing-mark',
+    { diameter: 1.4, thickness: 0.09, tessellation: 32 },
+    scene,
+  );
+  const material = new StandardMaterial('landing-mark-mat', scene);
+  material.emissiveColor = new Color3(0.95, 0.9, 0.72);
+  material.disableLighting = true;
+  material.alpha = 0.85;
+  // Over everything: a lob often lands behind the cover you're looking at.
+  material.depthFunction = Constants.ALWAYS;
+  ring.renderingGroupId = RENDER_GROUP.effects;
+  ring.material = material;
+  ring.isPickable = false;
+  return ring;
+}
+
 export class Renderer {
   private readonly engine: Engine;
   private readonly scene: Scene;
   private readonly profiles: VehicleProfiles;
   private readonly sliceCamera: SliceCamera;
+  private readonly lookCamera: LookCamera;
+  private lookView: LookView | undefined;
+  /** Where a lobbed shot will land, drawn on the floor (chase and first person only). */
+  private landingMark: Mesh | undefined;
   private readonly bridge: RenderBridge;
   /** Tanks drawn last frame, so EMP bolts know a hull from a mine. */
   private drawnTankIds = new Set<EntityId>();
@@ -221,7 +254,7 @@ export class Renderer {
     // We never use Babylon's own pointer picking (aim casts its own ray at the floor), and by
     // default it tests every mesh under the mouse on each move: wasted CPU (M7 performance).
     this.scene.skipPointerMovePicking = true;
-    this.scene.clearColor = new Color4(0.07, 0.08, 0.09, 1);
+    this.scene.clearColor = BACKDROP.top;
 
     this.createLights(options.shadows);
     this.arenaView = new ArenaView(this.scene, options.arena, options.grid);
@@ -229,6 +262,7 @@ export class Renderer {
 
     this.arenaDef = options.arena.def;
     this.sliceCamera = new SliceCamera(this.scene, options.camera, groundBounds(options.arena));
+    this.lookCamera = new LookCamera(this.sliceCamera.camera);
     this.measureCameraView();
     if (options.bloom) {
       createBloom(this.scene, this.sliceCamera.camera);
@@ -310,7 +344,12 @@ export class Renderer {
     this.chargeGlows(entities);
     const followed = this.bridge.drawnTransform(followId);
     if (followed !== undefined) {
-      this.sliceCamera.follow(followed.position, frameSeconds, this.shaker.update(frameSeconds));
+      const shake = this.shaker.update(frameSeconds);
+      if (this.lookView === undefined) {
+        this.sliceCamera.follow(followed.position, frameSeconds, shake);
+      } else {
+        this.lookCamera.place(followed.position, this.lookView, shake);
+      }
     }
     // Our own frame loop drives rendering (the sim's fixed ticks come first), so do what
     // Babylon's runRenderLoop would: beginFrame measures the frame time. Without it Babylon
@@ -318,6 +357,26 @@ export class Renderer {
     this.engine.beginFrame();
     this.scene.render();
     this.engine.endFrame();
+  }
+
+  /** Looks from the player's tank; undefined returns to the overhead camera, which snaps to the tank. */
+  look(view: LookView | undefined): void {
+    if ((view === undefined) !== (this.lookView === undefined)) {
+      this.scene.clearColor = view === undefined ? BACKDROP.top : BACKDROP.look;
+      this.sliceCamera.reset();
+    }
+    this.lookView = view;
+  }
+
+  /** Marks where a lobbed shot would land, or hides the mark. */
+  markLanding(point: Vec2 | undefined): void {
+    if (point !== undefined && this.landingMark === undefined) {
+      this.landingMark = landingRing(this.scene);
+    }
+    this.landingMark?.setEnabled(point !== undefined);
+    if (point !== undefined) {
+      this.landingMark?.position.copyFrom(toBabylonPosition(point, 0.06));
+    }
   }
 
   /** Dust and a print under every walker foot that came down this frame. */
@@ -850,6 +909,25 @@ export class Renderer {
       x: (projected.x / width) * canvas.clientWidth,
       y: (projected.y / heightPx) * canvas.clientHeight,
     };
+  }
+
+  /**
+   * Like `groundToScreen`, but never undefined for something behind the
+   * camera: that is placed far off to the side it's on, so its edge arrow
+   * says which way to turn. Only the chase and first-person views need it.
+   */
+  edgePoint(point: Vec2, height: number): ScreenPoint | undefined {
+    const canvas = this.engine.getRenderingCanvas();
+    if (this.lookView === undefined || canvas === null) {
+      return this.groundToScreen(point, height);
+    }
+    const view = this.sliceCamera.camera.getViewMatrix();
+    const seen = Vector3.TransformCoordinates(toBabylonPosition(point, height), view);
+    if (seen.z > 0.1) {
+      return this.groundToScreen(point, height);
+    }
+    const side = seen.x < 0 ? -FAR_ASIDE : FAR_ASIDE;
+    return { x: side * canvas.clientWidth, y: canvas.clientHeight / 2 };
   }
 
   /** Adds screen-shake trauma (0..1, M6-1b); ignored with `?shake=off`. */

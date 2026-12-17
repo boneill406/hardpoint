@@ -77,9 +77,6 @@ export class SliceCamera {
     private bounds: GroundBounds,
   ) {
     this.camera = new TargetCamera('slice-camera', Vector3.Zero(), scene);
-    this.camera.fov = preset.fov;
-    this.camera.minZ = 1;
-    this.camera.maxZ = 200;
   }
 
   /**
@@ -149,7 +146,11 @@ export class SliceCamera {
 
   /** Puts the camera at the preset's offset behind and above `focus`, looking at it. */
   private place(focus: Vec2): void {
-    const { elevation, distance } = this.preset;
+    const { elevation, distance, fov } = this.preset;
+    // Set each time: `LookCamera` borrows this camera with its own lens.
+    this.camera.fov = fov;
+    this.camera.minZ = 1;
+    this.camera.maxZ = 200;
     const target = toBabylonPosition(focus);
     const offset = new Vector3(0, distance * Math.sin(elevation), -distance * Math.cos(elevation));
     this.camera.position = target.add(offset);
