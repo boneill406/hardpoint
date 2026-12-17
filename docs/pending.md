@@ -23,6 +23,9 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
   - **Heat glow:** heat-limited weapons' barrels glow, fading **smoothly** from the barrel's color through red to white-hot as they heat and back as they cool, no abrupt color changes (item 8). Brendan also wants **crosshair indicators** developed (heat, reload, charge) as their own track.
   - **Order:** spike wrap-up plan first; these fixes then land on `main`.
 
+## Parked: chase and first-person views (Brendan, 2026-12-17)
+Tried as a spike (V switches view; tag `spike/first-person`, not merged). "That's sick": he prefers the **chase** view; first person is very difficult, chase is difficult too. Put aside for later development. Before it could ship: fights eased for it, a radar, controller support, a sky, and closer-up detail on walls and models.
+
 ## To discuss: where the game goes next (2026-12-16)
 [`design/expansion.md`](design/expansion.md) has options and trade-offs for the end game, modes, enemies, art and the rest, with five questions at its end. Brendan answered sections 1–6 the same day ([`design/expedition.md`](design/expedition.md)); still to come: sections 7 on, and his view of the proposals there (cards, rooms, infantry). Retries are free at first; **the setting is open**, keep brainstorming it with him.
 
@@ -34,7 +37,7 @@ Should enemies include medium tanks? Who carries a utility: every medium and hea
 
 ## To discuss, now the scout is in (Brendan, 2026-12-15)
 - **Difficulty:** about 15 runs, a handful won. Easing it depends on what the broader game should be, so talk about that first.
-- **Walker, keep or drop:** it has its Mantis body and walking legs now (2026-12-16). Play it: `?arsenal=on&chassis=walker`.
+- **Walker, keep or drop:** it has its Mantis body and walking legs now (2026-12-16). Play it: `?arsenal=on&chassis=walker`. Brendan, 2026-12-17: "the walker isn't the best". Ask what's wrong (look, handling, or the idea) before any more work on it; it is still the proposed final boss.
 
 ## Questions to ask again once Brendan has played (2026-12-16)
 Follow [`playtest-plan.md`](playtest-plan.md): it covers everything below, and P65–P67.
