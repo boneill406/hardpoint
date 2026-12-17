@@ -7,12 +7,16 @@ import type { SquadAiDef } from './SquadAiDef';
 export interface PeekDef extends CornerDef {
   /** With no corner near his team's ground, he looks this far round himself (u). */
   readonly search: number;
+  /** The longest dash (u) from one piece of cover to the next. */
+  readonly dash: number;
   /** Out of sight this long between turns, give or take a fifth, and at least until loaded. */
   readonly restTime: number;
   /** With your gun on his corner he waits up to this much longer for you to look away. */
   readonly patience: number;
   /** After this many turns at one corner he looks for another, so you can't wait for him there. */
   readonly turns: number;
+  /** The same at each corner on the way to his team's ground. */
+  readonly turnsOnTheWay: number;
   /** How fast he leans out, 0 … 1 of his walk: slowly, gun up, a slice at a time. */
   readonly pace: number;
 }

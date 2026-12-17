@@ -43,6 +43,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry, step 7: from cover to cover, and guns that work like guns — 2026-12-17
+- **Asked for by Brendan:** machine guns now too easy; rifles should burst fire from a magazine; the gunner's gun is the normal machine gun with less heat tolerance and damage; once they see you, men should take the closest cover and advance slowly from cover to cover, out of your sight when they can.
+- **Guns:** the limits belong to the weapons. Rifle: `magazine` of 20, bursts of three or four. Squad gun: `MACHINE_GUN` tuned (45% damage, 80% heat capacity); he holds the trigger until it overheats. Whoever is changing magazines or cooling keeps his head down (`VehicleView.gunSpent`).
+- **Movement:** dashes of at most 7 u from corner to corner toward his team's ground (`ai/bounds`), a turn or two of shooting from each. Seen on a longer run, he breaks for the closest cover. Teams press 2 u nearer each time they move, and no longer cross the arena to do it.
+- **Found by tracing:** breaking for the nearest cover sent men straight back to the corner they had just left. They now don't go back there, and see a short dash through.
+- **Measured:** running in your view 13–28% of the time (was 22–35%). Damage in 20 s to a tank that sits still: rifles 46, rockets 54, guns 88 (was 56; 107 was too much), flamers 75.
+- Checks: tests pass; soak runs with squads and of the slice. Not played by hand.
+
 ### Infantry, step 6: cover for real, a proper run, softer gunners — 2026-12-17
 - **Asked for by Brendan:** running looks off; they don't stick to cover or peek realistically; not smart enough; gunners too hard; dive away from napalm landing beside them.
 - **Found by tracing:** a soldier who chose a corner outside his team's area left it on the next tick and chose it again, four times a second. He spent 70–85% of his time "on the way". And hiding places were grid cells, so he stood up to a body's length from the wall, facing through it.

@@ -14,6 +14,8 @@ export interface SquadAiDef {
   /** No soldier's spot is nearer the target than this. */
   readonly minRange: number;
   /** The team moves to another place after this long, once the other team covers it. */
+  /** Each time it moves after holding its ground, it looks this much (u) nearer to you, down to `closest`. */
+  readonly press?: { readonly step: number; readonly closest: number };
   readonly holdTime: number;
   /** ...or after this long with the target out of sight or range of the one it has. */
   readonly lostTime: number;

@@ -202,7 +202,8 @@ const RIFLE_GROUND: SquadAiDef = {
   leash: 4.5,
   spacing: 1.2,
   minRange: 7,
-  holdTime: 18,
+  press: { step: 2, closest: 7.5 },
+  holdTime: 20,
   lostTime: 1,
 };
 
@@ -234,19 +235,21 @@ export const RIFLE_AI: InfantryAiDef = {
   peek: {
     ...SOLDIER_CORNER,
     search: 8,
+    dash: 7,
     restTime: 1.6,
     patience: 2.5,
-    turns: 3,
+    turns: 4,
+    turnsOnTheWay: 2,
     pace: 0.5,
   },
-  stealth: { seen: 1.5, open: 0.5 },
+  stealth: { seen: 3, open: 0.5 },
   dodgeWithin: 4,
   gun: {
     tolerance: degToRad(5),
     holdSlack: 2,
     aimLead: 0.4,
-    // Three shots, a breath.
-    burst: { on: 1.2, off: 1.1 },
+    // Three or four shots, a breath.
+    burst: { on: 0.4, off: 0.8 },
   },
 };
 
@@ -258,17 +261,12 @@ export const ROCKET_AI: InfantryAiDef = {
   gun: { tolerance: degToRad(3), holdSlack: 3, aimLead: 0.5 },
 };
 
-/** Bursts from one place, each with its warning: the fire the others move under. */
+/** Keeps firing from one place until his gun overheats: the fire the others move under. */
 export const GUNNER_AI: InfantryAiDef = {
   ...RIFLE_AI,
-  shootTime: 5,
-  nerve: 0.9,
-  gun: {
-    tolerance: degToRad(4),
-    holdSlack: 4,
-    aimLead: 0.3,
-    burst: { on: 1.2, off: 1 },
-  },
+  shootTime: 8,
+  nerve: 1,
+  gun: { tolerance: degToRad(4), holdSlack: 4, aimLead: 0.3 },
 };
 
 /** Sneaks up while the rifles keep you busy, then walks at you with the flame on. */

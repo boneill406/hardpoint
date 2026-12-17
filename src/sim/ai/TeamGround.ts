@@ -21,6 +21,8 @@ export interface GroundSearch {
 /** The ground one team of a squad fights from, and when it is time for another. */
 export class TeamGround {
   private spot: Vec2 | undefined;
+  /** How far (u) the team has pressed in so far. */
+  private pressed = 0;
   private chosenAt = 0;
   private retryAt = 0;
   private lostSince: number | undefined;
@@ -55,15 +57,28 @@ export class TeamGround {
       apartFrom,
       pinnedFrom: otherTeam,
     };
-    const { corners, spots } = this.def;
+    const pressed =
+      this.pressed + (this.spot !== undefined && !lost ? (this.def.press?.step ?? 0) : 0);
+    const spots = this.closerBy(pressed);
+    const { corners } = this.def;
     const place =
-      (corners && chooseCornerGround(world, self, target, corners, this.def, search)) ??
+      (corners &&
+        chooseCornerGround(world, self, target, corners, { ...this.def, spots }, search)) ??
       chooseFiringSpot(world, self, target, spots, search);
     if (place !== undefined) {
       this.spot = place;
+      this.pressed = pressed;
       this.chosenAt = tick;
       this.lostSince = undefined;
     }
+  }
+
+  /** The team's distances to the target, shifted in. */
+  private closerBy(pressed: number): SquadAiDef['spots'] {
+    const { spots, press } = this.def;
+    const nearest = Math.min(...spots.rings);
+    const shift = press === undefined ? 0 : Math.min(pressed, Math.max(0, nearest - press.closest));
+    return { ...spots, rings: spots.rings.map((ring) => ring - shift) };
   }
 
   private stillGood(world: SimQueries, self: VehicleView, target: VehicleView): boolean {

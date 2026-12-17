@@ -20,16 +20,16 @@ Each soldier is a unit of its own, with its own health, gun and mind. A squad on
 | Pop smoke | They stay put and hold fire |
 
 **What each soldier does**
-1. Makes for a corner near his team's ground, or else near himself. There he stands flat against the cover, just far enough behind its edge to be hidden, gun toward the edge. His route keeps out of your sight and close to walls where it can.
+1. Makes for a corner near his team's ground, or else near himself. There he stands flat against the cover, just far enough behind its edge to be hidden, gun toward the edge. On the way he goes from cover to cover, dashes of up to 7 u, shooting a turn or two from each. Seen on a longer run, he breaks for the closest cover. His route keeps out of your sight and close to walls where it can.
 2. Leans out slowly with his gun up and stops the moment he sees you ("slicing the pie"), so as little of him shows as possible. As you move he shuffles along the cover to keep it so.
-3. Shoots in short bursts for about 2 s, then steps back for about 1.6 s and does it again. Times and walking speeds differ by up to a fifth. After three turns he looks for another corner.
-4. Ducks at once when he is hit, or when your gun has been on him for 0.6 s (the gunner 0.9 s), and stays down while you keep it on his corner, up to 2.5 s longer.
+3. Shoots in short bursts for about 2 s, then steps back for about 1.6 s and does it again. Times and walking speeds differ by up to a fifth. After four turns he looks for another corner.
+4. Ducks at once when he is hit, when his magazine is empty or his gun overheats, or when your gun has been on him for 0.6 s (the gunner 0.9 s), and stays down while you keep it on his corner, up to 2.5 s longer.
 5. With a friend in his line of fire he holds fire, then finds another place.
 6. With no corner near, he shoots from open ground and shifts at least 1.5 u between turns.
 
 **What the squad does**
 - **Two teams.** The base team opens fire. Only then does the flank team move, to ground well round from it, so you can't hide from or face both.
-- **They take turns.** Every 18 s, or when it loses sight of you, a team picks new ground, and it waits for the other to be shooting before it goes.
+- **They take turns.** Every 20 s, or when it loses sight of you, a team picks new ground, 2 u nearer to you each time (down to 7.5 u), and it waits for the other to be shooting before it goes.
 - **Covering fire.** Nobody steps back or moves unless somebody else is shooting, except to save his skin.
 - **Friendly tanks mind them.** Their routes go round men they can see, and they brake for one in front; men step out of their way. One a crew can't see may still be run over.
 - **Ground is picked by its corners:** a place with room for four to fight from cover beats a nearer one without.
@@ -53,11 +53,11 @@ stateDiagram-v2
 |---|---|---|---|---|
 | Base team | 3 rifles | Launcher (red) | Gunner (teal), 1 rifle | 3 rifles |
 | Flank team | 2 rifles | 2 rifles | 2 rifles | Flamer (orange) |
-| Special weapon | None | One rocket, 1 s warning, 6 s reload | Your own light machine gun: same rate, 60% of the damage, much less steady; 1.2 s bursts, each after a 0.7 s warning | Short flame, sets you alight |
-| Your answer | Machine gun, or drive at them | Kill the launcher first; dodge | Break his line of sight, then get him while he cools (4 s) | Shoot the flamer early: his fuel does the rest |
-| Damage in 20 s to a tank that sits still | 43 | 60 | 56 | 73 |
+| Special weapon | None | One rocket, 1 s warning, 6 s reload | Your own light machine gun: same rate and heat bar, 45% of the damage, overheats after 2 s of fire, 0.7 s warning | Short flame, sets you alight |
+| Your answer | Machine gun, or drive at them | Kill the launcher first; dodge | Break his line of sight, then get him while his gun cools (2.8 s) | Shoot the flamer early: his fuel does the rest |
+| Damage in 20 s to a tank that sits still | 46 | 54 | 88 | 75 |
 
-A rifle does 0.8 a shot (about 0.5 off front armor), 1.8 shots a second in bursts of 1.2 s. They engage from 11 to 16 u and shoot up to 21 u.
+A rifle fires bursts of three or four at 0.4 a round from a magazine of 20, then takes 2.5 s to change it. They engage from 11 to 16 u and shoot up to 21 u.
 
 Anyone can fall first, so killing the specialist leaves only rifles.
 

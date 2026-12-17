@@ -6,9 +6,10 @@ import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { angleDelta } from '../../../src/sim/core/angles';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { INSURGENT_AI, RIFLE_AI } from '../../../src/sim/defs/ai';
+import type { InfantryAiDef } from '../../../src/sim/ai/InfantryAiDef';
+import { GUNNER_AI, INSURGENT_AI, RIFLE_AI } from '../../../src/sim/defs/ai';
 import { FLAME_SQUAD, GUN_SQUAD, RIFLE_SQUAD, ROCKET_TEAM } from '../../../src/sim/defs/enemies';
-import { FLAME_SOLDIER, RIFLEMAN } from '../../../src/sim/defs/infantry';
+import { FLAME_SOLDIER, MACHINE_GUNNER, RIFLEMAN } from '../../../src/sim/defs/infantry';
 import { Squad } from '../../../src/sim/ai/Squad';
 import { placeEnemy } from '../../../src/sim/modes/placeEnemy';
 import type { EnemyDef } from '../../../src/sim/modes/WaveDef';
@@ -102,6 +103,9 @@ const fireAt = (aimPoint: Vec2): VehicleCommand => ({
   aimPoint,
   firePrimary: true,
 });
+
+/** Stands there. */
+const fireless = IDLE_COMMAND;
 
 describe('shooting soldiers', () => {
   const ahead = new Vec2(0, 10);
@@ -519,6 +523,53 @@ describe('a squad at war', () => {
       return exposed;
     };
     expect(await turnsOut('at him')).toBeLessThan(0.6 * (await turnsOut('away')));
+  });
+
+  it('a rifleman fires short bursts and changes his magazine; a gunner holds on till his gun overheats', async () => {
+    const longest = async (def: VehicleDef, ai: InfantryAiDef): Promise<number[]> => {
+      const made = await field();
+      const brain = new InfantryController(ai, new Squad(ai.squad));
+      const man = made.add(def, 'insurgent', new Vec2(0, 12), brain);
+      made.add({ ...PLAYER_TANK, health: 5000 }, 'player', Vec2.ZERO, fireless);
+      const bursts = [0];
+      let lastShot = 0;
+      let spent = 0;
+      let before = 0;
+      made.run(60 * 15, () => {
+        spent += man.gunSpent ? 1 : 0;
+        if (made.shots.length > before) {
+          const now = made.sim.tickCount;
+          if (now - lastShot > 12) bursts.push(0);
+          bursts[bursts.length - 1] = (bursts.at(-1) ?? 0) + 1;
+          lastShot = now;
+          before = made.shots.length;
+        }
+      });
+      return [Math.max(...bursts), spent];
+    };
+    const [rifle = 0, changing = 0] = await longest(RIFLEMAN, RIFLE_AI);
+    const [gun = 0, cooling = 0] = await longest(MACHINE_GUNNER, GUNNER_AI);
+    expect(rifle).toBeLessThanOrEqual(4);
+    expect(changing).toBeGreaterThan(0);
+    expect(gun).toBeGreaterThan(20);
+    expect(cooling).toBeGreaterThan(0);
+  });
+
+  it('seen on a long run, one breaks for the nearest cover on his way', async () => {
+    const made = await field({
+      crates: [
+        { center: new Vec2(-3, 18), width: 1.4, depth: 1.4 },
+        { center: new Vec2(0, 10), width: 1.4, depth: 1.4 },
+      ],
+    });
+    const brain = new InfantryController(RIFLE_AI, new Squad(RIFLE_AI.squad));
+    const man = made.add(RIFLEMAN, 'insurgent', new Vec2(-4, 23), brain);
+    made.add({ ...PLAYER_TANK, health: 1000 }, 'player', Vec2.ZERO, fireless);
+    let first: Vec2 | undefined;
+    made.run(60 * 12, () => {
+      if (stateOf(man) === 'cover') first ??= man.transform.position;
+    });
+    expect(first?.distanceTo(new Vec2(-3, 18))).toBeLessThan(2);
   });
 
   it('napalm landing beside one makes him dive clear, and get up again', async () => {

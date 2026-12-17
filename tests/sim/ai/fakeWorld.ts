@@ -19,6 +19,7 @@ export interface FakeVehicle extends VehicleView {
   mainGunReload: number;
   pinned: boolean;
   flameRange: number;
+  gunSpent: boolean;
   health: { current: number; max: number; depleted: boolean };
 }
 
@@ -39,6 +40,7 @@ export function fakeVehicle(
     turret: { heading },
     pinned: false,
     flameRange: 0,
+    gunSpent: false,
     mainGunReload: 1,
     turretPivot: () => vehicle.transform.position,
   };

@@ -136,6 +136,15 @@ export class Vehicle extends Entity implements VehicleView {
     return reload?.kind === 'reload' ? reload.progress : 1;
   }
 
+  get gunSpent(): boolean {
+    const gun = this.mountList[0]?.weapon.describe() ?? [];
+    return gun.some(
+      (status) =>
+        (status.kind === 'magazine' && status.reloading) ||
+        (status.kind === 'heat' && status.overheated),
+    );
+  }
+
   /** World-space velocity, u/s. */
   get linearVelocity(): Vec2 {
     return this.linear;

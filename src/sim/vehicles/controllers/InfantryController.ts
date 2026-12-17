@@ -1,4 +1,5 @@
-import { chooseCorner, cornerAt, type Corner } from '../../ai/Corners';
+import { nextBound } from '../../ai/bounds';
+import { chooseCorner, cornerAt, type Corner, type CornerSearch } from '../../ai/Corners';
 import { inFire, inFlamerReach, wayOut } from '../../ai/fireSense';
 import { closestPointOnHull } from '../../combat/splash';
 import { friendInFlame } from '../../ai/friendlyLines';
@@ -74,6 +75,10 @@ export class InfantryController implements EnemyController {
   private corner: Corner | undefined;
   /** His team's ground when he chose his place. */
   private ground: Vec2 | undefined;
+  /** The cover he last left: not there again straight away. */
+  private behind: Vec2 | undefined;
+  /** Dashing for the nearest cover already: he won't change his mind again before he is there. */
+  private dashing = false;
   private modeTicks = 0;
   private hiddenTicks = 0;
   /** Comes out from behind cover only after this long there (s): none on arriving, a breather after shooting. */
@@ -229,6 +234,9 @@ export class InfantryController implements EnemyController {
     if (this.spot === undefined && (tick + self.id) % every === 0) {
       this.headFor(this.findSpot(self, target, world), self, target, world);
     }
+    if (seen && this.caughtInTheOpen(self)) {
+      this.takeCover(self, target, world);
+    }
     const step = this.follower.update(self.transform);
     if (step.status === 'replan' && this.spot !== undefined) {
       this.headFor(this.spot, self, target, world);
@@ -250,6 +258,24 @@ export class InfantryController implements EnemyController {
     return this.def.fireOnMove
       ? { ...command, ...this.aimAndFire(self, target, world, seen) }
       : command;
+  }
+
+  private caughtInTheOpen(self: VehicleView): boolean {
+    const left = this.spot?.distanceTo(self.transform.position) ?? 0;
+    // A short dash he sees through; on a long run he breaks for cover.
+    return !this.dashing && left > (this.def.peek?.dash ?? Number.POSITIVE_INFINITY);
+  }
+
+  /** You see him: never mind where he was going, the closest cover, if that is nearer. */
+  private takeCover(self: VehicleView, target: VehicleView, world: SimQueries): void {
+    this.dashing = true;
+    const { position } = self.transform;
+    const left = this.spot?.distanceTo(position) ?? 0;
+    const corner = this.findCorner(self, target, world, position, this.def.peek?.dash ?? 0);
+    if (corner !== undefined && corner.hide.distanceTo(position) < left) {
+      this.corner = corner;
+      this.headFor(corner.hide, self, target, world);
+    }
   }
 
   /** The next step or two of his way has caught fire since he chose it. */
@@ -301,6 +327,7 @@ export class InfantryController implements EnemyController {
     // Any corner beats open ground: near his team if there is one, or else near him.
     const { position } = self.transform;
     this.corner =
+      (anchor && this.findBound(self, target, world, anchor)) ??
       (anchor && this.findCorner(self, target, world, anchor, squad.defOf(team).leash)) ??
       this.findCorner(self, target, world, position, def.peek?.search ?? 0);
     const spot =
@@ -315,6 +342,47 @@ export class InfantryController implements EnemyController {
     return anchor === undefined || there ? target.transform.position : anchor;
   }
 
+  /** Still some way from his team's ground: the next cover on the way there. */
+  private findBound(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+    anchor: Vec2,
+  ): Corner | undefined {
+    const { peek } = this.def;
+    if (peek === undefined || this.atGround(self)) {
+      return undefined;
+    }
+    const { position } = self.transform;
+    const search = this.searchAround(world, self, position, peek.dash);
+    return nextBound(world, self, target, anchor, peek, search);
+  }
+
+  private atGround(self: VehicleView): boolean {
+    const anchor = this.squad.anchorOf(this.team);
+    const { leash } = this.squad.defOf(this.team);
+    return anchor === undefined || anchor.distanceTo(self.transform.position) <= leash;
+  }
+
+  private searchAround(
+    world: SimQueries,
+    self: VehicleView,
+    center: Vec2,
+    reach: number,
+  ): CornerSearch {
+    const { minRange, spacing } = this.squad.defOf(this.team);
+    const unsafe = (place: Vec2): boolean => inFire(world, place);
+    const taken = this.squad.spotsBut(self.id);
+    // Changing places: not the corner he is at, nor back where he came from.
+    const left = [
+      ...taken,
+      ...(this.shifting ? [self.transform.position] : []),
+      ...(this.behind === undefined ? [] : [this.behind]),
+    ];
+    const { maxRange } = this.def;
+    return { center, reach, minRange, maxRange, taken: left, spacing, unsafe };
+  }
+
   private findCorner(
     self: VehicleView,
     target: VehicleView,
@@ -322,18 +390,12 @@ export class InfantryController implements EnemyController {
     center: Vec2,
     reach: number,
   ): Corner | undefined {
-    const { squad, team } = this;
-    const { peek, maxRange } = this.def;
+    const { peek } = this.def;
     const grid = world.footGrid;
     if (peek === undefined || grid === undefined) {
       return undefined;
     }
-    const { minRange, spacing } = squad.defOf(team);
-    const unsafe = (place: Vec2): boolean => inFire(world, place);
-    const taken = squad.spotsBut(self.id);
-    // Changing places: not the corner he is at.
-    const left = this.shifting ? [...taken, self.transform.position] : taken;
-    const search = { center, reach, minRange, maxRange, taken: left, spacing, unsafe };
+    const search = this.searchAround(world, self, center, reach);
     return chooseCorner(world, grid, self, target, peek, search);
   }
 
@@ -363,8 +425,9 @@ export class InfantryController implements EnemyController {
       }
       return IDLE_COMMAND;
     }
-    if (this.threatened && (this.corner !== undefined || this.modeTicks * TICK_SECONDS > 1)) {
-      // Saving his skin needs nobody's leave.
+    const exposed = this.threatened || self.gunSpent;
+    if (exposed && (this.corner !== undefined || this.modeTicks * TICK_SECONDS > 1)) {
+      // Hit, aimed at, or nothing to shoot with: saving his skin needs nobody's leave.
       this.aimedAtTicks = 0;
       this.leave(self, target, world);
       return IDLE_COMMAND;
@@ -447,7 +510,9 @@ export class InfantryController implements EnemyController {
   private moveOn(): void {
     this.enter('advance');
     this.spot = undefined;
+    this.behind = this.corner?.hide ?? this.behind;
     this.corner = undefined;
+    this.dashing = false;
   }
 
   /** Behind his corner until he is loaded and has caught his breath; then out again, unless you have moved and can see him there. */
@@ -485,7 +550,13 @@ export class InfantryController implements EnemyController {
     const hidden = this.hiddenTicks * TICK_SECONDS;
     const watched =
       underAim(target, now.peek) && hidden < this.rest + (this.def.peek?.patience ?? 0);
-    if (there && hidden >= this.rest && !watched && self.mainGunReload >= LOADED) {
+    if (
+      there &&
+      hidden >= this.rest &&
+      !watched &&
+      !self.gunSpent &&
+      self.mainGunReload >= LOADED
+    ) {
       this.comeOut(self);
     }
     // Shoulder to the wall, gun toward the corner.
@@ -493,12 +564,15 @@ export class InfantryController implements EnemyController {
     return { ...stepTo(self, now.hide, target, 1), aimPoint: along };
   }
 
-  /** Round his corner again, or off to another if you must know this one by now. */
+  /** Round his corner again; or on to the next cover; or off to another if you must know this one by now. */
   private comeOut(self: VehicleView): void {
-    const known = this.turns >= (this.def.peek?.turns ?? Number.POSITIVE_INFINITY);
+    // On his way he shoots a turn or two from each cover; on his team's ground he stays a while.
+    const there = this.atGround(self);
+    const { turns = 0, turnsOnTheWay = 0 } = this.def.peek ?? {};
+    const known = this.turns >= (there ? turns : turnsOnTheWay);
     if (known && this.squad.mayLeave(self.id)) {
       this.moveOn();
-      this.shifting = true;
+      this.shifting = there;
       return;
     }
     this.enter('peek');

@@ -26,25 +26,31 @@ const HEALTH = 4;
 /** Carried, not mounted: vehicles and walls never catch on it. */
 const CARRIED: BarrelDef = { length: 0.42, radius: 0.03, look: 'thin-tube', collides: false };
 
-/** Nearly two shots a second. Too weak to need a warning sign: five of them would hide the squad. */
+/**
+ * Short bursts from a magazine of 20, then 2.5 s to change it. Each round is
+ * too weak to need a warning sign: five of them would hide the squad.
+ */
 export const RIFLE: WeaponDef = {
   name: 'Rifle',
   size: 'small',
   recoil: 'low',
   barrel: CARRIED,
   muzzles: [{ right: 0 }],
-  damage: 0.8,
+  damage: 0.4,
   projectile: { speed: 70, radius: 0.04, lifetime: 2, look: 'tracer' },
   spread: degToRad(7),
   breaksCover: false,
-  limiters: [{ kind: 'reload', seconds: 0.55 }],
+  limiters: [{ kind: 'magazine', rounds: 20, interval: 7 / 60, reloadSeconds: 2.5 }],
 };
 
-/** The tank's own machine gun, carried: as fast, but softer, much less steady, and it warns you. */
+/**
+ * The tank's own machine gun with smaller numbers: less damage, and it
+ * overheats sooner (2 s of fire). Same rate, same heat bar, and it warns you.
+ */
 export const SQUAD_GUN: WeaponDef = tuneWeapon(MACHINE_GUN, {
-  damage: 0.6,
-  addSpread: degToRad(9),
-  heat: { rearmAt: 0 },
+  damage: 0.45,
+  addSpread: degToRad(7),
+  heat: { capacity: 0.8 },
   warning: { seconds: 0.7, burstGap: 0.2 },
   barrel: CARRIED,
 });

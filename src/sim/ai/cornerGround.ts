@@ -9,6 +9,8 @@ import type { SquadAiDef } from './SquadAiDef';
 const ENOUGH = 4;
 /** What each is worth in walking (u). */
 const CORNER_WORTH = 4;
+/** Once in the fight they work their way forward: far-off ground costs this many times the walk. */
+const MOVE_COST = 2.5;
 const PATH_CHECKS = 6;
 
 /**
@@ -44,7 +46,7 @@ export function chooseCornerGround(
     .map((place) => ({
       spot: place.peek,
       cost:
-        place.hide.distanceTo(here) +
+        place.hide.distanceTo(here) * (search.repositioning ? MOVE_COST : 1) +
         allyCost(place.hide, search.apartFrom ?? [], team.spots) +
         flankCost(place.hide, at, team.spots, search.pinnedFrom) -
         CORNER_WORTH * roomFor(place, corners, team),
