@@ -2,6 +2,27 @@
 
 _Notes from full runs of the slice (M7-1). Newest first._
 
+## 2026-12-16 · Brendan, six wave runs, default weapons, wave 5 eased (P60)
+
+In the order the screenshots came. Seeds and frame rates weren't in the pictures.
+
+| Result | Waves | Time | Kills (scout, light, heavy) | Light cannon | Machine gun | Mines (damage, kills) | Damage taken | Beaten by |
+|---|---|---|---|---|---|---|---|---|
+| Won | 5 | 1:49 | 12, 6, 1 | 25 / 31 (81%), 487 | 99 / 157 (63%), 176 | 4 (177, 1) | 125.9 | |
+| Lost | 4 | 1:26 | 8, 4, 1 | 20 / 23 (87%), 325 | 80 / 110 (73%), 116 | 5 (267, 3) | 137.8 | Light tank |
+| Lost | 4 | 1:44 | 8, 8, 0 | 23 / 28 (82%), 417 | 93 / 126 (74%), 139 | 4 (162, 1) | 151.2 | Heavy |
+| Lost | 3 | 1:20 | 4, 4, 1 | 18 / 25 (72%), 299 | 104 / 137 (76%), 129 | 4 (100, 1) | 140 | Light tank |
+| Lost | 4 | 1:59 | 8, 6, 1 | 20 / 26 (77%), 420 | 118 / 179 (66%), 197 | 4 (104, 3) | 162 | Heavy |
+| Won | 5 | 1:47 | 6, 7, 2 | 30 / 36 (83%), 489 | 168 / 243 (69%), 239 | 4 (112, 2) | 130.7 | |
+
+**Brendan:** played the wins strategically and most of the losses head-on. In the last loss he was pinned behind cover by a heavy when a light tank came out of a gate behind him.
+
+**What the numbers say**
+- 2 wins in 6, and three of the four losses were in wave 5: winnable, and still the hardest.
+- Thinking beat charging, which is what "position is power" is meant to do.
+- Damage done: cannon 2,437, machine gun 996, mines 922. Mines do almost as much as the machine gun, from four uses a run.
+- Runs last about 1:40 on average, against the GDD's target of 3–5 minutes.
+
 ## 2026-12-16 · Brendan, rooms mode: another floor cleared
 
 | Result | Time | Kills | Light cannon | Machine gun | Mines (damage, kills) | Damage taken | Lowest fps | Worst frame | Seed |
