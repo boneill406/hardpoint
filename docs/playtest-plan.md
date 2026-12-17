@@ -38,7 +38,7 @@ Rooms are bigger now, and the side you came in by stays safe.
 | Difficulty | Rooms get harder as you go | One is far harder than the one before it |
 | Choice | You use the map to pick the next room | You just take the nearest door |
 
-Compare **damage taken** with **floor difficulty** on the summary. On a win they should be close: yours was 205 against 210 (floors are rated 171 since P73).
+Compare **damage taken** with **floor difficulty** on the summary. On a win they should be close: yours was 205 against 210 (floors are rated 190 since P74).
 
 ## 4. Your default weapons and armor (10 minutes, `?mode=sandbox&dummies=on&enemies=0`)
 Dummies stand still, showing their fronts, sides and backs.

@@ -44,10 +44,10 @@ He hadn't tested any of these yet.
 - **Gun models (P32) and driving the enemies' vehicles (P31):** does any gun look off, or any vehicle drive badly?
 - **Walker:** keep, keep but fix the look, or drop?
 - **Rooms mode (`?mode=rooms`, [plan](plans/rooms.md)):** is it fun enough to grow? Is the floor too long or short (7 rooms), the room size right, the map useful? Which decision in the plan would you change first? An AI pilot won 6 of 40 and usually fell in the last room (wave 5's enemies), so easing wave 5 helps both modes.
-- **Easier floors (P73):** 171 instead of 210. Winnable now, or too easy? The AI pilot wins 58 of 60 (23 before); 189 gave it 37.
+- **Easier floors (P74):** 190 instead of 210. Winnable now, or too easy? The AI pilot won 23 of 60 at 210, 37 at 189, 58 at 171.
 - **Smoke (P69):** does it still help you break away? Is the heavy's blind fire fair? Do Humvees charging through feel like a threat?
 - **Heavy rocket:** weak against a crowd; change it, or keep it for bosses and other modes?
-- **Generated fights in rooms mode (P63):** do fights get harder steadily? Any room far easier or harder than the one before? Send the summary: it now shows the floor's difficulty (171) beside the damage you took.
+- **Generated fights in rooms mode (P63):** do fights get harder steadily? Any room far easier or harder than the one before? Send the summary: it now shows the floor's difficulty (190) beside the damage you took.
 - **Crate debris (P37), tilting guns (P35), hardpoint sizes (P36), Humvee smoke from the hood (P38):** anything that looks or feels wrong?
 - **Wave 5, eased 2026-12-16 (P60):** is it winnable but still the hardest? Too easy now? The options and numbers are in the dev log.
 

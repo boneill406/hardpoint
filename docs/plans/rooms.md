@@ -50,7 +50,7 @@ Asked for by Brendan: rooms get their own fights, generated from a score instead
 
 ```mermaid
 flowchart LR
-  F["Floor plan<br/>first 8, last 49"] --> R["Each room's difficulty,<br/>rising from the start"]
+  F["Floor plan<br/>first 8, last 55.3"] --> R["Each room's difficulty,<br/>rising from the start"]
   R --> G["generateFight:<br/>draw squads and gaps<br/>until the score fits"]
   T["threat per enemy"] --> S[fightScore] --> G
   E["Rules: 6 enemies, 1 heavy,<br/>no mix twice on a floor"] --> G

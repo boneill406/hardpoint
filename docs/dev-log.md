@@ -43,6 +43,9 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P74: floors rated 190 — 2026-12-17
+- Brendan, after P73: 190, between 171 and the old 210 (last room 55.3). Not tested separately, as he asked; P73 measured 37 pilot wins of 60 at 189.
+
 ### P73: easier floors, "Played as" on the summary — 2026-12-17
 - **Floors (Brendan's pick):** rated 171 instead of 210 (`ROOM_FLOOR.difficulty`, last room 62 → 49). In the tank he had won 3 of 13, and a floor allows at most 225 armor.
 - The AI pilot's wins over 60 floors: 23 at 210, 37 at 189 (last room 55), 58 at 171. A steep curve, so if 171 is too easy, 55 is the next value to try.
