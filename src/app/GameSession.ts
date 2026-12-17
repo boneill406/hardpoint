@@ -47,6 +47,7 @@ import type { PlayerId } from '../sim/vehicles/VehicleCommand';
 import { PaintMarkers } from '../ui/PaintMarkers';
 import { Toast } from '../ui/Toast';
 import { AiStateLabels } from '../ui/AiStateLabels';
+import { deathOf } from '../render/views/infantry/deathOf';
 import { EdgeIndicators, type EdgeTarget } from '../ui/EdgeIndicators';
 import { HealthOverlay } from '../ui/HealthOverlay';
 import { BARRICADE_DEPLOYER } from '../sim/defs/weapons';
@@ -460,7 +461,9 @@ export class GameSession {
     } else if (hit.destroyed && this.surfaces.get(hit.target) === 'metal') {
       renderer.explode(hit.target, hit.point);
     } else if (hit.destroyed) {
-      renderer.soldierDown(hit.target, hit.point);
+      const at = renderer.drawnTransformOf(hit.target)?.position;
+      const attacker = renderer.drawnTransformOf(hit.attacker)?.position;
+      renderer.soldierDown(hit.target, hit.point, at && deathOf(hit, at, attacker));
     }
     const player = this.playerTank.id;
     if (hit.target === player) {

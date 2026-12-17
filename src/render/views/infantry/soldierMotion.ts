@@ -125,24 +125,6 @@ function legsFor(
 /** Walking further off his facing than this (rad), he steps backward. */
 const BACKWARD = (100 * Math.PI) / 180;
 
-/** A hit soldier: `tip` (rad, backward) and `opacity` at `age` seconds; undefined once gone. */
-export function fallAt(
-  age: number,
-): { readonly tip: number; readonly opacity: number } | undefined {
-  const { tip, lie, fade } = FALL;
-  if (age >= tip + lie + fade) {
-    return undefined;
-  }
-  const through = clamp(age / tip, 0, 1);
-  return {
-    tip: (through * through * Math.PI) / 2,
-    opacity: 1 - clamp((age - tip - lie) / fade, 0, 1),
-  };
-}
-
-/** Seconds to go down, lie there, and fade. */
-const FALL = { tip: 0.3, lie: 1.2, fade: 0.6 };
-
 function ease(rate: number, seconds: number): number {
   return 1 - Math.exp(-rate * seconds);
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fallAt,
   standingAt,
   stepSoldier,
   type SoldierPose,
@@ -48,13 +47,6 @@ describe('soldierMotion', () => {
     expect(pose.prone).toBeGreaterThan(0.9);
     for (let i = 0; i < 40; i++) pose = stepSoldier(pose, Vec2.ZERO, 0, false, FRAME);
     expect(pose.prone).toBeLessThan(0.1);
-  });
-
-  it('a fallen soldier goes down, lies there, fades and is gone', () => {
-    expect(fallAt(0)).toEqual({ tip: 0, opacity: 1 });
-    expect(fallAt(1)?.tip).toBeCloseTo(Math.PI / 2);
-    expect(fallAt(1.8)?.opacity).toBeLessThan(1);
-    expect(fallAt(5)).toBeUndefined();
   });
 });
 

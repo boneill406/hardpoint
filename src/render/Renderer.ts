@@ -69,6 +69,7 @@ import { WalkerView } from './views/WalkerView';
 import { Projectile } from '../sim/combat/Projectile';
 import { warmUpShots } from './warmUpShots';
 import { warmUpSoldier } from './warmUpSoldier';
+import type { Death } from './views/infantry/deaths';
 import type { MuzzlePose } from './views/muzzlePose';
 import { VehicleProfiles, type VehicleProfile } from './VehicleProfiles';
 import { FLIGHT_HEIGHT, ProjectileView } from './views/ProjectileView';
@@ -985,8 +986,12 @@ export class Renderer {
     this.vfx.breakCrate(point, width, depth, CRATE_HEIGHT);
   }
 
-  /** A soldier went down: a little dust, no explosion. */
-  soldierDown(id: EntityId, fallback: Vec2): void {
+  /** A soldier went down, the way `death` says: a little dust, no explosion. */
+  soldierDown(id: EntityId, fallback: Vec2, death: Death | undefined): void {
+    const view = this.bridge.viewOf(id);
+    if (death !== undefined && view instanceof InfantryView) {
+      view.slain(death);
+    }
     const point = this.bridge.drawnTransform(id)?.position ?? fallback;
     this.vfx.burst('dustSmall', point, 0.2, Vec2.ZERO);
   }

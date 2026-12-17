@@ -1,6 +1,7 @@
 import { NullEngine, Scene, StandardMaterial, TransformNode, type Mesh } from '@babylonjs/core';
 import { describe, expect, it } from 'vitest';
 import { SoldierFigure } from '../../../src/render/views/infantry/SoldierFigure';
+import type { Death, DeathCause } from '../../../src/render/views/infantry/deaths';
 import { standingAt, type SoldierPose } from '../../../src/render/views/infantry/soldierMotion';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import type { SoldierKit } from '../../../src/sim/vehicles/InfantryDef';
@@ -23,6 +24,8 @@ function lowest(kit: SoldierKit, pose: Partial<SoldierPose>): number {
   return low;
 }
 
+const CAUSES: readonly DeathCause[] = ['shot', 'shell', 'blast', 'run-over', 'burned'];
+
 describe('SoldierFigure', () => {
   // Anything below the floor shows in the "seen through cover" color.
   it.each(['rifle', 'machine-gun', 'rocket', 'flamer'] as const)(
@@ -34,4 +37,48 @@ describe('SoldierFigure', () => {
       expect(lowest(kit, { crouch: 1 }), 'kneeling').toBeGreaterThan(0);
     },
   );
+
+  it.each(CAUSES)(
+    'killed by %s, he never sinks into the floor and ends up lying on it',
+    (cause) => {
+      for (const push of [0, Math.PI]) {
+        for (const seed of [4, 5, 6, 7]) {
+          const { heights, gone } = death({ cause, push, seed });
+          expect(Math.min(...heights), `${String(push)}, ${String(seed)}`).toBeGreaterThan(0);
+          expect(heights.at(-1)).toBeLessThan(0.02);
+          expect(gone).toBe(true);
+        }
+      }
+    },
+  );
 });
+
+/** Plays a death at 30 fps: the lowest point of him in each frame, and whether he is cleared away after. */
+function death(how: Death): { heights: number[]; gone: boolean } {
+  const engine = new NullEngine();
+  engine.getDeltaTime = () => 1000 / 30;
+  const scene = new Scene(engine);
+  const root = new TransformNode('root', scene);
+  const material = new StandardMaterial('cloth', scene);
+  const figure = new SoldierFigure(scene, 'man', 'insurgent', 'rifle', material, root);
+  figure.pose(standingAt(Vec2.ZERO, 0));
+  const mesh = figure.root.getChildMeshes()[0] as Mesh;
+  figure.fall(how);
+  const heights: number[] = [];
+  for (let frame = 0; frame < 60; frame++) {
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+    mesh.skeleton?.prepare(true);
+    const points = mesh.getPositionData(true) ?? [];
+    let low = Number.POSITIVE_INFINITY;
+    for (let i = 1; i < points.length; i += 3) {
+      low = Math.min(low, points[i] ?? 0);
+    }
+    heights.push(low + figure.root.position.y);
+  }
+  for (let frame = 0; frame < 150; frame++) {
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+  }
+  const gone = mesh.isDisposed() && scene.meshes.length === 0;
+  scene.dispose();
+  return { heights, gone };
+}

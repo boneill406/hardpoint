@@ -8,21 +8,34 @@ import {
   StandardMaterial,
   TransformNode,
   Vector3,
+  VertexBuffer,
 } from '@babylonjs/core';
 import type { Scene } from '@babylonjs/core';
+import { angleDelta } from '../../../sim/core/angles';
+import { Vec2 } from '../../../sim/core/Vec2';
 import type { Faction } from '../../../sim/vehicles/Faction';
 import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
 import { toBabylonPosition, toBabylonRotationY } from '../../coords';
 import { RENDER_GROUP } from '../../renderGroups';
 import { castShadow } from '../../shadows';
 import { bodyJoints, type BodyJoints } from './bodyJoints';
-import { buildSoldier, CHEST, HIP, type Joint, JOINTS, KNEE, NECK, SHIN } from './soldierBody';
-import { fallAt, type SoldierPose } from './soldierMotion';
+import { type Angles, chooseFall, type Death, flight, limpPose, opacityAt } from './deaths';
+import { DroppedGun } from './DroppedGun';
+import {
+  buildSoldier,
+  CHEST,
+  HIP,
+  type Joint,
+  JOINTS,
+  KNEE,
+  NECK,
+  SHIN,
+  SHOULDER,
+} from './soldierBody';
+import type { SoldierPose } from './soldierMotion';
 
-/** His knees give as he goes down (rad of bend per rad of tipping). */
-const BUCKLE = 0.5;
-/** Lying dead on his pack, his middle is this far (u) off the floor. */
-const LYING_HEIGHT = 0.21;
+/** A body at rest lies this far (u) clear of the floor: below it he'd show as if seen through cover. */
+const CLEAR = 0.006;
 
 /** Each joint's parent, and where it sits against it (u) when he stands straight. */
 const RIG: Readonly<
@@ -39,11 +52,14 @@ const RIG: Readonly<
   'thigh-right': { on: 'pelvis', at: [HIP.apart, 0, 0] },
   'shin-right': { on: 'thigh-right', at: [0, -KNEE, 0] },
   'foot-right': { on: 'shin-right', at: [0, -SHIN, 0] },
+  'arm-left': { on: 'arms', at: [-SHOULDER.apart, SHOULDER.height - CHEST, 0] },
+  'arm-right': { on: 'arms', at: [SHOULDER.apart, SHOULDER.height - CHEST, 0] },
+  gun: { on: 'arms', at: [0, 0, 0] },
 };
 
 /**
  * One soldier (infantry plan): body, gear and gun in a single mesh colored by
- * vertex, moved by a skeleton of eleven joints. One draw call each.
+ * vertex, moved by a skeleton of fourteen joints. One draw call each.
  */
 export class SoldierFigure {
   readonly root: TransformNode;
@@ -91,29 +107,47 @@ export class SoldierFigure {
   }
 
   /**
-   * Hit: goes down where they stand, lies there a moment and fades. The figure
-   * looks after itself from here, since its squad may already be gone.
+   * Hit: goes down the way `death` says, lies there a while and fades. The
+   * figure looks after itself from here: its soldier is already gone.
    */
-  fall(): void {
+  fall(death: Death): void {
     this.root.parent = null;
     const look = new StandardMaterial(`${this.root.name}-fallen`, this.scene);
     look.specularColor = Color3.Black();
     this.mesh.material = look;
-    const from = this.joints;
+    const facing = this.root.rotation.y;
+    const fall = chooseFall(death, facing, this.isDown);
+    const turn = fall.facing === undefined ? 0 : angleDelta(facing, death.push + fall.facing);
+    const mirrored = Math.floor(death.seed / 2) % 2 === 1;
+    const from = this.angles();
+    const start = this.root.position.clone();
+    const way = toBabylonPosition(Vec2.fromHeading(death.push));
+    const gun = new DroppedGun(this.scene, this.kit, look, start, facing, death);
+    this.bones.get('gun')?.setScale(new Vector3(0, 0, 0));
+    const settled = fall.frames.at(-1)?.at ?? 0;
     let age = 0;
+    let resting = false;
     const observer = this.scene.onBeforeRenderObservable.add(() => {
       age += this.scene.getEngine().getDeltaTime() / 1000;
-      const now = fallAt(age);
-      if (now === undefined) {
+      const opacity = opacityAt(fall, age);
+      if (opacity === undefined) {
         this.scene.onBeforeRenderObservable.remove(observer);
+        gun.dispose();
         this.dispose();
         look.dispose();
         return;
       }
-      if (from !== undefined) {
-        this.apply(fallen(from, now.tip));
+      look.alpha = opacity;
+      gun.update(age);
+      if (!resting) {
+        this.lie(limpPose(fall, from, age, mirrored));
+        const { along, up } = flight(fall, age);
+        this.root.rotation.y = facing + turn * Math.min(1, age / (settled * 0.6));
+        this.root.position = start.add(way.scale(along));
+        // Whatever of him is lowest touches the floor, however his limbs lie.
+        this.root.position.y = up + CLEAR - this.lowest();
+        resting = age >= settled;
       }
-      look.alpha = now.opacity;
     });
   }
 
@@ -138,6 +172,45 @@ export class SoldierFigure {
     });
   }
 
+  private get isDown(): boolean {
+    return (this.joints?.body ?? 0) > 1;
+  }
+
+  private angles(): Record<Joint, Angles> {
+    return Object.fromEntries(
+      [...this.bones].map(([joint, { rotation }]): [string, Angles] => [
+        joint,
+        [rotation.x, rotation.y, rotation.z],
+      ]),
+    ) as Record<Joint, Angles>;
+  }
+
+  private lie(pose: Readonly<Record<Joint, Angles>>): void {
+    this.place('body', Vector3.Zero());
+    for (const joint of JOINTS) {
+      this.turn(joint, ...pose[joint]);
+    }
+  }
+
+  /** How high the lowest point of him is above his feet's level (u), as his joints are now. */
+  private lowest(): number {
+    this.skeleton.prepare(true);
+    const points = this.mesh.getVerticesData(VertexBuffer.PositionKind) ?? [];
+    const joints = this.mesh.getVerticesData(VertexBuffer.MatricesIndicesKind) ?? [];
+    const matrices = this.skeleton.getTransformMatrices(this.mesh);
+    let low = Number.POSITIVE_INFINITY;
+    for (let i = 0, v = 0; i < points.length; i += 3, v += 4) {
+      const m = (joints[v] ?? 0) * 16;
+      const y =
+        (points[i] ?? 0) * (matrices[m + 1] ?? 0) +
+        (points[i + 1] ?? 0) * (matrices[m + 5] ?? 0) +
+        (points[i + 2] ?? 0) * (matrices[m + 9] ?? 0) +
+        (matrices[m + 13] ?? 0);
+      low = Math.min(low, y);
+    }
+    return low;
+  }
+
   private turn(joint: Joint, pitch: number, yaw: number, roll: number): void {
     const bone = this.bones.get(joint);
     if (bone !== undefined) {
@@ -151,26 +224,6 @@ export class SoldierFigure {
       bone.position = at;
     }
   }
-}
-
-/** Tipping over backward from however he stood, his knees giving. Someone already lying down stays as he is. */
-function fallen(from: BodyJoints, tip: number): BodyJoints {
-  if (from.body > 1) {
-    return from;
-  }
-  const through = tip / (Math.PI / 2);
-  const give = (leg: BodyJoints['legs'][0]): BodyJoints['legs'][0] => ({
-    hip: leg.hip * (1 - through * 0.7),
-    knee: Math.max(leg.knee * (1 - through * 0.7), tip * BUCKLE),
-    ankle: leg.ankle * (1 - through),
-  });
-  return {
-    ...from,
-    body: from.body - tip,
-    height: from.height * (1 - through) + LYING_HEIGHT * through,
-    back: from.back,
-    legs: [give(from.legs[0]), give(from.legs[1])],
-  };
 }
 
 function addBones(skeleton: Skeleton): ReadonlyMap<Joint, Bone> {

@@ -43,6 +43,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry, step 10: ways to die — 2026-12-17
+- **Asked for by Brendan:** dead soldiers looked like toys knocked over. All of them tipped stiffly backward, gun still in both hands.
+- **Built:** how he goes down depends on what killed him and from which side (`infantry/deathOf` → `deaths`, pure, tested). Shot: flung back, spun, crumpled, to his knees and then his face, or pitched forward if hit from behind. Shell: knocked back about a body length. Blast: thrown through the air. Run over: flattened at once. Fire: flails, sinks to his knees, curls up. Half are mirrored. Lying already, he just goes limp.
+- Each arm and the gun now have joints of their own (fourteen, still one draw call). The gun flies from his hands and lands beside him (`DroppedGun`, one more draw). Bodies lie for 4 s, then fade (was 1.2 s).
+- The resting poses were solved numerically so chest, hips and limbs lie on the floor. While he falls, the lowest point of him is measured each frame and put on it. A test plays every death and checks nothing sinks in.
+- **Limits:** poses, not a ragdoll (T-187): a body thrown at a wall or crate goes into it.
+- Checks: tests pass; poses viewed from several angles on a test page; no death caught on screen in the game itself. Step 9 (playing as a soldier) is unfinished, on branch `infantry-9-play`.
+
 ### Infantry, step 8: squads in the waves and rooms — 2026-12-17
 - **Asked for by Brendan.** Waves: one or two new lineups each, as hard as the old ones by score (GDD §2). Rooms: all four squads, and a light tank with riflemen beside it; at most two squads in a fight (`EncounterDef.mostOnFoot`).
 - **Threats measured:** the soak pilot never misses, so squads cost it nothing. A new `shaky` pilot aims late and unsteadily (T-186). Each squad comes out near one light tank. `fightScore.test.ts` now checks squads too.

@@ -25,7 +25,7 @@ export const LEG: LegShape = {
 /** Where his gun and arms swing from: between the shoulders. */
 export const CHEST = 0.7;
 export const NECK = 0.78;
-const SHOULDER = { height: 0.735, apart: 0.125 } as const;
+export const SHOULDER = { height: 0.735, apart: 0.125 } as const;
 
 interface Uniform {
   readonly cloth: Color3;
@@ -77,6 +77,10 @@ export const JOINTS = [
   'thigh-right',
   'shin-right',
   'foot-right',
+  // Still while he lives, moving with `arms`; they come loose when he dies.
+  'arm-left',
+  'arm-right',
+  'gun',
 ] as const;
 export type Joint = (typeof JOINTS)[number];
 
@@ -88,17 +92,22 @@ export function buildSoldier(scene: Scene, faction: Faction, kit: SoldierKit): M
   const uniform = UNIFORMS[faction];
   const mark = MARKS[kit] ?? uniform.vest;
   const { hips, upper } = torso(scene, uniform);
+  const grip = kit === 'rocket' ? ROCKET_GRIP : RIFLE_GRIP;
   return merge([
     ...tie(hips, 'pelvis'),
     ...tie([...upper, ...pack(scene, uniform, kit, mark)], 'chest'),
-    ...tie(
-      [...arms(scene, uniform, kit === 'rocket' ? ROCKET_GRIP : RIFLE_GRIP), ...gun(scene, kit)],
-      'arms',
-    ),
+    ...tie(arm(scene, uniform, grip.left, -1), 'arm-left'),
+    ...tie(arm(scene, uniform, grip.right, 1), 'arm-right'),
+    ...tie(gun(scene, kit), 'gun'),
     ...tie(head(scene, mark), 'head'),
     ...leg(scene, uniform, 'left'),
     ...leg(scene, uniform, 'right'),
   ]);
+}
+
+/** His gun alone, for when he has dropped it. */
+export function buildGun(scene: Scene, kit: SoldierKit): Mesh {
+  return merge(gun(scene, kit));
 }
 
 /** Thigh, shin with its knee pad, and boot, straight down from the hip. */
@@ -260,22 +269,15 @@ function head(scene: Scene, helmet: Color3): Mesh[] {
   ];
 }
 
-function arms(scene: Scene, { cloth, vest }: Uniform, grip: Grip): Mesh[] {
-  return ([1, -1] as const).flatMap((side) => {
-    const { elbow, hand } = side === 1 ? grip.right : grip.left;
-    const shoulder: Place = [side * SHOULDER.apart, SHOULDER.height, 0];
-    return [
-      limb(scene, shoulder, elbow, [0.047, 0.036], cloth, 1),
-      limb(scene, elbow, hand, [0.036, 0.026], cloth, 1),
-      limb(
-        scene,
-        hand,
-        [hand[0] - side * 0.012, hand[1] + 0.005, hand[2] + 0.02],
-        [0.027, 0.023],
-        vest,
-      ),
-    ];
-  });
+function arm(scene: Scene, { cloth, vest }: Uniform, grip: Grip['left'], side: 1 | -1): Mesh[] {
+  const { elbow, hand } = grip;
+  const shoulder: Place = [side * SHOULDER.apart, SHOULDER.height, 0];
+  const knuckles: Place = [hand[0] - side * 0.012, hand[1] + 0.005, hand[2] + 0.02];
+  return [
+    limb(scene, shoulder, elbow, [0.047, 0.036], cloth, 1),
+    limb(scene, elbow, hand, [0.036, 0.026], cloth, 1),
+    limb(scene, hand, knuckles, [0.027, 0.023], vest),
+  ];
 }
 
 function pack(scene: Scene, { vest }: Uniform, kit: SoldierKit, mark: Color3): Mesh[] {

@@ -7,6 +7,7 @@ import type { Vehicle } from '../../sim/vehicles/Vehicle';
 import { HIT_FLASH } from '../vfx/effects';
 import { hitFlash } from '../vfx/firingMotion';
 import type { EntityView, FrameTiming } from './EntityView';
+import type { Death } from './infantry/deaths';
 import { SoldierFigure } from './infantry/SoldierFigure';
 import { standingAt, stepSoldier, type SoldierPose } from './infantry/soldierMotion';
 import { gunHeight, type MuzzlePose } from './muzzlePose';
@@ -22,6 +23,7 @@ export class InfantryView implements EntityView {
   private readonly figure: SoldierFigure;
   private readonly silhouette: TankSilhouette | undefined;
   private pose: SoldierPose;
+  private death: Death | undefined;
   private flashAge = Number.POSITIVE_INFINITY;
 
   constructor(
@@ -40,6 +42,11 @@ export class InfantryView implements EntityView {
     this.pose = standingAt(transform.position, turret.heading);
     this.silhouette =
       silhouette === 'off' ? undefined : new TankSilhouette(scene, this.root, silhouette, faction);
+  }
+
+  /** What killed him, told before he leaves the world. */
+  slain(death: Death): void {
+    this.death = death;
   }
 
   hitFlash(): void {
@@ -77,7 +84,9 @@ export class InfantryView implements EntityView {
   dispose(): void {
     this.silhouette?.dispose();
     if (this.vehicle.health.depleted) {
-      this.figure.fall();
+      // Untold, he drops where he stands.
+      const push = this.pose.heading + Math.PI;
+      this.figure.fall(this.death ?? { cause: 'shot', push, seed: 1 });
     } else {
       this.figure.dispose();
     }
