@@ -9,4 +9,5 @@ export const EMPTY_WORLD: SimQueries = {
   firstHitPoint: () => undefined,
   findPath: (_from, to) => [to],
   navGrid: undefined,
+  footGrid: undefined,
 };

@@ -1,4 +1,5 @@
 import type { AiDef } from '../ai/AiDef';
+import type { Team } from '../ai/Squad';
 import type { InfantryAiDef } from '../ai/InfantryAiDef';
 import type { ScoutAiDef } from '../ai/ScoutAiDef';
 import type { VehicleDef } from '../vehicles/VehicleDef';
@@ -10,12 +11,15 @@ export interface EnemyDef {
   readonly threat: ThreatDef;
   /** Soldiers who come with it: a squad, counted and scored as one enemy (infantry plan). */
   readonly followers?: readonly SoldierDef[];
+  /** The team its first soldier is in (default: the base, which fires while the others go round). */
+  readonly team?: Team;
 }
 
 /** One more soldier of a squad. */
 export interface SoldierDef {
   readonly vehicle: VehicleDef;
   readonly ai: InfantryAiDef;
+  readonly team?: Team;
 }
 
 /** What one enemy adds to a fight's difficulty (`fightScore`, P63), against the player's tank with its default weapons. */

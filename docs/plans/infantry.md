@@ -1,12 +1,12 @@
 # Infantry: soldiers on foot
 
-_Asked for by Brendan 2026-12-17: several kinds of squad, and a prototype. The first version was one unit drawn as five soldiers; Brendan found it odd that they all moved together, so it was rebuilt the same day as individual soldiers. Post-slice work: waves and rooms don't use squads yet. Everything marked **proposed** is Claude's, for Brendan to confirm or change._
+_Asked for by Brendan 2026-12-17: several kinds of squad, and a prototype. The first version was one unit drawn as five soldiers; Brendan found it odd that they all moved together, so it was rebuilt the same day as individual soldiers, and then given tactics: corners, covered routes and two teams. Post-slice work: waves and rooms don't use squads yet. Everything marked **proposed** is Claude's, for Brendan to confirm or change._
 
 **Goal:** enemies that ask for a different answer than a tank does. A squad should make you reach for the machine gun, a blast, or the throttle.
 
 ## How soldiers work
 
-Each soldier is a unit of its own, with its own health, gun and mind. A squad only agrees on roughly where to fight, which spots are taken, and who covers whom.
+Each soldier is a unit of its own, with its own health, gun and mind. A squad only agrees on where each of its two teams fights, which spots are taken, and who covers whom. Friendly fire is on (Brendan).
 
 | You do | What happens |
 |---|---|
@@ -14,28 +14,34 @@ Each soldier is a unit of its own, with its own health, gun and mind. A squad on
 | Machine-gun them | Two rounds each |
 | Land a blast (rocket, grenade, mortar, mine) | Hurts everyone in the radius. Those just outside it are pinned for 1.2 s |
 | Burn them | Each one in the fire burns |
+| Shoot the flamer | His fuel goes up: anyone right beside him falls, others nearby burn, a tank is only singed |
 | Drive at them | They run out of your way. One you reach dives aside and is pinned for 2 s, unhurt: no moving, no firing |
 | Lay a mine or fire an EMP | Nothing: too light for the one, no electronics for the other |
 | Pop smoke | They stay put and hold fire |
 
 **What each soldier does**
-1. Picks a spot within 3.6 u of the squad's ground, at least 1.3 u from anyone else's, beside cover if there is any.
-2. Stands and shoots for about 3 s. Times and walking speeds differ by up to a fifth, so they don't move in step.
-3. Ducks behind cover nearby, or else moves at least 1.5 u.
-4. Comes back up and shoots again.
+1. Makes for a corner near his team's ground: hidden from you, hard against cover, and one step from seeing you. His route keeps out of your sight and close to walls where it can.
+2. Leans out slowly with his gun up and stops the moment he sees you ("slicing the pie"), so as little of him shows as possible.
+3. Shoots for about 3 s, then steps back for about 2 s and does it again. Times and walking speeds differ by up to a fifth.
+4. With a friend in his line of fire he holds fire, then finds another place.
+5. With no corner near, he shoots from open ground and shifts at least 1.5 u between turns.
 
-**Covering fire:** at most half the squad, rounded up, is moving or hiding at once while the others shoot. Every 12 s, or when it loses sight of you, the squad picks new ground.
+**What the squad does**
+- **Two teams.** The base team opens fire. Only then does the flank team move, to ground well round from it, so you can't hide from or face both.
+- **They take turns.** Every 12 s, or when it loses sight of you, a team picks new ground, and it waits for the other to be shooting before it goes.
+- **Covering fire.** Nobody steps back or moves unless somebody else is shooting.
+- **Ground is picked by its corners:** a place with room for four to fight from cover beats a nearer one without.
 
 ```mermaid
 stateDiagram-v2
   [*] --> Advance
-  Advance --> Engage: at the spot, target in sight
-  Engage --> Cover: shot long enough, others covering, cover near
-  Engage --> Advance: no cover near, or lost sight
-  Cover --> Advance: rested and loaded
-  Advance --> Pinned: dived aside, or a near miss
-  Engage --> Pinned
-  Cover --> Pinned
+  Advance --> Cover: behind his corner
+  Cover --> Peek: rested and loaded
+  Peek --> Engage: sees you
+  Engage --> Cover: shot long enough, someone else shooting
+  Engage --> Advance: lost sight, friend in the way, or team moved
+  Advance --> Engage: no corner near, shoots from the open
+  Engage --> Pinned: dived aside, or a near miss
   Pinned --> Advance: back up
 ```
 
@@ -43,11 +49,13 @@ stateDiagram-v2
 
 | | **Rifles** | **Rocket team** | **Machine gun** | **Flame squad** |
 |---|---|---|---|---|
-| Soldiers | 5 rifles | Launcher (red), 2 rifles | Gunner (teal), 3 rifles | Flamer (orange), 3 rifles |
-| Special weapon | None | One rocket, 1 s warning, 5 s reload | Bursts, 1 s warning, turns slowly | Short flame, sets you alight |
-| How it fights | As above | Fires, then hides until loaded | Stays 9 s in one place | Closes to 3–5 u, fires while walking |
-| Your answer | Machine gun, or drive at them | Kill the launcher first; dodge | Go round the gunner | Back off and shoot |
-| Damage in 20 s to a tank that sits still | About 25 | About 28 | About 66 | About 50 |
+| Base team | 3 rifles | Launcher (red) | Gunner (teal), 1 rifle | 3 rifles |
+| Flank team | 2 rifles | 2 rifles | 2 rifles | Flamer (orange) |
+| Special weapon | None | One rocket, 1 s warning, 6 s reload | Your own light machine gun: same damage and rate, less steady, 0.7 s warning | Short flame, sets you alight |
+| Your answer | Machine gun, or drive at them | Kill the launcher first; dodge | Break his line of sight, then get him while he cools (4 s) | Shoot the flamer early: his fuel does the rest |
+| Damage in 20 s to a tank that sits still | 37 | 54 | 107 | 87 |
+
+A rifle does 0.8 a shot (about 0.5 off front armor), 1.8 shots a second; it was 1.1. They engage from 11 to 16 u and shoot up to 21 u.
 
 Anyone can fall first, so killing the specialist leaves only rifles.
 
@@ -68,8 +76,11 @@ flowchart LR
 | Piece | What it does |
 |---|---|
 | `vehicles/InfantryDef`, `Infantry`, `runOver` | A soldier's kit, pinned time, and the dive aside |
-| `ai/Squad`, `SquadAiDef` | What the soldiers of one squad share |
-| `ai/soldierSpots`, `controllers/InfantryController`, `ai/InfantryAiDef` | One soldier's spot and decisions |
+| `ai/Squad`, `TeamGround`, `SquadAiDef` | What the soldiers of one squad share: each team's ground, and whose turn it is |
+| `ai/Corners`, `cornerGround` | Where one can hide and lean out; which ground has most such places |
+| `ai/Exposure` | Which cells you can see, so routes avoid them |
+| `ai/soldierSpots`, `friendlyLines`, `controllers/InfantryController`, `ai/InfantryAiDef` | One soldier's spot and decisions |
+| `FOOT_GRID` | Soldiers' own nav grid: they fit closer to walls than tanks |
 | `modes/placeEnemy`, `EnemyDef.followers` | Puts a tank or a whole squad in the world. A squad counts as one enemy |
 | `defs/infantry`, `ai`, `enemies` | Soldiers, weapons, habits, squads |
 | `WeaponDef.throughInfantry` | Shells that pass through soldiers |
@@ -84,7 +95,7 @@ flowchart LR
 | I2 | One unit or individuals | Individuals with a shared `Squad` (T-178) | *One unit*: cheaper, but they moved as one block |
 | I3 | Shells | Go through soldiers (T-180) | *Stop at the first*: soldiers would shield tanks |
 | I4 | Driving at them | They get out of the way; pinned, unhurt (T-179) | *Solid*: people would stop a tank. *Crushed*: gory, and better than any gun |
-| I5 | Friends in the way | Their own side's shots pass them, and they pass each other (T-181) | *Solid*: squads would jam in gaps and hold fire for each other |
+| I5 | Friends in the way | Friendly fire hits them (Brendan), so they keep out of each other's lines; bodies pass each other (T-181) | *Shots pass friends* (first version): flames that spare the man in front look wrong |
 | I6 | Size | Drawn about a fifth bigger than true to scale | True scale is hard to see from this camera |
 
 ## Build order
@@ -92,13 +103,14 @@ flowchart LR
 1. ✅ Rifle squad as one unit (replaced)
 2. ✅ Individual soldiers: own spots, cover, covering fire, dodging, pinning by near misses
 3. ✅ Rocket team, machine gun and flame squad (sandbox only)
-4. ⬜ Brendan plays them; numbers and feel settled
-5. ⬜ **Into the rooms:** measure each squad's threat (`fightScore.test.ts`), add them to `ROOM_ENCOUNTERS`, long soak
-6. ⬜ **Formations** (Brendan: advanced, later): a line when shooting, a file through gaps, a wedge in the open. Would be places offered by the `Squad`, which soldiers may still leave for cover
-7. ⬜ **Polish:** grouped drawing, kneeling and reloading movements, sounds with the sound work
+4. ✅ Tactics: corners, covered routes, two teams, friendly fire, fuel tank
+5. ⬜ Brendan plays them; numbers and feel settled
+6. ⬜ **Into the rooms:** measure each squad's threat (`fightScore.test.ts`), add them to `ROOM_ENCOUNTERS`, long soak
+7. ⬜ **Formations** (Brendan: advanced, later): a line when shooting, a file through gaps, a wedge in the open. Would be places offered by the `Squad`, which soldiers may still leave for cover
+8. ⬜ **Polish:** grouped drawing, kneeling and reloading movements, sounds with the sound work
 
 ## Open questions for Brendan
-1. Do they feel like individuals now, or too scattered? (`leash` in `defs/ai.ts`)
+1. Do they look like they have a plan now?
 2. Is driving at them fun, and is 2 s of pinning right?
 3. Can you tell the specialists apart at a glance?
 4. Which squads are too weak or too strong?

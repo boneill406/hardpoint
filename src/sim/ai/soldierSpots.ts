@@ -2,9 +2,10 @@ import type { SimQueries } from '../core/SimQueries';
 import { Vec2 } from '../core/Vec2';
 import type { VehicleView } from '../vehicles/VehicleView';
 import { coverNear } from './CoverSpots';
-import type { Squad } from './Squad';
+import { laneClear } from './friendlyLines';
+import type { Squad, Team } from './Squad';
 
-/** Candidates: this many directions on rings this far apart (u) round the squad's place. */
+/** Candidates: this many directions on rings this far apart (u) round the team's place. */
 const DIRECTIONS = 10;
 const RING_STEP = 1.2;
 /** Cover within this (u) of the edge of a cell he can stand in... */
@@ -16,7 +17,7 @@ const PATH_CHECKS = 4;
 const MIN_SHIFT = 1.5;
 
 /**
- * Where one soldier should shoot from (infantry plan): near his squad's place,
+ * Where one soldier should shoot from (infantry plan): near his team's place,
  * apart from the others' spots, in sight and range of the target, beside
  * cover if he can. Cheapest walk wins. `shifting`: somewhere other than here.
  */
@@ -25,15 +26,16 @@ export function chooseSoldierSpot(
   self: VehicleView,
   target: VehicleView,
   squad: Squad,
+  team: Team,
   maxRange: number,
   shifting: boolean,
 ): Vec2 | undefined {
-  const grid = world.navGrid;
-  const { anchor } = squad;
+  const grid = world.footGrid;
+  const anchor = squad.anchorOf(team);
   if (grid === undefined || anchor === undefined) {
     return undefined;
   }
-  const { leash, spacing, minRange } = squad.def;
+  const { leash, spacing, minRange } = squad.defOf(team);
   const at = target.transform.position;
   const here = self.transform.position;
   const taken = squad.spotsBut(self.id);
@@ -47,6 +49,7 @@ export function chooseSoldierSpot(
       (!shifting || spot.distanceTo(here) >= MIN_SHIFT) &&
       grid.isOpenAt(spot) &&
       taken.every((other) => other.distanceTo(spot) >= spacing) &&
+      laneClear(spot, at, taken) &&
       world.lineOfSight(spot, at, sight);
     if (usable) {
       const bonus = coverNear(grid, spot, COVER_RADIUS) ? COVER_BONUS : 0;

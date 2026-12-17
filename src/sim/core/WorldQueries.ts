@@ -1,3 +1,4 @@
+import { Exposure } from '../ai/Exposure';
 import type { NavGrid } from '../ai/NavGrid';
 import { Pathfinder } from '../ai/Pathfinder';
 import { FIRE_AVOIDANCE, MINE_AVOIDANCE, SIGHT, VEHICLE_AVOIDANCE } from '../defs/ai';
@@ -7,10 +8,12 @@ import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { VehicleView } from '../vehicles/VehicleView';
 import type { EntityId } from './Entity';
-import type { SightLine, SimQueries } from './SimQueries';
+import type { SightLine, SimQueries, Stealth } from './SimQueries';
 import { segmentDistance } from './segments';
 import type { Vec2 } from './Vec2';
 import type { World } from './World';
+
+const KEPT_EXPOSURES = 4;
 
 /**
  * The simulation's answer to `SimQueries` (M4 plan D1). Holds references to
@@ -19,16 +22,23 @@ import type { World } from './World';
  */
 export class WorldQueries implements SimQueries {
   private readonly pathfinder = new Pathfinder();
+  /** The last few answers to "what can it see from there": a squad asks the same one over and over. */
+  private exposures: Exposure[] = [];
 
   constructor(
     private readonly world: World,
     private readonly physics: PhysicsWorld,
     private readonly bodies: PhysicsBridge,
     private readonly currentNavGrid: () => NavGrid | undefined,
+    private readonly currentFootGrid: () => NavGrid | undefined,
   ) {}
 
   get navGrid(): NavGrid | undefined {
     return this.currentNavGrid();
+  }
+
+  get footGrid(): NavGrid | undefined {
+    return this.currentFootGrid();
   }
 
   vehicles(): readonly VehicleView[] {
@@ -74,24 +84,24 @@ export class WorldQueries implements SimQueries {
     shooter?: EntityId,
   ): VehicleView | undefined {
     const ignore = shooter === undefined ? undefined : this.bodies.bodyOf(shooter);
-    const hit = this.physics.castCircle(from, to, radius, ignore, this.ownSoldiers(shooter));
+    const hit = this.physics.castCircle(from, to, radius, ignore);
     const entity = hit === undefined ? undefined : this.bodies.entityOf(hit.body);
     return entity instanceof Vehicle ? entity : undefined;
   }
 
   firstHitPoint(from: Vec2, to: Vec2, radius: number, ignore?: EntityId): Vec2 | undefined {
     const body = ignore === undefined ? undefined : this.bodies.bodyOf(ignore);
-    return this.physics.castCircle(from, to, radius, body, this.ownSoldiers(ignore))?.point;
+    return this.physics.castCircle(from, to, radius, body)?.point;
   }
 
-  /** A side's own shots pass its soldiers, so they are never in the way of its guns. */
-  private ownSoldiers(id: EntityId | undefined): ((body: number) => boolean) | undefined {
-    const side = id === undefined ? undefined : this.vehicle(id)?.faction;
-    return side === undefined ? undefined : this.bodies.soldiers(side);
-  }
-
-  findPath(from: Vec2, to: Vec2, forVehicle?: EntityId): readonly Vec2[] | undefined {
-    const grid = this.navGrid;
+  findPath(
+    from: Vec2,
+    to: Vec2,
+    forVehicle?: EntityId,
+    stealth?: Stealth,
+  ): readonly Vec2[] | undefined {
+    const onFoot = forVehicle !== undefined && this.vehicle(forVehicle)?.def.infantry !== undefined;
+    const grid = onFoot ? this.footGrid : this.navGrid;
     if (grid === undefined) {
       return undefined;
     }
@@ -113,7 +123,9 @@ export class WorldQueries implements SimQueries {
         : [],
     );
     const mines = this.minesSeenBy(forVehicle);
-    if (others.length === 0 && fires.length === 0 && mines.length === 0) {
+    const exposure = stealth && this.exposureTo(stealth.watcher, grid);
+    const clear = others.length === 0 && fires.length === 0 && mines.length === 0;
+    if (clear && exposure === undefined) {
       return this.pathfinder.findPath(grid, from, to);
     }
     const { radius, cost } = VEHICLE_AVOIDANCE;
@@ -125,9 +137,25 @@ export class WorldQueries implements SimQueries {
       return (
         (nearTank ? cost : 0) +
         (nearFire ? FIRE_AVOIDANCE.cost : 0) +
-        (nearMine ? MINE_AVOIDANCE.cost : 0)
+        (nearMine ? MINE_AVOIDANCE.cost : 0) +
+        (exposure !== undefined && stealth !== undefined ? exposure.cost(cell, stealth.def) : 0)
       );
     });
+  }
+
+  /** Worked out once per watcher's cell, until cover breaks or it moves on. */
+  private exposureTo(watcher: Vec2, grid: NavGrid): Exposure {
+    const cell = grid.cellAt(watcher);
+    const from = cell === undefined ? watcher : grid.centerOf(cell);
+    const known = this.exposures.find(
+      (exposure) => exposure.grid === grid && exposure.watcher.distanceTo(from) < 1e-6,
+    );
+    if (known !== undefined) {
+      return known;
+    }
+    const exposure = new Exposure(grid, from);
+    this.exposures = [exposure, ...this.exposures].slice(0, KEPT_EXPOSURES);
+    return exposure;
   }
 
   /**

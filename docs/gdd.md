@@ -68,6 +68,7 @@ Escalation uses **count, enemy type, timing (staggered or together), clustering 
 | Fire cannon (primary) | LMB / Space | RB |
 | Fire machine gun (secondary) | RMB / F (hold) | LB (hold) |
 | Drop a mine (utility) | E | X |
+| Switch view (overhead / chase) | V | None yet (T-182) |
 | Pause | P or Esc (in fullscreen the browser also exits fullscreen on Esc) | Start |
 
 _Xbox: the `triggers` scheme, chosen by Brendan in play over `tank` (left stick Y throttle, X turn; fire on the triggers) and `direct` (left stick points where to go). The others stay available as `?pad=tank` / `?pad=direct`._
@@ -139,7 +140,7 @@ The light and heavy tanks; the scout only circles.
 |---|---|---|
 | **Advance** | Path (grid A*, replans every 0.5 s) toward a firing spot 8–12 u from the player with line of sight; **aims and fires on the way** when the player is in sight within 16 u (M7-2; used to hold fire until it stopped) | Engage on reaching it with line of sight |
 | **Engage** | Stop; **turn hull to keep front armor toward the player**; track with turret; fire when aligned and line of sight is clear | Reposition if line of sight is lost > 1.5 s, the player gets behind it, or its barrel is blocked on the way round to them for 1 s |
-| **Cover** (light tank, M7-2b) | After about half its shots, if cover is close: pull back out of your sight (in reverse if it's behind), wait for the reload, come out. 4 s at most | Advance |
+| **Cover** (light tank, M7-2b) | After about three shots in four (half until 2026-12-17), if cover is close: pull back out of your sight (in reverse if it's behind), wait for the reload, come out the way it went in and stop as soon as it sees you. 4 s at most. It also picks spots beside cover and drives to them by covered routes | Advance |
 | **Reposition** | Pick a new firing spot (prefer behind cover relative to the player) | Advance |
 | **Blind** (only smoke hides the player, P69) | Never drives in. Light tank: backs behind cover close by, silent, until the smoke goes. Heavy, or no cover near: stands and fires at where the player last was. Hit meanwhile: shoots back where the shot came from. The scout charges through that place, firing | Advance on seeing the player, or once the smoke is gone |
 

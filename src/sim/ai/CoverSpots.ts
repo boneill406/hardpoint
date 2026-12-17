@@ -6,15 +6,12 @@ import type { NavGrid } from './NavGrid';
 
 /** How many hidden spots get a real path check before giving up. */
 const PATH_CHECKS = 4;
-/** A spot this near (u) somebody else's is his. */
-const TAKEN_WITHIN = 0.8;
 
 /**
  * The nearest place to hide from `target` (M7-2b1b): open ground close by,
  * beside cover, that the target can't see across a hull's width. Undefined
  * when there is nothing near enough, and then the tank simply fights on.
  * With `throughSmoke`, smoke doesn't count as hidden: it won't last.
- * Spots right by a `taken` one are left to whoever has it (soldiers).
  */
 export function chooseCoverSpot(
   world: SimQueries,
@@ -22,7 +19,6 @@ export function chooseCoverSpot(
   target: VehicleView,
   def: HideDef,
   throughSmoke = false,
-  taken: readonly Vec2[] = [],
 ): Vec2 | undefined {
   const grid = world.navGrid;
   if (grid === undefined) {
@@ -36,7 +32,6 @@ export function chooseCoverSpot(
     const usable =
       grid.isOpenAt(spot) &&
       spot.distanceTo(threat) >= def.minFromTarget &&
-      taken.every((other) => other.distanceTo(spot) >= TAKEN_WITHIN) &&
       coverNear(grid, spot, def.coverRadius) &&
       hidden(world, self, target, spot, def.halfWidth, throughSmoke);
     if (!usable) {

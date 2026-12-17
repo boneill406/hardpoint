@@ -23,6 +23,8 @@ export type SpotDef = Pick<
 export interface SpotSearch {
   /** Reposition: prefer spots next to cover, and move at least `minMove`. */
   readonly repositioning: boolean;
+  /** Spots next to cover are worth more the first time too, not only when repositioning. */
+  readonly preferCover?: boolean;
   /** Where not to crowd; its own side's vehicles when left out. */
   readonly apartFrom?: readonly Vec2[];
   /** Where an ally has the target pinned from (`pinnedFrom`): prefer spots well round from it. */
@@ -47,7 +49,7 @@ export function chooseFiringSpot(
   def: SpotDef,
   search: SpotSearch,
 ): Vec2 | undefined {
-  const grid = world.navGrid;
+  const grid = self.def.infantry === undefined ? world.navGrid : world.footGrid;
   if (grid === undefined) {
     return undefined;
   }
@@ -105,17 +107,26 @@ function cost(
   search: SpotSearch,
 ): number {
   let total = spot.distanceTo(here);
-  if (allies.some((ally) => ally.distanceTo(spot) < def.allySpacing)) {
-    total += def.allyPenalty;
-  }
-  if (search.repositioning && coverNear(grid, spot, def.coverRadius)) {
+  total += allyCost(spot, allies, def);
+  const wantsCover = search.repositioning || search.preferCover === true;
+  if (wantsCover && coverNear(grid, spot, def.coverRadius)) {
     total -= def.coverBonus;
   }
   return total;
 }
 
+/** The penalty for crowding an ally. */
+export function allyCost(spot: Vec2, allies: readonly Vec2[], def: SpotDef): number {
+  return allies.some((ally) => ally.distanceTo(spot) < def.allySpacing) ? def.allyPenalty : 0;
+}
+
 /** Full penalty in the pinning ally's own direction, easing to none at `flank.angle` round from it. */
-function flankCost(spot: Vec2, target: Vec2, def: SpotDef, pinnedFrom: Vec2 | undefined): number {
+export function flankCost(
+  spot: Vec2,
+  target: Vec2,
+  def: SpotDef,
+  pinnedFrom: Vec2 | undefined,
+): number {
   const { penalty, angle } = def.flank;
   if (pinnedFrom === undefined || penalty === 0) {
     return 0;

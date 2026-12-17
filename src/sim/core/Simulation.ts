@@ -28,7 +28,7 @@ import { Hazard } from '../hazards/Hazard';
 import { FirePatch } from '../hazards/FirePatch';
 import { Mine } from '../hazards/Mine';
 import { Smoke, type SmokeDef } from '../hazards/Smoke';
-import { NAV_GRID } from '../defs/ai';
+import { FOOT_GRID, NAV_GRID } from '../defs/ai';
 import { capsuleAxis, segmentDistance } from './segments';
 import type { ArenaDef } from '../arena/ArenaDef';
 import { PhysicsBridge } from '../physics/PhysicsBridge';
@@ -123,7 +123,10 @@ export class Simulation {
   private readonly bodies: PhysicsBridge;
   private readonly damage: DamageResolver;
   private readonly worldQueries: WorldQueries;
+  private readonly fuelFires: { readonly carrier: Vehicle; readonly attacker: EntityId }[] = [];
   private nav: NavGrid | undefined;
+  /** The same obstacles for soldiers, who need less room. */
+  private footNav: NavGrid | undefined;
   /** Set when cover is destroyed; the grid is rebuilt once at the end of the tick. */
   private navStale = false;
   /** Props the grid was built round. */
@@ -142,12 +145,18 @@ export class Simulation {
     this.world = new World(this.events);
     this.bodies = new PhysicsBridge(this.physics);
     this.damage = new DamageResolver(options.armorRule);
-    this.worldQueries = new WorldQueries(this.world, this.physics, this.bodies, () => this.nav);
+    this.worldQueries = new WorldQueries(
+      this.world,
+      this.physics,
+      this.bodies,
+      () => this.nav,
+      () => this.footNav,
+    );
     this.arena = options.arena === undefined ? undefined : new Arena(options.arena);
     if (this.arena !== undefined) {
       this.addWalls(this.arena);
       this.arena.spawnProps(this.world);
-      this.nav = this.buildNavGrid(this.arena);
+      this.buildNavGrids(this.arena);
     }
     options.populate?.(this);
     this.mode = options.mode;
@@ -270,7 +279,6 @@ export class Simulation {
           new Projectile(shot.origin, shot.heading, shot.mount.weapon.def, vehicle.id, {
             arc: this.arcLaunch(vehicle, shot),
             trigger: shot.mount.hardpoint.trigger,
-            side: vehicle.faction,
             ...(burst === undefined ? {} : { burst }),
             ...this.homingTarget(shot),
           }),
@@ -290,11 +298,12 @@ export class Simulation {
     for (const impact of this.bodies.newVehicleImpacts()) {
       this.events.emit('VehiclesCollided', impact);
     }
+    this.burstFuelTanks();
     this.world.applyRemovals();
     // A game mode opens and shuts doors (props) after this point of the tick: seen here on the next.
     const standing = this.world.ofType(Prop).length;
     if ((this.navStale || standing !== this.navProps) && this.arena !== undefined) {
-      this.nav = this.buildNavGrid(this.arena);
+      this.buildNavGrids(this.arena);
       this.navStale = false;
     }
     this.mode?.update(this.modeContext());
@@ -558,12 +567,11 @@ export class Simulation {
   private sweep(projectile: Projectile, from: Vec2, to: Vec2, radius: number): CastHit | undefined {
     let start = from;
     let ignore = this.bodies.bodyOf(projectile.owner);
-    const own = projectile.side === undefined ? undefined : this.bodies.soldiers(projectile.side);
     // Soldiers stand close together, so ones already gone through are skipped, not cast from.
     const skip = (body: BodyHandle): boolean => {
       const entity = this.bodies.entityOf(body);
       const passed = entity !== undefined && projectile.hasPassed(entity.id);
-      return own?.(body) === true || (passed && isSoldier(entity));
+      return passed && isSoldier(entity);
     };
     for (let pass = 0; pass < MAX_SWEEP_PASSES; pass++) {
       const hit = this.physics.castCircle(start, to, radius, ignore, skip);
@@ -637,7 +645,7 @@ export class Simulation {
       if (result === undefined) {
         continue;
       }
-      this.events.emit('Hit', {
+      this.reportHit({
         target: target.id,
         attacker: shooter.id,
         weapon: def.name,
@@ -710,7 +718,7 @@ export class Simulation {
       if (result === undefined) {
         continue;
       }
-      this.events.emit('Hit', {
+      this.reportHit({
         target: target.id,
         attacker: projectile.owner,
         weapon: def.name,
@@ -798,7 +806,7 @@ export class Simulation {
       if (result === undefined) {
         continue;
       }
-      this.events.emit('Hit', {
+      this.reportHit({
         target: target.id,
         attacker: under.hazard.owner,
         weapon: 'Napalm',
@@ -865,7 +873,7 @@ export class Simulation {
       if (result === undefined) {
         continue;
       }
-      this.events.emit('Hit', {
+      this.reportHit({
         target: target.id,
         attacker: burn.attacker,
         weapon: 'Burning',
@@ -1082,7 +1090,7 @@ export class Simulation {
     if (result === undefined) {
       return;
     }
-    this.events.emit('Hit', {
+    this.reportHit({
       target: target.id,
       attacker: shooter.id,
       weapon: def.name,
@@ -1204,7 +1212,7 @@ export class Simulation {
     if (result === undefined) {
       return;
     }
-    this.events.emit('Hit', {
+    this.reportHit({
       target: target.id,
       attacker: projectile.owner,
       weapon: projectile.weapon.name,
@@ -1263,8 +1271,10 @@ export class Simulation {
     readonly attacker: EntityId;
     readonly spared: readonly EntityId[];
     readonly projectile?: EntityId;
+    /** Fuel going up: no weapon's shot, and it sets what it reaches alight. */
+    readonly burn?: WeaponDef['burn'];
   }): void {
-    const { point, splash, weapon, attacker, spared, projectile } = blast;
+    const { point, splash, weapon, attacker, spared, projectile, burn } = blast;
     this.events.emit('Explosion', { point, radius: splash.radius, weapon, attacker });
     for (const target of this.world.ofType(Vehicle)) {
       if (spared.includes(target.id)) {
@@ -1285,7 +1295,7 @@ export class Simulation {
       if (result === undefined) {
         continue;
       }
-      this.events.emit('Hit', {
+      this.reportHit({
         target: target.id,
         attacker,
         weapon,
@@ -1296,9 +1306,12 @@ export class Simulation {
         point: nearest,
         ...(projectile === undefined ? {} : { projectile }),
         splash: true,
+        ...(burn === undefined ? {} : { burning: true }),
       });
       if (result.destroyed) {
         this.world.remove(target.id);
+      } else if (burn !== undefined) {
+        target.burning.ignite(burn, attacker);
       }
     }
     for (const prop of this.world.ofType(Prop)) {
@@ -1316,6 +1329,33 @@ export class Simulation {
       const near = hazard.transform.position.distanceTo(point) <= splash.radius;
       if (hazard.mine !== undefined && near && !this.world.isRemoving(hazard.id)) {
         hazard.mine.trip();
+      }
+    }
+  }
+
+  /** Every hit is announced here, so a soldier carrying fuel goes up however he fell. */
+  private reportHit(hit: SimEvents['Hit']): void {
+    this.events.emit('Hit', hit);
+    const target = hit.destroyed ? this.world.get(hit.target) : undefined;
+    if (target instanceof Vehicle && target.infantry?.def.fuel !== undefined) {
+      this.fuelFires.push({ carrier: target, attacker: hit.attacker });
+    }
+  }
+
+  /** Blasts from this tick's fallen fuel carriers; one may set off the next. */
+  private burstFuelTanks(): void {
+    for (let fire = this.fuelFires.shift(); fire !== undefined; fire = this.fuelFires.shift()) {
+      const { carrier, attacker } = fire;
+      const fuel = carrier.infantry?.def.fuel;
+      if (fuel !== undefined) {
+        this.blast({
+          point: carrier.transform.position,
+          splash: fuel.splash,
+          burn: fuel.burn,
+          weapon: 'Fuel tank',
+          attacker,
+          spared: [carrier.id],
+        });
       }
     }
   }
@@ -1733,7 +1773,7 @@ export class Simulation {
   }
 
   /** Walls, plus every prop still standing (called after removals, so a broken crate's cells reopen). */
-  private buildNavGrid(arena: Arena): NavGrid {
+  private buildNavGrids(arena: Arena): void {
     const cover = this.world.ofType(Prop).map((prop) => ({
       center: prop.transform.position,
       width: prop.size.width,
@@ -1746,7 +1786,9 @@ export class Simulation {
       minZ: -arena.halfDepth,
       maxZ: arena.halfDepth,
     };
-    return new NavGrid(bounds, [...arena.walls, ...cover], NAV_GRID);
+    const obstacles = [...arena.walls, ...cover];
+    this.nav = new NavGrid(bounds, obstacles, NAV_GRID);
+    this.footNav = new NavGrid(bounds, obstacles, FOOT_GRID);
   }
 
   /** Walls never change, so they are added once, as plain static boxes rather than entities. */

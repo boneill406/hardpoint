@@ -1,10 +1,11 @@
-import { chooseCoverSpot } from '../../ai/CoverSpots';
+import { chooseCorner, peekFrom, type Corner } from '../../ai/Corners';
+import { friendInFlame } from '../../ai/friendlyLines';
 import { allyInLineOfFire, canSee, leadPoint, nearestHostile } from '../../ai/gunnery';
 import type { InfantryAiDef } from '../../ai/InfantryAiDef';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
 import { SmokeWatch } from '../../ai/SmokeWatch';
 import { chooseSoldierSpot } from '../../ai/soldierSpots';
-import type { Squad } from '../../ai/Squad';
+import type { Squad, Team } from '../../ai/Squad';
 import { angleDelta } from '../../core/angles';
 import type { SimQueries } from '../../core/SimQueries';
 import { TICK_SECONDS } from '../../core/time';
@@ -30,28 +31,36 @@ const LOADED = 0.999;
 const ELBOW_ROOM = 0.7;
 /** This near (u) the middle of the squad's ground, he is there. */
 const AT_GROUND = 1;
+/** A friend in the line of fire this long, and he finds another place to shoot from (s). */
+const BLOCKED_TIME = 0.8;
+/** Stepping to a place right beside him, this near (u) is there. */
+const STEP_ARRIVE = 0.1;
+/** Leaning out or stepping back takes at most this long (s); longer, something is wrong with the corner. */
+const STEP_TIME = 2.5;
 /** A vehicle coming at him slower than this (u/s) is no reason to jump. */
 const RUSH_SPEED = 1;
 
 type Aim = Pick<VehicleCommand, 'aimPoint' | 'firePrimary'>;
 
 /**
- * One soldier on foot (infantry plan). He decides for himself: he picks a spot
- * near his squad's ground, shoots from it, ducks behind cover if there is any
- * close, and comes back up. The `Squad` he shares with the others only says
- * roughly where to fight, which spots are taken, and whether enough of them
- * are shooting for him to leave his. He jumps out of a vehicle's way, and in
- * smoke he stays put and holds fire.
- *
- * Deterministic: decisions depend only on the tick, the world, his squad and his own state.
+ * One soldier on foot (infantry plan). He keeps to cover on his way to a corner
+ * near his team's ground, leans out just far enough to see you, shoots, and
+ * steps back; with no corner near, he shoots from open ground and shifts about.
+ * The `Squad` he shares with the others says where each team's ground is, which
+ * spots are taken, and whether enough of them are shooting for him to stop.
  */
 export class InfantryController implements EnemyController {
   private readonly follower: PathFollower;
   private readonly smoke = new SmokeWatch();
   private mode: AiState = 'idle';
   private spot: Vec2 | undefined;
+  /** The corner he fights from, if there is one: `spot` is where he hides behind it. */
+  private corner: Corner | undefined;
   private modeTicks = 0;
   private hiddenTicks = 0;
+  /** Comes out from behind cover only after this long there (s): none on arriving, a breather after shooting. */
+  private rest = 0;
+  private blockedTicks = 0;
   private ticksWithoutSight = 0;
   private wasLoaded = true;
   /** Has shot from here long enough, or can't see from here: the next spot should be another one. */
@@ -62,6 +71,7 @@ export class InfantryController implements EnemyController {
   constructor(
     private readonly def: InfantryAiDef,
     readonly squad: Squad,
+    private readonly team: Team = 'base',
   ) {
     this.follower = new PathFollower(def.driving, TICK_SECONDS);
   }
@@ -79,16 +89,17 @@ export class InfantryController implements EnemyController {
     const target = nearestHostile(world, vehicle);
     if (target === undefined) {
       this.enter('idle');
-      this.squad.report(vehicle.id, undefined, false);
+      this.squad.report(vehicle.id, this.team, undefined, false);
       return IDLE_COMMAND;
     }
     this.modeTicks++;
-    this.squad.update(world, vehicle, target, tick);
+    this.squad.update(world, vehicle, this.team, target, tick);
     const seen = canSee(world, vehicle, target);
     this.smoke.update(world, vehicle, target, seen);
     const command = this.act(vehicle, target, world, tick, seen);
     const covering = this.mode === 'engage' && seen;
-    this.squad.report(vehicle.id, this.spot ?? vehicle.transform.position, covering);
+    const place = this.spot ?? vehicle.transform.position;
+    this.squad.report(vehicle.id, this.team, place, covering);
     return command;
   }
 
@@ -115,7 +126,9 @@ export class InfantryController implements EnemyController {
       case 'engage':
         return this.engage(self, target, world, seen);
       case 'cover':
-        return this.duck(self, target, world);
+        return this.hide(self, target, world, seen);
+      case 'peek':
+        return this.peek(self, target, world, seen);
       case 'advance':
         break;
       default:
@@ -135,6 +148,7 @@ export class InfantryController implements EnemyController {
     this.ticksWithoutSight = 0;
     this.holding = false;
     this.allyInLine = false;
+    this.blockedTicks = 0;
     // Time spent standing, hiding or lying low isn't time stuck.
     this.follower.stop();
   }
@@ -156,48 +170,87 @@ export class InfantryController implements EnemyController {
     const every = Math.round(RETRY_TIME / TICK_SECONDS);
     // Staggered by id, like the tanks' planning (M4 plan D3).
     if (this.spot === undefined && (tick + self.id) % every === 0) {
-      this.headFor(this.findSpot(self, target, world), self, world);
+      this.headFor(this.findSpot(self, target, world), self, target, world);
     }
     const step = this.follower.update(self.transform);
     if (step.status === 'replan' && this.spot !== undefined) {
-      this.headFor(this.spot, self, world);
+      this.headFor(this.spot, self, target, world);
     } else if (step.status === 'gave-up') {
       this.spot = undefined;
     } else if (this.spot !== undefined && (step.status === 'arrived' || step.status === 'idle')) {
-      if (seen && this.inRange(self, target)) {
-        this.enter('engage');
-        this.shifting = false;
-      } else {
-        // He stops a step short of a spot, and can see less from there. Another
-        // one then, or he would pick this one again for good (found by a soak run).
-        this.spot = undefined;
-        this.shifting = true;
-      }
+      this.arrive(self, target, seen);
     }
     const command = walk(self, world, this.squad, step);
-    return this.def.fireOnMove && seen && this.inRange(self, target)
+    if (!seen || !this.inRange(self, target)) {
+      // Gun trained on where the target is, so he comes round the corner ready.
+      const near = this.distance(self, target) <= this.def.maxRange;
+      return near ? { ...command, aimPoint: target.transform.position } : command;
+    }
+    return this.def.fireOnMove
       ? { ...command, ...this.aimAndFire(self, target, world, seen) }
       : command;
   }
 
-  /** A spot of his own near the squad's ground, or failing that the ground itself, or the target. */
+  /** At the place he was making for: behind his corner, or somewhere open to shoot from. */
+  private arrive(self: VehicleView, target: VehicleView, seen: boolean): void {
+    if (this.corner !== undefined) {
+      this.enter('cover');
+      this.rest = 0;
+      this.shifting = false;
+    } else if (seen && this.inRange(self, target)) {
+      this.enter('engage');
+      this.shifting = false;
+    } else {
+      // He stops a step short of a spot, and can see less from there. Another
+      // one then, or he would pick this one again for good (found by a soak run).
+      this.spot = undefined;
+      this.shifting = true;
+    }
+  }
+
+  /** A corner near his team's ground; or open ground there; or failing that the ground itself, or the target. */
   private findSpot(self: VehicleView, target: VehicleView, world: SimQueries): Vec2 {
-    const { squad, def } = this;
-    const spot = chooseSoldierSpot(world, self, target, squad, def.maxRange, this.shifting);
+    const { squad, def, team } = this;
+    const anchor = squad.anchorOf(team);
+    this.corner = anchor && this.findCorner(self, target, world, anchor, squad.defOf(team).leash);
+    const spot =
+      this.corner?.hide ??
+      chooseSoldierSpot(world, self, target, squad, team, def.maxRange, this.shifting);
     if (spot !== undefined) {
       return spot;
     }
     // Already on the squad's ground with nothing to shoot from there: go and look for the target,
     // or he would "arrive" where he stands for good.
-    const { anchor } = squad;
     const there = anchor !== undefined && anchor.distanceTo(self.transform.position) < AT_GROUND;
     return anchor === undefined || there ? target.transform.position : anchor;
   }
 
-  private headFor(spot: Vec2, self: VehicleView, world: SimQueries): void {
+  private findCorner(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+    center: Vec2,
+    reach: number,
+  ): Corner | undefined {
+    const { squad, team } = this;
+    const { peek, maxRange } = this.def;
+    const grid = world.footGrid;
+    if (peek === undefined || grid === undefined) {
+      return undefined;
+    }
+    const { minRange, spacing } = squad.defOf(team);
+    const taken = squad.spotsBut(self.id);
+    // Changing places: not the corner he is at.
+    const left = this.shifting ? [...taken, self.transform.position] : taken;
+    const search = { center, reach, minRange, maxRange, taken: left, spacing };
+    return chooseCorner(world, grid, self, target, peek, search);
+  }
+
+  private headFor(spot: Vec2, self: VehicleView, target: VehicleView, world: SimQueries): void {
     const from = self.transform.position;
+    const stealth = { watcher: target.transform.position, def: this.def.stealth };
     this.spot = spot;
-    this.follower.setPath(world.findPath(from, spot, self.id) ?? [], from, false);
+    this.follower.setPath(world.findPath(from, spot, self.id, stealth) ?? [], from, false);
   }
 
   private engage(
@@ -214,6 +267,12 @@ export class InfantryController implements EnemyController {
       this.moveOn();
       return IDLE_COMMAND;
     }
+    this.blockedTicks = this.allyInLine ? this.blockedTicks + 1 : 0;
+    if (this.blockedTicks * TICK_SECONDS >= BLOCKED_TIME && this.squad.mayLeave(self.id)) {
+      this.moveOn();
+      this.shifting = true;
+      return IDLE_COMMAND;
+    }
     const done = this.def.duckToReload
       ? justFired
       : this.modeTicks * TICK_SECONDS >= this.def.shootTime * vary(self.id);
@@ -223,43 +282,98 @@ export class InfantryController implements EnemyController {
     return { ...IDLE_COMMAND, ...this.aimAndFire(self, target, world, seen) };
   }
 
-  /** Enough of the others are shooting: catch up with the squad, or duck, or else shift a little. */
+  /** Enough of the others are shooting: step back behind his corner, or find one, or else shift a little. */
   private leave(self: VehicleView, target: VehicleView, world: SimQueries): void {
-    const { anchor, def } = this.squad;
-    const strayed =
-      anchor !== undefined && anchor.distanceTo(self.transform.position) > def.leash + 0.5;
-    const taken = this.squad.spotsBut(self.id);
-    const cover = strayed
-      ? undefined
-      : chooseCoverSpot(world, self, target, this.def.hide, false, taken);
-    if (cover === undefined) {
-      this.moveOn();
-      this.shifting = true;
+    if (this.corner !== undefined && !this.strayed(self)) {
+      this.enter('cover');
+      this.rest = (this.def.peek?.restTime ?? 0) * vary(self.id);
       return;
     }
-    this.enter('cover');
-    this.headFor(cover, self, world);
+    this.moveOn();
+    this.shifting = true;
+    const here = self.transform.position;
+    const reach = this.def.peek?.search ?? 0;
+    const corner = this.strayed(self)
+      ? undefined
+      : this.findCorner(self, target, world, here, reach);
+    if (corner !== undefined) {
+      this.corner = corner;
+      this.headFor(corner.hide, self, target, world);
+    }
+  }
+
+  /** His team has gone on to other ground. */
+  private strayed(self: VehicleView): boolean {
+    const anchor = this.squad.anchorOf(this.team);
+    const { leash } = this.squad.defOf(this.team);
+    return anchor !== undefined && anchor.distanceTo(self.transform.position) > leash + 1.5;
   }
 
   private moveOn(): void {
     this.enter('advance');
     this.spot = undefined;
+    this.corner = undefined;
   }
 
-  /** Behind cover until he is loaded and has caught his breath; then up again. */
-  private duck(self: VehicleView, target: VehicleView, world: SimQueries): VehicleCommand {
-    const { lingerTime, maxTime } = this.def.hide;
-    const step = this.follower.update(self.transform);
-    const there = step.status === 'arrived' || step.status === 'idle';
-    this.hiddenTicks = there ? this.hiddenTicks + 1 : 0;
-    const loaded = self.mainGunReload >= LOADED;
-    const rested = this.hiddenTicks * TICK_SECONDS >= lingerTime * vary(self.id);
-    const failed = step.status === 'gave-up' || step.status === 'replan';
-    if ((rested && loaded) || failed || this.modeTicks * TICK_SECONDS >= maxTime) {
+  /** Behind his corner until he is loaded and has caught his breath; then out again, unless you have moved and can see him there. */
+  private hide(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+    seen: boolean,
+  ): VehicleCommand {
+    const { corner } = this;
+    if (corner === undefined) {
       this.moveOn();
+      return IDLE_COMMAND;
     }
-    const command = walk(self, world, this.squad, step);
-    return there ? { ...command, aimPoint: target.transform.position } : command;
+    const there = self.transform.position.distanceTo(corner.hide) <= STEP_ARRIVE;
+    this.hiddenTicks = there ? this.hiddenTicks + 1 : 0;
+    const late = !there && this.modeTicks * TICK_SECONDS >= STEP_TIME;
+    if (late || (there && (seen || this.strayed(self)))) {
+      this.moveOn();
+      return IDLE_COMMAND;
+    }
+    const rested = there && this.hiddenTicks * TICK_SECONDS >= this.rest;
+    if (rested && self.mainGunReload >= LOADED) {
+      this.leanOut(corner, target, world);
+    }
+    return stepTo(self, corner.hide, target, 1);
+  }
+
+  /** The target may have moved: work out afresh how far he has to lean to see it. */
+  private leanOut(corner: Corner, target: VehicleView, world: SimQueries): void {
+    const { peek: def } = this.def;
+    const at = target.transform.position;
+    const peek = def && world.footGrid && peekFrom(world.footGrid, corner.hide, at, def);
+    if (peek === undefined) {
+      this.moveOn();
+      return;
+    }
+    this.corner = { hide: corner.hide, peek };
+    this.enter('peek');
+  }
+
+  /** Slices the pie: sideways, gun up, stopping the moment he sees you, so you see no more of him than that. */
+  private peek(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+    seen: boolean,
+  ): VehicleCommand {
+    const { corner } = this;
+    if (seen && this.inRange(self, target)) {
+      this.enter('engage');
+      return this.engage(self, target, world, seen);
+    }
+    const out =
+      corner === undefined || self.transform.position.distanceTo(corner.peek) <= STEP_ARRIVE;
+    if (corner === undefined || out || this.modeTicks * TICK_SECONDS >= STEP_TIME) {
+      this.moveOn();
+      this.shifting = true;
+      return IDLE_COMMAND;
+    }
+    return stepTo(self, corner.peek, target, this.def.peek?.pace ?? 1);
   }
 
   private aimAndFire(
@@ -273,19 +387,36 @@ export class InfantryController implements EnemyController {
     const off = angleDelta(self.turret.heading, aimPoint.sub(self.turretPivot()).heading());
     const tolerance = gun.tolerance * (this.holding ? gun.holdSlack : 1);
     const onTarget = seen && Math.abs(off) <= tolerance;
-    this.allyInLine = onTarget && allyInLineOfFire(world, self, target, ALLY_CHECK_RADIUS);
+    this.allyInLine =
+      onTarget &&
+      (allyInLineOfFire(world, self, target, ALLY_CHECK_RADIUS) || friendInFlame(world, self));
     this.holding = onTarget && !this.allyInLine;
     return { aimPoint, firePrimary: this.holding };
   }
 
   private inRange(self: VehicleView, target: VehicleView): boolean {
-    return self.transform.position.distanceTo(target.transform.position) <= this.def.maxRange;
+    return this.distance(self, target) <= this.def.maxRange;
+  }
+
+  private distance(self: VehicleView, target: VehicleView): number {
+    return self.transform.position.distanceTo(target.transform.position);
   }
 }
 
 /** 0.8 … 1.2, fixed for each soldier: some are quicker than others. */
 function vary(id: number): number {
   return 1 - VARIETY + 2 * VARIETY * ((id * 0.618) % 1);
+}
+
+/** Straight to a place right beside him, gun on the target all the while. */
+function stepTo(self: VehicleView, to: Vec2, target: VehicleView, pace: number): VehicleCommand {
+  const aimPoint = target.transform.position;
+  const way = to.sub(self.transform.position);
+  const distance = way.length();
+  if (distance <= STEP_ARRIVE) {
+    return { ...IDLE_COMMAND, aimPoint };
+  }
+  return { ...IDLE_COMMAND, move: way.scale(pace / distance), aimPoint };
 }
 
 /** A path step as walking: at the next point, with room for the elbows, or back and to one side when stuck. */

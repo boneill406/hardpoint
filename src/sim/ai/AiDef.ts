@@ -1,3 +1,5 @@
+import type { StealthDef } from './Exposure';
+
 /**
  * How an AI-driven tank behaves, as plain data (M4 plan D17, CLAUDE.md rule
  * 8). A harder or more cautious enemy is a new `AiDef`, not new code. Values
@@ -65,6 +67,8 @@ export interface EngageDef {
   readonly minMove: number;
   readonly smoke: SmokeReactionDef;
   readonly hide: HideDef;
+  /** How far out of its way it goes to stay unseen on the way to a spot; left out, it just comes. */
+  readonly stealth?: StealthDef;
   readonly flank: FlankDef;
   readonly push: PushDef;
 }

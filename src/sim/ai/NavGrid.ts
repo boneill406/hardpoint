@@ -8,6 +8,9 @@ export interface NavGridOptions {
   readonly clearance: number;
 }
 
+/** Lines pass this far (u) from cover, as a sight line's thin circle does (`SIGHT`). */
+const SIGHT_MARGIN = 0.1;
+
 /** A grid cell by column (along x) and row (along z). */
 export interface Cell {
   readonly col: number;
@@ -37,7 +40,7 @@ export class NavGrid {
 
   constructor(
     readonly bounds: FloorBounds,
-    obstacles: readonly BoxDef[],
+    private readonly obstacles: readonly BoxDef[],
     readonly options: NavGridOptions,
   ) {
     const { cellSize } = options;
@@ -121,6 +124,14 @@ export class NavGrid {
   }
 
   /**
+   * True if no wall or cover lies across the line: sight by plain geometry,
+   * for questions asked of hundreds of places at once (corners, exposure).
+   */
+  clearLine(from: Vec2, to: Vec2): boolean {
+    return !this.obstacles.some((box) => crossesBox(from, to, box));
+  }
+
+  /**
    * The open cell nearest to `point` (searching outward ring by ring, nearest
    * center within the first ring that has one), or undefined if none is open.
    * Lets a tank spawned against a wall, or a goal inside cover, still get a path.
@@ -165,6 +176,29 @@ export class NavGrid {
       row: Math.min(this.rows - 1, Math.max(0, row)),
     };
   }
+}
+
+/** Whether the segment passes within `SIGHT_MARGIN` of an axis-aligned box (slab test). */
+function crossesBox(from: Vec2, to: Vec2, box: BoxDef): boolean {
+  let enter = 0;
+  let leave = 1;
+  const slabs = [
+    [from.x - box.center.x, to.x - from.x, box.width / 2 + SIGHT_MARGIN],
+    [from.z - box.center.z, to.z - from.z, box.depth / 2 + SIGHT_MARGIN],
+  ] as const;
+  for (const [start, travel, half] of slabs) {
+    if (Math.abs(travel) < 1e-9) {
+      if (Math.abs(start) >= half) {
+        return false;
+      }
+      continue;
+    }
+    const a = (-half - start) / travel;
+    const b = (half - start) / travel;
+    enter = Math.max(enter, Math.min(a, b));
+    leave = Math.min(leave, Math.max(a, b));
+  }
+  return enter < leave;
 }
 
 /** Distance from `point` to an axis-aligned box (0 inside it). */

@@ -43,6 +43,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry, step 3: tactics, for soldiers and light tanks — 2026-12-17
+- **Asked for by Brendan:** a bit more damage by fire rate, engage from farther, and real cover: slicing the pie, staying close to walls, enemy vehicles too ("they don't feel like they use strategy"). Then: friendly fire on, a flamer's tank explodes, a quicker machine gunner with the light machine gun.
+- **Soldiers:** fight round corners (`ai/Corners`), walk unseen and close to walls (`ai/Exposure`, T-183) on their own finer nav grid, and fight as two teams, one firing while the other goes round (`Squad`, `TeamGround`). Rifles 0.8 a shot as before, every 0.55 s instead of 0.9; range 15 → 21 u.
+- **Light tanks:** pick firing spots beside cover from the start, drive in by covered routes, hide after three shots in four (was half), and come out where they went in, stopping as soon as they see you. Heavies and scouts are unchanged.
+- **Friendly fire** hits soldiers too, so they and the tanks hold fire for each other. A flamer's fuel blast counts as a kill of whoever shot him.
+- **Found by measuring:** teams picked ground first and looked for corners after, so half the men had none. Ground is now judged by its corners: men in view of you went from about 80% of the time to 56–73% against a tank that sits still.
+- Checks: soaks clean, 160 runs with squads and 160 of the slice's own waves. Looked at on screen in both views; not played by hand.
+
 ### View 1: chase view merged from the spike — 2026-12-17
 - **Asked for by Brendan:** the chase camera, to see soldiers up close. From `spike/first-person`.
 - **What:** V switches between overhead and chase (behind the tank); `?view=top|chase|first` picks the starting one. First person is reachable only that way: he found it very difficult. Render, input and UI only: the sim is unchanged.

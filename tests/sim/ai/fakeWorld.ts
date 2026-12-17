@@ -3,7 +3,7 @@ import type { BoxDef } from '../../../src/sim/arena/ArenaDef';
 import type { SimQueries, SightLine } from '../../../src/sim/core/SimQueries';
 import type { Transform } from '../../../src/sim/core/Transform';
 import { Vec2 } from '../../../src/sim/core/Vec2';
-import { NAV_GRID } from '../../../src/sim/defs/ai';
+import { FOOT_GRID, NAV_GRID } from '../../../src/sim/defs/ai';
 import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
 import type { Faction } from '../../../src/sim/vehicles/Faction';
 import type { VehicleView } from '../../../src/sim/vehicles/VehicleView';
@@ -46,12 +46,15 @@ export function fakeVehicle(
 /** A 40 × 40 world with real nav-grid rules, hand-placed vehicles and a sight rule the test controls. */
 export class FakeWorld implements SimQueries {
   readonly navGrid: NavGrid;
+  readonly footGrid: NavGrid;
   readonly list: FakeVehicle[] = [];
   /** Decides every sight query; default: always clear. */
   sight: (from: Vec2, to: Vec2, line?: SightLine) => boolean = () => true;
 
   constructor(cover: readonly BoxDef[] = []) {
-    this.navGrid = new NavGrid({ minX: -20, maxX: 20, minZ: -20, maxZ: 20 }, cover, NAV_GRID);
+    const bounds = { minX: -20, maxX: 20, minZ: -20, maxZ: 20 };
+    this.navGrid = new NavGrid(bounds, cover, NAV_GRID);
+    this.footGrid = new NavGrid(bounds, cover, FOOT_GRID);
   }
 
   add(vehicle: FakeVehicle): FakeVehicle {

@@ -40,12 +40,14 @@ export const SCOUT_CAR: EnemyDef = {
 // guesses until they are measured, so no fight may use them yet.
 
 const RIFLE: SoldierDef = { vehicle: RIFLEMAN, ai: RIFLE_AI };
+/** One who goes round while the base team shoots. */
+const FLANKER: SoldierDef = { ...RIFLE, team: 'flank' };
 
 /** Five rifles: harmless one by one, a nuisance together. */
 export const RIFLE_SQUAD: EnemyDef = {
   ...RIFLE,
   threat: { secondsToBeat: 3, damagePerSecond: 1.2 },
-  followers: [RIFLE, RIFLE, RIFLE, RIFLE],
+  followers: [RIFLE, RIFLE, FLANKER, FLANKER],
 };
 
 /** One rocket every few seconds: find its owner first. */
@@ -53,21 +55,22 @@ export const ROCKET_TEAM: EnemyDef = {
   vehicle: ROCKET_SOLDIER,
   ai: ROCKET_AI,
   threat: { secondsToBeat: 3, damagePerSecond: 2 },
-  followers: [RIFLE, RIFLE],
+  followers: [FLANKER, FLANKER],
 };
 
-/** Steady fire one way: go round it. */
+/** Steady fire that pins you while two riflemen come round. */
 export const GUN_SQUAD: EnemyDef = {
   vehicle: MACHINE_GUNNER,
   ai: GUNNER_AI,
   threat: { secondsToBeat: 3, damagePerSecond: 2 },
-  followers: [RIFLE, RIFLE, RIFLE],
+  followers: [RIFLE, FLANKER, FLANKER],
 };
 
-/** Comes at you with fire: back off and shoot. */
+/** Three rifles keep you busy while the flamer sneaks up: shoot him first, and his fuel goes up. */
 export const FLAME_SQUAD: EnemyDef = {
   vehicle: FLAME_SOLDIER,
   ai: FLAME_AI,
+  team: 'flank',
   threat: { secondsToBeat: 3, damagePerSecond: 2 },
   followers: [RIFLE, RIFLE, RIFLE],
 };

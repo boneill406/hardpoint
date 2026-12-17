@@ -339,6 +339,22 @@ describe('AiController: smarter enemies (M7-2b1b)', () => {
     expect(s.ai.debug.state).toBe('advance');
   });
 
+  it('comes out the way it went in, and stops as soon as it sees the target', () => {
+    const s = besideCover(always);
+    const firedFrom = s.me.transform.position;
+    s.me.mainGunReload = 0;
+    s.decide();
+    s.me.transform = { ...s.me.transform, position: s.ai.debug.spot ?? Vec2.ZERO };
+    for (let i = 0; i < 60; i++) s.decide();
+    s.me.mainGunReload = 1;
+    s.decide();
+    expect(s.ai.debug.spot).toEqual(firedFrom);
+    // Half way there it can see: no need to show more of itself.
+    s.me.transform = { ...s.me.transform, position: new Vec2(2.4, 10) };
+    s.decide();
+    expect(s.ai.debug.state).toBe('engage');
+  });
+
   it('backs into cover that is behind it, keeping its front toward the player', () => {
     const s = besideCover(always);
     s.me.transform = { ...s.me.transform, heading: -Math.PI / 2 }; // cover is off to its right

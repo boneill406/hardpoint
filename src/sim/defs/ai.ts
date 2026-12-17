@@ -1,5 +1,6 @@
 import type { AiDef } from '../ai/AiDef';
 import type { NavGridOptions } from '../ai/NavGrid';
+import type { CornerDef } from '../ai/Corners';
 import type { InfantryAiDef } from '../ai/InfantryAiDef';
 import type { ScoutAiDef } from '../ai/ScoutAiDef';
 import type { SentryAiDef } from '../ai/SentryAiDef';
@@ -14,6 +15,9 @@ import { degToRad } from '../core/angles';
  * tank anywhere on a path keeps its hull clear while driving past.
  */
 export const NAV_GRID: NavGridOptions = { cellSize: 0.5, clearance: 1.0 };
+
+/** The same for soldiers (0.25 u round): they hug walls tanks have to clear. */
+export const FOOT_GRID: NavGridOptions = { cellSize: 0.5, clearance: 0.3 };
 
 /** Line of sight (M4 plan D5): a thin circle swept along the line, so a shot-width gap counts as clear. */
 export const SIGHT = { radius: 0.1 };
@@ -83,9 +87,9 @@ export const INSURGENT_AI: AiDef = {
     coverBonus: 4,
     minMove: 3,
     smoke: { hides: true, scatter: 1.5, answerFor: 2 },
-    // M7-2b1b (Brendan: enemies don't use cover or flank). Hides after about half its shots.
+    // M7-2b1b (Brendan: enemies don't use cover or flank). Hides after about three shots in four (was half).
     hide: {
-      chance: 0.5,
+      chance: 0.75,
       searchRadius: 5,
       maxDrive: 7,
       halfWidth: 0.7,
@@ -94,6 +98,7 @@ export const INSURGENT_AI: AiDef = {
       lingerTime: 0.5,
       maxTime: 4,
     },
+    stealth: { seen: 0.6, open: 0.2 },
     // Worth a drive of up to 24 u to come at you from the side.
     flank: { penalty: 24, angle: degToRad(90) },
     push: { closeTo: 0, clearAhead: 1 },
@@ -122,6 +127,8 @@ export const HEAVY_AI: AiDef = {
     behindDistance: 0,
     hide: { ...INSURGENT_AI.engage.hide, chance: 0 },
     flank: { ...INSURGENT_AI.engage.flank, penalty: 0 },
+    // Comes straight at you, in plain view.
+    stealth: { seen: 0, open: 0 },
     push: { closeTo: 4.5, clearAhead: 1 },
     smoke: { ...INSURGENT_AI.engage.smoke, hides: false },
   },
@@ -166,83 +173,90 @@ export const SCOUT_AI: ScoutAiDef = {
   rush: { beyond: 6, findsWithin: 4, scatter: 1.5 },
 };
 
-/** A squad at rifle range (infantry plan). Nobody strays more than `leash` from its ground. */
+/** How a soldier leans round a corner. */
+const SOLDIER_CORNER: CornerDef = { halfWidth: 0.3, minStep: 0.6, maxStep: 1.75 };
+
+/** Ground for a team at rifle range (infantry plan). Nobody strays more than `leash` from it. */
 const RIFLE_GROUND: SquadAiDef = {
   spots: {
-    rings: [8, 10, 12],
+    rings: [11, 13.5, 16],
     samplesPerRing: 24,
     allySpacing: 5,
     allyPenalty: 8,
     coverRadius: 2,
     coverBonus: 14,
     minMove: 4,
-    flank: { penalty: 0, angle: degToRad(90) },
+    // Worth a walk of up to 26 u to have the two teams shoot from different sides.
+    flank: { penalty: 26, angle: degToRad(100) },
   },
-  leash: 3.6,
-  spacing: 1.3,
-  minRange: 5,
+  corners: SOLDIER_CORNER,
+  leash: 4.5,
+  spacing: 1.2,
+  minRange: 7,
   holdTime: 12,
   lostTime: 1,
 };
 
-/** A flame squad fights from close up, but never right under your tracks. */
+/** A flamer fights from close up, but never right under your tracks. */
 const FLAME_GROUND: SquadAiDef = {
-  ...RIFLE_GROUND,
   spots: { ...RIFLE_GROUND.spots, rings: [4, 5.5], coverBonus: 0, minMove: 2 },
+  leash: RIFLE_GROUND.leash,
+  spacing: RIFLE_GROUND.spacing,
+  lostTime: RIFLE_GROUND.lostTime,
   minRange: 2.8,
   holdTime: 5,
 };
 
-/** A rifleman: shoots for a few seconds, ducks behind cover if any is near, comes up again. */
+/** A rifleman: keeps to cover, leans out round a corner, shoots for a few seconds, steps back. */
 export const RIFLE_AI: InfantryAiDef = {
   kind: 'infantry',
   squad: RIFLE_GROUND,
   driving: {
     ...INSURGENT_AI.driving,
-    lookAhead: 1,
+    lookAhead: 0.6,
     slowRadius: 0.5,
-    arriveRadius: 0.3,
+    arriveRadius: 0.25,
   },
-  maxRange: 15,
+  maxRange: 21,
   shootTime: 3,
   duckToReload: false,
   fireOnMove: false,
-  hide: {
-    chance: 1,
-    searchRadius: 5,
-    maxDrive: 6.5,
-    halfWidth: 0.25,
-    coverRadius: 1,
-    minFromTarget: 4,
-    lingerTime: 1.5,
-    maxTime: 6,
+  peek: {
+    ...SOLDIER_CORNER,
+    search: 5,
+    restTime: 2,
+    pace: 0.6,
   },
+  stealth: { seen: 1.5, open: 0.5 },
   dodgeWithin: 4,
   gun: { tolerance: degToRad(5), holdSlack: 2, aimLead: 0.4 },
 };
 
-/** Fires one rocket, then keeps out of sight until the next is loaded. */
+/** Stops to fire one rocket, then keeps out of sight until the next is loaded. */
 export const ROCKET_AI: InfantryAiDef = {
   ...RIFLE_AI,
-  maxRange: 17,
+  maxRange: 23,
   duckToReload: true,
-  hide: { ...RIFLE_AI.hide, searchRadius: 6, maxDrive: 8, lingerTime: 0.5, maxTime: 8 },
   gun: { tolerance: degToRad(3), holdSlack: 3, aimLead: 0.5 },
 };
 
-/** Sets up and stays: long bursts from one place, turning slowly (his def), so go round him. */
+/** Long bursts from one place: the fire the others move under. */
 export const GUNNER_AI: InfantryAiDef = {
   ...RIFLE_AI,
-  shootTime: 9,
-  gun: { tolerance: degToRad(4), holdSlack: 4, aimLead: 0.2 },
+  shootTime: 6,
+  gun: { tolerance: degToRad(4), holdSlack: 4, aimLead: 0.3 },
 };
 
-/** Walks at you with the flame on. */
+/** Sneaks up while the rifles keep you busy, then walks at you with the flame on. */
 export const FLAME_AI: InfantryAiDef = {
-  ...RIFLE_AI,
+  kind: 'infantry',
   squad: FLAME_GROUND,
+  driving: RIFLE_AI.driving,
   maxRange: 4.8,
+  shootTime: 3,
+  duckToReload: false,
   fireOnMove: true,
+  stealth: { seen: 3, open: 0.5 },
   dodgeWithin: 2.5,
   gun: { tolerance: degToRad(12), holdSlack: 2, aimLead: 0 },
 };

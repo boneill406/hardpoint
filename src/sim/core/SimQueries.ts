@@ -1,3 +1,4 @@
+import type { StealthDef } from '../ai/Exposure';
 import type { NavGrid } from '../ai/NavGrid';
 import type { VehicleView } from '../vehicles/VehicleView';
 import type { EntityId } from './Entity';
@@ -11,6 +12,12 @@ export interface SightLine {
   readonly target?: EntityId;
   /** See through smoke (walls and tanks still block): is smoke all that's in the way? */
   readonly throughSmoke?: boolean;
+}
+
+/** Keeping out of sight on the way somewhere. */
+export interface Stealth {
+  readonly watcher: Vec2;
+  readonly def: StealthDef;
 }
 
 /**
@@ -50,9 +57,18 @@ export interface SimQueries {
   /**
    * Waypoints from `from` to `to` (see `Pathfinder.findPath`). With `forVehicle`,
    * cells near every *other* vehicle cost extra, so tanks route around each
-   * other (plan D6). Undefined if there is no way.
+   * other (plan D6). With `stealth`, so do cells `watcher` can see and cells
+   * away from walls: the way round under cover. Soldiers get their own, finer
+   * idea of what is open (`footGrid`). Undefined if there is no way.
    */
-  findPath(from: Vec2, to: Vec2, forVehicle?: EntityId): readonly Vec2[] | undefined;
+  findPath(
+    from: Vec2,
+    to: Vec2,
+    forVehicle?: EntityId,
+    stealth?: Stealth,
+  ): readonly Vec2[] | undefined;
   /** The current navigation grid (replaced when cover breaks), undefined without an arena. */
   readonly navGrid: NavGrid | undefined;
+  /** The same for soldiers, who fit closer to walls and through narrower gaps. */
+  readonly footGrid: NavGrid | undefined;
 }

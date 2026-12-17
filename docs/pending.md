@@ -24,10 +24,10 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
   - **Order:** spike wrap-up plan first; these fixes then land on `main`.
 
 ## Soldiers to try (Claude, 2026-12-17)
-[`plans/infantry.md`](plans/infantry.md): individual soldiers and four kinds of squad on branch `infantry-1-squad`: `?mode=sandbox&infantry=2&enemies=0&squad=rifles|rockets|guns|flamers`. Five open questions in the plan. Not merged: it changes the `PhysicsWorld` interface.
+[`plans/infantry.md`](plans/infantry.md): individual soldiers and four kinds of squad: `?mode=sandbox&infantry=2&enemies=0&squad=rifles|rockets|guns|flamers`. Five open questions in the plan.
 
-## Parked: chase and first-person views (Brendan, 2026-12-17)
-Tried as a spike (V switches view; tag `spike/first-person`, not merged). "That's sick": he prefers the **chase** view; first person is very difficult, chase is difficult too. Put aside for later development. Before it could ship: fights eased for it, a radar, controller support, a sky, and closer-up detail on walls and models.
+## Chase view: merged without its extras (2026-12-17)
+V switches. Still missing (T-182): fights eased for it, a radar, controller support, a sky, and closer-up detail on walls and models. First person only by `?view=first`.
 
 ## To discuss: where the game goes next (2026-12-16)
 [`design/expansion.md`](design/expansion.md) has options and trade-offs for the end game, modes, enemies, art and the rest, with five questions at its end. Brendan answered sections 1–6 the same day ([`design/expedition.md`](design/expedition.md)); still to come: sections 7 on, and his view of the proposals there (cards, rooms, infantry). Retries are free at first; **the setting is open**, keep brainstorming it with him.

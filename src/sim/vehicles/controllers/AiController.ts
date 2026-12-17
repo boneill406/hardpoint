@@ -57,6 +57,10 @@ export class AiController implements EnemyController {
   private hiddenTicks = 0;
   /** Backing into cover, so its front armor stays toward the target. */
   private backward = false;
+  /** Where it last fired from before taking cover: the way back out, nose first. */
+  private firedFrom: Vec2 | undefined;
+  /** Coming out of cover: it stops as soon as it sees the target, showing no more of itself than that. */
+  private peeking = false;
 
   constructor(private readonly def: AiDef) {
     this.follower = new PathFollower(def.driving, TICK_SECONDS);
@@ -128,6 +132,10 @@ export class AiController implements EnemyController {
       this.startEngage();
       return this.engage(self, target, world);
     }
+    if (this.peeking && distance <= this.def.engage.maxRange && canSee(world, self, target)) {
+      this.startEngage();
+      return this.engage(self, target, world);
+    }
     const replanTicks = Math.round(this.def.engage.replanInterval / TICK_SECONDS);
     // Staggered by id, so several enemies don't all plan on the same tick (plan D3).
     const due = (tick + self.id * 7) % replanTicks === 0;
@@ -137,11 +145,11 @@ export class AiController implements EnemyController {
     if (this.needsSpot || (due && !this.spotStillGood(self, target, world))) {
       this.pickSpot(self, target, world, false);
     } else if (due) {
-      this.planPath(self, world, true);
+      this.planPath(self, target, world);
     }
     const step = this.follower.update(self.transform, () => onlyClear(world, self, 1));
     if (step.status === 'replan') {
-      this.planPath(self, world, true);
+      this.planPath(self, target, world);
     }
     if (step.status === 'gave-up') {
       this.startReposition();
@@ -188,6 +196,7 @@ export class AiController implements EnemyController {
     if (spot === undefined) {
       return;
     }
+    this.firedFrom = self.transform.position;
     this.mode = 'cover';
     this.coverTicks = 0;
     this.hiddenTicks = 0;
@@ -228,9 +237,22 @@ export class AiController implements EnemyController {
       this.mode = 'advance';
       this.needsSpot = true;
       this.follower.stop();
+      if (waited) {
+        this.comeOut(self, target, world);
+      }
       return this.advance(self, target, world, tick);
     }
     return { ...this.drive(self, step), ...this.shootOnTheMove(self, target, world) };
+  }
+
+  /** Back round the same corner to where it fired from, if that still sees the target. */
+  private comeOut(self: VehicleView, target: VehicleView, world: SimQueries): void {
+    this.spot = this.firedFrom;
+    if (this.spotStillGood(self, target, world)) {
+      this.needsSpot = false;
+      this.peeking = true;
+      this.planPath(self, target, world);
+    }
   }
 
   /** Follows the path to cover, in reverse when it lies behind: the same steering, as if facing backward. */
@@ -457,27 +479,38 @@ export class AiController implements EnemyController {
   ): void {
     const pinnedAt = this.pinner(self, target, world);
     this.flanking = pinnedAt !== undefined;
+    this.peeking = false;
     this.spot = chooseFiringSpot(world, self, target, this.def.engage, {
       repositioning,
+      preferCover: this.def.engage.hide.chance > 0,
       pinnedFrom: pinnedAt,
     });
     this.needsSpot = false;
     // No spot with sight from here: close in on the target itself; `inRange` takes over.
     const goal = this.spot ?? target.transform.position;
-    this.follower.setPath(
-      world.findPath(self.transform.position, goal, self.id) ?? [],
-      self.transform.position,
-      false,
-    );
+    this.follower.setPath(this.routeTo(goal, self, target, world), self.transform.position, false);
   }
 
-  private planPath(self: VehicleView, world: SimQueries, sameGoal: boolean): void {
+  /** A fresh way to the same goal. */
+  private planPath(self: VehicleView, target: VehicleView, world: SimQueries): void {
     const goal = this.spot ?? this.follower.remaining.at(-1);
     if (goal === undefined) {
       return;
     }
-    const path = world.findPath(self.transform.position, goal, self.id) ?? [];
-    this.follower.setPath(path, self.transform.position, sameGoal);
+    const path = this.routeTo(goal, self, target, world);
+    this.follower.setPath(path, self.transform.position, true);
+  }
+
+  /** Behind cover where it can, if it is the kind that cares. */
+  private routeTo(
+    goal: Vec2,
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+  ): readonly Vec2[] {
+    const def = this.def.engage.stealth;
+    const stealth = def && { watcher: target.transform.position, def };
+    return world.findPath(self.transform.position, goal, self.id, stealth) ?? [];
   }
 
   /** A spot stays good while it still has sight of the target and is within the rings. */
@@ -500,6 +533,7 @@ export class AiController implements EnemyController {
   private startEngage(): void {
     this.mode = 'engage';
     this.flanking = false;
+    this.peeking = false;
     this.gunBlockedTicks = 0;
     this.lastTurretHeading = undefined;
     this.follower.stop();
