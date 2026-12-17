@@ -58,6 +58,7 @@ import type { Point3 } from './vfx/jaggedLine';
 import { streamSpots, type DrawnDroplet } from './vfx/fuelStream';
 import { chargeMotes } from './vfx/chargeMotes';
 import type { ScatterSpot } from './vfx/Scatter';
+import type { BurningSoldier } from './views/infantry/FallenSoldiers';
 import { InfantryView } from './views/InfantryView';
 import { TankView } from './views/TankView';
 import { SentryView } from './views/SentryView';
@@ -438,11 +439,20 @@ export class Renderer {
     return shells;
   }
 
-  /** Every vehicle on fire (`Vehicle.burning`), where it is drawn. */
+  /** Every soldier on fire, alive or fallen: small flames on his body, where a tank's would swallow him. */
+  private burningSoldiers(entities: readonly Entity[]): BurningSoldier[] {
+    const alive = entities.flatMap((entity) => {
+      const view = this.bridge.viewOf(entity.id);
+      return (view instanceof InfantryView ? view.burning() : undefined) ?? [];
+    });
+    return [...alive, ...this.bridge.fallen.burning()];
+  }
+
+  /** Every other vehicle on fire (`Vehicle.burning`), where it is drawn. */
   private burningTanks(entities: readonly Entity[]): BurningTank[] {
     return entities.flatMap((entity): BurningTank[] => {
       const drawn =
-        entity instanceof Vehicle && entity.burning.active
+        entity instanceof Vehicle && entity.burning.active && entity.infantry === undefined
           ? this.bridge.drawnTransform(entity.id)
           : undefined;
       return entity instanceof Vehicle && drawn !== undefined
@@ -762,6 +772,7 @@ export class Renderer {
       streamSpots(droplets, FUEL_STREAM.between, FUEL_STREAM.maxGap),
       patches,
       this.burningTanks(entities),
+      this.burningSoldiers(entities),
     );
   }
 

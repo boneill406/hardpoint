@@ -19,43 +19,34 @@ import { toBabylonPosition, toBabylonRotationY } from '../../coords';
 import { RENDER_GROUP } from '../../renderGroups';
 import { castShadow } from '../../shadows';
 import { bodyJoints, type BodyJoints } from './bodyJoints';
-import { type Angles, chooseFall, type Death, flight, limpPose, opacityAt } from './deaths';
+import { BodyFire } from './BodyFire';
+import { chooseFall, type Death, flight, limpPose, momentsOf, opacityAt } from './deaths';
 import { DroppedGun } from './DroppedGun';
-import {
-  buildSoldier,
-  CHEST,
-  HIP,
-  type Joint,
-  JOINTS,
-  KNEE,
-  NECK,
-  SHIN,
-  SHOULDER,
-} from './soldierBody';
+import { layOut } from './layOut';
+import { LooseBody } from './LooseBody';
+import { type Angles, type Outline, outlineOf, placeJoints, RIG } from './rig';
+import { buildSoldier, type Joint, JOINTS } from './soldierBody';
 import type { SoldierPose } from './soldierMotion';
 
 /** A body at rest lies this far (u) clear of the floor: below it he'd show as if seen through cover. */
 const CLEAR = 0.006;
 
-/** Each joint's parent, and where it sits against it (u) when he stands straight. */
-const RIG: Readonly<
-  Record<Joint, { readonly on?: Joint; readonly at: readonly [number, number, number] }>
-> = {
-  body: { at: [0, 0, 0] },
-  pelvis: { on: 'body', at: [0, HIP.height, 0] },
-  chest: { on: 'pelvis', at: [0, 0, 0] },
-  arms: { on: 'chest', at: [0, CHEST - HIP.height, 0] },
-  head: { on: 'chest', at: [0, NECK - HIP.height, 0] },
-  'thigh-left': { on: 'pelvis', at: [-HIP.apart, 0, 0] },
-  'shin-left': { on: 'thigh-left', at: [0, -KNEE, 0] },
-  'foot-left': { on: 'shin-left', at: [0, -SHIN, 0] },
-  'thigh-right': { on: 'pelvis', at: [HIP.apart, 0, 0] },
-  'shin-right': { on: 'thigh-right', at: [0, -KNEE, 0] },
-  'foot-right': { on: 'shin-right', at: [0, -SHIN, 0] },
-  'arm-left': { on: 'arms', at: [-SHOULDER.apart, SHOULDER.height - CHEST, 0] },
-  'arm-right': { on: 'arms', at: [SHOULDER.apart, SHOULDER.height - CHEST, 0] },
-  gun: { on: 'arms', at: [0, 0, 0] },
-};
+/** Once his fall is over he goes on settling for this long (s). */
+const SETTLING = 0.9;
+
+/** Where flames start on him: a joint, and the spot on its part (u from the joint). */
+const FLAMES: readonly (readonly [Joint, number, number, number])[] = [
+  ['chest', 0, 0.26, 0],
+  ['chest', 0.06, 0.16, 0.05],
+  ['chest', -0.06, 0.18, -0.06],
+  ['head', 0, 0.08, 0],
+  ['arm-left', 0, -0.08, 0.06],
+  ['arm-right', 0, -0.08, 0.06],
+  ['thigh-left', 0, -0.12, 0],
+  ['thigh-right', 0, -0.12, 0],
+  ['shin-left', 0, -0.06, 0],
+  ['shin-right', 0, -0.06, 0],
+];
 
 /**
  * One soldier (infantry plan): body, gear and gun in a single mesh colored by
@@ -67,6 +58,7 @@ export class SoldierFigure {
   private readonly skeleton: Skeleton;
   private readonly bones: ReadonlyMap<Joint, Bone>;
   private joints: BodyJoints | undefined;
+  private fire: BodyFire | undefined;
 
   constructor(
     private readonly scene: Scene,
@@ -116,19 +108,28 @@ export class SoldierFigure {
     look.specularColor = Color3.Black();
     this.mesh.material = look;
     const facing = this.root.rotation.y;
+    const { seed, cause, push } = death;
     const fall = chooseFall(death, facing, this.isDown);
-    const turn = fall.facing === undefined ? 0 : angleDelta(facing, death.push + fall.facing);
-    const mirrored = Math.floor(death.seed / 2) % 2 === 1;
+    const turn = fall.facing === undefined ? 0 : angleDelta(facing, push + fall.facing);
     const from = this.angles();
-    const start = this.root.position.clone();
-    const way = toBabylonPosition(Vec2.fromHeading(death.push));
+    const outline = this.outline();
+    const made = momentsOf(fall, from, Math.floor(seed / 6) % 2 === 1);
+    const moments = made.map((moment, i) =>
+      i === made.length - 1 ? { ...moment, pose: layOut(moment.pose, outline, seed) } : moment,
+    );
+    const loose = new LooseBody(from, outline, cause, seed);
+    // Lying down, he is drawn back from where his feet stood.
+    const back = Vec2.fromHeading(facing).scale(this.joints?.back ?? 0);
+    const start = this.root.position.add(toBabylonPosition(back));
+    const way = toBabylonPosition(Vec2.fromHeading(push));
     const gun = new DroppedGun(this.scene, this.kit, look, start, facing, death);
     this.bones.get('gun')?.setScale(new Vector3(0, 0, 0));
-    const settled = fall.frames.at(-1)?.at ?? 0;
+    const settled = moments.at(-1)?.at ?? 0;
     let age = 0;
     let resting = false;
     const observer = this.scene.onBeforeRenderObservable.add(() => {
-      age += this.scene.getEngine().getDeltaTime() / 1000;
+      const seconds = this.scene.getEngine().getDeltaTime() / 1000;
+      age += seconds;
       const opacity = opacityAt(fall, age);
       if (opacity === undefined) {
         this.scene.onBeforeRenderObservable.remove(observer);
@@ -139,15 +140,43 @@ export class SoldierFigure {
       }
       look.alpha = opacity;
       gun.update(age);
+      if (this.fire !== undefined) {
+        this.fire.burn(seconds, look);
+      }
       if (!resting) {
-        this.lie(limpPose(fall, from, age, mirrored));
+        this.lie(loose.follow(limpPose(moments, age), Math.min(seconds, 0.1)));
         const { along, up } = flight(fall, age);
-        this.root.rotation.y = facing + turn * Math.min(1, age / (settled * 0.6));
+        this.root.rotation.y = facing + turn * Math.min(1, age / Math.min(0.5, settled * 0.6));
         this.root.position = start.add(way.scale(along));
         // Whatever of him is lowest touches the floor, however his limbs lie.
         this.root.position.y = up + CLEAR - this.lowest();
-        resting = age >= settled;
+        resting = age >= settled + SETTLING;
       }
+    });
+  }
+
+  /** From now on he burns by himself, dying down; for one who falls alight. */
+  catchFire(): void {
+    this.fire = new BodyFire();
+  }
+
+  /** How strongly he is burning after his death, 0 … 1. */
+  get alight(): number {
+    return this.root.isDisposed() ? 0 : (this.fire?.strength ?? 0);
+  }
+
+  /** Places on him (world space) flames can start from, as he lies or stands this frame. */
+  flamePoints(): Vector3[] {
+    if (this.root.isDisposed()) {
+      return [];
+    }
+    const placed = placeJoints(this.angles(), this.bones.get('body')?.position);
+    const world = this.root.computeWorldMatrix(true);
+    return FLAMES.flatMap(([joint, x, y, z]) => {
+      const at = placed.get(joint);
+      return at === undefined
+        ? []
+        : [Vector3.TransformCoordinates(new Vector3(x, y, z), at.multiply(world))];
     });
   }
 
@@ -174,6 +203,13 @@ export class SoldierFigure {
 
   private get isDown(): boolean {
     return (this.joints?.body ?? 0) > 1;
+  }
+
+  private outline(): Outline {
+    return outlineOf(
+      this.mesh.getVerticesData(VertexBuffer.PositionKind) ?? [],
+      this.mesh.getVerticesData(VertexBuffer.MatricesIndicesKind) ?? [],
+    );
   }
 
   private angles(): Record<Joint, Angles> {

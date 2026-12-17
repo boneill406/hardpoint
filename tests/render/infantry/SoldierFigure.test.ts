@@ -42,7 +42,7 @@ describe('SoldierFigure', () => {
     'killed by %s, he never sinks into the floor and ends up lying on it',
     (cause) => {
       for (const push of [0, Math.PI]) {
-        for (const seed of [4, 5, 6, 7]) {
+        for (const seed of [0, 1, 2, 3, 4, 5, 6, 7, 9]) {
           const { heights, gone } = death({ cause, push, seed });
           expect(Math.min(...heights), `${String(push)}, ${String(seed)}`).toBeGreaterThan(0);
           expect(heights.at(-1)).toBeLessThan(0.02);
@@ -65,7 +65,7 @@ function death(how: Death): { heights: number[]; gone: boolean } {
   const mesh = figure.root.getChildMeshes()[0] as Mesh;
   figure.fall(how);
   const heights: number[] = [];
-  for (let frame = 0; frame < 60; frame++) {
+  for (let frame = 0; frame < 90; frame++) {
     scene.onBeforeRenderObservable.notifyObservers(scene);
     mesh.skeleton?.prepare(true);
     const points = mesh.getPositionData(true) ?? [];

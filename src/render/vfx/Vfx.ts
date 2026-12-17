@@ -22,6 +22,7 @@ import {
   LASER_CHARGE_LIGHT,
   LASER_LIGHT,
   GROUND_SMOKE_CHANCE,
+  SOLDIER_FIRE,
   TANK_FIRE,
   type ScatterEffectDef,
   type ScatterName,
@@ -36,6 +37,8 @@ import { CrateChunks } from './CrateChunks';
 import { MuzzleLights } from './MuzzleLights';
 import { TreadMarks, type TrackedTank } from './TreadMarks';
 import { Scorches } from './Scorches';
+import type { BurningSoldier } from '../views/infantry/FallenSoldiers';
+import { soldierFlames, soldierGlow } from './soldierFlames';
 import { flameSpots, type BurningTank } from './tankFire';
 import { EmpBolts, EMP_BOLT, type BoltLocator } from './EmpBolts';
 import { ElectricArcs, type ElectrifiedBody } from './ElectricArcs';
@@ -174,12 +177,13 @@ export class Vfx {
   /**
    * The flame projector this frame (walker spike): a blob of burning fuel at
    * each droplet in the air, and flames, smoke and a floor glow on each napalm
-   * patch and round each burning tank (P49).
+   * patch and round each burning tank (P49) and soldier.
    */
   napalm(
     droplets: readonly ScatterSpot[],
     patches: readonly DrawnPatch[],
     tanks: readonly BurningTank[],
+    soldiers: readonly BurningSoldier[],
   ): void {
     this.scatters.get('fuelStream')?.emit(droplets);
     this.scatters.get('groundFire')?.emit(
@@ -205,7 +209,16 @@ export class Vfx {
       })),
     ]);
     this.scatters.get('tankFire')?.emit(tanks.flatMap((tank) => flameSpots(tank)));
+    this.scatters.get('soldierFire')?.emit(soldiers.flatMap((man) => soldierFlames(man)));
+    this.scatters.get('soldierSmoke')?.emit(
+      soldiers.flatMap((man) =>
+        soldierFlames(man)
+          .slice(0, 1)
+          .map((spot) => ({ ...spot, chance: SOLDIER_FIRE.smokeChance })),
+      ),
+    );
     this.fireGlows.update([
+      ...soldiers.map(soldierGlow),
       ...patches,
       ...tanks.map(({ position, length, strength }) => ({
         position,

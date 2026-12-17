@@ -4,10 +4,12 @@ import { lerpAngle } from '../../sim/core/angles';
 import type { Transform } from '../../sim/core/Transform';
 import type { Infantry } from '../../sim/vehicles/Infantry';
 import type { Vehicle } from '../../sim/vehicles/Vehicle';
-import { HIT_FLASH } from '../vfx/effects';
+import { HIT_FLASH, SOLDIER_FIRE } from '../vfx/effects';
 import { hitFlash } from '../vfx/firingMotion';
+import { burnStrength } from '../vfx/tankFire';
 import type { EntityView, FrameTiming } from './EntityView';
 import type { Death } from './infantry/deaths';
+import type { BurningSoldier, FallenSoldiers } from './infantry/FallenSoldiers';
 import { SoldierFigure } from './infantry/SoldierFigure';
 import { standingAt, stepSoldier, type SoldierPose } from './infantry/soldierMotion';
 import { gunHeight, type MuzzlePose } from './muzzlePose';
@@ -32,6 +34,7 @@ export class InfantryView implements EntityView {
     private readonly vehicle: Vehicle,
     private readonly infantry: Infantry,
     silhouette: SilhouetteStyle,
+    private readonly fallen: FallenSoldiers,
   ) {
     const { faction, transform, turret } = vehicle;
     this.root = new TransformNode(name, scene);
@@ -47,6 +50,14 @@ export class InfantryView implements EntityView {
   /** What killed him, told before he leaves the world. */
   slain(death: Death): void {
     this.death = death;
+  }
+
+  /** Him on fire, for the flames on him; undefined if he isn't. */
+  burning(): BurningSoldier | undefined {
+    const { burning } = this.vehicle;
+    return burning.active
+      ? { points: this.figure.flamePoints(), strength: burnStrength(burning.secondsLeft) }
+      : undefined;
   }
 
   hitFlash(): void {
@@ -77,7 +88,9 @@ export class InfantryView implements EntityView {
     this.figure.pose(this.pose);
     this.flashAge += frame.seconds;
     const flash = HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration);
-    this.material.emissiveColor.set(flash, flash, flash);
+    const glow = this.vehicle.burning.active ? burnStrength(this.vehicle.burning.secondsLeft) : 0;
+    const [r, g, b] = SOLDIER_FIRE.ember;
+    this.material.emissiveColor.set(flash + glow * r, flash + glow * g, flash + glow * b);
   }
 
   /** One who was hit falls; one merely cleared away (a new run) just goes. */
@@ -86,7 +99,14 @@ export class InfantryView implements EntityView {
     if (this.vehicle.health.depleted) {
       // Untold, he drops where he stands.
       const push = this.pose.heading + Math.PI;
-      this.figure.fall(this.death ?? { cause: 'shot', push, seed: 1 });
+      const death = this.death ?? { cause: 'shot', push, seed: 1 };
+      // Burning already, burned to death, or carrying the fuel that just went up.
+      const alight = this.vehicle.burning.active || death.cause === 'burned';
+      if (alight || this.infantry.def.fuel !== undefined) {
+        this.figure.catchFire();
+      }
+      this.figure.fall(death);
+      this.fallen.add(this.figure);
     } else {
       this.figure.dispose();
     }

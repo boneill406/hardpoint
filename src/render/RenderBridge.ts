@@ -8,6 +8,7 @@ import { Vehicle } from '../sim/vehicles/Vehicle';
 import { Hazard } from '../sim/hazards/Hazard';
 import type { EntityView } from './views/EntityView';
 import { InfantryView } from './views/InfantryView';
+import { FallenSoldiers } from './views/infantry/FallenSoldiers';
 import { HazardView } from './views/HazardView';
 import type { MuzzlePose } from './views/muzzlePose';
 import { MineView } from './views/MineView';
@@ -37,6 +38,8 @@ export interface RenderBridgeOptions {
  * `FixedClock`, so motion is smooth at any frame rate, one tick behind the sim.
  */
 export class RenderBridge {
+  /** Soldiers killed, still lying there. */
+  readonly fallen = new FallenSoldiers();
   private readonly views = new Map<EntityId, EntityView>();
   /** Where each entity was drawn this frame, so the camera can follow exactly what's on screen. */
   private readonly drawn = new Map<EntityId, Transform>();
@@ -80,7 +83,7 @@ export class RenderBridge {
 
   /** A view outside the game, for a picture (`VehicleProfiles`): no silhouette; the caller disposes it. */
   createVehicleView(vehicle: Vehicle, name: string): EntityView {
-    return vehicleView(this.scene, name, vehicle, 'off');
+    return vehicleView(this.scene, name, vehicle, 'off', this.fallen);
   }
 
   /** Drops one entity's view; the next `sync` builds it again from the entity as it is now (a refit). */
@@ -130,7 +133,8 @@ export class RenderBridge {
       return new PropView(this.scene, `${entity.kind}-${entity.id}`, entity);
     }
     if (entity instanceof Vehicle) {
-      return vehicleView(this.scene, `vehicle-${entity.id}`, entity, this.options.silhouette);
+      const { silhouette } = this.options;
+      return vehicleView(this.scene, `vehicle-${entity.id}`, entity, silhouette, this.fallen);
     }
     throw new Error(`No view for entity ${entity.id} (${entity.constructor.name})`);
   }
@@ -170,9 +174,10 @@ function vehicleView(
   name: string,
   vehicle: Vehicle,
   silhouette: SilhouetteStyle,
+  fallen: FallenSoldiers,
 ): EntityView {
   if (vehicle.infantry !== undefined) {
-    return new InfantryView(scene, name, vehicle, vehicle.infantry, silhouette);
+    return new InfantryView(scene, name, vehicle, vehicle.infantry, silhouette, fallen);
   }
   switch (vehicle.def.locomotion.kind) {
     case 'static':

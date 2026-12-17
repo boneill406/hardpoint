@@ -26,6 +26,7 @@ const LANDS: Readonly<Record<DeathCause, readonly [along: number, aside: number]
 const DROP = { seconds: 0.45, high: 0.12 };
 /** Lying on its side, the gun's middle is this high (u). */
 const ON_ITS_SIDE = 0.05;
+const HALF_ITS_LENGTH = 0.25;
 
 /** A dead soldier's gun: flies from his hands and lands on its side. */
 export class DroppedGun {
@@ -54,7 +55,9 @@ export class DroppedGun {
     const middle = this.mesh.getBoundingInfo().boundingBox.center;
     this.mesh.position = middle.negate();
     const side = death.seed % 2 === 0 ? 1 : -1;
-    const [along, aside] = LANDS[death.cause];
+    const [far, aside] = LANDS[death.cause];
+    // Not through the wall that stopped him.
+    const along = Math.min(far, Math.max(0, (death.room ?? Infinity) - HALF_ITS_LENGTH));
     const way = Vec2.fromHeading(death.push).scale(along);
     const across = Vec2.fromHeading(death.push + (side * Math.PI) / 2).scale(aside);
     const held = Vec2.fromHeading(facing).scale(middle.z);

@@ -22,7 +22,7 @@ import { Prop } from '../sim/arena/Prop';
 import type { EntityId } from '../sim/core/Entity';
 import { Hazard } from '../sim/hazards/Hazard';
 import { Simulation } from '../sim/core/Simulation';
-import type { Vec2 } from '../sim/core/Vec2';
+import { Vec2 } from '../sim/core/Vec2';
 import { SLICE_ARENA, WAVE_ARENA } from '../sim/defs/arenas';
 import type { ArenaDef } from '../sim/arena/ArenaDef';
 import { generateArena } from '../sim/arena/generateArena';
@@ -48,6 +48,7 @@ import { PaintMarkers } from '../ui/PaintMarkers';
 import { Toast } from '../ui/Toast';
 import { AiStateLabels } from '../ui/AiStateLabels';
 import { deathOf } from '../render/views/infantry/deathOf';
+import type { Death } from '../render/views/infantry/deaths';
 import { EdgeIndicators, type EdgeTarget } from '../ui/EdgeIndicators';
 import { HealthOverlay } from '../ui/HealthOverlay';
 import { BARRICADE_DEPLOYER } from '../sim/defs/weapons';
@@ -89,6 +90,8 @@ const DEPLOY_BLOCKED_MESSAGE = {
   barricade: 'Barricade deployment obstructed',
 } as const;
 
+/** How far (u) ahead of a falling soldier to look for a wall, and how wide. */
+const THROW = { furthest: 3.5, width: 0.1 };
 /** Doors shut in a run's first second were shut from the start: no dust. */
 const DOORS_SETTLED_TICKS = TICK_RATE;
 
@@ -449,6 +452,17 @@ export class GameSession {
     }
   }
 
+  /** How a soldier dies, and how far he can be thrown before something stops him. */
+  private deathAt(hit: SimEvents['Hit'], at: Vec2, attacker: Vec2 | undefined): Death {
+    const death = deathOf(hit, at, attacker);
+    const end = at.add(Vec2.fromHeading(death.push).scale(THROW.furthest));
+    const { queries } = this.simulation;
+    const stop = queries.firstHitPoint(at, end, THROW.width, hit.target);
+    // A friend or a tank may have moved by the time he gets there.
+    const moves = queries.firstVehicleHit(at, end, THROW.width, hit.target) !== undefined;
+    return stop === undefined || moves ? death : { ...death, room: at.distanceTo(stop) };
+  }
+
   /** Hit flash on the tank hit; shake when the player is hit or a tank dies nearby; hit-stop on the player's kills (M6-1b). */
   private feelHit(hit: SimEvents['Hit']): void {
     const { renderer, onPlayerKill } = this.deps;
@@ -463,7 +477,7 @@ export class GameSession {
     } else if (hit.destroyed) {
       const at = renderer.drawnTransformOf(hit.target)?.position;
       const attacker = renderer.drawnTransformOf(hit.attacker)?.position;
-      renderer.soldierDown(hit.target, hit.point, at && deathOf(hit, at, attacker));
+      renderer.soldierDown(hit.target, hit.point, at && this.deathAt(hit, at, attacker));
     }
     const player = this.playerTank.id;
     if (hit.target === player) {

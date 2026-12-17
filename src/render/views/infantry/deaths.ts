@@ -1,5 +1,29 @@
-import { angleDelta } from '../../../sim/core/angles';
+import { angleDelta, degToRad } from '../../../sim/core/angles';
 import { clamp } from '../../../sim/core/scalar';
+import {
+  ON_HIS_BACK,
+  TWISTED,
+  ON_HIS_FACE,
+  ON_HIS_SIDE,
+  SPRAWLED,
+  KNEELING,
+  STRUCK_IN_FRONT,
+  STRUCK_FROM_BEHIND,
+  FLYING,
+  flailing,
+  runningAlight,
+  DOUBLED_OVER,
+  REELING,
+  STUMBLING,
+  KNEE_OUT,
+  FACE_DOWN,
+  HALF_ON_HIS_SIDE,
+  BOWED,
+  SLUMPED,
+  ROLLED_ON_HIS_BACK,
+  deg,
+} from './fallPoses';
+import type { Angles, FullPose, LimpPose } from './rig';
 import type { Joint } from './soldierBody';
 
 /** What killed a soldier, as far as how he goes down. */
@@ -11,12 +35,9 @@ export interface Death {
   readonly push: number;
   /** Picks between ways of falling, so a squad doesn't drop in step. */
   readonly seed: number;
+  /** Clear floor (u) behind him, the way he is pushed; left out, plenty. */
+  readonly room?: number;
 }
-
-/** A joint's angles (rad): pitch forward, yaw right, roll. */
-export type Angles = readonly [pitch: number, yaw: number, roll: number];
-/** Joints left out hang straight. */
-export type LimpPose = Partial<Record<Joint, Angles>>;
 
 /** One moment of a fall: the pose he is in `at` seconds after the hit. */
 interface Frame {
@@ -33,147 +54,6 @@ export interface Fall {
   /** Thrown this far along the push, this high (u), landing after `seconds`. */
   readonly thrown?: { readonly far: number; readonly high: number; readonly seconds: number };
 }
-
-const DEG = Math.PI / 180;
-/** The resting poses were solved so that chest, hips and limbs all lie on the floor; `SoldierFigure` then sets his height. */
-const deg = (pitch: number, yaw = 0, roll = 0): Angles => [pitch * DEG, yaw * DEG, roll * DEG];
-
-/** On his back, arms flung out, one knee up. */
-const ON_HIS_BACK: LimpPose = {
-  body: deg(-89, 0, 0),
-  pelvis: deg(0, 8, 0),
-  chest: deg(19, -12, 0),
-  head: deg(-42, 38, 0),
-  'thigh-left': deg(8, 0, -16),
-  'shin-left': deg(10, 0, 0),
-  'foot-left': deg(25, -25, 0),
-  'thigh-right': deg(-30, 0, 24),
-  'shin-right': deg(82, 0, 0),
-  'foot-right': deg(20, 20, 0),
-  'arm-left': deg(-35, -150, -5),
-  'arm-right': deg(-30, 169, -10),
-};
-/** On his back, twisted at the waist, an arm across his chest. */
-const TWISTED: LimpPose = {
-  body: deg(-89, 0, 10),
-  pelvis: deg(0, 34, 0),
-  chest: deg(28, -30, 0),
-  head: deg(-46, -45, 0),
-  'thigh-left': deg(-10, 0, -4),
-  'shin-left': deg(65, 0, 0),
-  'foot-left': deg(35, 0, 0),
-  'thigh-right': deg(-22, 0, 12),
-  'shin-right': deg(38, 0, 0),
-  'foot-right': deg(43, 0, 0),
-  'arm-left': deg(10, 83, 7),
-  'arm-right': deg(-55, 149, 1),
-};
-/** On his face, one arm under him and one out ahead, a leg drawn up. */
-const ON_HIS_FACE: LimpPose = {
-  body: deg(89, 0, 0),
-  pelvis: deg(0, -8, 0),
-  chest: deg(-21, 12, 0),
-  head: deg(22, 62, 0),
-  'thigh-left': deg(-19, 0, -30),
-  'shin-left': deg(48, 0, 0),
-  'foot-left': deg(15, 0, 0),
-  'thigh-right': deg(-6, 0, 8),
-  'shin-right': deg(4, 0, 0),
-  'foot-right': deg(68, 0, 0),
-  'arm-left': deg(-60, -75, 3),
-  'arm-right': deg(40, 60, -28),
-};
-/** Curled up on his side. */
-const ON_HIS_SIDE: LimpPose = {
-  body: deg(10, 0, 78),
-  pelvis: deg(0, 12, 0),
-  chest: deg(24, -14, 0),
-  head: deg(40, -10, 14),
-  'thigh-left': deg(-72, 0, 11),
-  'shin-left': deg(88, 0, 0),
-  'foot-left': deg(14, 0, 0),
-  'thigh-right': deg(-38, 0, -9),
-  'shin-right': deg(70, 0, 0),
-  'foot-right': deg(24, 0, 0),
-  'arm-left': deg(20, -3, 16),
-  'arm-right': deg(-31, -50, -12),
-};
-/** Flat out, limbs anyhow. */
-const SPRAWLED: LimpPose = {
-  body: deg(89, 0, 0),
-  pelvis: deg(0, 14, 0),
-  chest: deg(-24, -16, 0),
-  head: deg(26, -70, 0),
-  'thigh-left': deg(4, 0, -34),
-  'shin-left': deg(12, 0, 0),
-  'foot-left': deg(27, -30, 0),
-  'thigh-right': deg(-30, 0, 38),
-  'shin-right': deg(58, 0, 0),
-  'foot-right': deg(50, 30, 0),
-  'arm-left': deg(-55, -56, 40),
-  'arm-right': deg(-30, 51, -1),
-};
-/** His knees have gone, his chin is on his chest. */
-const KNEELING: LimpPose = {
-  body: deg(6),
-  chest: deg(34, 6),
-  head: deg(30),
-  'arm-left': deg(55, -12),
-  'arm-right': deg(48, 16),
-  'thigh-left': deg(-14, 0, -6),
-  'shin-left': deg(102),
-  'foot-left': deg(50),
-  'thigh-right': deg(2, 0, 8),
-  'shin-right': deg(86),
-  'foot-right': deg(50),
-};
-/** The moment it hits: head and arms whip after the body. */
-const STRUCK_IN_FRONT: LimpPose = {
-  body: deg(-16),
-  chest: deg(-24, 14),
-  head: deg(26),
-  'arm-left': deg(-50, -40),
-  'arm-right': deg(-75, 45),
-  'thigh-left': deg(-30, 0, -6),
-  'shin-left': deg(38),
-  'thigh-right': deg(14, 0, 6),
-  'shin-right': deg(20),
-};
-const STRUCK_FROM_BEHIND: LimpPose = {
-  body: deg(14),
-  chest: deg(-28, -8),
-  head: deg(-34),
-  'arm-left': deg(-40, -50),
-  'arm-right': deg(-30, 60),
-  'thigh-left': deg(-34),
-  'shin-left': deg(50),
-  'thigh-right': deg(12),
-  'shin-right': deg(52),
-};
-/** In the air, folded round whatever threw him. */
-const FLYING: LimpPose = {
-  body: deg(-58, 0, 14),
-  chest: deg(28, 12),
-  head: deg(24, 10),
-  'arm-left': deg(-70, -55),
-  'arm-right': deg(-95, 50),
-  'thigh-left': deg(-62, 0, -18),
-  'shin-left': deg(34),
-  'thigh-right': deg(-30, 0, 20),
-  'shin-right': deg(64),
-};
-/** Alight: arms up and beating, half doubled over. */
-const flailing = (side: 1 | -1): LimpPose => ({
-  body: deg(6, 0, 7 * side),
-  chest: deg(20, 24 * side),
-  head: deg(-18, -20 * side),
-  'arm-left': deg(side === 1 ? -120 : -30, -50),
-  'arm-right': deg(side === 1 ? -30 : -120, 50),
-  'thigh-left': deg(side === 1 ? -30 : 6, 0, -5),
-  'shin-left': deg(side === 1 ? 52 : 24),
-  'thigh-right': deg(side === 1 ? 6 : -30, 0, 5),
-  'shin-right': deg(side === 1 ? 24 : 52),
-});
 
 const BACKWARD: Fall = {
   name: 'backward',
@@ -259,6 +139,141 @@ const BURNED: Fall = {
   ],
 };
 
+/** Two steps back to catch himself, then over. */
+const REELED: Fall = {
+  name: 'reeled back',
+  facing: Math.PI,
+  thrown: { far: 0.6, high: 0, seconds: 0.75 },
+  frames: [
+    { at: 0.1, pose: STRUCK_IN_FRONT },
+    { at: 0.36, pose: REELING },
+    { at: 0.82, pose: KNEE_OUT },
+  ],
+};
+const FOLDED: Fall = {
+  name: 'folded up',
+  frames: [
+    { at: 0.14, pose: DOUBLED_OVER },
+    { at: 0.5, pose: DOUBLED_OVER },
+    { at: 0.95, pose: BOWED },
+  ],
+};
+/** Shot running: his legs go on a step or two without him. */
+const STUMBLED: Fall = {
+  name: 'stumbled',
+  facing: 0,
+  thrown: { far: 0.7, high: 0, seconds: 0.6 },
+  frames: [
+    { at: 0.1, pose: STRUCK_FROM_BEHIND },
+    { at: 0.34, pose: STUMBLING },
+    { at: 0.72, pose: FACE_DOWN },
+  ],
+};
+const HALF_TURNED: Fall = {
+  name: 'half turned',
+  facing: 0,
+  thrown: { far: 0.2, high: 0, seconds: 0.5 },
+  frames: [
+    { at: 0.12, pose: { ...STRUCK_FROM_BEHIND, chest: deg(-14, 40), pelvis: deg(0, 22) } },
+    { at: 0.62, pose: HALF_ON_HIS_SIDE },
+  ],
+};
+const ROLLED_OVER: Fall = {
+  name: 'rolled over',
+  frames: [{ at: 0.55, pose: ROLLED_ON_HIS_BACK }],
+};
+const ROLLED_HALF: Fall = {
+  name: 'rolled on his side',
+  frames: [{ at: 0.4, pose: HALF_ON_HIS_SIDE }],
+};
+/** Feet swept from under him. */
+const SWEPT_BACK: Fall = {
+  name: 'swept off his feet',
+  facing: Math.PI,
+  thrown: { far: 0.75, high: 0.22, seconds: 0.42 },
+  frames: [
+    { at: 0.14, pose: { ...FLYING, body: deg(-74, 0, -10) } },
+    { at: 0.48, pose: KNEE_OUT },
+  ],
+};
+/** The force catches one side of him and turns him right round. */
+const TURNED_ROUND: Fall = {
+  name: 'turned right round',
+  facing: 0,
+  thrown: { far: 0.8, high: 0.14, seconds: 0.46 },
+  frames: [
+    { at: 0.14, pose: { ...STRUCK_IN_FRONT, chest: deg(-8, 44), pelvis: deg(0, 26) } },
+    { at: 0.52, pose: SPRAWLED },
+  ],
+};
+const THROWN_FLAT: Fall = {
+  name: 'thrown flat',
+  facing: 0,
+  thrown: { far: 0.9, high: 0.26, seconds: 0.46 },
+  frames: [
+    { at: 0.13, pose: STRUCK_FROM_BEHIND },
+    { at: 0.5, pose: FACE_DOWN },
+  ],
+};
+const THROWN_ON_HIS_SIDE: Fall = {
+  name: 'thrown on his side',
+  facing: 0,
+  thrown: { far: 1.05, high: 0.36, seconds: 0.54 },
+  frames: [
+    { at: 0.14, pose: { ...STRUCK_FROM_BEHIND, pelvis: deg(0, 24) } },
+    { at: 0.36, pose: { ...HALF_ON_HIS_SIDE, body: deg(58, 0, -14) } },
+    { at: 0.6, pose: HALF_ON_HIS_SIDE },
+  ],
+};
+/** Blown back against a wall, he slides down it. */
+const AGAINST_A_WALL: Fall = {
+  name: 'against a wall',
+  facing: Math.PI,
+  thrown: { far: 0, high: 0.04, seconds: 0.22 },
+  frames: [
+    { at: 0.1, pose: STRUCK_IN_FRONT },
+    { at: 0.26, pose: { ...STRUCK_IN_FRONT, body: deg(-4), chest: deg(-4, 6), head: deg(-14) } },
+    { at: 0.85, pose: SLUMPED },
+  ],
+};
+/** Pushed face first at a wall, he goes down at the foot of it. */
+const AT_A_WALL: Fall = { ...CRUMPLED, name: 'at the foot of a wall', facing: 0 };
+const KNOCKED_ON_HIS_BACK: Fall = {
+  name: 'knocked on his back',
+  facing: Math.PI,
+  frames: [{ at: 0.14, pose: KNEE_OUT }],
+};
+const KNOCKED_FLAT: Fall = {
+  name: 'knocked flat',
+  facing: 0,
+  frames: [{ at: 0.13, pose: FACE_DOWN }],
+};
+/** Runs from the fire, a few steps, and pitches over. */
+const RAN_ALIGHT: Fall = {
+  name: 'ran alight',
+  facing: 0,
+  thrown: { far: 2.3, high: 0, seconds: 1.5 },
+  frames: [
+    { at: 0.16, pose: runningAlight(1) },
+    { at: 0.36, pose: runningAlight(-1) },
+    { at: 0.56, pose: runningAlight(1) },
+    { at: 0.77, pose: runningAlight(-1) },
+    { at: 0.99, pose: runningAlight(1) },
+    { at: 1.22, pose: STUMBLING },
+    { at: 1.62, pose: ON_HIS_FACE },
+  ],
+};
+const SANK_ALIGHT: Fall = {
+  name: 'sank down alight',
+  frames: [
+    { at: 0.2, pose: flailing(-1) },
+    { at: 0.45, pose: flailing(1) },
+    { at: 0.85, pose: KNEELING },
+    { at: 1.05, pose: { ...KNEELING, chest: deg(20, -10), head: deg(-20, 10) } },
+    { at: 1.65, pose: BOWED },
+  ],
+};
+
 /** Every way of falling, for the tests. */
 export const FALLS: readonly Fall[] = [
   BACKWARD,
@@ -272,59 +287,126 @@ export const FALLS: readonly Fall[] = [
   BLOWN_OVER,
   FLATTENED,
   BURNED,
+  REELED,
+  FOLDED,
+  STUMBLED,
+  HALF_TURNED,
+  ROLLED_OVER,
+  ROLLED_HALF,
+  SWEPT_BACK,
+  TURNED_ROUND,
+  THROWN_FLAT,
+  THROWN_ON_HIS_SIDE,
+  AGAINST_A_WALL,
+  AT_A_WALL,
+  KNOCKED_ON_HIS_BACK,
+  KNOCKED_FLAT,
+  RAN_ALIGHT,
+  SANK_ALIGHT,
 ];
 
 /** Pushed within this of the way he faces (rad), he was hit from behind. */
-const FROM_BEHIND = 70 * DEG;
+const FROM_BEHIND = degToRad(70);
+
+/** Lying down he takes up this much floor (u), past where his feet end up. */
+const LENGTH = 0.95;
+/** His back, or his front, stops this far (u) short of a wall. */
+const THICKNESS = 0.16;
+/** Curled up on his side, his knees reach this far (u) ahead of him. */
+const KNEES = 0.42;
+
+type Falls = readonly [Fall, ...Fall[]];
+/** Ways to go for each cause: hit from the front, and from behind. */
+const WAYS: Readonly<Record<DeathCause, { readonly front: Falls; readonly behind: Falls }>> = {
+  shot: {
+    front: [BACKWARD, CRUMPLED, REELED, SPUN, FOLDED, KNEES_THEN_FACE],
+    behind: [FORWARD, STUMBLED, KNEES_THEN_FACE, HALF_TURNED],
+  },
+  shell: {
+    front: [KNOCKED_BACK, SWEPT_BACK, TURNED_ROUND],
+    behind: [BLOWN_OVER, THROWN_FLAT, THROWN_ON_HIS_SIDE],
+  },
+  blast: {
+    front: [BLOWN_BACK, TURNED_ROUND, SWEPT_BACK],
+    behind: [BLOWN_OVER, THROWN_ON_HIS_SIDE, THROWN_FLAT],
+  },
+  'run-over': {
+    front: [FLATTENED, KNOCKED_ON_HIS_BACK, KNOCKED_FLAT],
+    behind: [FLATTENED, KNOCKED_FLAT, KNOCKED_ON_HIS_BACK],
+  },
+  burned: {
+    front: [BURNED, RAN_ALIGHT, SANK_ALIGHT],
+    behind: [BURNED, RAN_ALIGHT, SANK_ALIGHT],
+  },
+};
+const LYING: Falls = [ALREADY_DOWN, ROLLED_HALF, ROLLED_OVER];
 
 /** How a soldier facing `facing` goes down; `down` if he was lying already. */
-export function chooseFall({ cause, push, seed }: Death, facing: number, down: boolean): Fall {
-  const behind = Math.abs(angleDelta(facing, push)) < FROM_BEHIND;
-  const pick = (falls: readonly [Fall, ...Fall[]]): Fall => falls[seed % falls.length] ?? falls[0];
-  switch (cause) {
-    case 'run-over':
-      return FLATTENED;
-    case 'blast':
-      return behind ? BLOWN_OVER : BLOWN_BACK;
-    case 'shell':
-      return behind ? BLOWN_OVER : KNOCKED_BACK;
-    case 'burned':
-      return down ? ALREADY_DOWN : BURNED;
-    case 'shot':
-      if (down) {
-        return ALREADY_DOWN;
-      }
-      return behind
-        ? pick([FORWARD, KNEES_THEN_FACE])
-        : pick([BACKWARD, CRUMPLED, SPUN, KNEES_THEN_FACE]);
+export function chooseFall(
+  { cause, push, seed, room = Infinity }: Death,
+  facing: number,
+  down: boolean,
+): Fall {
+  const pick = (falls: Falls): Fall => falls[seed % falls.length] ?? falls[0];
+  if (down && (cause === 'shot' || cause === 'burned')) {
+    return pick(LYING);
   }
+  const behind = Math.abs(angleDelta(facing, push)) < FROM_BEHIND;
+  const fall = pick(WAYS[cause][behind ? 'behind' : 'front']);
+  if (room >= roomFor(fall)) {
+    return fall;
+  }
+  if (cause === 'burned') {
+    return SANK_ALIGHT;
+  }
+  if (behind || down) {
+    // Off the wall a little: he goes down knees first.
+    const far = Math.min(0, room - KNEES);
+    return { ...AT_A_WALL, thrown: { far, high: 0, seconds: 0.5 } };
+  }
+  const far = Math.max(0, room - THICKNESS);
+  return { ...AGAINST_A_WALL, thrown: { far, high: 0.04, seconds: 0.22 } };
 }
 
-/** The pose `age` seconds into `fall`, from the one he was hit in; `mirrored` swaps left and right. */
-export function limpPose(
-  fall: Fall,
-  from: Readonly<Record<Joint, Angles>>,
-  age: number,
-  mirrored: boolean,
-): Record<Joint, Angles> {
-  let before: LimpPose = from;
-  let since = 0;
-  const { frames } = fall;
-  let at = frames.findIndex((frame) => age < frame.at);
-  at = at < 0 ? frames.length - 1 : at;
-  const last = frames[at - 1];
-  if (last !== undefined) {
-    before = mirrored ? mirror(last.pose) : last.pose;
-    since = last.at;
+/** Clear floor (u) `fall` needs along the push, or no body would end up in a wall. */
+function roomFor({ facing, thrown }: Fall): number {
+  return facing === undefined ? 0 : (thrown?.far ?? 0) + LENGTH;
+}
+
+/** One moment of one man's fall: every joint told where to be. */
+export interface Moment {
+  readonly at: number;
+  readonly pose: FullPose;
+}
+
+/** `fall` for a man hit in the pose `from`; `mirrored` swaps left and right. */
+export function momentsOf(fall: Fall, from: FullPose, mirrored: boolean): readonly Moment[] {
+  const joints = Object.keys(from) as Joint[];
+  return [
+    { at: 0, pose: from },
+    ...fall.frames.map(({ at, pose }) => {
+      const shown = mirrored ? mirror(pose) : pose;
+      const full = joints.map((joint): [Joint, Angles] => [joint, shown[joint] ?? STRAIGHT]);
+      return { at, pose: Object.fromEntries(full) as Record<Joint, Angles> };
+    }),
+  ];
+}
+
+/** The pose `age` seconds in. */
+export function limpPose(moments: readonly Moment[], age: number): FullPose {
+  const next = moments.findIndex(({ at }) => age < at);
+  const after = moments[next];
+  const before = moments[next - 1];
+  if (after === undefined || before === undefined) {
+    return (moments.at(-1) as Moment).pose;
   }
-  const next = frames[at];
-  const after = next === undefined ? before : mirrored ? mirror(next.pose) : next.pose;
-  const through = next === undefined ? 1 : clamp((age - since) / (next.at - since), 0, 1);
+  const through = clamp((age - before.at) / (after.at - before.at), 0, 1);
   // The last stretch gathers speed, as falling does; the others ease in and out.
-  const eased = at === frames.length - 1 ? through ** 1.8 : through * through * (3 - 2 * through);
-  const entries = (Object.keys(from) as Joint[]).map((joint): [Joint, Angles] => {
-    const [p0, y0, r0] = before[joint] ?? STRAIGHT;
-    const [p1, y1, r1] = after[joint] ?? STRAIGHT;
+  const last = next === moments.length - 1;
+  const eased = last ? through ** 1.8 : through * through * (3 - 2 * through);
+  const entries = (Object.keys(before.pose) as Joint[]).map((joint): [Joint, Angles] => {
+    const [p0, y0, r0] = before.pose[joint];
+    const [p1, y1, r1] = after.pose[joint];
     return [joint, [mix(p0, p1, eased), mix(y0, y1, eased), mix(r0, r1, eased)]];
   });
   return Object.fromEntries(entries) as Record<Joint, Angles>;
@@ -339,7 +421,9 @@ export function flight(
     return { along: 0, up: 0 };
   }
   const t = clamp(age / thrown.seconds, 0, 1);
-  return { along: thrown.far * (1 - (1 - t) ** 2), up: thrown.high * 4 * t * (1 - t) };
+  // On his feet he keeps his pace; in the air or sliding he slows.
+  const gone = thrown.seconds > 1 ? t : 1 - (1 - t) ** 2;
+  return { along: thrown.far * gone, up: thrown.high * 4 * t * (1 - t) };
 }
 
 /** Seconds he lies there, then fades. */

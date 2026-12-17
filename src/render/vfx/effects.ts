@@ -1047,7 +1047,14 @@ export interface ScatterEffectDef extends BurstEffectDef {
 }
 
 export type ScatterName =
-  'fuelStream' | 'groundFire' | 'groundSmoke' | 'tankFire' | 'laserMotes' | 'smokeScreen';
+  | 'fuelStream'
+  | 'groundFire'
+  | 'groundSmoke'
+  | 'tankFire'
+  | 'soldierFire'
+  | 'soldierSmoke'
+  | 'laserMotes'
+  | 'smokeScreen';
 
 /**
  * The flame projector (walker spike). `fuelStream`: short-lived glowing blobs
@@ -1140,6 +1147,44 @@ export const SCATTERED: Readonly<Record<ScatterName, ScatterEffectDef>> = {
     stretched: false,
     // Eight tanks, up to 3 spots × 60 frames × 0.6 s.
     capacity: 900,
+  },
+  // The same fire at a man's size, licking off his body (Infantry 11; `SOLDIER_FIRE`).
+  soldierFire: {
+    texture: 'soft',
+    count: 1,
+    lifetime: [0.2, 0.42],
+    size: [0.15, 0.27],
+    growth: 0.3,
+    speed: [0.3, 0.9],
+    lift: 1,
+    spread: 0.3,
+    gravity: 2,
+    color: { start: [1, 0.7, 0.25, 1], end: [0.8, 0.2, 0.05, 0] },
+    colors: [
+      [0, [1, 0.75, 0.3, 0.9]],
+      [0.5, [1, 0.45, 0.1, 0.75]],
+      [1, [0.5, 0.1, 0.02, 0]],
+    ],
+    blend: 'add',
+    stretched: false,
+    // Twenty men × 3 flames × 60 frames × 0.4 s.
+    capacity: 1500,
+  },
+  soldierSmoke: {
+    texture: 'smoke',
+    count: 1,
+    lifetime: [0.9, 1.5],
+    size: [0.2, 0.32],
+    growth: 2.6,
+    speed: [0.3, 0.6],
+    lift: 1,
+    spread: 0.3,
+    gravity: 0.9,
+    color: { start: [0.12, 0.1, 0.09, 0.4], end: [0.2, 0.18, 0.17, 0] },
+    fadeFrom: 0.3,
+    blend: 'alpha',
+    stretched: false,
+    capacity: 400,
   },
   groundSmoke: {
     texture: 'smoke',
@@ -1463,4 +1508,20 @@ export const TREAD_MARKS = {
   fade: 4,
   /** Prints alive at once; the oldest are reused. */
   capacity: 1200,
+} as const;
+
+/** A soldier on fire (Infantry 11): flames from his own limbs, following him down, then out, leaving him charred. */
+export const SOLDIER_FIRE = {
+  /** Flames started each frame, each somewhere on his body. */
+  flames: 2.4,
+  smokeChance: 0.16,
+  /** The light on the floor: radius (u) and strength. */
+  glow: { radius: 0.5, strength: 0.35 },
+  /** Dead, he burns fully this long (s), then dies down over this long. */
+  holds: 2.2,
+  diesDown: 2.2,
+  /** How dark his uniform ends up (× its color), and after how long (s). */
+  charred: 0.2,
+  charring: 1.8,
+  ember: [0.35, 0.1, 0.01],
 } as const;
