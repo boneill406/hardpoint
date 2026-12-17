@@ -23,6 +23,9 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
   - **Heat glow:** heat-limited weapons' barrels glow, fading **smoothly** from the barrel's color through red to white-hot as they heat and back as they cool, no abrupt color changes (item 8). Brendan also wants **crosshair indicators** developed (heat, reload, charge) as their own track.
   - **Order:** spike wrap-up plan first; these fixes then land on `main`.
 
+## Infantry plan to approve (Claude, 2026-12-17)
+[`plans/infantry.md`](plans/infantry.md): four kinds of squad, their order, and five questions. A rifle squad is playable on branch `infantry-1-squad`: `?mode=sandbox&infantry=2&enemies=0`. Not merged: it changes the `PhysicsWorld` interface (squads can be driven through).
+
 ## Parked: chase and first-person views (Brendan, 2026-12-17)
 Tried as a spike (V switches view; tag `spike/first-person`, not merged). "That's sick": he prefers the **chase** view; first person is very difficult, chase is difficult too. Put aside for later development. Before it could ship: fights eased for it, a radar, controller support, a sky, and closer-up detail on walls and models.
 

@@ -39,6 +39,11 @@ export interface VehicleBodySpec {
    * against a pillar. Its velocity is still set each tick (always zero).
    */
   readonly anchored?: boolean;
+  /**
+   * A squad on foot: walls, cover and other squads stop it, vehicles and their
+   * barrels pass through. Shots still hit it.
+   */
+  readonly passable?: boolean;
 }
 
 /** Where a body ended up after a step, in sim conventions (architecture.md §9). */
@@ -101,7 +106,7 @@ export interface PhysicsWorld {
 
   /**
    * True if a capsule placed at `segment` would overlap anything other than
-   * the `ignore` body and the `skip` colliders.
+   * the `ignore` body, the `skip` colliders and `passable` bodies.
    */
   overlaps(segment: Segment, ignore?: BodyHandle, skip?: ReadonlySet<ColliderHandle>): boolean;
 

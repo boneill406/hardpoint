@@ -56,6 +56,7 @@ import type { Point3 } from './vfx/jaggedLine';
 import { streamSpots, type DrawnDroplet } from './vfx/fuelStream';
 import { chargeMotes } from './vfx/chargeMotes';
 import type { ScatterSpot } from './vfx/Scatter';
+import { InfantryView } from './views/InfantryView';
 import { TankView } from './views/TankView';
 import { SentryView } from './views/SentryView';
 import { BarricadeView } from './views/BarricadeView';
@@ -387,7 +388,7 @@ export class Renderer {
         ? [
             {
               ...drawn,
-              ...entity.def.hull,
+              ...entity.hull,
               strength: burnStrength(entity.burning.secondsLeft),
             },
           ]
@@ -411,6 +412,9 @@ export class Renderer {
     }
     for (const entity of entities) {
       if (!(entity instanceof Vehicle) || entity.def.locomotion.kind === 'static') {
+        continue;
+      }
+      if (entity.infantry !== undefined) {
         continue;
       }
       const { current, max } = entity.health;
@@ -877,7 +881,7 @@ export class Renderer {
   ): void {
     for (const entity of entities) {
       const view = this.bridge.viewOf(entity.id);
-      if (view instanceof TankView || view instanceof WalkerView) {
+      if (view instanceof TankView || view instanceof WalkerView || view instanceof InfantryView) {
         view.setSilhouetteVisible(visible.has(entity.id), inSmoke.get(entity.id) ?? 0);
       }
     }
@@ -902,6 +906,12 @@ export class Renderer {
     this.vfx.breakCrate(point, width, depth, CRATE_HEIGHT);
   }
 
+  /** A squad's last soldier went down: a puff of dust, no explosion. */
+  squadDown(id: EntityId, fallback: Vec2): void {
+    const point = this.bridge.drawnTransform(id)?.position ?? fallback;
+    this.vfx.burst('dust', point, 0.2, Vec2.ZERO);
+  }
+
   /** Two vehicles rammed each other (`VehiclesCollided`): sparks and grit where they met. `strength`: `clashStrength`. */
   clash(point: Vec2, strength: number): void {
     const [small, large] = CLASH.scale;
@@ -917,6 +927,7 @@ export class Renderer {
       view instanceof TankView ||
       view instanceof WalkerView ||
       view instanceof SentryView ||
+      view instanceof InfantryView ||
       view instanceof BarricadeView
     ) {
       view.hitFlash();

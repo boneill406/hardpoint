@@ -43,6 +43,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry, step 1: a rifle squad prototype, and the plan for the rest — 2026-12-17
+- **Asked for by Brendan:** one-unit squads, several kinds, and a first prototype. Plan: [`plans/infantry.md`](plans/infantry.md). On branch `infantry-1-squad` until he has approved the plan; the `PhysicsWorld` interface gains a `passable` option on vehicle bodies.
+- **Built:** five riflemen as one vehicle def (T-177). A direct hit fells one at most, blasts and fire reach all. Vehicles drive through them: they leap aside and are pinned for 2 s (T-179). Their circle shrinks as they fall (T-178). `InfantryController` walks to a spot by cover, shoots for 4 s, moves on, and holds still in smoke.
+- **Try it:** `?mode=sandbox&infantry=2&enemies=0`, or "Sandbox rifle squads" in the dev panel. Waves and rooms don't use squads.
+- **Found by tests:** after its 4 s a squad re-engaged from the same spot, because "no path" counted as having arrived. It now has to have a spot first.
+- **Found by soak runs:** hits reported off the squad's circle. Both causes were in the check, not the game: it measured against the circle after the hit had shrunk it, and it didn't allow for a tank firing from among the soldiers.
+- Checks: soaks clean, 160 runs with squads among the vehicles (`tests/soak/infantry.test.ts`, 8 of them in `npm test`) and 160 of the slice's own waves, since the collision rules changed. Walking, shooting, leaping, pinned and falling looked at on screen; not played by hand.
+
 ### P74: floors rated 190 — 2026-12-17
 - Brendan, after P73: 190, between 171 and the old 210 (last room 55.3). Not tested separately, as he asked; P73 measured 37 pilot wins of 60 at 189.
 

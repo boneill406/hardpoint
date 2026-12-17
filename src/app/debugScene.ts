@@ -3,10 +3,12 @@ import { Vec2 } from '../sim/core/Vec2';
 import type { DummySpot } from '../sim/debug/DummyRange';
 import { INSURGENT_AI } from '../sim/defs/ai';
 import { SLICE_ARENA } from '../sim/defs/arenas';
+import { RIFLES } from '../sim/defs/enemies';
+import type { EnemyDef } from '../sim/modes/WaveDef';
 import { HEAVY_TANK, INSURGENT_TANK, SCOUT } from '../sim/defs/vehicles';
 import type { VehicleDef } from '../sim/vehicles/VehicleDef';
-import { AiController } from '../sim/vehicles/controllers/AiController';
 import { PlayerController } from '../sim/vehicles/controllers/PlayerController';
+import { createEnemyController } from '../sim/vehicles/controllers/createEnemyController';
 import { createVehicle } from '../sim/vehicles/VehicleFactory';
 import type { PlayerId } from '../sim/vehicles/VehicleCommand';
 
@@ -14,14 +16,20 @@ export interface DebugSceneOptions {
   readonly playerId: PlayerId;
   /** Hunting insurgents (0–3), from the top, then left, then right gate. */
   readonly enemies: number;
+  /** Rifle squads (0–3), from the left, then right, then top gate (infantry plan). */
+  readonly infantry: number;
   /** The player's vehicle (the tank, or the walker spike's mech). */
   readonly player: VehicleDef;
 }
 
 /** Gate order for `?enemies=N`. */
 const GATE_ORDER = ['top', 'left', 'right'];
+/** ...and for `?infantry=N`, so a tank and a squad come from different gates. */
+const SQUAD_GATE_ORDER = ['left', 'right', 'top'];
 /** How far inside its gate an insurgent starts (u): clear of the wall, barrel included. */
 const SPAWN_INSET = 2.5;
+/** Squads start further in, clear of a tank from the same gate. */
+const SQUAD_INSET = 6;
 
 /**
  * Armor test dummies (M3 plan D8): one of every enemy, idle, in open ground ahead of the
@@ -53,21 +61,33 @@ export function populateDebugScene(simulation: Simulation, options: DebugSceneOp
     }),
   );
   for (const name of GATE_ORDER.slice(0, options.enemies)) {
-    const gate = SLICE_ARENA.gates.find((g) => g.name === name);
-    if (gate === undefined) {
-      continue;
-    }
-    simulation.world.add(
-      createVehicle(INSURGENT_TANK, {
-        transform: {
-          position: gate.position.add(Vec2.fromHeading(gate.heading).scale(SPAWN_INSET)),
-          heading: gate.heading,
-        },
-        faction: 'insurgent',
-        controller: new AiController(INSURGENT_AI),
-      }),
-    );
+    addFromGate(simulation, name, { vehicle: INSURGENT_TANK, ai: INSURGENT_AI }, SPAWN_INSET);
   }
+  for (const name of SQUAD_GATE_ORDER.slice(0, options.infantry)) {
+    addFromGate(simulation, name, RIFLES, SQUAD_INSET);
+  }
+}
+
+function addFromGate(
+  simulation: Simulation,
+  name: string,
+  enemy: Pick<EnemyDef, 'vehicle' | 'ai'>,
+  inset: number,
+): void {
+  const gate = SLICE_ARENA.gates.find((g) => g.name === name);
+  if (gate === undefined) {
+    return;
+  }
+  simulation.world.add(
+    createVehicle(enemy.vehicle, {
+      transform: {
+        position: gate.position.add(Vec2.fromHeading(gate.heading).scale(inset)),
+        heading: gate.heading,
+      },
+      faction: 'insurgent',
+      controller: createEnemyController(enemy.ai),
+    }),
+  );
 }
 
 /** The armor dummies' spots (`?dummies=on`), for `DummyRange`: each shows the player start one face. */

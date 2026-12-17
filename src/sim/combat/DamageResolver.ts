@@ -51,7 +51,9 @@ export class DamageResolver {
           );
     const base = hit.weapon.damage * (hit.scale ?? 1);
     const multiplier = hit.weapon.ignoresFaces === true ? 1 : target.armor.multiplier(face);
-    const damage = target.health.damage(base * multiplier);
+    // One shell can't fell a whole squad, however big: that takes many shots, or a blast.
+    const most = target.infantry?.soldierHealth ?? Number.POSITIVE_INFINITY;
+    const damage = target.health.damage(Math.min(base * multiplier, most));
     return {
       face,
       damage,

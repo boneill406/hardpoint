@@ -1,11 +1,12 @@
 import type { AiDef } from '../ai/AiDef';
+import type { InfantryAiDef } from '../ai/InfantryAiDef';
 import type { ScoutAiDef } from '../ai/ScoutAiDef';
 import type { VehicleDef } from '../vehicles/VehicleDef';
 
 /** One kind of enemy: what it drives and how it fights (M7-2b). */
 export interface EnemyDef {
   readonly vehicle: VehicleDef;
-  readonly ai: AiDef | ScoutAiDef;
+  readonly ai: AiDef | ScoutAiDef | InfantryAiDef;
   readonly threat: ThreatDef;
 }
 

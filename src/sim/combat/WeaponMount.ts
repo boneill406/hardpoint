@@ -56,7 +56,15 @@ export class WeaponMount {
     const { at } = this.hardpoint;
     const { barrel, muzzles } = this.weapon.def;
     const muzzle = muzzles[this.muzzleIndex % muzzles.length];
-    return { forward: at.forward + barrel.length, right: at.right + (muzzle?.right ?? 0) };
+    return {
+      forward: at.forward + barrel.length + (muzzle?.forward ?? 0),
+      right: at.right + (muzzle?.right ?? 0),
+    };
+  }
+
+  /** Which of the weapon's `muzzles` the next shot leaves from. */
+  get muzzle(): number {
+    return this.muzzleIndex;
   }
 
   /** After a shot: the next one leaves from the next muzzle (twin guns). */

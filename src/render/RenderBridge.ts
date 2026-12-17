@@ -7,6 +7,7 @@ import type { Transform } from '../sim/core/Transform';
 import { Vehicle } from '../sim/vehicles/Vehicle';
 import { Hazard } from '../sim/hazards/Hazard';
 import type { EntityView } from './views/EntityView';
+import { InfantryView } from './views/InfantryView';
 import { HazardView } from './views/HazardView';
 import type { MuzzlePose } from './views/muzzlePose';
 import { MineView } from './views/MineView';
@@ -163,13 +164,16 @@ function interpolate(previous: Transform, current: Transform, alpha: number): Tr
   };
 }
 
-/** The view for how a vehicle moves: sentry, walker, or a tank or wheeled body. */
+/** The view for a squad, or for how a vehicle moves: sentry, walker, or a tank or wheeled body. */
 function vehicleView(
   scene: Scene,
   name: string,
   vehicle: Vehicle,
   silhouette: SilhouetteStyle,
 ): EntityView {
+  if (vehicle.infantry !== undefined) {
+    return new InfantryView(scene, name, vehicle, vehicle.infantry, silhouette);
+  }
   switch (vehicle.def.locomotion.kind) {
     case 'static':
       return new SentryView(scene, name, vehicle);

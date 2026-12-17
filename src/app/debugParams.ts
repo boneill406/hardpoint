@@ -51,6 +51,8 @@ export interface DebugParams {
   readonly seed: number | undefined;
   /** Hunting insurgents in the debug scene (`?enemies=0..3`, default 1), from the top, left, right gates. */
   readonly enemies: number;
+  /** Rifle squads in the debug scene (`?infantry=0..3`, default 0; infantry plan), from the left, right, top gates. */
+  readonly infantry: number;
   /** `?dummies=on` adds the M3 armor dummies. */
   readonly dummies: boolean;
   /** `?respawn=off` stops the sandbox bringing your tank back 2 s after it's destroyed (walker spike; on by default). */
@@ -177,6 +179,15 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     options: ['0', '1', '2', '3'],
     default: '1',
     help: 'Sandbox only: hunters from the gates',
+  },
+  {
+    name: 'infantry',
+    label: 'Sandbox rifle squads',
+    group: 'Game',
+    kind: 'choice',
+    options: ['0', '1', '2', '3'],
+    default: '0',
+    help: 'Sandbox only, prototype: squads on foot. Drive through them, or use the machine gun',
   },
   {
     name: 'dummies',
@@ -410,6 +421,14 @@ export function readDebugParams(search: string): DebugParams {
     warn('enemies', enemiesText, `a whole number 0–${MAX_ENEMIES}`);
   }
 
+  const infantryText = params.get('infantry');
+  const infantry = Number(infantryText);
+  const infantryValid =
+    infantryText !== null && Number.isInteger(infantry) && infantry >= 0 && infantry <= MAX_ENEMIES;
+  if (infantryText !== null && !infantryValid) {
+    warn('infantry', infantryText, `a whole number 0–${MAX_ENEMIES}`);
+  }
+
   const mode = params.get('mode');
   const modeValid = mode !== null && isGameModeName(mode);
   if (mode !== null && !modeValid) {
@@ -482,6 +501,7 @@ export function readDebugParams(search: string): DebugParams {
     chassis: chassisValid && !needsArsenal && !needsSandbox ? chassis : 'tank',
     seed: seedValid ? seed : undefined,
     enemies: enemiesValid ? enemies : DEFAULT_ENEMIES,
+    infantry: infantryValid ? infantry : 0,
     dummies: params.get('dummies') === 'on',
     respawn: params.get('respawn') !== 'off',
     ai: params.get('ai') === 'on',

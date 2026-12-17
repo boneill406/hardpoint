@@ -28,6 +28,15 @@ let wasmReady: Promise<void> | undefined;
  */
 export const CONTACT_PREDICTION_DISTANCE = 2 * MAX_VEHICLE_SPEED * TICK_SECONDS * 1.25;
 
+/**
+ * Who bumps into whom, as Rapier collision groups: what a collider is (high 16
+ * bits) and what it meets (low 16). A pair touches only if each meets the other.
+ */
+const GROUP = { scenery: 1, vehicle: 2, squad: 4 } as const;
+const VEHICLE_GROUPS = (GROUP.vehicle << 16) | GROUP.scenery | GROUP.vehicle;
+const SQUAD_GROUPS = (GROUP.squad << 16) | GROUP.scenery | GROUP.squad;
+const SCENERY_GROUPS = (GROUP.scenery << 16) | 0xffff;
+
 function loadRapier(): Promise<void> {
   wasmReady ??= RAPIER.init();
   return wasmReady;
@@ -109,7 +118,10 @@ export class RapierPhysicsWorld implements PhysicsWorld {
         .setTranslation(spec.center.x, spec.center.z)
         .setRotation(toRapierAngle(spec.heading)),
     );
-    this.world.createCollider(RAPIER.ColliderDesc.cuboid(spec.width / 2, spec.depth / 2), body);
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(spec.width / 2, spec.depth / 2).setCollisionGroups(SCENERY_GROUPS),
+      body,
+    );
     return body.handle;
   }
 
@@ -134,6 +146,7 @@ export class RapierPhysicsWorld implements PhysicsWorld {
     this.world.createCollider(
       shape
         .setMass(spec.mass)
+        .setCollisionGroups(spec.passable === true ? SQUAD_GROUPS : VEHICLE_GROUPS)
         .setFriction(0)
         .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
         .setRestitution(0)
@@ -151,6 +164,7 @@ export class RapierPhysicsWorld implements PhysicsWorld {
       RAPIER.ColliderDesc.capsule(halfHeight, radius)
         // Massless: a barrel blocks like the hull but doesn't change the tank's handling.
         .setDensity(0)
+        .setCollisionGroups(VEHICLE_GROUPS)
         .setFriction(0)
         .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
         .setRestitution(0)
@@ -189,7 +203,7 @@ export class RapierPhysicsWorld implements PhysicsWorld {
       toRapierAngle(segment.to.sub(segment.from).heading()),
       new RAPIER.Capsule(halfHeight, radius),
       undefined,
-      undefined,
+      VEHICLE_GROUPS,
       undefined,
       ignore === undefined ? undefined : this.body(ignore),
       skip === undefined ? undefined : (collider) => !skip.has(collider.handle),

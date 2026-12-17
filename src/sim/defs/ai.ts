@@ -1,5 +1,6 @@
 import type { AiDef } from '../ai/AiDef';
 import type { NavGridOptions } from '../ai/NavGrid';
+import type { InfantryAiDef } from '../ai/InfantryAiDef';
 import type { ScoutAiDef } from '../ai/ScoutAiDef';
 import type { SentryAiDef } from '../ai/SentryAiDef';
 import { degToRad } from '../core/angles';
@@ -162,6 +163,36 @@ export const SCOUT_AI: ScoutAiDef = {
     allyCheckRadius: 0.25,
   },
   rush: { beyond: 6, findsWithin: 4, scatter: 1.5 },
+};
+
+/**
+ * A rifle squad (infantry plan): stands in the open only to shoot. It stops at
+ * a spot by cover if there is one, fires for a few seconds, then moves to the
+ * next, so catch it between spots or drive through it.
+ */
+export const RIFLE_AI: InfantryAiDef = {
+  kind: 'infantry',
+  driving: {
+    ...INSURGENT_AI.driving,
+    lookAhead: 1,
+    slowRadius: 0.5,
+    arriveRadius: 0.4,
+  },
+  spots: {
+    rings: [8, 10, 12],
+    samplesPerRing: 24,
+    allySpacing: 3,
+    allyPenalty: 6,
+    coverRadius: 2,
+    coverBonus: 6,
+    minMove: 3,
+    flank: { penalty: 0, angle: degToRad(90) },
+  },
+  replanInterval: 0.5,
+  maxRange: 14,
+  standTime: 4,
+  lostSightTime: 1,
+  gun: { tolerance: degToRad(5), holdSlack: 2, aimLead: 0.4, allyCheckRadius: 0.5 },
 };
 
 /**

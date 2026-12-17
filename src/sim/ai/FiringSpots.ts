@@ -6,6 +6,19 @@ import type { EngageDef } from './AiDef';
 import { coverNear } from './CoverSpots';
 import type { NavGrid } from './NavGrid';
 
+/** What choosing a spot needs of how an enemy fights: tanks and squads share it. */
+export type SpotDef = Pick<
+  EngageDef,
+  | 'rings'
+  | 'samplesPerRing'
+  | 'allySpacing'
+  | 'allyPenalty'
+  | 'coverRadius'
+  | 'coverBonus'
+  | 'minMove'
+  | 'flank'
+>;
+
 /** Extra rules for one search. */
 export interface SpotSearch {
   /** Reposition: prefer spots next to cover, and move at least `minMove`. */
@@ -29,7 +42,7 @@ export function chooseFiringSpot(
   world: SimQueries,
   self: VehicleView,
   target: VehicleView,
-  def: EngageDef,
+  def: SpotDef,
   search: SpotSearch,
 ): Vec2 | undefined {
   const grid = world.navGrid;
@@ -67,7 +80,7 @@ export function chooseFiringSpot(
 }
 
 /** Points on each ring around the target, starting due +z and going clockwise. */
-function candidates(center: Vec2, def: EngageDef): Vec2[] {
+function candidates(center: Vec2, def: SpotDef): Vec2[] {
   const points: Vec2[] = [];
   for (const radius of def.rings) {
     for (let i = 0; i < def.samplesPerRing; i++) {
@@ -83,7 +96,7 @@ function cost(
   here: Vec2,
   allies: readonly Vec2[],
   grid: NavGrid,
-  def: EngageDef,
+  def: SpotDef,
   search: SpotSearch,
 ): number {
   let total = spot.distanceTo(here);
@@ -97,7 +110,7 @@ function cost(
 }
 
 /** Full penalty in the pinning ally's own direction, easing to none at `flank.angle` round from it. */
-function flankCost(spot: Vec2, target: Vec2, def: EngageDef, pinnedFrom: Vec2 | undefined): number {
+function flankCost(spot: Vec2, target: Vec2, def: SpotDef, pinnedFrom: Vec2 | undefined): number {
   const { penalty, angle } = def.flank;
   if (pinnedFrom === undefined || penalty === 0) {
     return 0;

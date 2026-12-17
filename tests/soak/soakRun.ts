@@ -11,6 +11,7 @@ import { NAV_GRID } from '../../src/sim/defs/ai';
 import { WAVE_ARENA } from '../../src/sim/defs/arenas';
 import { SLICE_WAVES } from '../../src/sim/defs/waves';
 import { Prop } from '../../src/sim/arena/Prop';
+import type { WaveSurvivalDef } from '../../src/sim/modes/WaveDef';
 import { WaveSurvivalMode } from '../../src/sim/modes/WaveSurvivalMode';
 import { RapierPhysicsWorld } from '../../src/sim/physics/RapierPhysicsWorld';
 import { aiDebugOf } from '../../src/sim/vehicles/controllers/AiDebug';
@@ -41,6 +42,8 @@ export interface SoakOptions {
   readonly weapons?: WeaponChoice;
   /** Can't be destroyed, but shoots as usual: the run lasts long enough to use everything. */
   readonly tough?: boolean;
+  /** The run's waves, if not the slice's (squads on foot). */
+  readonly waves?: WaveSurvivalDef;
   /** Stops here (s) without complaint, for pilots that can't be expected to win. */
   readonly stopAfter?: number;
 }
@@ -110,7 +113,7 @@ export async function soakRun(
   const vehicle = playerVehicle(options.chassis ?? 'tank');
   const unkillable = options.patient || options.tough === true;
   const player = unkillable ? { ...vehicle, health: 1e9 } : vehicle;
-  const mode = new WaveSurvivalMode({ ...SLICE_WAVES, player }, { playerId: 1 });
+  const mode = new WaveSurvivalMode({ ...(options.waves ?? SLICE_WAVES), player }, { playerId: 1 });
   const simulation = new Simulation({
     seed: options.seed,
     physics: await RapierPhysicsWorld.create(),
@@ -130,6 +133,8 @@ class SoakRun {
   private readonly walls: readonly Box[];
   /** Everything seen this tick or last, so an impact on something just destroyed can still be checked. */
   private known = new Map<EntityId, Entity>();
+  /** How wide each vehicle was as the tick began: a squad closes in once the tick that felled a soldier is over. */
+  private widths = new Map<EntityId, number>();
   private readonly anchors = new Map<EntityId, Anchor>();
   private readonly holding = new Set<EntityId>();
   /** Sentries put down this tick or last: one can land on a shot already in the air there. */
@@ -175,6 +180,9 @@ class SoakRun {
     const limit = this.options.stopAfter ?? LIMITS.runTime;
     while (mode.outcome === undefined && this.tick < seconds(limit)) {
       this.known = new Map(simulation.world.all().map((entity) => [entity.id, entity]));
+      this.widths = new Map(
+        simulation.world.ofType(Vehicle).map((vehicle) => [vehicle.id, vehicle.hull.width]),
+      );
       const tank = mode.playerId === undefined ? undefined : simulation.world.get(mode.playerId);
       const commands =
         tank instanceof Vehicle
@@ -242,6 +250,10 @@ class SoakRun {
       if (arena?.contains(position) === false) {
         this.report('outside', `${label(vehicle)} at ${at(position)}`);
       }
+      if (vehicle.infantry !== undefined) {
+        this.checkSquad(vehicle, [...walls, ...props]);
+        return;
+      }
       if (isRound(vehicle)) {
         return; // a sentry: it is anchored, and the overlap check is for boxes
       }
@@ -254,6 +266,17 @@ class SoakRun {
       }
       this.checkProgress(vehicle);
     });
+  }
+
+  /** Vehicles pass through a squad; walls and cover stop it. The circle is checked as the box inside it. */
+  private checkSquad(squad: Vehicle, solid: readonly { name: string; box: Box }[]): void {
+    const half = (squad.hull.width / 2) * Math.SQRT1_2;
+    const center = squad.transform.position;
+    const box = { center, halfX: half, halfZ: half, heading: 0 };
+    for (const obstacle of solid) {
+      this.checkOverlap(squad, box, obstacle);
+    }
+    this.checkProgress(squad);
   }
 
   /** One report per contact, once it is too deep or has lasted too long. */
@@ -320,7 +343,7 @@ class SoakRun {
     const gap =
       target === undefined
         ? Math.min(...this.walls.map((box) => distanceToBox(point, box)))
-        : distanceTo(point, target, part);
+        : distanceTo(point, target, part, this.widths.get(target.id));
     this.furthestImpact = Math.max(this.furthestImpact, part === 'barrel' ? 0 : gap);
     if (gap > (part === 'barrel' ? LIMITS.barrelImpact : LIMITS.impact)) {
       const name = target === undefined ? 'a wall' : `${part} of ${label(target)}`;
@@ -351,10 +374,13 @@ function propBox(prop: Prop): Box {
   return { center: position, halfX: prop.size.width / 2, halfZ: prop.size.depth / 2, heading };
 }
 
-function distanceTo(point: Vec2, target: Entity, part: 'body' | 'barrel'): number {
+function distanceTo(point: Vec2, target: Entity, part: 'body' | 'barrel', width?: number): number {
   if (target instanceof Vehicle) {
     if (part === 'body' && isRound(target)) {
-      return Math.abs(point.distanceTo(target.transform.position) - target.def.hull.width / 2);
+      const outside =
+        point.distanceTo(target.transform.position) - (width ?? target.hull.width) / 2;
+      // A tank can stand among soldiers and fire: that shot hits them from inside the circle.
+      return target.infantry === undefined ? Math.abs(outside) : Math.max(0, outside);
     }
     if (part === 'body') {
       return distanceToBox(point, hullBox(target.transform, target.def.hull));

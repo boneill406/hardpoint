@@ -31,12 +31,18 @@ export class PhysicsBridge {
   /** Every barrel collider, for telling a barrel hit from a hull hit. */
   private readonly barrelColliders = new Set<ColliderHandle>();
 
+  /** How wide each vehicle's body was made. */
+  private readonly widths = new Map<EntityId, number>();
+
   constructor(private readonly physics: PhysicsWorld) {}
 
   /** Adds bodies for new vehicles and props, and removes bodies whose entity has left the world. */
   sync(world: World): void {
     const live = new Set<EntityId>();
     for (const entity of world.all()) {
+      if (entity instanceof Vehicle && this.hasShrunk(entity)) {
+        this.rebuild(entity.id);
+      }
       if (!this.bodies.has(entity.id)) {
         const handle = this.createBody(entity);
         if (handle === undefined) {
@@ -59,8 +65,15 @@ export class PhysicsBridge {
           this.barrelColliders.delete(collider);
         }
         this.barrels.delete(id);
+        this.widths.delete(id);
       }
     }
+  }
+
+  /** A squad that has lost soldiers since its body was made. */
+  private hasShrunk(vehicle: Vehicle): boolean {
+    const width = this.widths.get(vehicle.id);
+    return vehicle.infantry !== undefined && width !== undefined && width !== vehicle.hull.width;
   }
 
   /**
@@ -180,13 +193,16 @@ export class PhysicsBridge {
 
   private createBody(entity: Entity): BodyHandle | undefined {
     if (entity instanceof Vehicle) {
-      const { hull, mass } = entity.def;
+      const { hull } = entity;
+      const { mass } = entity.def;
+      this.widths.set(entity.id, hull.width);
       return this.physics.addVehicleBody({
         transform: entity.transform,
         length: hull.length,
         width: hull.width,
         ...(hull.shape === undefined ? {} : { shape: hull.shape }),
         ...(entity.def.locomotion.kind === 'static' ? { anchored: true } : {}),
+        ...(entity.infantry === undefined ? {} : { passable: true }),
         mass,
       });
     }

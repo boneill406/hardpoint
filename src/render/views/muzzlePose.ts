@@ -47,11 +47,14 @@ const PITCH_RATE = 14;
 
 /** The height (u) the axis of `weapon`'s shots is drawn at, with the gun level. */
 export function gunHeight(
-  vehicle: Pick<VehicleDef, 'locomotion'>,
+  vehicle: Pick<VehicleDef, 'locomotion' | 'infantry'>,
   hardpoint: Pick<HardpointDef, 'on' | 'height'>,
   weapon: Pick<WeaponDef, 'barrel' | 'launchFrom'>,
 ): number {
   const { kind } = vehicle.locomotion;
+  if (vehicle.infantry !== undefined) {
+    return hardpoint.height; // carried: straight up from the floor
+  }
   if (weapon.launchFrom === 'turret') {
     return kind === 'legged' ? ROOF.walker : ROOF.tank;
   }

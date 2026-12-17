@@ -28,6 +28,10 @@ export class Knockback {
     this.deceleration = deceleration;
   }
 
+  get active(): boolean {
+    return this.push.length() > 0;
+  }
+
   /** The vehicle's own velocity: `velocity` (from physics) without last tick's push, as far as it remains. */
   ownMotion(velocity: Vec2): Vec2 {
     const pushed = this.lastPush.length();

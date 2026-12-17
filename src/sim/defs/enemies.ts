@@ -1,5 +1,6 @@
 import type { EnemyDef } from '../modes/WaveDef';
-import { HEAVY_AI, INSURGENT_AI, SCOUT_AI } from './ai';
+import { HEAVY_AI, INSURGENT_AI, RIFLE_AI, SCOUT_AI } from './ai';
+import { RIFLE_SQUAD } from './infantry';
 import { HEAVY_TANK, INSURGENT_TANK, SCOUT } from './vehicles';
 
 // The insurgents' roster (M7-2b): a vehicle and the AI that drives it. Waves
@@ -33,4 +34,14 @@ export const SCOUT_CAR: EnemyDef = {
   vehicle: SCOUT,
   ai: SCOUT_AI,
   threat: { secondsToBeat: 1.5, damagePerSecond: 1 },
+};
+
+/**
+ * Soldiers on foot (infantry plan, prototype: sandbox only). Its threat is a
+ * guess until it is measured, so no fight may use it yet.
+ */
+export const RIFLES: EnemyDef = {
+  vehicle: RIFLE_SQUAD,
+  ai: RIFLE_AI,
+  threat: { secondsToBeat: 2, damagePerSecond: 1.2 },
 };

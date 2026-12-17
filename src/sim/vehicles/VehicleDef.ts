@@ -1,3 +1,4 @@
+import type { InfantryDef } from './InfantryDef';
 import type { ReactorDef } from './Reactor';
 import type { ArmorDef } from '../combat/ArmorDef';
 import type { WeaponDef } from '../combat/WeaponDef';
@@ -42,6 +43,8 @@ export interface VehicleDef {
    * sentry). Left out, it lasts until destroyed.
    */
   readonly lifetime?: number;
+  /** Set for a squad on foot: soldiers share its health, and vehicles drive through it. */
+  readonly infantry?: InfantryDef;
 }
 
 /** The player's medium tank, the insurgents' light and heavy ones, or their Humvee scout. */

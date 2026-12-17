@@ -16,9 +16,10 @@ import { Burning } from './Burning';
 import { Disabled } from './Disabled';
 import { Reactor } from './Reactor';
 import { DEFAULT_REACTOR } from '../defs/reactor';
+import { Infantry } from './Infantry';
 import { Knockback } from './Knockback';
 import { Lifetime } from './Lifetime';
-import type { VehicleDef } from './VehicleDef';
+import type { HullDef, VehicleDef } from './VehicleDef';
 import type { WeaponDef } from '../combat/WeaponDef';
 import type { VehicleView } from './VehicleView';
 
@@ -37,6 +38,7 @@ export interface VehicleSnapshot extends EntitySnapshot {
   readonly disabled: Readonly<Record<string, number>>;
   readonly reactor: Readonly<Record<string, number>>;
   readonly lifetime: Readonly<Record<string, number>>;
+  readonly infantry?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -68,6 +70,8 @@ export class Vehicle extends Entity implements VehicleView {
   readonly reactor: Reactor;
   /** Time left before it shuts down (a deployed sentry); unlimited for tanks. */
   readonly lifetime: Lifetime;
+  /** Set if this is a squad on foot (infantry plan). */
+  readonly infantry: Infantry | undefined;
   private activeCommand: VehicleCommand = IDLE_COMMAND;
 
   constructor(
@@ -83,6 +87,8 @@ export class Vehicle extends Entity implements VehicleView {
     this.armor = new ArmorProfile(def.armor);
     this.reactor = new Reactor(def.reactor ?? DEFAULT_REACTOR);
     this.lifetime = new Lifetime(def.lifetime);
+    this.infantry =
+      def.infantry === undefined ? undefined : new Infantry(def.infantry, this.health);
     this.mountList = def.hardpoints.flatMap((hardpoint) => {
       const weapon = def.loadout[hardpoint.id];
       return weapon === undefined ? [] : [new WeaponMount(hardpoint, weapon, this.reactor)];
@@ -115,6 +121,15 @@ export class Vehicle extends Entity implements VehicleView {
 
   private hardpointIndex(mount: WeaponMount): number {
     return this.def.hardpoints.indexOf(mount.hardpoint);
+  }
+
+  /** Its collision shape now: the def's, except that a squad's closes in as soldiers fall. */
+  get hull(): HullDef {
+    return this.infantry?.footprint ?? this.def.hull;
+  }
+
+  get pinned(): boolean {
+    return this.infantry?.pinned ?? false;
   }
 
   /** See `VehicleView`: 1 for a gun with no reload. */
@@ -176,8 +191,11 @@ export class Vehicle extends Entity implements VehicleView {
     this.angular = velocities.angular;
   }
 
-  /** The command as it reaches the tracks: an EMP scales throttle, turn and walking down. */
+  /** The command as it reaches the tracks: a pinned squad stays put; an EMP scales throttle, turn and walking down. */
   private slowedCommand(): VehicleCommand {
+    if (this.pinned) {
+      return IDLE_COMMAND;
+    }
     const factor = this.disabled.speedFactor;
     if (factor === 1) {
       return this.activeCommand;
@@ -198,6 +216,11 @@ export class Vehicle extends Entity implements VehicleView {
    */
   shove(velocity: Vec2, deceleration: number): void {
     this.knockback.shove(velocity, deceleration);
+  }
+
+  /** Still sliding from a shove (a squad getting out from under a tank). */
+  get isLeaping(): boolean {
+    return this.knockback.active;
   }
 
   /**
@@ -269,27 +292,30 @@ export class Vehicle extends Entity implements VehicleView {
    */
   fireWeapons(dt: number, rng: Rng, mayFire?: (mount: WeaponMount) => boolean): Shot[] {
     const shots: Shot[] = [];
+    const silenced = this.disabled.active || this.pinned;
     this.reactor.update(dt);
     for (const mount of this.mounts) {
-      // Disabled by an EMP: every trigger counts as released.
-      const held =
-        !this.disabled.active && triggerHeld(this.activeCommand, mount.hardpoint.trigger);
+      // Disabled by an EMP, or pinned: every trigger counts as released.
+      const held = !silenced && triggerHeld(this.activeCommand, mount.hardpoint.trigger);
       mount.weapon.update(dt, held);
       mount.updatePlanted(this.linear.length(), dt);
       if (!mount.planted) {
         continue; // a mortar waits until the vehicle has settled
       }
-      const unheld = !this.disabled.active && mount.weapon.firesUnheld();
+      const unheld = !silenced && mount.weapon.firesUnheld();
       const wants = (held || unheld) && mount.weapon.canFire();
       if (wants && mayFire !== undefined && !mayFire(mount)) {
         continue;
       }
       if (wants && mount.weapon.tryFire()) {
-        shots.push({
-          mount,
-          origin: this.launchPoint(mount),
-          heading: this.shotHeading(mount, rng),
-        });
+        // A squad's muzzles are its soldiers' rifles: a fallen one's turn passes in silence.
+        if (this.infantry === undefined || mount.muzzle < this.infantry.standing) {
+          shots.push({
+            mount,
+            origin: this.launchPoint(mount),
+            heading: this.shotHeading(mount, rng),
+          });
+        }
         mount.advanceMuzzle();
       }
     }
@@ -377,6 +403,7 @@ export class Vehicle extends Entity implements VehicleView {
       disabled: this.disabled.snapshot(),
       reactor: this.reactor.snapshot(),
       lifetime: this.lifetime.snapshot(),
+      ...(this.infantry === undefined ? {} : { infantry: this.infantry.snapshot() }),
     };
   }
 }

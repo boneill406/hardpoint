@@ -200,6 +200,7 @@ export class GameSession {
               populateDebugScene(sim, {
                 playerId,
                 enemies: debug.enemies,
+                infantry: debug.infantry,
                 player,
               }),
             mode: new ModeGroup([
@@ -353,7 +354,8 @@ export class GameSession {
   private noteSurface(id: EntityId): void {
     const entity = this.simulation.world.get(id);
     if (entity instanceof Vehicle) {
-      this.surfaces.set(id, 'metal');
+      // Shots that hit soldiers kick up dust, not sparks.
+      this.surfaces.set(id, entity.infantry === undefined ? 'metal' : 'stone');
       this.vehicleDefs.set(entity.def.name, entity.def);
       this.stats.onVehicleSeen(id, entity.def.name);
     } else if (entity instanceof Prop && entity.kind === 'barricade') {
@@ -434,6 +436,8 @@ export class GameSession {
       renderer.sentryDestroyed(hit.target, hit.point);
     } else if (hit.destroyed && this.surfaces.get(hit.target) === 'metal') {
       renderer.explode(hit.target, hit.point);
+    } else if (hit.destroyed) {
+      renderer.squadDown(hit.target, hit.point);
     }
     const player = this.playerTank.id;
     if (hit.target === player) {
@@ -445,7 +449,7 @@ export class GameSession {
     }
     const near =
       hit.point.distanceTo(this.playerTank.transform.position) <= SHAKE_TRAUMA.nearbyRadius;
-    if (near && hit.target !== player) {
+    if (near && hit.target !== player && this.surfaces.get(hit.target) === 'metal') {
       renderer.shake(SHAKE_TRAUMA.nearbyKill);
     }
     if (hit.attacker === player && hit.target !== player) {

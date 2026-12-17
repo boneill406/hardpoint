@@ -18,9 +18,10 @@ export interface WeaponDef {
   readonly barrel: BarrelDef;
   /**
    * Muzzle offsets across the barrel's end (u, to the right). One for a single
-   * barrel; a twin gun lists two and alternates between them shot by shot.
+   * barrel; a twin gun lists two and alternates between them shot by shot. A
+   * squad lists one per soldier, some further `forward` than others.
    */
-  readonly muzzles: readonly { readonly right: number }[];
+  readonly muzzles: readonly { readonly right: number; readonly forward?: number }[];
   /** Base damage per hit, before the target's armor multiplier. */
   readonly damage: number;
   readonly projectile: {
