@@ -48,7 +48,7 @@ const FLANKER: SoldierDef = { ...RIFLE, team: 'flank' };
 /** Five rifles: harmless one by one, a nuisance together. */
 export const RIFLE_SQUAD: EnemyDef = {
   ...RIFLE,
-  threat: { secondsToBeat: 4, damagePerSecond: 1.3 },
+  threat: { secondsToBeat: 4.9, damagePerSecond: 1.3 },
   followers: [RIFLE, RIFLE, FLANKER, FLANKER],
 };
 
@@ -64,7 +64,7 @@ export const ROCKET_TEAM: EnemyDef = {
 export const GUN_SQUAD: EnemyDef = {
   vehicle: MACHINE_GUNNER,
   ai: GUNNER_AI,
-  threat: { secondsToBeat: 4, damagePerSecond: 1.5 },
+  threat: { secondsToBeat: 4.7, damagePerSecond: 1.8 },
   followers: [RIFLE, FLANKER, FLANKER],
 };
 

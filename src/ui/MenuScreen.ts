@@ -13,7 +13,13 @@ export type MenuRow = readonly [string, MenuValue];
 
 /** A row's value: text, or pictures with or without text before them (the summary's vehicles, P47). */
 export type MenuValue =
-  string | { readonly text?: string; readonly pictures: readonly MenuPicture[] };
+  | string
+  | {
+      readonly text?: string;
+      readonly pictures: readonly MenuPicture[];
+      /** On a block of their own under the row, each named under it (the summary's kills). */
+      readonly labeled?: boolean;
+    };
 
 export interface MenuPicture {
   readonly src: string;
@@ -68,6 +74,11 @@ const CSS = `
   align-items: center; max-width: 420px; }
 .menu-picture { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .menu-picture img { display: block; }
+.menu-gallery { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center;
+  align-items: flex-end; gap: 14px 26px; padding: 8px 0 6px; max-width: 720px; justify-self: center; }
+.menu-gallery .menu-picture { flex-direction: column; gap: 4px; }
+.menu-caption { color: #f2e6b8; text-align: center; line-height: 1.25; }
+.menu-caption small { display: block; opacity: 0.7; font-size: 12px; letter-spacing: 0.05em; }
 .menu-items { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; min-width: 200px; }
 .menu-item { font: inherit; letter-spacing: inherit; text-transform: uppercase; color: inherit;
   background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.16);
@@ -131,11 +142,19 @@ export class MenuScreen {
         name.textContent = label;
         const amount = document.createElement('div');
         amount.className = 'menu-value';
-        fillValue(amount, value);
+        const gallery = typeof value !== 'string' && value.labeled === true;
+        if (gallery) {
+          amount.textContent = value.text ?? '';
+        } else {
+          fillValue(amount, value);
+        }
         for (const cell of row === lead ? [name, amount] : []) {
           cell.classList.add('menu-lead');
         }
         table.append(name, amount);
+        if (gallery) {
+          table.append(galleryOf(value.pictures));
+        }
       }
       this.root.append(table);
     }
@@ -233,15 +252,11 @@ function fillValue(cell: HTMLElement, value: MenuValue): void {
   if (value.text !== undefined) {
     cell.append(textSpan(value.text));
   }
-  for (const { src, width, height, name, note } of value.pictures) {
-    const image = document.createElement('img');
-    image.src = src;
-    image.alt = image.title = name;
-    image.width = Math.round(width * PICTURE_SCALE);
-    image.height = Math.round(height * PICTURE_SCALE);
+  for (const shown of value.pictures) {
+    const image = imageOf(shown);
     const picture = document.createElement('span');
     picture.className = 'menu-picture';
-    picture.append(image, textSpan(note));
+    picture.append(image, textSpan(shown.note));
     cell.append(picture);
   }
 }
@@ -250,4 +265,32 @@ function textSpan(text: string): HTMLSpanElement {
   const span = document.createElement('span');
   span.textContent = text;
   return span;
+}
+
+/** Pictures in a block of their own, each with its name and note under it. */
+function galleryOf(pictures: readonly MenuPicture[]): HTMLDivElement {
+  const gallery = document.createElement('div');
+  gallery.className = 'menu-gallery';
+  for (const picture of pictures) {
+    const cell = document.createElement('span');
+    cell.className = 'menu-picture';
+    const caption = document.createElement('span');
+    caption.className = 'menu-caption';
+    caption.append(
+      picture.name,
+      Object.assign(document.createElement('small'), { textContent: picture.note }),
+    );
+    cell.append(imageOf(picture), caption);
+    gallery.append(cell);
+  }
+  return gallery;
+}
+
+function imageOf({ src, width, height, name }: MenuPicture): HTMLImageElement {
+  const image = document.createElement('img');
+  image.src = src;
+  image.alt = image.title = name;
+  image.width = Math.round(width * PICTURE_SCALE);
+  image.height = Math.round(height * PICTURE_SCALE);
+  return image;
 }

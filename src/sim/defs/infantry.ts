@@ -20,8 +20,8 @@ const NO_ARMOR: ArmorDef = {
   faceRule: 'struck',
 };
 
-/** Two machine gun rounds, or one of anything bigger. */
-const HEALTH = 4;
+/** Three machine gun rounds, or one of anything bigger (Brendan, Infantry 13). */
+const HEALTH = 6;
 
 /** Carried, not mounted: vehicles and walls never catch on it. */
 const CARRIED: BarrelDef = { length: 0.42, radius: 0.03, look: 'thin-tube', collides: false };
@@ -45,12 +45,13 @@ export const RIFLE: WeaponDef = {
 
 /**
  * The tank's own machine gun with smaller numbers: less damage, and it
- * overheats sooner (2 s of fire). Same rate, same heat bar, and it warns you.
+ * overheats a little sooner (3 s of fire). Same rate, same heat bar, and it
+ * warns you. About twice a rifleman's damage over time (Brendan, Infantry 13).
  */
 export const SQUAD_GUN: WeaponDef = tuneWeapon(MACHINE_GUN, {
-  damage: 0.45,
-  addSpread: degToRad(7),
-  heat: { capacity: 0.8 },
+  damage: 0.6,
+  addSpread: degToRad(5),
+  heat: { capacity: 1.2 },
   warning: { seconds: 0.7, burstGap: 0.2 },
   barrel: CARRIED,
 });
@@ -157,6 +158,6 @@ export const FLAME_SOLDIER: VehicleDef = {
   infantry: {
     kit: 'flamer',
     ...BODY,
-    fuel: { splash: { radius: 1.8, damage: 8 }, burn: { seconds: 1.5, perSecond: 4 } },
+    fuel: { splash: { radius: 1.8, damage: 12 }, burn: { seconds: 1.5, perSecond: 4 } },
   },
 };

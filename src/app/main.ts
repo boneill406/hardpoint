@@ -220,7 +220,7 @@ function summaryRows(
   stats: RunStatsSummary,
   run: RunStatus | undefined,
   picture: (vehicle: string, note: string) => MenuPicture[],
-  healthOf: (vehicle: string) => number | undefined,
+  defOf: (vehicle: string) => VehicleDef | undefined,
 ): [string, MenuValue][] {
   const { defeatedBy } = stats;
   return [
@@ -239,9 +239,10 @@ function summaryRows(
       'Kills',
       {
         text: String(stats.kills),
-        pictures: weakestFirst(stats.killsByVehicle, healthOf).flatMap(({ vehicle, count }) =>
-          picture(vehicle, `(${count}x)`),
+        pictures: weakestFirst(stats.killsByVehicle, defOf).flatMap(({ vehicle, count }) =>
+          picture(vehicle, `×${count}`),
         ),
+        labeled: true,
       },
     ],
     ...stats.weapons.map((weapon): [string, string] => [weapon.weapon, formatAccuracy(weapon)]),
@@ -316,7 +317,7 @@ function menuFor(
                     ? []
                     : [{ ...renderer.vehicleProfile(def), name: vehicle, note }];
                 },
-                (vehicle) => session.vehicleDefs.get(vehicle)?.health,
+                (vehicle) => session.vehicleDefs.get(vehicle),
               ),
             ],
           },

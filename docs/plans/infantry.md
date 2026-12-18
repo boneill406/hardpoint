@@ -53,7 +53,7 @@ stateDiagram-v2
 |---|---|---|---|---|
 | Base team | 3 rifles | Launcher (red) | Gunner (teal), 1 rifle | 3 rifles |
 | Flank team | 2 rifles | 2 rifles | 2 rifles | Flamer (orange) |
-| Special weapon | None | One rocket, 1 s warning, 6 s reload | Your own light machine gun: same rate and heat bar, 45% of the damage, overheats after 2 s of fire, 0.7 s warning | Short flame, sets you alight |
+| Special weapon | None | One rocket, 1 s warning, 6 s reload | Your own light machine gun: same rate and heat bar, 30% of the damage, overheats after 3 s of fire, 0.7 s warning (was 22.5% and 2 s; Infantry 13: about twice a rifleman over time) | Short flame, sets you alight |
 | Your answer | Machine gun, or drive at them | Kill the launcher first; dodge | Break his line of sight, then get him while his gun cools (2.8 s) | Shoot the flamer early: his fuel does the rest |
 | Damage in 20 s to a tank that sits still | 46 | 54 | 88 | 75 |
 

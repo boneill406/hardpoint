@@ -44,6 +44,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Infantry 13: kills by threat on the summary, tougher soldiers, a stronger machine gunner (2026-12-17)
+From Brendan's victory summary and questions.
+- **Order:** `weakestFirst` now ranks by threat (Brendan's pick): soldiers first, rifleman < machine gunner < rocket soldier < flamer, then vehicles by health.
+- **Layout:** the kills get a block of their own across the whole table, each picture with its name and count under it ("Rifleman ×10"), wrapping into rows (`MenuValue.labeled`, `MenuScreen` `menu-gallery`).
+- **Health:** soldiers 4 → 6, three of your machine gun's rounds. The flamer's fuel blast 8 → 12, so it still drops the man beside him.
+- **Machine gunner:** before, he did only about 20% more than a rifleman over time (2.0 against 1.7 damage a second: he overheated in 2 s, then cooled 2.8 s and warned again). Now 0.6 a round (was 0.45), 3 s of fire (36 rounds), 6° spread (was 8°): about 3.3 a second over time, twice a rifleman.
+- **Difficulty:** refit with the fight-score soak (`FIGHT_TRIES=40`): rifle squad `secondsToBeat` 4 → 4.9, gun squad 4 → 4.7 and `damagePerSecond` 1.5 → 1.8. Rockets and flamers measured the same as before.
+- **Checked:** 1,580 tests pass; the summary viewed on a scratch page; soaks 182 of 183 (only the old seed 21 failure, open follow-up), rooms 20 of 20. The sergeant (grenades) is planned in [plans/infantry-sergeant.md](plans/infantry-sergeant.md), waiting on approval.
+
 ### Smaller casings (2026-12-17)
 Brendan: casings looked huge on tanks and soldiers. Machine gun brass 0.16 × 0.055 → 0.075 × 0.026 u (about twice true size, so it still shows from overhead), cannon 0.42 × 0.13 → 0.28 × 0.085, autocannon 0.3 × 0.09 → 0.2 × 0.06; a soldier's ×0.7 again (`SOLDIER_CASING_SCALE`). Viewed on foot and in a tank.
 
