@@ -8,7 +8,7 @@ _The work in [`design/soldiers.md`](../design/soldiers.md), step by step: decisi
 | P1.2 | Floating bodies | **Done** 2026-12-17 |
 | P1.3 | From Brendan's screenshots: the rocket tube in view, the rocket out of its mouth, no corpse propped on his arms | **Done** 2026-12-18 |
 | P2a | Contact: never run past a tank in sight | **Done** 2026-12-18 (as built, below) |
-| P2b | Arrival: out of the gate spread out, into cover | Approved 2026-12-18 |
+| P2b | Arrival: out of the gate spread out, into cover | Done 2026-12-18 (as built, below) |
 | P2c | Bounding: one team moves while the other fires | Approved 2026-12-18 |
 | P2d | Roles: rifles, gun team, rockets, flamers as data | Approved 2026-12-18 |
 | P3 | The sergeant | Approved: [`infantry-sergeant.md`](infantry-sergeant.md) |
@@ -74,6 +74,13 @@ stateDiagram-v2
 - **D4. A squad comes out of its gate abreast,** 1.6 u apart, the back rank staggered (`placeEnemy`), each place checked open on the foot grid, instead of a 0.7 u knot. One burst can't take them all.
 - **D5. Each man's first move is a bound:** the nearest cover within a dash on the way to his team's ground (`nextBound`), not the whole walk. If you are in sight, P2a's contact applies at once.
 - **Tests:** on arrival no two men are within 1.2 u; with a tank in sight, each is in cover or firing within 3 s.
+- **As built (2026-12-18), where it differs:**
+  - Places are checked by `openGround` (clear of walls, props and tank hulls), not the foot grid: modes have no grid, and giving them one changes `ModeContext` (T-195).
+  - The ranks go forward from the gate slot into the arena (3 wide, then 2 in the gaps), not back from it: the slot is 2.5 u from the wall. Each squad keeps to its own lane at the gate, or its outer men stood under the light tank that comes out beside it.
+  - D5 as a rule for anyone who sees you in his range, not just a first move (T-194): cover within a dash, run flat out (some men walked 20% slower, and missed 3 s), or a place a step away by his team, or where he stands. In the open, a whole squad walked 6 u sideways to ground chosen the tick before it saw you, without a shot.
+  - Changing places because your gun is on him, a man never picks a place still under it, and with nothing a step away looks by his team's ground as before. The rocket team's leader, his flankers beside him, found no step and "moved" to where he stood, again and again: his 1 s windup was cancelled at 1 s every time.
+  - The test tank aims off to one side: a man under your gun steps out of its way rather than shoot (the existing `nerve`).
+  - Soak fixes: a new place's lane must be clear of where his mates stand, not just where they mean to go (two machine gunners swapping sides blocked each other for 20 s); sliding along a parked tank headed nearly straight at it, he slides toward his goal's side (what was left of his way flipped sides each tick, and held him there 10 s).
 
 ### P2c. Bounding: one team moves while the other fires
 - **D6. Teams take turns to move, not just to choose ground.** A team leaves cover only while at least one man of the *other* team is in place and firing, or when the other team is all dead. `Squad.mayLeave` becomes per team. A move is one bound of at most a dash to the next cover toward the ground; then it's the other team's turn.

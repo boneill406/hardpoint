@@ -7,7 +7,7 @@ import { allyInLineOfFire, canSee, leadPoint, nearestHostile } from '../../ai/gu
 import type { InfantryAiDef } from '../../ai/InfantryAiDef';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
 import { SmokeWatch } from '../../ai/SmokeWatch';
-import { chooseSoldierSpot } from '../../ai/soldierSpots';
+import { chooseSoldierSpot, type SpotSearch } from '../../ai/soldierSpots';
 import type { Squad, Team } from '../../ai/Squad';
 import { underAim } from '../../ai/underAim';
 import { angleDelta } from '../../core/angles';
@@ -44,6 +44,10 @@ const STANDING_ROOM = 0.5;
 const SPOT_IN_VIEW = 3;
 /** This near (u) the middle of the squad's ground, he is there. */
 const AT_GROUND = 1;
+/** In your sight, the furthest (u) he walks in the open to a place to shoot from: a step aside (P2b). */
+const STEP = 2.5;
+/** Sliding along a hull, less of his way than this (of 1) left is no side to go by. */
+const LEAST_SLIDE = 0.3;
 /** How far ahead he watches for fire (u). */
 const FIRE_LOOKAHEAD = 0.9;
 /** A friend in the line of fire this long, and he finds another place to shoot from (s). */
@@ -297,7 +301,7 @@ export class InfantryController implements EnemyController {
     } else if (this.spot !== undefined && (step.status === 'arrived' || step.status === 'idle')) {
       this.arrive(self, target, seen);
     }
-    const command = walk(self, world, this.squad, step, this.follower.remaining);
+    const command = walk(self, world, this.squad, step, this.follower.remaining, this.dashing);
     if (command.move !== undefined && this.fireAhead(self, command.move, world)) {
       return this.stopShort(self, target, world, tick);
     }
@@ -327,6 +331,8 @@ export class InfantryController implements EnemyController {
     const left = this.spot?.distanceTo(position) ?? 0;
     if (left <= AT_GROUND || (this.corner !== undefined && left <= dash)) {
       this.plannedInSight ||= this.inSight;
+      // Making for cover under your eyes: he runs (P2b).
+      this.dashing ||= this.corner !== undefined && this.inSight;
       return;
     }
     if (!this.inSight) {
@@ -424,30 +430,40 @@ export class InfantryController implements EnemyController {
   }
 
   /**
-   * A corner near his team's ground; or open ground there; or, in contact,
-   * open ground near him. Failing that, with you in sight and range, where he
-   * stands; or else the ground itself, or the target.
+   * With you in sight and range (P2b), never a walk across open ground:
+   * cover within a dash, or a place a step away, or where he stands.
+   * Otherwise a corner near his team's ground; or open ground there; or, in
+   * contact, open ground near him. Failing that the ground itself, or the
+   * target.
    */
   private findSpot(self: VehicleView, target: VehicleView, world: SimQueries): Vec2 {
-    const { squad, def, team } = this;
+    const { squad, def, team, shifting } = this;
     const anchor = squad.anchorOf(team);
     this.ground = anchor;
-    // Any corner beats open ground: near his team if there is one, or else near him.
     const { position } = self.transform;
+    const open = (search: Omit<SpotSearch, 'shifting'>): Vec2 | undefined =>
+      chooseSoldierSpot(world, self, target, squad, team, def.maxRange, { shifting, ...search });
+    if (this.inSight) {
+      this.corner = this.findCorner(self, target, world, position, def.peek?.dash ?? 0);
+      this.dashing = this.corner !== undefined;
+      // A step aside, but not away from his team: under your gun, step after step, he drifted off.
+      const by = anchor && { center: anchor, radius: squad.defOf(team).leash };
+      const step = open({ around: position, reach: STEP, ...(by ? { within: by } : {}) });
+      // Changing places with nowhere a step away, further: staying put, he'd only leave again.
+      const further = shifting ? open(anchor === undefined ? {} : { around: anchor }) : undefined;
+      return this.corner?.hide ?? step ?? further ?? position;
+    }
+    // Any corner beats open ground: near his team if there is one, or else near him.
     this.corner =
       (anchor && this.findBound(self, target, world, anchor)) ??
       (anchor && this.findCorner(self, target, world, anchor, squad.defOf(team).leash)) ??
       this.findCorner(self, target, world, position, def.peek?.search ?? 0);
-    const open = (around: Vec2 | undefined): Vec2 | undefined =>
-      chooseSoldierSpot(world, self, target, squad, team, def.maxRange, this.shifting, around);
-    const spot = this.corner?.hide ?? open(anchor) ?? (this.contact ? open(position) : undefined);
+    const spot =
+      this.corner?.hide ??
+      open(anchor === undefined ? {} : { around: anchor }) ??
+      (this.contact ? open({ around: position }) : undefined);
     if (spot !== undefined) {
       return spot;
-    }
-    // Nowhere better and you are in his sights: he fights from here (walking at you, found by a
-    // soak run, he never fired: P2a).
-    if (this.inSight) {
-      return position;
     }
     // Already on the squad's ground with nothing to shoot from there: go and look for the target,
     // or he would "arrive" where he stands for good.
@@ -782,6 +798,7 @@ function walk(
   squad: Squad,
   step: FollowStep,
   path: readonly Vec2[],
+  dashing: boolean,
 ): VehicleCommand {
   const { position, heading } = self.transform;
   let move = Vec2.ZERO;
@@ -801,7 +818,9 @@ function walk(
   }
   const way = move.normalize();
   const aimPoint = position.add(way.scale(LOOK_DISTANCE));
-  return { ...IDLE_COMMAND, move: way.scale(Math.min(1, vary(self.id))), aimPoint };
+  // Some walk slower than others; for cover, everyone runs flat out (P2b).
+  const pace = dashing ? 1 : Math.min(1, vary(self.id));
+  return { ...IDLE_COMMAND, move: way.scale(pace), aimPoint };
 }
 
 /** A push away from squadmates right beside him: they pass through each other, but shouldn't look it. */
@@ -849,11 +868,25 @@ function roundHulls(self: VehicleView, world: SimQueries, way: Vec2, goal: Vec2)
       const turn = right.x * onward.z - right.z * onward.x;
       led = beyond
         ? right.scale(nearRight * turn >= 0 ? 1 : -1)
-        : led.sub(away.scale(into)).normalize();
+        : slideAlong(led.sub(away.scale(into)), goal.sub(at), away);
     }
     led = led.add(away.scale(1 - gap / HULL_ROOM));
   }
   return led;
+}
+
+/**
+ * Along a hull's side: the way he was going, less what led into it. Headed
+ * nearly straight in, little is left and its side flips tick to tick (a soak
+ * run held a man by a parked tank for 10 s, P2b): then the side `toward` lies.
+ */
+function slideAlong(slide: Vec2, toward: Vec2, away: Vec2): Vec2 {
+  if (slide.length() >= LEAST_SLIDE) {
+    return slide.normalize();
+  }
+  const side = toward.sub(away.scale(toward.dot(away)));
+  const right = Vec2.fromHeading(away.heading() + Math.PI / 2);
+  return side.length() > 1e-6 ? side.normalize() : right;
 }
 
 /** A tank is standing on or right by `place`: nobody can stand there. */

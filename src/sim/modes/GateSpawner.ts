@@ -7,6 +7,7 @@ import type { Transform } from '../core/Transform';
 import { Vec2 } from '../core/Vec2';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { ModeContext } from './GameMode';
+import { openGround } from './openGround';
 import { placeEnemy } from './placeEnemy';
 import type { EnemyDef, SpawnGroupDef, WaveSurvivalDef } from './WaveDef';
 
@@ -170,12 +171,19 @@ export class GateSpawner {
 
   private spawn(context: ModeContext, gate: GateDef, enemies: readonly EnemyDef[]): EntityId[] {
     const spots = this.spots(gate, enemies.length);
+    const { world, arena } = context;
+    const open = openGround(arena, world.ofType(Prop), world.ofType(Vehicle));
     return enemies.flatMap((enemy, i) => {
       const transform = spots[i];
       if (transform === undefined) {
         return [];
       }
-      const ids = placeEnemy(enemy, transform).map((vehicle) => context.world.add(vehicle).id);
+      // A squad spreads out (P2b), but only in its own lane: the tank beside it comes out after it.
+      const own = transform.position;
+      const inLane = (point: Vec2): boolean =>
+        spots.every(({ position }) => point.distanceTo(position) >= point.distanceTo(own));
+      const isOpen = (point: Vec2): boolean => open(point) && inLane(point);
+      const ids = placeEnemy(enemy, transform, isOpen).map((vehicle) => world.add(vehicle).id);
       ids.forEach((id) => this.enemyOf.set(id, ids[0] ?? id));
       return ids;
     });

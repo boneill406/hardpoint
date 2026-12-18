@@ -7,6 +7,9 @@ import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import { IDLE_COMMAND } from '../../../src/sim/vehicles/VehicleCommand';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { SLICE_ARENA } from '../../../src/sim/defs/arenas';
+import { GUN_SQUAD, LIGHT, RIFLE_SQUAD, ROCKET_TEAM } from '../../../src/sim/defs/enemies';
+import { closestPointOnHull } from '../../../src/sim/combat/splash';
+import type { EnemyDef } from '../../../src/sim/modes/WaveDef';
 import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { SLICE_WAVES } from '../../../src/sim/defs/waves';
 import type { WaveSurvivalDef } from '../../../src/sim/modes/WaveDef';
@@ -230,6 +233,60 @@ describe('WaveSurvivalMode: spawn groups and gates', () => {
       gates.add(await firstGate(seed));
     }
     expect(gates.size).toBeGreaterThan(1);
+  });
+});
+
+describe('WaveSurvivalMode: squads arrive spread out (P2b)', () => {
+  /** Who came out, where they stood the tick they did. */
+  interface Arrived {
+    readonly vehicle: Vehicle;
+    readonly transform: { readonly position: Vec2; readonly heading: number };
+  }
+  const arrival = async (enemies: readonly EnemyDef[]): Promise<Arrived[]> => {
+    const def: WaveSurvivalDef = {
+      ...SLICE_WAVES,
+      waves: [{ lineups: [[{ at: 0, enemies, from: 'one-gate' }]], repair: 0 }],
+    };
+    const run = await startRun({ def });
+    let arrived: Arrived[] = [];
+    run.step(BANNER + seconds(3), () => {
+      if (arrived.length === 0 && run.enemies().length > 0) {
+        arrived = run
+          .enemies()
+          .map((vehicle) => ({ vehicle, transform: { ...vehicle.transform } }));
+      }
+    });
+    run.simulation.dispose();
+    return arrived;
+  };
+  const soldiers = (all: readonly Arrived[]): Arrived[] =>
+    all.filter(({ vehicle }) => vehicle.infantry !== undefined);
+  const closest = (men: readonly Arrived[]): number =>
+    Math.min(
+      ...men.flatMap((a, i) =>
+        men.slice(i + 1).map((b) => a.transform.position.distanceTo(b.transform.position)),
+      ),
+    );
+
+  it.each([
+    ['five riflemen alone', [RIFLE_SQUAD]],
+    ['riflemen beside a light tank', [LIGHT, RIFLE_SQUAD]],
+    ['two squads side by side', [ROCKET_TEAM, GUN_SQUAD]],
+  ])('%s: no two men within 1.2 u, none under a hull or by a wall', async (_, enemies) => {
+    const all = await arrival(enemies);
+    const men = soldiers(all);
+    const expected = enemies.reduce((n, e) => n + (e.followers?.length ?? -1) + 1, 0);
+    expect(men.length).toBe(expected);
+    expect(closest(men)).toBeGreaterThanOrEqual(1.2);
+    for (const man of men) {
+      const { x, z } = man.transform.position;
+      expect(Math.max(Math.abs(x), Math.abs(z))).toBeLessThanOrEqual(25 - 0.4);
+      for (const tank of all.filter(({ vehicle }) => vehicle.infantry === undefined)) {
+        const { hull } = tank.vehicle.def;
+        const nearest = closestPointOnHull(hull, tank.transform, man.transform.position);
+        expect(nearest.distanceTo(man.transform.position)).toBeGreaterThanOrEqual(0.4);
+      }
+    }
   });
 });
 

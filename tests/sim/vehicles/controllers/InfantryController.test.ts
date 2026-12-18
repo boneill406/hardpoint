@@ -39,7 +39,7 @@ function inPosition(): ReturnType<typeof scene> {
 
 describe('InfantryController', () => {
   it('walks toward a spot in range, not shooting on the way', () => {
-    const s = scene(new Vec2(0, 18));
+    const s = scene(new Vec2(0, 24));
     const command = s.decide(40);
     expect(s.leader.debug.state).toBe('advance');
     expect(command.move?.length()).toBeGreaterThan(0.7);
@@ -61,8 +61,15 @@ describe('InfantryController', () => {
     expect(s.leader.debug.state).not.toBe('engage');
   });
 
-  it('goes elsewhere when it cannot see from the spot it reached', () => {
+  it('seeing you in his range, shoots from a step away at most, not a walk (P2b)', () => {
     const s = scene(new Vec2(0, 18));
+    s.decide(60);
+    expect(s.leader.debug.state).toBe('engage');
+    expect(s.leader.debug.spot?.distanceTo(new Vec2(0, 18))).toBeLessThanOrEqual(2.5);
+  });
+
+  it('goes elsewhere when it cannot see from the spot it reached', () => {
+    const s = scene(new Vec2(0, 24));
     s.decide(40);
     const first = s.leader.debug.spot ?? Vec2.ZERO;
     // A step short of it, behind something: every other place sees the target.

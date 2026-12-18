@@ -10,7 +10,9 @@ import { GUNNER_AI, INSURGENT_AI, RIFLE_AI } from '../../../src/sim/defs/ai';
 import { FLAME_SQUAD, GUN_SQUAD, RIFLE_SQUAD, ROCKET_TEAM } from '../../../src/sim/defs/enemies';
 import { FLAME_SOLDIER, MACHINE_GUNNER, RIFLEMAN } from '../../../src/sim/defs/infantry';
 import { Squad } from '../../../src/sim/ai/Squad';
+import { openGround } from '../../../src/sim/modes/openGround';
 import { placeEnemy } from '../../../src/sim/modes/placeEnemy';
+import { Prop } from '../../../src/sim/arena/Prop';
 import type { EnemyDef } from '../../../src/sim/modes/WaveDef';
 import { aiDebugOf } from '../../../src/sim/vehicles/controllers/AiDebug';
 import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
@@ -708,4 +710,57 @@ describe('contact: a squad never runs past you (P2a)', () => {
     made.run(20);
     expect(squad.inContact(made.sim.tickCount)).toBe(false);
   });
+});
+
+describe('arrival: spread out, into cover (P2b)', () => {
+  /** A squad put down as a gate would: in ranks, on open ground. */
+  const arrive = (made: Field, squad: EnemyDef, at: Vec2): Vehicle[] => {
+    const { world, arena } = made.sim;
+    const isOpen =
+      arena === undefined
+        ? undefined
+        : openGround(arena, world.ofType(Prop), world.ofType(Vehicle));
+    return placeEnemy(squad, { position: at, heading: Math.PI }, isOpen).map((man) => {
+      world.add(man);
+      return man;
+    });
+  };
+  /** Ticks until every man has fired or is in cover (or is gone); Infinity if one never is. */
+  const settled = (made: Field, men: readonly Vehicle[], most: number): number => {
+    const done = new Set<number>();
+    const ids = new Set(men.map((man) => man.id));
+    made.sim.events.on('ShotFired', ({ shooter }) => {
+      if (ids.has(shooter)) done.add(shooter);
+    });
+    for (let tick = 1; tick <= most; tick++) {
+      made.run(1);
+      for (const man of men) {
+        const state = aiDebugOf(man.controller)?.state;
+        const gone = made.sim.world.get(man.id) === undefined;
+        if (gone || state === 'cover' || state === 'peek') done.add(man.id);
+      }
+      if (done.size === men.length) return tick;
+    }
+    return Number.POSITIVE_INFINITY;
+  };
+  const crates = [-4, 0, 4].map((x) => ({ center: new Vec2(x, 11), width: 1.2, depth: 1.2 }));
+
+  it.each([
+    ['riflemen', RIFLE_SQUAD],
+    ['machine gunners', GUN_SQUAD],
+    ['rockets', ROCKET_TEAM],
+  ])(
+    '%s arriving in sight of your tank: each fires or is in cover within 3 s',
+    async (_, squad) => {
+      for (const cover of [[], crates]) {
+        const made = await field({ crates: cover });
+        // Your gun off to one side: aimed at, they would step out of its way instead.
+        const aside = { ...IDLE_COMMAND, aimPoint: new Vec2(20, 0) };
+        made.add({ ...PLAYER_TANK, health: 1000 }, 'player', Vec2.ZERO, aside);
+        const men = arrive(made, squad, new Vec2(0, 15));
+        expect(settled(made, men, 60 * 3)).toBeLessThanOrEqual(60 * 3);
+        made.sim.dispose();
+      }
+    },
+  );
 });

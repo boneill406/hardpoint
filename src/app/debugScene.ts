@@ -2,7 +2,10 @@ import type { Simulation } from '../sim/core/Simulation';
 import { Vec2 } from '../sim/core/Vec2';
 import type { DummySpot } from '../sim/debug/DummyRange';
 import { SLICE_ARENA } from '../sim/defs/arenas';
+import { openGround } from '../sim/modes/openGround';
 import { placeEnemy } from '../sim/modes/placeEnemy';
+import { Prop } from '../sim/arena/Prop';
+import { Vehicle } from '../sim/vehicles/Vehicle';
 import { SQUADS, type SquadKind } from './squads';
 import { LIGHT } from '../sim/defs/enemies';
 import type { EnemyDef } from '../sim/modes/WaveDef';
@@ -76,7 +79,10 @@ function addFromGate(simulation: Simulation, name: string, enemy: EnemyDef, inse
     return;
   }
   const position = gate.position.add(Vec2.fromHeading(gate.heading).scale(inset));
-  for (const vehicle of placeEnemy(enemy, { position, heading: gate.heading })) {
+  const { world, arena } = simulation;
+  const isOpen =
+    arena === undefined ? undefined : openGround(arena, world.ofType(Prop), world.ofType(Vehicle));
+  for (const vehicle of placeEnemy(enemy, { position, heading: gate.heading }, isOpen)) {
     simulation.world.add(vehicle);
   }
 }
