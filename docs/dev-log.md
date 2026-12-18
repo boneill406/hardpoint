@@ -44,6 +44,9 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Soldier brief: deaths (2026-12-17)
+Docs only: `design/soldiers.md` P7 rewritten from Brendan's answers on deaths: what's wrong (float or sink, stiff, floppy, repetitive, no weight), a ragdoll for corpses with Rapier 3D in the render layer only (recommended, waiting on his OK; Rapier 3D for the whole game weighed and rejected for flat ground), many randomized falls handed to the physics, blasts that throw, hit-part reactions, slow deaths, proper run-overs, four kinds of burning death, injuries that change how a soldier fights, bodies kept for the wave.
+
 ### Soldier brief for the next pass (2026-12-17)
 Docs only: [`design/soldiers.md`](design/soldiers.md), from four rounds of questions with Brendan, written for the agent that builds next. What works, what doesn't, goals (a squad is "easier to defeat but hard to ignore"; each kind has a role), and the work in priority order: first-person shots from the barrel and floating bodies, fire-and-movement AI, the sergeant (plan approved: SMG and grenades, every squad), hits with height (same stack: 2D movement, height in hit tests only, an ADR first), weapons, suppression, morale, wounded and medics, callouts, deaths, mild gore with a toggle, realistic-ish models, gamepad on foot, wrecks and lasting bodies.
 

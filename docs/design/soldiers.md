@@ -56,7 +56,7 @@ Each item is a step of its own unless marked. Numbers are starting points: tune 
 ### P1. Bugs Brendan hit
 1. **First-person shots from the barrel, along the gun** (render plus where the sim muzzle is for the player's soldier). The sim muzzle for a soldier and the drawn gun must agree: either the sim muzzle moves to the held gun's side (a `muzzles: [{ right }]` offset on the soldier's weapon, as tanks do), or the held gun is drawn on the centerline. The held gun turns to point at the aim point (it converges on it, as the walker's arms do, `convergeFrom`). Aim line, tracer, flash and flame all start at the drawn muzzle. Check in all three views (V) with all four guns. Rocket tube smaller in the view.
 2. **Floating bodies.** Find when a body rests above the floor (burning, `LooseBody` floor bounce, `layOut`, `clearOfCover` slides, a fall that starts lying down) and pin the lowest point of each body to the floor. A test: every fall, every cause, ends with its lowest point within ~2 cm of the floor.
-3. **Death bugs Brendan will describe** (he will soon: "could be better, and less buggy"). Ask him before starting deaths work.
+3. **Death bugs:** covered in P7 (floating and sinking, stiff, floppy).
 
 ### P2. AI: never run past, fight as a squad
 The three AI problems are one fix: squads move by **fire and movement**.
@@ -92,8 +92,31 @@ B wants all four, plus: "the weapons appear to actually be pointing where you ar
 3. **Wounded and medics:** some killing hits leave a man wounded instead: down, crawling, firing a pistol or nothing; a comrade may drag him to cover; a medic (one per larger squad, or the sergeant) can get him up once. Decide with Brendan whether a wounded man counts as a kill.
 4. **Callouts and voices:** shouts for contact, reloading, grenade, man down, falling back; tells you what they're doing. Needs the sound system (M6 sound isn't built yet): plan it with the audio work.
 
-### P7. Deaths, more and better (wait for Brendan's notes)
-**B:** "want more. Could be better, and less buggy. Can't talk about it now but will soon." Candidates to put to him: bodies thrown by blasts (a launch, then the ragdoll lands), wounded falls that crawl a little (see P6.3), falls that use the hit part (head hits drop straight, leg hits fold forward; needs P4), smoother hand-off from the keyframed fall to the ragdoll.
+### P7. Deaths: weight, physics and variety
+**B:** "Clunky and somewhat repetitive, also somewhat rigid and lacking physics or weight at times. It would be fine how it is but I want it to be more realistic." All four faults: bodies float or sink, falls stiff and robotic, limbs floppy or twitchy, and "much more of a variety, and some level of physics and randomness so it doesn't get too repetitive."
+
+Today: a keyframed fall per cause and side (`deaths.ts`, `fallPoses.ts`), each joint following on a spring (`LooseBody`) with limits, a jerk from the hit and a floor bounce; `layOut` varies the rest pose; walls and cover handled (`GameSession.deathAt`, `clearOfCover`).
+
+**Physics (recommended, Brendan to confirm):** a real ragdoll for corpses with **Rapier 3D in the render layer only** (`@dimforge/rapier3d`, a new dependency: ask first). Each body is capsules for the limbs with joint limits and mass; the floor, walls and props are static shapes built from the sim's arena; a fall starts keyframed and hands over to the ragdoll (powered joints holding the pose, then loosening), so it keeps intent and gains weight. Cosmetic only: corpses never affect the sim (they block nothing), so determinism is untouched. Rapier 3D for the whole game was weighed and rejected for now: rewriting physics and locomotion buys nothing on flat ground; hits with height (P4) don't need it. Revisit with terrain that has height.
+
+**Variety (B: many falls + physics + randomness):** a large set of keyframed starts per cause, side and (with P4) hit part, each randomized in timing and strength, then handed to the physics, so no two land alike.
+
+**New deaths (B wants all):**
+- **Thrown by blasts:** rockets, shells, mines and fuel tanks launch the body by the blast's force and distance; it tumbles and lands.
+- **Hit-part reactions** (needs P4): head hit drops straight down, leg hit folds forward, a body hit spins him.
+- **Slow deaths:** staggers a few steps, drops to his knees, then falls; some crawl a little first.
+- **Run over properly:** knocked down and under the tracks, or flung aside by the hull, instead of a fall.
+- **Burning, more kinds:** a panicked run, flailing a few steps (setting alight friends he runs into); stop, drop and roll (light burns survived, heavy ones still kill); collapse in place, curling up as he burns; a flamer's fuel tank going up throws him and those near him.
+
+**Injuries** (B wants all; ties in with P6.3, sim work: the wound changes how he fights, so it lives in the sim and the AI reads it):
+- **Leg:** limps, slower, can't sprint or dive, falls back to cover.
+- **Arm:** worse aim, slower reload; a machine gunner can't carry his gun.
+- **Bad wound:** down, crawling to cover, calling out; a squadmate may drag him, a medic patch him.
+- **Shell shock:** near a blast, dazed for a few seconds, stumbling, not firing.
+
+**Bodies afterward (B):** stay for the wave, the oldest fading past a cap (for frame rate).
+
+**Tests:** every fall, every cause, comes to rest with its lowest point on the floor (within ~2 cm) and nothing inside a wall or prop; ragdoll steps are frame-rate independent; 60 fps with three squads' worth of bodies.
 
 ### P8. Gore (mild, with a toggle)
 Blood puffs on hits (small, dark, a few particles, like the existing dust but red-brown), dark stains under bodies that fade with them, and a setting to turn it off (`?gore=off` in `DEBUG_PARAM_SPECS`, and later in a settings menu). Nothing heavier.
@@ -111,7 +134,7 @@ Twin-stick on foot (left stick moves, right stick looks), triggers fire, bumpers
 ---
 
 ## 4. Open questions for Brendan (ask as each step comes up)
-- Deaths: his notes on what's wrong (P7).
+- Deaths: confirm corpse physics with Rapier 3D in the render layer (P7).
 - Hits with height: approve the ADR; tanks in the same pass or after soldiers (P4).
 - Wounded: count as kills? Medics in which squads? (P6.3)
 - Models: procedural, bought, or more joints (P9).
