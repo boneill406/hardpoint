@@ -44,6 +44,9 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Soldier brief for the next pass (2026-12-17)
+Docs only: [`design/soldiers.md`](design/soldiers.md), from four rounds of questions with Brendan, written for the agent that builds next. What works, what doesn't, goals (a squad is "easier to defeat but hard to ignore"; each kind has a role), and the work in priority order: first-person shots from the barrel and floating bodies, fire-and-movement AI, the sergeant (plan approved: SMG and grenades, every squad), hits with height (same stack: 2D movement, height in hit tests only, an ADR first), weapons, suppression, morale, wounded and medics, callouts, deaths, mild gore with a toggle, realistic-ish models, gamepad on foot, wrecks and lasting bodies.
+
 ### Infantry 13: kills by threat on the summary, tougher soldiers, a stronger machine gunner (2026-12-17)
 From Brendan's victory summary and questions.
 - **Order:** `weakestFirst` now ranks by threat (Brendan's pick): soldiers first, rifleman < machine gunner < rocket soldier < flamer, then vehicles by health.

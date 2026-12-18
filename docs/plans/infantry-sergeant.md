@@ -1,10 +1,10 @@
 # Plan: the sergeant (Infantry 14)
 
-_Status: **proposed**, waiting on Brendan's approval. From his picks of 2026-12-17: one sergeant per squad, a bit tougher, a different helmet, throws grenades when you sit still or hide behind cover, with the warning sign, and his own entry on the summary._
+_Status: **approved** 2026-12-17; to be built as P3 of [`design/soldiers.md`](../design/soldiers.md). From his picks of 2026-12-17: one sergeant per squad, a bit tougher, a different helmet, throws grenades when you sit still or hide behind cover, with the warning sign, and his own entry on the summary._
 
 ## What he is
 - One man in each squad becomes the sergeant: the rifle squad's leader first. The other squads' leaders are their special weapon, so in those a rifleman takes the role (**D1**).
-- He is the squad's rifleman with more health (**9**, against 6), a different helmet (a peaked cap with a band, or a darker helmet with a stripe; picked on a scratch page) and **hand grenades** as a second weapon.
+- He carries a submachine gun, has more health (**9**, against 6), a different helmet (a peaked cap with a band, or a darker helmet with a stripe; picked on a scratch page) and **hand grenades** as a second weapon.
 - He's a kind of his own, `sergeant`, so he gets his own summary entry and picture. By threat he goes after the rifleman, before the machine gunner.
 
 ## The grenade
@@ -30,7 +30,8 @@ A new state on `InfantryController`, active only for a soldier whose def carries
 3. The sergeant def and kit, squad defs, the helmet on the figure, the summary rank.
 4. Fight-score refit, soaks, docs (GDD, architecture, dev log, trade-offs).
 
-## Decisions for Brendan
-- **D1:** in rocket, machine gun and flamer squads, one of the riflemen becomes the sergeant (recommended), or rifle squads only.
-- **D2:** the grenade goes where you were (recommended: easy to read and dodge), or leads you like the tank AI's shots.
-- **D3:** whether your soldier in the sandbox also gets grenades (on G); not needed for this step.
+## Decisions (Brendan, 2026-12-17)
+- **D1:** every squad has a sergeant: the rifle squad's leader, and a rifleman in the others.
+- **D2:** the grenade lands where you were (Brendan left it to me).
+- **D3:** your soldier in the sandbox gets grenades too (G).
+- **Main gun:** a submachine gun, not a rifle: short range, fast fire (Brendan). Starting numbers in [`design/soldiers.md`](../design/soldiers.md) P3.

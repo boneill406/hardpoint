@@ -1,0 +1,119 @@
+# Soldiers: design brief for the next pass
+
+_Written 2026-12-17 from a long session with Brendan (questionnaire answers quoted as **B:**). For the agent that builds the next soldier pass. Read `CLAUDE.md`, `docs/architecture.md`, `docs/plans/infantry.md` (what exists and why), `docs/plans/infantry-play.md` (playing as a soldier) and `docs/plans/infantry-sergeant.md` first._
+
+**How to work:** as in `CLAUDE.md`: plan each step, wait for Brendan's approval, branch per step, tests for every sim change, soaks for risky ones, dev log and trade-offs. **B:** ask before big changes; keep 60 fps with three squads and tanks on his Mac; keyboard and mouse first, but gamepad for the on-foot and chase views is in scope now (he'd test with a pad); keep the architecture rules.
+
+---
+
+## 1. Where things stand
+
+### What a soldier is
+A `Vehicle` with an `infantry` block (`vehicles/InfantryDef.ts`), passable to vehicles (a moving vehicle kills one it catches; he may dive aside first), hit by shots, his own `InfantryController`. Squads are an `EnemyDef` with `followers`, counted as one enemy, sharing a `Squad` (two teams' ground, spots taken, who covers whom).
+
+### Numbers (after Infantry 13)
+| | Rifleman | Machine gunner | Rocket soldier | Flamer |
+|---|---|---|---|---|
+| Health | 6 (three of your MG rounds) | 6 | 6 | 6 (fuel goes up when he falls: 1.8 u, 12 damage, sets alight) |
+| Gun | 0.4/round, 8.6 rounds/s, 20-round magazine, 2.5 s change, 7° spread, no warning | 0.6/round, 12/s, 3 s of fire then ~2.8 s cooling, 6° spread, 0.7 s warning per burst | 14 + 1.2 u splash 6, 6 s reload, 1 s warning | cone 4.6 u × 22°, 0.14/tick + burn 3/s for 1 s, 0.4 s warning |
+| Over time | ~1.7 dmg/s | ~3.3 dmg/s | ~2.3 dmg/s | short range, bursts |
+
+Squads: **rifle** (5 rifles, 2 of them flankers), **gun** (MG + rifle + 2 flankers), **rocket** (rocket + 2 flankers), **flame** (flamer + 3 rifles, flank team). Difficulty scores in `defs/enemies.ts` `threat`, refit with `tests/soak/fightScore.test.ts` (`FIGHT_TRIES=40`) after any balance change.
+
+### What works (B)
+- Cover is better: they find it, and if they fire from one corner of a crate and you move that way, they go round to its other side.
+- Fire behavior, dives from tanks, napalm awareness, deaths with a limited ragdoll, fire on bodies, kills sorted on the summary.
+
+### What doesn't (B)
+1. **Running past without firing.** A squad on its way to a spot ignores you: one group ran from a gate past his tank to the far side of the map while he followed it, and only fought once it found cover there.
+2. **Easy to mow down.** Another group died before firing a shot.
+3. **No teamwork.** Men choose cover well alone; the squad doesn't fight as one.
+4. **Bodies float** above the ground sometimes (seen on a burning corpse, screenshot 2026-12-17 7:57 PM).
+5. **First person: shots don't come from the gun.** Tracers, flame and the aim line start at the bottom center of the screen (the body's centerline), while the held gun is drawn off to the right and angled in; it doesn't point where you aim (screenshots 8:06–8:07 PM). The rocket tube still fills much of the view.
+6. **Hits ignore height:** your gun aims at one height and kills them no matter what.
+7. **Looks:** faces, hands and joints crude up close (fine from overhead).
+
+---
+
+## 2. Goals
+
+**B on how dangerous a squad is:** "easier to defeat but hard to ignore. They aren't armored so you can kill them more easily, but if you aren't careful (especially with specialized squads) or if you don't pay attention, they can do some real damage."
+
+So: a squad is quick to kill once you deal with it, but left alone it hurts, and the specialists (rockets, flamers, the gun team) hurt most. Keep `fightScore` matched to measured cost.
+
+**B on feel:** each squad kind has its own personality (classic roles):
+- **Rifles:** aggressive; flank and swarm.
+- **Gun team:** digs in and pins you with steady fire.
+- **Rockets:** hang back; ambush from cover.
+- **Flamers:** sprint in behind cover or smoke.
+
+---
+
+## 3. Work, in priority order
+
+Each item is a step of its own unless marked. Numbers are starting points: tune by playing and with the fight-score soak.
+
+### P1. Bugs Brendan hit
+1. **First-person shots from the barrel, along the gun** (render plus where the sim muzzle is for the player's soldier). The sim muzzle for a soldier and the drawn gun must agree: either the sim muzzle moves to the held gun's side (a `muzzles: [{ right }]` offset on the soldier's weapon, as tanks do), or the held gun is drawn on the centerline. The held gun turns to point at the aim point (it converges on it, as the walker's arms do, `convergeFrom`). Aim line, tracer, flash and flame all start at the drawn muzzle. Check in all three views (V) with all four guns. Rocket tube smaller in the view.
+2. **Floating bodies.** Find when a body rests above the floor (burning, `LooseBody` floor bounce, `layOut`, `clearOfCover` slides, a fall that starts lying down) and pin the lowest point of each body to the floor. A test: every fall, every cause, ends with its lowest point within ~2 cm of the floor.
+3. **Death bugs Brendan will describe** (he will soon: "could be better, and less buggy"). Ask him before starting deaths work.
+
+### P2. AI: never run past, fight as a squad
+The three AI problems are one fix: squads move by **fire and movement**.
+- **Bounding:** a squad moving toward its spot splits into its two teams (already in `Squad`): one team moves while the other stops, kneels and fires at you if it can see you, then they swap. **B:** "half stop and fire and some fire while moving": the moving team also fires on the run, less accurately (wider spread), when it sees you.
+- **Contact:** being shot at, or seeing you within range, on the way makes the squad fight from nearby cover rather than finish the route. A squad never jogs past a tank in sight.
+- **Arrival:** squads come out of gates spread out, not bunched, and head for cover at once, so a burst can't take them all before they fire.
+- **Roles:** the four personalities above as AI def data (`InfantryAiDef`, `SquadAiDef`): how far each kind holds back, how eagerly it flanks, whether it rushes.
+- **Tests:** a squad crossing open ground with a tank in sight stops and fires within ~1 s; one team always covers the other while moving; a squad shot at from behind turns and fights. Soak: no squad reaches the far side of the map without firing at a tank it saw.
+
+### P3. The sergeant (planned: `docs/plans/infantry-sergeant.md`)
+Decisions made (B): **every squad** has one (the rifle squad's leader; in the others a rifleman takes the role); **a submachine gun** (short range, fast: roughly 0.35/round, 14/s, 30 rounds, wide spread past ~8 u) and **grenades**, thrown when you've sat still ~2 s or are behind cover, with the warning sign; the grenade lands where you are when he throws (no lead; agent's choice, Brendan delegated it); more health (9); a different helmet; his own kill entry, ranked after the rifleman. **The player's soldier gets grenades too** (G).
+
+### P4. Hits with height (B: "full 3D hits")
+Today the sim is planar: every shot is a circle cast on the ground, so a soldier is hit anywhere along his height and a crate hides him only from sight. Brendan wants precise hits that make aiming matter, especially in first person and chase view.
+- **Same stack, no new architecture** (agreed with Brendan): movement stays 2D on Rapier 2D (the ground is flat; nothing jumps), and only hit tests gain height. Rapier 3D would mean rewriting physics, locomotion and the nav grid for nothing on flat ground; revisit only with slopes, ramps or flying units.
+- **It still changes the sim's hit model** (ADR-0005; architecture §9). **Write an ADR first** and get Brendan's approval: shots gain a height and a vertical angle; shapes gain a height range (hulls, turrets, props, walls already have heights in render and `PROP_HEIGHT`); a soldier gets parts (head, torso, legs) with height ranges, raised or lowered by his pose (standing, kneeling, prone, pinned). A shot hits the first shape whose ground footprint it crosses *at a height inside that shape's range*. Keep 2D physics for movement; only hit tests gain the third axis.
+- **Damage by part:** head ×2, torso ×1, legs ×0.6 (to tune). A soldier crouched behind a crate shows only his head and shoulders over it.
+- **Aiming:** in first person and chase view the aim has height (the look pitch); in the top-down view aim is assisted: shots go for the torso of the soldier under the reticle, so top-down plays as now.
+- **Tanks too** (B chose full 3D): turret vs hull hits by height, shots passing over low cover. Phase it: soldiers first, then tanks, each behind its own approval.
+- Must stay deterministic and inside the 60 fps budget; extend the soak checks (every impact on the surface it hit, now in 3D).
+
+### P5. Weapons: look, feel, kinds, balance
+B wants all four, plus: "the weapons appear to actually be pointing where you are aiming/shooting" and "better-looking bullets".
+- **Point where you shoot:** every soldier's gun, enemies' too, is drawn pointing at what it fires at (aim pose of arms and gun from the controller's aim point), and shots leave its muzzle.
+- **Look:** real-looking rifle, MG, rocket launcher, flamer, SMG models, in hands and in first person (`soldierBody.buildHeldGun`).
+- **Feel:** muzzle flash at the barrel, recoil in the arms and the first-person view, better tracers and bullets (small bright streaks with a short trail; match the game's existing effects: see `render/vfx`), sound when sound lands.
+- **Kinds** (one at a time, each its own approval): SMG (sergeant), then candidates: sniper (long range, a visible laser or glint before the shot as the warning), mortar team (lobs from behind cover, shell lands where you were), anti-tank mines laid by a soldier.
+- **Balance:** each squad a clear threat (section 2), fit with the fight-score soak.
+
+### P6. New behaviors (B wants all; one step each, in this order)
+1. **Suppression:** rounds landing near a soldier (MG most) build suppression: he ducks, fires less and slower, and at full he's pinned. Keeping fire on a squad holds it down. Uses the existing pin.
+2. **Morale and retreat:** a squad that loses most of its men, or its sergeant, falls back to cover away from you, or runs for a gate.
+3. **Wounded and medics:** some killing hits leave a man wounded instead: down, crawling, firing a pistol or nothing; a comrade may drag him to cover; a medic (one per larger squad, or the sergeant) can get him up once. Decide with Brendan whether a wounded man counts as a kill.
+4. **Callouts and voices:** shouts for contact, reloading, grenade, man down, falling back; tells you what they're doing. Needs the sound system (M6 sound isn't built yet): plan it with the audio work.
+
+### P7. Deaths, more and better (wait for Brendan's notes)
+**B:** "want more. Could be better, and less buggy. Can't talk about it now but will soon." Candidates to put to him: bodies thrown by blasts (a launch, then the ragdoll lands), wounded falls that crawl a little (see P6.3), falls that use the hit part (head hits drop straight, leg hits fold forward; needs P4), smoother hand-off from the keyframed fall to the ragdoll.
+
+### P8. Gore (mild, with a toggle)
+Blood puffs on hits (small, dark, a few particles, like the existing dust but red-brown), dark stains under bodies that fade with them, and a setting to turn it off (`?gore=off` in `DEBUG_PARAM_SPECS`, and later in a settings menu). Nothing heavier.
+
+### P9. Models: realistic-ish
+**B:** "realistic-ish": proportions and detail closer to real soldiers. Today: one skinned mesh on a 14-joint skeleton (`SoldierFigure`), built in code. Options to put to Brendan before starting: (a) a better procedural body (head with a face, hands with fingers grouped, webbing, boots, smoother limbs) on the same skeleton; (b) a bought or free low-poly realistic soldier model (glTF) retargeted to the skeleton, which needs a dependency decision and checking its license; (c) more joints (hands, neck, spine) for both. Keep it readable from overhead: helmet and gear colors per kit stay. Watch the 60 fps budget with three squads.
+
+### P10. Gamepad for the on-foot and chase views
+Twin-stick on foot (left stick moves, right stick looks), triggers fire, bumpers for grenade and weapon change, D-pad cycles the view; in first person and chase, right stick turns the look with acceleration and a small aim assist (the existing `aimAssistTurn`). Brendan has a pad for testing.
+
+### P11. Lasting remains (lower priority, same doc by Brendan's choice)
+- **Vehicle wrecks:** a destroyed tank leaves a burnt hull instead of vanishing: charred, smoking for a while, staying for the wave (or the run). Decide with Brendan: is a wreck cover (a `Prop` with a body, blocking shots and movement, on the nav grid) or just a decal? Cover changes play and the nav grid; plan it as its own step.
+- **Bodies stay longer:** today the dead are kept for the fire and then fade. Keep them for the wave (cap the count for frame rate, fading the oldest).
+
+---
+
+## 4. Open questions for Brendan (ask as each step comes up)
+- Deaths: his notes on what's wrong (P7).
+- Hits with height: approve the ADR; tanks in the same pass or after soldiers (P4).
+- Wounded: count as kills? Medics in which squads? (P6.3)
+- Models: procedural, bought, or more joints (P9).
+- Wrecks as cover or decoration (P11).
+- New weapon kinds: which after the SMG (P5).
