@@ -32,8 +32,10 @@ const LOST_SIGHT_TIME = 1;
 const ALLY_CHECK_RADIUS = 0.2;
 /** Reload at or above this counts as loaded (`mainGunReload` is 0 … 1). */
 const LOADED = 0.999;
-/** Squadmates nearer than this (u) are stepped away from. */
+/** Squadmates nearer than this (u) are stepped away from... */
 const ELBOW_ROOM = 0.7;
+/** ...but never harder than this against his way (1): crowded round, he was pushed off it for good. */
+const ELBOW_PUSH = 0.5;
 /** Vehicles nearer than this (u) are too. */
 const HULL_ROOM = 0.8;
 /** A spot this close to a hull is taken up by it, u. */
@@ -90,7 +92,8 @@ export class InfantryController implements EnemyController {
   private blockedTicks = 0;
   /** How long your gun has been on him, and his health when he last looked: either sends him down. */
   private aimedAtTicks = 0;
-  private health = Number.POSITIVE_INFINITY;
+  /** Undefined before his first look: he can't have been hurt before then. */
+  private health: number | undefined;
   private hurt = false;
   /** Turns taken at this corner. */
   private turns = 0;
@@ -101,6 +104,16 @@ export class InfantryController implements EnemyController {
   private shifting = false;
   private holding = false;
   private allyInLine = false;
+  /** This tick; whether his squad is in contact and his team fights from where it is then; whether he sees you in his range (P2a). */
+  private now = 0;
+  private contact = false;
+  private inSight = false;
+  /** Where he is going was chosen in contact: the place he was making for before may be past you. */
+  private plannedInContact = false;
+  /** ...and chosen with you in sight and range: otherwise it may be in the open in front of you. */
+  private plannedInSight = false;
+  /** The team ground his place was chosen near, if it was; undefined for cover he found for himself. */
+  private spotFor: Vec2 | undefined;
 
   constructor(
     private readonly def: InfantryAiDef,
@@ -130,6 +143,7 @@ export class InfantryController implements EnemyController {
     this.squad.update(world, vehicle, this.team, target, tick);
     const seen = canSee(world, vehicle, target);
     this.senseDanger(vehicle, target, seen);
+    this.sense(world, vehicle, target, tick, seen);
     this.smoke.update(world, vehicle, target, seen);
     const command = this.act(vehicle, target, world, tick, seen);
     const covering = this.mode === 'engage' && seen;
@@ -140,10 +154,26 @@ export class InfantryController implements EnemyController {
 
   private senseDanger(self: VehicleView, target: VehicleView, seen: boolean): void {
     const { current } = self.health;
-    this.hurt = current < this.health - 1e-9;
+    this.hurt = this.health !== undefined && current < this.health - 1e-9;
     this.health = current;
     const aimed = seen && underAim(target, self.transform.position);
     this.aimedAtTicks = aimed ? this.aimedAtTicks + 1 : 0;
+  }
+
+  /** Hit, under your gun, or seeing you in his range: his whole squad is in contact. */
+  private sense(
+    world: SimQueries,
+    self: VehicleView,
+    target: VehicleView,
+    tick: number,
+    seen: boolean,
+  ): void {
+    this.now = tick;
+    this.inSight = seen && this.inRange(self, target);
+    const alarmed = this.hurt || this.aimedAtTicks > 0 || this.inSight;
+    this.squad.sense(world, self, target, tick, alarmed, seen);
+    const fightsWhereItIs = this.squad.defOf(this.team).contact !== undefined;
+    this.contact = fightsWhereItIs && this.squad.inContact(tick);
   }
 
   /** Hit, or looking down your barrel for longer than he can stand. */
@@ -237,6 +267,20 @@ export class InfantryController implements EnemyController {
     // Staggered by id, like the tanks' planning (M4 plan D3).
     if (this.spot === undefined && (tick + self.id) % every === 0) {
       this.headFor(this.findSpot(self, target, world), self, target, world);
+      this.spotFor = this.ground;
+    }
+    if (this.contact && this.groundMoved()) {
+      // His team fights from somewhere else now: so does he.
+      this.spot = undefined;
+      this.corner = undefined;
+      this.spotFor = undefined;
+    }
+    const unplanned = !this.plannedInContact || (this.inSight && !this.plannedInSight);
+    if (this.contact && unplanned && this.spot !== undefined) {
+      this.meetContact(self, target, world);
+      if (this.mode === 'engage') {
+        return this.engage(self, target, world, seen);
+      }
     }
     if (seen && this.caughtInTheOpen(self)) {
       this.takeCover(self, target, world);
@@ -266,6 +310,51 @@ export class InfantryController implements EnemyController {
     return this.def.fireOnMove
       ? { ...command, ...this.aimAndFire(self, target, world, seen) }
       : command;
+  }
+
+  /**
+   * Contact (P2a), on his way somewhere he chose before it, or without you in
+   * sight: seeing you in his range, he makes for the nearest cover in a dash,
+   * or else fights from where he stands; out of sight, he chooses again, near
+   * his team's new ground. Nearly there, or already making for cover close
+   * by, he goes on.
+   */
+  private meetContact(self: VehicleView, target: VehicleView, world: SimQueries): void {
+    const before = !this.plannedInContact;
+    this.plannedInContact = true;
+    const { position } = self.transform;
+    const dash = this.def.peek?.dash ?? 0;
+    const left = this.spot?.distanceTo(position) ?? 0;
+    if (left <= AT_GROUND || (this.corner !== undefined && left <= dash)) {
+      this.plannedInSight ||= this.inSight;
+      return;
+    }
+    if (!this.inSight) {
+      if (before) {
+        this.spot = undefined;
+        this.corner = undefined;
+      }
+      return;
+    }
+    const corner = this.findCorner(self, target, world, position, dash);
+    if (corner !== undefined) {
+      this.corner = corner;
+      this.dashing = true;
+      this.headFor(corner.hide, self, target, world);
+      return;
+    }
+    this.corner = undefined;
+    this.spot = position;
+    this.shifting = false;
+    this.enter('engage');
+  }
+
+  /** His team's ground is more than a leash from where it was when he chose his place by it. */
+  private groundMoved(): boolean {
+    const anchor = this.squad.anchorOf(this.team);
+    const { leash } = this.squad.defOf(this.team);
+    const was = this.spotFor;
+    return was !== undefined && anchor !== undefined && anchor.distanceTo(was) > leash;
   }
 
   /** A tank has parked on the place he was making for: as near as he'll get. */
@@ -334,7 +423,11 @@ export class InfantryController implements EnemyController {
     }
   }
 
-  /** A corner near his team's ground; or open ground there; or failing that the ground itself, or the target. */
+  /**
+   * A corner near his team's ground; or open ground there; or, in contact,
+   * open ground near him. Failing that, with you in sight and range, where he
+   * stands; or else the ground itself, or the target.
+   */
   private findSpot(self: VehicleView, target: VehicleView, world: SimQueries): Vec2 {
     const { squad, def, team } = this;
     const anchor = squad.anchorOf(team);
@@ -345,15 +438,20 @@ export class InfantryController implements EnemyController {
       (anchor && this.findBound(self, target, world, anchor)) ??
       (anchor && this.findCorner(self, target, world, anchor, squad.defOf(team).leash)) ??
       this.findCorner(self, target, world, position, def.peek?.search ?? 0);
-    const spot =
-      this.corner?.hide ??
-      chooseSoldierSpot(world, self, target, squad, team, def.maxRange, this.shifting);
+    const open = (around: Vec2 | undefined): Vec2 | undefined =>
+      chooseSoldierSpot(world, self, target, squad, team, def.maxRange, this.shifting, around);
+    const spot = this.corner?.hide ?? open(anchor) ?? (this.contact ? open(position) : undefined);
     if (spot !== undefined) {
       return spot;
     }
+    // Nowhere better and you are in his sights: he fights from here (walking at you, found by a
+    // soak run, he never fired: P2a).
+    if (this.inSight) {
+      return position;
+    }
     // Already on the squad's ground with nothing to shoot from there: go and look for the target,
     // or he would "arrive" where he stands for good.
-    const there = anchor !== undefined && anchor.distanceTo(self.transform.position) < AT_GROUND;
+    const there = anchor !== undefined && anchor.distanceTo(position) < AT_GROUND;
     return anchor === undefined || there ? target.transform.position : anchor;
   }
 
@@ -418,6 +516,9 @@ export class InfantryController implements EnemyController {
     const from = self.transform.position;
     const stealth = { watcher: target.transform.position, def: this.def.stealth };
     this.spot = spot;
+    this.spotFor = undefined;
+    this.plannedInContact = this.squad.inContact(this.now);
+    this.plannedInSight = this.inSight;
     this.follower.setPath(world.findPath(from, spot, self.id, stealth) ?? [], from, false);
   }
 
@@ -714,7 +815,8 @@ function elbowRoom(self: VehicleView, world: SimQueries, squad: Squad): Vec2 {
       push = push.add(apart.scale((1 - distance / ELBOW_ROOM) / distance));
     }
   }
-  return push;
+  const strength = push.length();
+  return strength > ELBOW_PUSH ? push.scale(ELBOW_PUSH / strength) : push;
 }
 
 /**

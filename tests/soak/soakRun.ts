@@ -7,7 +7,9 @@ import type { SimEvents } from '../../src/sim/core/SimEvents';
 import { Vec2 } from '../../src/sim/core/Vec2';
 import { generateArena } from '../../src/sim/arena/generateArena';
 import { Rng } from '../../src/sim/core/Rng';
-import { NAV_GRID } from '../../src/sim/defs/ai';
+import { canSee } from '../../src/sim/ai/gunnery';
+import { FLAME_AI, GUNNER_AI, NAV_GRID, RIFLE_AI, ROCKET_AI } from '../../src/sim/defs/ai';
+import type { SoldierKit } from '../../src/sim/vehicles/InfantryDef';
 import { WAVE_ARENA } from '../../src/sim/defs/arenas';
 import { SLICE_WAVES } from '../../src/sim/defs/waves';
 import { Prop } from '../../src/sim/arena/Prop';
@@ -51,7 +53,8 @@ export interface SoakOptions {
 export interface SoakProblem {
   readonly tick: number;
   readonly wave: number;
-  readonly kind: 'overlap' | 'outside' | 'not-a-number' | 'stuck' | 'phantom-hit' | 'endless';
+  readonly kind:
+    'overlap' | 'outside' | 'not-a-number' | 'stuck' | 'phantom-hit' | 'endless' | 'ran-past';
   readonly detail: string;
 }
 
@@ -93,6 +96,8 @@ export const LIMITS = {
   stuckRadius: 0.5,
   /** …within this long: a wedged tank's three back-offs and replans take about 6 s. */
   stuckTime: 10,
+  /** From first seeing your vehicle in his range, a soldier walks at most this far in sight of it and in range before his first shot or reaching cover (P2a). */
+  ranPast: 10,
   runTime: 15 * 60,
 } as const;
 
@@ -104,6 +109,21 @@ interface Anchor {
   tick: number;
   reported: boolean;
 }
+
+/** A soldier since he first saw your vehicle in his range: how far he has walked in sight of it and in range, until he shoots or reaches cover. */
+interface Sighting {
+  walked: number;
+  last: Vec2;
+  done: boolean;
+}
+
+/** How far each kind of soldier shoots (`InfantryAiDef.maxRange`). */
+const SOLDIER_RANGE: Readonly<Record<SoldierKit, number>> = {
+  rifle: RIFLE_AI.maxRange,
+  'machine-gun': GUNNER_AI.maxRange,
+  rocket: ROCKET_AI.maxRange,
+  flamer: FLAME_AI.maxRange,
+};
 
 /** `watch` is called after every tick, to look into a failing run. */
 export async function soakRun(
@@ -134,6 +154,7 @@ class SoakRun {
   /** Everything seen this tick or last, so an impact on something just destroyed can still be checked. */
   private known = new Map<EntityId, Entity>();
   private readonly anchors = new Map<EntityId, Anchor>();
+  private readonly sightings = new Map<EntityId, Sighting>();
   private readonly holding = new Set<EntityId>();
   /** Sentries put down this tick or last: one can land on a shot already in the air there. */
   private readonly justPlaced = new Map<EntityId, number>();
@@ -156,6 +177,10 @@ class SoakRun {
     simulation.events.on('ShotFired', ({ shooter, weapon }) => {
       if (shooter === mode.playerId) {
         this.shots.set(weapon, (this.shots.get(weapon) ?? 0) + 1);
+      }
+      const sighting = this.sightings.get(shooter);
+      if (sighting !== undefined) {
+        sighting.done = true;
       }
     });
     simulation.events.on('Hit', (hit) => {
@@ -272,6 +297,49 @@ class SoakRun {
       this.checkOverlap(soldier, box, obstacle);
     }
     this.checkProgress(soldier);
+    this.checkContact(soldier);
+  }
+
+  /** Seeing your vehicle in his range, a soldier doesn't walk on past it: he shoots, or gets into cover (P2a). */
+  private checkContact(soldier: Vehicle): void {
+    const sighting = this.sightings.get(soldier.id);
+    const position = soldier.transform.position;
+    if (sighting === undefined) {
+      if (soldier.faction === 'insurgent' && this.seesYouInRange(soldier)) {
+        this.sightings.set(soldier.id, { walked: 0, last: position, done: false });
+      }
+      return;
+    }
+    if (sighting.done) {
+      return;
+    }
+    // Walking after you, once you have driven out of his range, is no running past.
+    if (this.seesYouInRange(soldier)) {
+      sighting.walked += position.distanceTo(sighting.last);
+    }
+    sighting.last = position;
+    const state = aiDebugOf(soldier.controller)?.state;
+    if (state === 'cover' || state === 'peek') {
+      sighting.done = true;
+    } else if (sighting.walked > LIMITS.ranPast) {
+      sighting.done = true;
+      this.report(
+        'ran-past',
+        `${label(soldier)} walked ${sighting.walked.toFixed(1)} u, now ${at(position)}`,
+      );
+    }
+  }
+
+  private seesYouInRange(soldier: Vehicle): boolean {
+    const id = this.mode.playerId;
+    const you = id === undefined ? undefined : this.simulation.world.get(id);
+    const kit = soldier.infantry?.def.kit;
+    if (!(you instanceof Vehicle) || kit === undefined) {
+      return false;
+    }
+    const near =
+      you.transform.position.distanceTo(soldier.transform.position) <= SOLDIER_RANGE[kit];
+    return near && canSee(this.simulation.queries, soldier, you);
   }
 
   /** One report per contact, once it is too deep or has lasted too long. */

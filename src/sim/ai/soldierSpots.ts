@@ -18,9 +18,10 @@ const PATH_CHECKS = 4;
 const MIN_SHIFT = 1.5;
 
 /**
- * Where one soldier should shoot from (infantry plan): near his team's place,
- * apart from the others' spots, in sight and range of the target, beside
- * cover if he can. Cheapest walk wins. `shifting`: somewhere other than here.
+ * Where one soldier should shoot from (infantry plan): near his team's place
+ * (or `around` somewhere else), apart from the others' spots, in sight and
+ * range of the target, beside cover if he can. Cheapest walk wins.
+ * `shifting`: somewhere other than here.
  */
 export function chooseSoldierSpot(
   world: SimQueries,
@@ -30,10 +31,10 @@ export function chooseSoldierSpot(
   team: Team,
   maxRange: number,
   shifting: boolean,
+  around: Vec2 | undefined = squad.anchorOf(team),
 ): Vec2 | undefined {
   const grid = world.footGrid;
-  const anchor = squad.anchorOf(team);
-  if (grid === undefined || anchor === undefined) {
+  if (grid === undefined || around === undefined) {
     return undefined;
   }
   const { leash, spacing, minRange } = squad.defOf(team);
@@ -42,7 +43,7 @@ export function chooseSoldierSpot(
   const taken = squad.spotsBut(self.id);
   const sight = { viewer: self.id, target: target.id };
   const scored: { spot: Vec2; cost: number }[] = [];
-  for (const spot of around(anchor, leash)) {
+  for (const spot of pointsAround(around, leash)) {
     const distance = spot.distanceTo(at);
     const usable =
       distance >= minRange &&
@@ -65,7 +66,8 @@ export function chooseSoldierSpot(
     .find(({ spot }) => world.findPath(here, spot, self.id) !== undefined)?.spot;
 }
 
-function around(center: Vec2, reach: number): Vec2[] {
+/** `center`, then rings 1.2 u apart round it out to `reach`, each turned a little from the last. */
+export function pointsAround(center: Vec2, reach: number): Vec2[] {
   const points = [center];
   for (let radius = RING_STEP; radius <= reach + 1e-9; radius += RING_STEP) {
     for (let i = 0; i < DIRECTIONS; i++) {

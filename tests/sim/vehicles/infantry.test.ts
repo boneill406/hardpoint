@@ -3,7 +3,6 @@ import type { ArenaDef } from '../../../src/sim/arena/ArenaDef';
 import type { WeaponDef } from '../../../src/sim/combat/WeaponDef';
 import { Simulation } from '../../../src/sim/core/Simulation';
 import type { SimEvents } from '../../../src/sim/core/SimEvents';
-import { angleDelta } from '../../../src/sim/core/angles';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import type { InfantryAiDef } from '../../../src/sim/ai/InfantryAiDef';
@@ -343,22 +342,21 @@ describe('a squad at war', () => {
     });
   const stateOf = (man: Vehicle): string => aiDebugOf(man.controller)?.state ?? '';
 
-  it('soldiers fight from places of their own, close to their team, and the two teams from different sides', async () => {
+  it('soldiers fight from places of their own, close to their team, and never past your tank', async () => {
     const made = await field();
     const men = place(made, RIFLE_SQUAD, new Vec2(0, 20));
     const tank = made.add({ ...PLAYER_TANK, health: 1000 }, 'player', new Vec2(0, -5));
     const teams = [men.slice(0, 3), men.slice(3)];
-    let apart = 0;
     let widest = 0;
     let moved = 0;
+    let furthest = Number.NEGATIVE_INFINITY;
     made.run(60 * 25, () => {
-      const at = men.map((man) => man.transform.position);
       for (const team of teams) {
         const places = team.map((man) => man.transform.position);
         widest = Math.max(widest, ...places.flatMap((a) => places.map((b) => a.distanceTo(b))));
       }
-      const round = at.map((place) => place.sub(tank.transform.position).heading());
-      apart = Math.max(apart, ...round.map((h) => Math.abs(angleDelta(h, round[0] ?? 0))));
+      const past = men.map((man) => tank.transform.position.z - man.transform.position.z);
+      furthest = Math.max(furthest, ...past);
       const going = men.filter((man) => stateOf(man) === 'advance').length;
       if (going > 0 && going < men.length) moved++;
     });
@@ -366,7 +364,8 @@ describe('a squad at war', () => {
     expect(widest).toBeGreaterThan(2.5);
     expect(widest).toBeLessThan(RIFLE_AI.squad.leash * 2 + 8);
     expect(moved).toBeGreaterThan(60);
-    expect(apart).toBeGreaterThan(Math.PI / 3);
+    // In contact from 21 u, they fight from their side of you (P2a); before, the flank team went round.
+    expect(furthest).toBeLessThan(-RIFLE_AI.squad.minRange + 1);
   });
 
   it('they cover each other: once in position, someone is always shooting', async () => {
@@ -616,5 +615,97 @@ describe('a squad at war', () => {
       return JSON.stringify(made.sim.snapshot());
     };
     expect(await play()).toBe(await play());
+  });
+});
+
+describe('contact: a squad never runs past you (P2a)', () => {
+  const place = (made: Field, squad: EnemyDef, at: Vec2): Vehicle[] =>
+    placeEnemy(squad, { position: at, heading: Math.PI }).map((man) => {
+      made.sim.world.add(man);
+      return man;
+    });
+  const stateOf = (man: Vehicle): string => aiDebugOf(man.controller)?.state ?? '';
+  const squadOf = (man: Vehicle): Squad => (man.controller as InfantryController).squad;
+  const alive = (made: Field, men: readonly Vehicle[]): Vehicle[] =>
+    men.filter((man) => made.sim.world.get(man.id) !== undefined);
+  const middle = (men: readonly Vehicle[]): Vec2 =>
+    men
+      .reduce((sum, man) => sum.add(man.transform.position), Vec2.ZERO)
+      .scale(1 / Math.max(1, men.length));
+  /** Runs until the squad is in contact; the tick it began. */
+  const untilContact = (made: Field, squad: Squad, most: number): number => {
+    while (!squad.inContact(made.sim.tickCount) && made.sim.tickCount < most) made.run(1);
+    return made.sim.tickCount;
+  };
+
+  it('walking in from out of range, they stop and fire within 1 s of seeing your tank in range', async () => {
+    const made = await field();
+    // Abreast, 1.6 u apart, 22 to 24 u off: out of their range, and well off to the side of your gun.
+    const squad = new Squad(RIFLE_AI.squad);
+    const men = [-2, -1, 0, 1, 2].map((i) => {
+      const brain = new InfantryController(RIFLE_AI, squad, i < 1 ? 'base' : 'flank');
+      return made.add(RIFLEMAN, 'insurgent', new Vec2(16 + i * 1.13, 16.5 - i * 1.13), brain);
+    });
+    made.add({ ...PLAYER_TANK, health: 1000 }, 'player', Vec2.ZERO, fireless);
+    const began = untilContact(made, squad, 60 * 10);
+    expect(squad.inContact(began)).toBe(true);
+    // Contact came when they were in range: before, they were walking.
+    expect(men.some((man) => stateOf(man) === 'advance')).toBe(true);
+    const from = men.map((man) => man.transform.position);
+    const ids = new Set(men.map((man) => man.id));
+    let fired = false;
+    made.sim.events.on('ShotFired', ({ shooter }) => {
+      if (ids.has(shooter)) fired = true;
+    });
+    made.run(60);
+    expect(fired).toBe(true);
+    // One in range stands where he is; one just out of it steps in to a place of his own, a few u.
+    const moved = men.map((man, i) => man.transform.position.distanceTo(from[i] ?? Vec2.ZERO));
+    expect(Math.min(...moved)).toBeLessThan(1);
+    expect(Math.max(...moved)).toBeLessThan(3);
+  });
+
+  it('under your gun from beyond their range, they fight from near where they were', async () => {
+    const made = await field();
+    const men = place(made, RIFLE_SQUAD, new Vec2(0, 23));
+    made.add({ ...PLAYER_TANK, health: 1000 }, 'player', Vec2.ZERO, {
+      ...IDLE_COMMAND,
+      aimPoint: new Vec2(0, 23),
+    });
+    const squad = squadOf(men[0] as Vehicle);
+    const began = untilContact(made, squad, 60 * 10);
+    expect(began).toBeLessThan(5);
+    const teams = [men.slice(0, 3), men.slice(3)];
+    const wereAt = teams.map((team) => middle(alive(made, team)));
+    const { leash, contact } = RIFLE_AI.squad;
+    const most = (contact?.reach ?? 0) + leash + 0.5;
+    let furthest = 0;
+    made.run(60 * 5, () => {
+      teams.forEach((team, t) => {
+        for (const man of alive(made, team)) {
+          const spot = aiDebugOf(man.controller)?.spot;
+          if (spot !== undefined) furthest = Math.max(furthest, spot.distanceTo(wereAt[t] ?? spot));
+        }
+      });
+    });
+    expect(made.sim.tickCount - began).toBe(60 * 5);
+    expect(furthest).toBeGreaterThan(0);
+    expect(furthest).toBeLessThan(most);
+  });
+
+  it('lasts while any of them sees you, and ends 5 s after none has', async () => {
+    const made = await field();
+    const men = place(made, RIFLE_SQUAD, new Vec2(0, 15));
+    const tank = made.add({ ...PLAYER_TANK, health: 1000 }, 'player', Vec2.ZERO, fireless);
+    const squad = squadOf(men[0] as Vehicle);
+    untilContact(made, squad, 60);
+    made.run(60 * 3);
+    expect(squad.inContact(made.sim.tickCount)).toBe(true);
+    // Gone from their sight altogether.
+    made.sim.world.remove(tank.id);
+    made.run(60 * 5 - 10);
+    expect(squad.inContact(made.sim.tickCount)).toBe(true);
+    made.run(20);
+    expect(squad.inContact(made.sim.tickCount)).toBe(false);
   });
 });

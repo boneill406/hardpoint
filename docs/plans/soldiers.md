@@ -7,7 +7,7 @@ _The work in [`design/soldiers.md`](../design/soldiers.md), step by step: decisi
 | P1.1 | First-person shots from the barrel, along the gun | **Done** 2026-12-17 |
 | P1.2 | Floating bodies | **Done** 2026-12-17 |
 | P1.3 | From Brendan's screenshots: the rocket tube in view, the rocket out of its mouth, no corpse propped on his arms | **Done** 2026-12-18 |
-| P2a | Contact: never run past a tank in sight | Approved 2026-12-18 |
+| P2a | Contact: never run past a tank in sight | **Done** 2026-12-18 (as built, below) |
 | P2b | Arrival: out of the gate spread out, into cover | Approved 2026-12-18 |
 | P2c | Bounding: one team moves while the other fires | Approved 2026-12-18 |
 | P2d | Roles: rifles, gun team, rockets, flamers as data | Approved 2026-12-18 |
@@ -35,7 +35,7 @@ _The work in [`design/soldiers.md`](../design/soldiers.md), step by step: decisi
 - **D7. The gun is left out of the floor** in `LooseBody`.
 - **Tests:** every cause, both grips, standing, walking and face down, front and back, seeds 0–11 (6–11 are the mirrored ones): he rests within 2 cm of the floor, on something other than a forearm or hand.
 
-## P2: fire and movement (planned, waiting on approval)
+## P2: fire and movement (approved 2026-12-18)
 **What's wrong, from the code** (Brendan's three AI faults: running past, mown down, no teamwork):
 1. **Running past.** A team's ground is picked once, 11–16 u from you, and preferably on another side from the other team's (the `flank` penalty is worth a 26 u walk). On the way nobody but the flamer fires (`fireOnMove`), and seeing you only sends a man to a corner that is within a 7 u dash *and* nearer than his spot (`caughtInTheOpen`, `takeCover`). In the open there is none, so he runs on, past your tank, to ground on the far side.
 2. **Mown down.** A squad arrives in a 0.7 u knot round its leader (`placeEnemy`), and its first move is a walk to its ground. Nobody takes cover or fires until he gets there.
@@ -59,6 +59,16 @@ stateDiagram-v2
 - **D3. A man on the move when contact starts** goes to the nearest cover within a dash (the existing corner search), or failing that stops and fires from where he stands. Standing still he already kneels (`soldierMotion`), so nothing new to draw.
 - **Tests:** a squad walking across open ground with a tank in sight and in range stops and fires within 1 s; one shot from behind while walking away turns and fights within 1.5 s; in contact, every man's spot is within reach plus his leash of where his team was.
 - **Soak rule `ran-past`:** from the tick a soldier first sees a vehicle of yours within his range, he may walk at most 10 u before his first shot or reaching cover.
+- **As built (2026-12-18), where it differs:**
+  - D3 stops a man whenever he first sees you in his range while walking somewhere he chose without seeing you there, not only as contact starts: contact from your turret pointing at a squad 30 u off would otherwise let them plan a walk in and never stop.
+  - A team in contact whose ground is more than its reach plus a leash from it looks for near ground every 0.5 s until it finds some (not once per contact), and a man whose team's ground has moved more than a leash since he chose his place chooses again. A squad that arrived in sight picked far-side ground in the tick before contact registered, and its men walked on to places near it, past your tank.
+  - The team stays at the distance it is from you (closer only when pressing in, never further than its reach); with the rings pulling it in, contact ground slid 4 u toward you.
+  - `ran-past` counts only walking done in sight of you and in range: a man going after you once you have driven off isn't running past.
+  - Tests: "shot from behind while walking away" became "under your gun from beyond their range": your gun on them is already contact, before any shot lands.
+  - Flanking is gone in contact until P2d brings it back; the old "two teams from different sides" test now checks that nobody gets past your tank.
+  - A man who gives up his place for a squadmate in his line of fire, and finds no other by his team's ground, looks near himself; failing that, with you in sight and range, he stays where he is. He used to "go and look for you", which with you in sight meant walking 20 u straight at your tank without a shot.
+  - Squadmates push each other apart only so hard (`ELBOW_PUSH`): in a knot, the pushes from three of them outweighed a man's own way, and he was shoved 8 u off his path toward your tank.
+  - Left for P2b: a squad arriving in sight still walks up to 10 u in the open to a corner by its team's ground (one soak report in 16 runs).
 
 ### P2b. Arrival: spread out, into cover
 - **D4. A squad comes out of its gate abreast,** 1.6 u apart, the back rank staggered (`placeEnemy`), each place checked open on the foot grid, instead of a 0.7 u knot. One burst can't take them all.

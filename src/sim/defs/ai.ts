@@ -205,6 +205,8 @@ const RIFLE_GROUND: SquadAiDef = {
   press: { step: 2, closest: 7.5 },
   holdTime: 20,
   lostTime: 1,
+  // Starting numbers (P2a).
+  contact: { forget: 5, reach: 6 },
 };
 
 /** A flamer fights from close up, but never right under your tracks. */
