@@ -1,4 +1,5 @@
 import type { Vector3 } from '@babylonjs/core';
+import { BODIES } from './deaths';
 import type { SoldierFigure } from './SoldierFigure';
 
 /** A soldier on fire as drawn this frame. */
@@ -9,12 +10,29 @@ export interface BurningSoldier {
   readonly strength: number;
 }
 
-/** The dead still on screen. Their views are gone with them, so whoever draws their fire asks here. */
+/**
+ * The dead still on the field. Their views are gone with them, so whoever
+ * draws their fire asks here. They stay (P11): only past `BODIES.keep` is the
+ * one down longest told to go, so the frame rate holds however many fall.
+ */
 export class FallenSoldiers {
   private figures: SoldierFigure[] = [];
 
   add(figure: SoldierFigure): void {
+    this.figures = this.figures.filter(({ root }) => !root.isDisposed());
     this.figures.push(figure);
+    const staying = this.figures.filter(({ leaving }) => !leaving);
+    for (const old of staying.slice(0, Math.max(0, staying.length - BODIES.keep))) {
+      old.leave();
+    }
+  }
+
+  /** A new run: every body goes at once. */
+  clear(): void {
+    for (const figure of this.figures) {
+      figure.leave(true);
+    }
+    this.figures = [];
   }
 
   burning(): BurningSoldier[] {

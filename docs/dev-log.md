@@ -47,6 +47,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P11a: bodies, casings and crate debris stay on the field (2026-12-18)
+[Plan](plans/soldiers.md) P11, Brendan's request while away ("bodies and remains that stay on the field ... shell casings and debris from destroying things"); decisions made for him, listed there.
+- **Built:** the dead lie for the rest of the run; past 40 on the field the one down longest fades (`FallenSoldiers`, `BODIES`). Casings, crate pieces and scorch marks never fade on their own; their pools grew (casings 600 / 60 / 160, pieces 1200, scorches 32), and past those the oldest are reused (T-200). Ones lying still are skipped each frame and buffers upload only when something moved. A new run clears every body (`RenderBridge.clear`).
+- **Issues:** the crate pieces' lie time was a random range, and an infinite range gave NaN (∞ − ∞): now one number. Old figure tests expected bodies to clear themselves after a few seconds; they now tell the body to go first.
+- **For Brendan:** tank wrecks need two answers first (plan, P11b): is a wreck cover, and should tank deaths use the corpses' 3D physics now or later.
+- **Checked:** render tests (new: a body stays solid until told to go, then fades; 40 lie there and the 41st sends the oldest off; a new run takes every body at once; casings and pieces never fade); lint, typecheck, format, build. In the game: crate debris and casings still lying 12 s on (they used to fade by 7 s). A kill on camera didn't work out headless (5 fps), so bodies are checked by the tests only.
+
 ### P3: the sergeant (2026-12-18)
 [Plan](plans/infantry-sergeant.md), approved by Brendan 2026-12-17; built ahead of P2d at his request.
 - **Built:** every squad has a sergeant: he leads the rifles and takes a rifleman's place in the others. Health 9 (a rifleman's 6), a submachine gun (14 rounds a second, wide, 18 u at most) and a peaked cap with a red band instead of a helmet. Hand grenades on the utility trigger (`pocket`, every soldier has the hardpoint): after a 1 s windup with the warning sign, lobbed 4–9 u over cover, 10 splash over 1.6 u, one every 8 s. He throws at a tank in sight that has stayed within 1 u for 2 s, or, with it out of sight, at where any of his squad saw it in the last 4 s, if the throw gets there (`SimQueries.lobLanding`: the lob's own rules) and no man of his side is within 2.4 u of where it lands (`ai/Grenadier`, a `throw` state on `InfantryController`). It lands where you are when he lets go: move and it misses (T-198). Your soldier throws with G or E (no warning, 24 splash, every 4 s; tap or cook), and key 5 picks the submachine gun. The summary ranks him after the rifleman; the soldier dummy range has him in every row.

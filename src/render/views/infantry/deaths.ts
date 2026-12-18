@@ -429,13 +429,22 @@ export function flight(
   return { along: thrown.far * gone, up: thrown.high * 4 * t * (1 - t) };
 }
 
-/** Seconds he lies there, then fades. */
-const AFTER = { lie: 4, fade: 0.8 };
+/**
+ * The dead stay where they fell (P11, Brendan): until more than `keep` lie on
+ * the field, when the one down longest fades over `fade` seconds. A new run
+ * clears them all.
+ */
+export const BODIES = { keep: 40, fade: 0.8 } as const;
 
-/** How solid he is `age` seconds after the hit; undefined once gone. */
-export function opacityAt(fall: Fall, age: number): number | undefined {
-  const down = fall.frames.at(-1)?.at ?? 0;
-  const fading = (age - down - AFTER.lie) / AFTER.fade;
+/**
+ * How solid he is `age` seconds after the hit, told to go at `leftAt` (his
+ * age then; undefined while he stays); undefined once gone.
+ */
+export function bodyOpacity(age: number, leftAt: number | undefined): number | undefined {
+  if (leftAt === undefined) {
+    return 1;
+  }
+  const fading = (age - leftAt) / BODIES.fade;
   return fading >= 1 ? undefined : 1 - clamp(fading, 0, 1);
 }
 

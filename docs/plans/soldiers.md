@@ -11,7 +11,8 @@ _The work in [`design/soldiers.md`](../design/soldiers.md), step by step: decisi
 | P2b | Arrival: out of the gate spread out, into cover | Done 2026-12-18 (as built, below) |
 | P2c | Bounding: one team moves while the other fires | Done 2026-12-18 (as built, below) |
 | P3 | The sergeant | **Done** 2026-12-18 ([`infantry-sergeant.md`](infantry-sergeant.md), as built there) |
-| P11 | Lasting remains: bodies, casings and debris stay on the field | Brendan moved it up, 2026-12-18; plan below |
+| P11a | Lasting remains: bodies, casings, crate debris and scorch marks stay on the field | **Done** 2026-12-18 (plan below) |
+| P11b | Tank wrecks and how tanks die | Waiting on Brendan's answers (plan below) |
 | P2d | Roles: rifles, gun team, rockets, flamers as data | Approved 2026-12-18; pushed down by Brendan after P3 and P11 |
 | P4 | Hits with height | ADR first |
 | P5–P10 | See the brief | Not started |
@@ -109,3 +110,17 @@ The four personalities (brief §2) as numbers in `SquadAiDef` / `InfantryAiDef`,
 - **Risk: P2a and P2c change how every squad moves,** so the squad soak (`INFANTRY_SEEDS=40`) and rooms soak run after each. The frame budget is watched with three squads (`?mode=sandbox&infantry=3`). Contact re-picks ground at most once per team per contact, not every tick.
 - **Not in P2:** suppression (P6.1), morale (P6.2), the sergeant's grenades (P3). Each builds on contact and bounding.
 
+
+## P11: lasting remains (Brendan, 2026-12-18)
+Brendan moved this ahead of P2d: "bodies and remains that stay on the field ... maybe that can also include shell casings and debris from destroying things (crates now, other destructibles later)". He was away, so P11a was built on these decisions, all render-only numbers that are easy to change; P11b waits for him.
+
+### P11a. What stays (built)
+- **D1, bodies:** the dead lie where they fell for the rest of the run. Past 40 on the field, the one down longest fades over 0.8 s (`BODIES` in `deaths.ts`, `FallenSoldiers`). A new run, restart or the title clears them. 40 is about four waves of squads; each body is one skinned mesh.
+- **D2, casings and crate debris:** never fade on their own; their pools grow (casings: 600 MG, 60 cannon, 160 autocannon; crate pieces: 1200, fifteen crates' worth, the slice arena has 14). When a pool is full the oldest is reused and simply goes. One lying still costs nothing per frame, and the GPU buffers go up only when something moved.
+- **D3, scorch marks:** stay; 32 of them, the oldest reused.
+- **Not in it:** tread marks still fade (they are tracks, not remains); other destructibles get the same treatment when they come (their debris goes through `CrateChunks` or one like it).
+
+### P11b. Tank wrecks (questions for Brendan)
+From the brief (§3 P11): a destroyed tank leaves a burnt hull. Two questions before planning it:
+1. **Is a wreck cover?** A sim `Prop` with a body: it blocks shots and movement, and the nav grid routes round it, so a field of wrecks changes the fight. Or a decal: a charred hull drawn on the floor, nothing in the sim.
+2. **How tanks die:** the brief agreed in principle on the render-only Rapier 3D world the corpses use: turret blown off and tumbling, hull jolting and settling, chunks bouncing off crates. Build that with the wrecks, or the wrecks first?

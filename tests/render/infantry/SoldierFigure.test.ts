@@ -68,7 +68,7 @@ describe('SoldierFigure', () => {
   );
 });
 
-/** Plays a death at 30 fps: the lowest point of him in each frame, and whether he is cleared away after. */
+/** Plays a death at 30 fps: the lowest point of him in each frame, and whether he is cleared away once told to go (P11). */
 function death(how: Death): { heights: number[]; gone: boolean } {
   const engine = new NullEngine();
   engine.getDeltaTime = () => 1000 / 30;
@@ -90,6 +90,7 @@ function death(how: Death): { heights: number[]; gone: boolean } {
     }
     heights.push(low + figure.root.position.y);
   }
+  figure.leave();
   for (let frame = 0; frame < 150; frame++) {
     scene.onBeforeRenderObservable.notifyObservers(scene);
   }

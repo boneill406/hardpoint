@@ -21,7 +21,7 @@ interface Chunk {
   readonly spinAxis: Vector3;
   spin: number;
   age: number;
-  /** Seconds it lies before fading: its own, so a pile thins out rather than vanishing at once. */
+  /** Seconds it lies before fading (for good, P11). */
   lie: number;
   settle: { readonly from: Quaternion; readonly to: Quaternion; t: number } | undefined;
 }
@@ -99,13 +99,16 @@ export class CrateChunks {
       return;
     }
     let out = 0;
+    let changed = false;
     this.chunks.forEach((chunk, i) => {
       if (chunk.active) {
-        this.updateChunk(chunk, i, frameSeconds);
+        changed = this.updateChunk(chunk, i, frameSeconds) || changed;
         out++;
       }
     });
-    this.upload();
+    if (changed) {
+      this.upload();
+    }
     this.mesh.setEnabled(out > 0);
   }
 
@@ -167,27 +170,33 @@ export class CrateChunks {
     chunk.spinAxis.set(this.random() - 0.5, this.random() - 0.5, this.random() - 0.5).normalize();
     chunk.spin = CRATE_CHUNKS.spin * (0.5 + this.random());
     chunk.age = 0;
-    chunk.lie = this.between(CRATE_CHUNKS.lie);
+    chunk.lie = CRATE_CHUNKS.lie;
     chunk.settle = undefined;
     chunk.active = true;
   }
 
-  private updateChunk(chunk: Chunk, index: number, frameSeconds: number): void {
+  /** Whether anything about it changed this frame. */
+  private updateChunk(chunk: Chunk, index: number, frameSeconds: number): boolean {
+    const lyingStill = chunk.settle?.t === 1;
+    if (lyingStill && chunk.lie === Number.POSITIVE_INFINITY) {
+      return false; // there for good (P11): nothing to redraw
+    }
     chunk.age += frameSeconds;
     const opacity = casingOpacity(chunk.age, chunk.lie, CRATE_CHUNKS.fade);
     if (opacity === 0) {
       this.park(chunk, index);
-      return;
+      return true;
     }
     const [r, g, b] = chunk.color;
     this.colors.set([r, g, b, opacity], index * 4);
-    if (chunk.settle?.t === 1) {
-      return; // lying still: only its fade changes
+    if (lyingStill) {
+      return true; // lying still: only its fade changes
     }
     this.move(chunk, frameSeconds);
     this.position.set(chunk.state.x, chunk.state.y, chunk.state.z);
     Matrix.ComposeToRef(chunk.size, chunk.rotation, this.position, this.matrix);
     this.matrix.copyToArray(this.matrices, index * 16);
+    return true;
   }
 
   /** Flies, tumbles and bounces; once down for good, eases into lying flat. */

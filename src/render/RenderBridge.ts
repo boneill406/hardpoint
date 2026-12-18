@@ -99,6 +99,8 @@ export class RenderBridge {
     }
     this.views.clear();
     this.drawn.clear();
+    // After the views: one whose soldier was killed this frame has just fallen.
+    this.fallen.clear();
   }
 
   dispose(): void {

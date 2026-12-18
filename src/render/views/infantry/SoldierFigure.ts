@@ -21,7 +21,7 @@ import { castShadow } from '../../shadows';
 import { bodyJoints, type BodyJoints } from './bodyJoints';
 import { BodyFire } from './BodyFire';
 import { clearOfCover } from './clearOfCover';
-import { chooseFall, type Death, flight, limpPose, momentsOf, opacityAt } from './deaths';
+import { bodyOpacity, chooseFall, type Death, flight, limpPose, momentsOf } from './deaths';
 import { DroppedGun } from './DroppedGun';
 import { layOut, limpArms } from './layOut';
 import { LooseBody } from './LooseBody';
@@ -60,6 +60,9 @@ export class SoldierFigure {
   private readonly bones: ReadonlyMap<Joint, Bone>;
   private joints: BodyJoints | undefined;
   private fire: BodyFire | undefined;
+  /** Seconds since he fell, and his age when he was told to go (P11). */
+  private downFor = 0;
+  private leftAt: number | undefined;
 
   constructor(
     private readonly scene: Scene,
@@ -141,12 +144,12 @@ export class SoldierFigure {
     const gun = new DroppedGun(this.scene, this.kit, look, start, facing, death);
     this.bones.get('gun')?.setScale(new Vector3(0, 0, 0));
     const settled = moments.at(-1)?.at ?? 0;
-    let age = 0;
     let resting = false;
     const observer = this.scene.onBeforeRenderObservable.add(() => {
       const seconds = this.scene.getEngine().getDeltaTime() / 1000;
-      age += seconds;
-      const opacity = opacityAt(fall, age);
+      this.downFor += seconds;
+      const age = this.downFor;
+      const opacity = bodyOpacity(age, this.leftAt);
       if (opacity === undefined) {
         this.scene.onBeforeRenderObservable.remove(observer);
         gun.dispose();
@@ -170,6 +173,23 @@ export class SoldierFigure {
         resting = age >= settled + SETTLING;
       }
     });
+  }
+
+  /**
+   * Fallen, he lies until told to go (P11): then he fades, or with `at once`,
+   * is gone next frame. Asked again, nothing changes.
+   */
+  leave(atOnce = false): void {
+    if (atOnce) {
+      this.leftAt = Number.NEGATIVE_INFINITY;
+      return;
+    }
+    this.leftAt ??= this.downFor;
+  }
+
+  /** Told to go, and fading. */
+  get leaving(): boolean {
+    return this.leftAt !== undefined;
   }
 
   /** From now on he burns by himself, dying down; for one who falls alight. */

@@ -1356,7 +1356,13 @@ export const SMOKE_COLUMN: SmokeColumnDef = {
 };
 
 /** A burn mark left on the floor where a tank died (M6-3): it fades out over `fadeSeconds`. */
-export const SCORCH = { radius: 1.6, opacity: 0.55, fadeSeconds: 25, max: 16 } as const;
+/** Burn marks where tanks blew up: they stay (P11), the oldest of `max` reused for the next. */
+export const SCORCH = {
+  radius: 1.6,
+  opacity: 0.55,
+  fadeSeconds: Number.POSITIVE_INFINITY,
+  max: 32,
+} as const;
 
 /** How one kind of casing looks and leaves the gun (M6-2b, plan D11). Speeds in u/s. */
 export interface CasingKindDef {
@@ -1394,7 +1400,8 @@ export const CASINGS = {
     back: [-0.4, 0.4],
     up: [1.8, 2.8],
     spin: 18,
-    pool: 80,
+    // They stay (P11): a long fight's worth before the oldest go.
+    pool: 600,
     bounces: 2,
     delay: 0,
     color: [0.85, 0.66, 0.28],
@@ -1407,7 +1414,7 @@ export const CASINGS = {
     back: [1.4, 2.2],
     up: [2.2, 3.2],
     spin: 9,
-    pool: 12,
+    pool: 60,
     bounces: 3,
     delay: 0.3,
     color: [0.78, 0.6, 0.26],
@@ -1423,7 +1430,7 @@ export const CASINGS = {
     back: [-0.2, 0.6],
     up: [2, 3],
     spin: 14,
-    pool: 24,
+    pool: 160,
     bounces: 2,
     delay: 0,
     color: [0.78, 0.6, 0.26],
@@ -1434,8 +1441,11 @@ export const CASINGS = {
   spinKept: 0.55,
   /** Seconds to ease from its last tumble into lying flat (no snap). */
   settle: 0.2,
-  /** Seconds solid (flight included), then seconds fading. */
-  lie: 3,
+  /**
+   * Seconds solid (flight included), then seconds fading. They lie for good
+   * (P11, Brendan): only reuse, oldest first, takes one away.
+   */
+  lie: Number.POSITIVE_INFINITY,
   fade: 1.5,
 } as const;
 
@@ -1493,13 +1503,13 @@ export const CRATE_CHUNKS = {
     [0.68, 0.52, 0.31],
     [0.42, 0.3, 0.16],
   ],
-  /** Six crates' worth at once; then the oldest pieces are reused. */
-  pool: 480,
+  /** Fifteen crates' worth (the slice arena has 14); then the oldest pieces are reused. */
+  pool: 1200,
   physics: { gravity: 12, restitution: 0.35, friction: 0.5, maxBounces: 2 },
   /** Seconds to ease from tumbling into lying flat once it stops (like casings). */
   settle: 0.2,
-  /** Seconds a piece lasts before it fades; each picks its own, so the pile thins out. */
-  lie: [4, 7],
+  /** Seconds a piece lasts before it fades: for good (P11, Brendan), until its place in the pool is needed. */
+  lie: Number.POSITIVE_INFINITY,
   fade: 1.5,
 } as const;
 

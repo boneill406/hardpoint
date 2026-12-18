@@ -32,6 +32,8 @@ interface Casing {
   age: number;
   /** Drawn size × the kind's (the gun's `visualScale`). */
   scale: Vector3;
+  /** Lying flat and solid: nothing about it changes until it is reused (P11). */
+  still: boolean;
 }
 
 interface Pool {
@@ -43,6 +45,8 @@ interface Pool {
   readonly matrices: Float32Array;
   readonly colors: Float32Array;
   next: number;
+  /** Something moved this frame: the buffers go up to the GPU again. */
+  changed: boolean;
 }
 
 /** Where an unused casing is parked (below the floor, fully transparent). */
@@ -54,8 +58,8 @@ const PARKED = Matrix.Translation(0, -100, 0);
  * turret a moment after firing, the autocannon throws one aside per round. Each casing flies and tumbles, bounces on the
  * floor (`stepCasing`; MG twice, cannon three times) with its spin slowing
  * each time, then eases into lying flat pointing the way it was already
- * pointing (no snap), lies a while and fades. Render-only: casings don't
- * collide.
+ * pointing (no snap) and lies there for good (P11), until a new one needs
+ * its place in the pool. Render-only: casings don't collide.
  *
  * Drawn as GPU thin instances, one mesh per kind (M7 performance): a long MG
  * burst left ~50 casings out, each a draw call of its own; now a whole kind is
@@ -112,6 +116,8 @@ export class Casings {
     casing.settle = undefined;
     casing.age = 0;
     casing.scale.setAll(scale);
+    casing.still = false;
+    pool.changed = true;
     // Leaves the breech lying across the gun, as a spent case does.
     casing.rotation = Quaternion.RotationYawPitchRoll(heading, Math.PI / 2, 0);
     casing.active = true;
@@ -120,12 +126,16 @@ export class Casings {
   update(frameSeconds: number): void {
     for (const pool of Object.values(this.pools)) {
       pool.casings.forEach((casing, i) => {
-        if (casing.active) {
+        if (casing.active && !casing.still) {
           this.updateCasing(pool, casing, i, frameSeconds);
+          pool.changed = true;
         }
       });
-      pool.mesh.thinInstanceBufferUpdated('matrix');
-      pool.mesh.thinInstanceBufferUpdated('color');
+      if (pool.changed) {
+        pool.mesh.thinInstanceBufferUpdated('matrix');
+        pool.mesh.thinInstanceBufferUpdated('color');
+        pool.changed = false;
+      }
     }
   }
 
@@ -174,6 +184,8 @@ export class Casings {
     Matrix.ComposeToRef(casing.scale, casing.rotation, this.position, this.matrix);
     this.matrix.copyToArray(pool.matrices, index * 16);
     pool.colors.set([1, 1, 1, opacity], index * 4);
+    // Settled and never fading: drawn as it is from now on.
+    casing.still = casing.settle?.t === 1 && CASINGS.lie === Number.POSITIVE_INFINITY;
   }
 
   private park(pool: Pool, casing: Casing, index: number): void {
@@ -219,9 +231,10 @@ export class Casings {
       settle: undefined,
       age: Number.POSITIVE_INFINITY,
       scale: Vector3.One(),
+      still: false,
     }));
     const physics = { ...CASINGS.physics, maxBounces: def.bounces, restHeight: def.diameter / 2 };
-    const pool: Pool = { def, physics, casings, mesh, matrices, colors, next: 0 };
+    const pool: Pool = { def, physics, casings, mesh, matrices, colors, next: 0, changed: false };
     casings.forEach((casing, i) => this.park(pool, casing, i));
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
     mesh.thinInstanceSetBuffer('color', colors, 4, false);
