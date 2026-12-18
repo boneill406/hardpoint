@@ -32,7 +32,8 @@ export const LOOK_RIGS = {
   chaseFoot: { ahead: -3.4, height: 2.7, pitch: 24 * DEG, fov: 58 * DEG },
   /** His own eyes: a crate (1.1 u) hides what is behind it, from him as well as from them. */
   firstFoot: {
-    ahead: 0.04,
+    // Just ahead of his middle, where the stock of his gun sits.
+    ahead: 0.01,
     height: EYE_HEIGHT,
     pitch: 1.5 * DEG,
     fov: 62 * DEG,

@@ -1,8 +1,9 @@
-import { Color3, StandardMaterial, TransformNode } from '@babylonjs/core';
+import { Color3, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
 import type { Mesh, Scene } from '@babylonjs/core';
 import { lerpAngle } from '../../sim/core/angles';
+import { lerp } from '../../sim/core/scalar';
 import type { Transform } from '../../sim/core/Transform';
-import { Vec2 } from '../../sim/core/Vec2';
+import { HOLDS } from '../../sim/defs/infantry';
 import { kitOf } from '../../sim/defs/playerSoldier';
 import type { SoldierKit } from '../../sim/vehicles/InfantryDef';
 import type { Infantry } from '../../sim/vehicles/Infantry';
@@ -16,21 +17,23 @@ import type { EntityView, FrameTiming } from './EntityView';
 import type { Death } from './infantry/deaths';
 import type { BurningSoldier, FallenSoldiers } from './infantry/FallenSoldiers';
 import { SoldierFigure } from './infantry/SoldierFigure';
-import { buildHeldGun } from './infantry/soldierBody';
+import { buildHeldGun, TUBE_BACK } from './infantry/soldierBody';
 import { standingAt, stepSoldier, type SoldierPose } from './infantry/soldierMotion';
-import { gunHeight, type MuzzlePose } from './muzzlePose';
+import { pitchToward, stepPitch, tiltedMuzzle, type MuzzlePose } from './muzzlePose';
+import { FLIGHT_HEIGHT } from './ProjectileView';
 import { TankSilhouette, type SilhouetteStyle } from './tank/TankSilhouette';
 
 /**
- * In first person his gun is drawn this much higher (u), up by his cheek, or
- * you'd never see it, and this far forward, so the stock isn't in your face.
- * A tube already on his shoulder goes down instead, or it would fill the view.
+ * In first person his gun is drawn this much higher (u) than he holds it
+ * (`HOLDS`), up by his cheek, or you'd never see it. A tube already on his
+ * shoulder goes down instead, or it would fill the view. Shots, flashes and
+ * the aim line start at the muzzle as drawn here (`muzzlePose`).
  */
-const HELD: Readonly<Record<SoldierKit, { readonly lift: number; readonly forward: number }>> = {
-  rifle: { lift: 0.11, forward: 0.03 },
-  'machine-gun': { lift: 0.1, forward: 0.03 },
-  rocket: { lift: -0.12, forward: 0.03 },
-  flamer: { lift: 0.08, forward: 0.03 },
+const HELD_LIFT: Readonly<Record<SoldierKit, number>> = {
+  rifle: 0.11,
+  'machine-gun': 0.1,
+  rocket: -0.17,
+  flamer: 0.08,
 };
 
 /**
@@ -48,6 +51,8 @@ export class InfantryView implements EntityView {
   /** His gun as he sees it, made when first looked through his eyes. */
   private held: Mesh | undefined;
   private throughHisEyes = false;
+  /** How far up (rad) his gun points, seen through his eyes. */
+  private heldPitch = 0;
   private flashAge = Number.POSITIVE_INFINITY;
 
   constructor(
@@ -101,8 +106,32 @@ export class InfantryView implements EntityView {
       this.held.renderingGroupId = RENDER_GROUP.tanks;
       // Right by the camera, which stands inside its bounds.
       this.held.alwaysSelectAsActiveMesh = true;
+      // It tips about his gun's axis, not his feet.
+      this.held.setPivotPoint(new Vector3(0, HOLDS[this.kit].height, 0));
     }
     this.held?.setEnabled(on);
+  }
+
+  /** Through his eyes: his gun where you see it, pointing where its shots will fly. */
+  private aimHeld(transform: Transform, heading: number, seconds: number): void {
+    const held = this.held;
+    const mount = this.vehicle.mounts[0];
+    if (held === undefined || mount === undefined) {
+      return;
+    }
+    const { height } = HOLDS[this.kit];
+    const lift = HELD_LIFT[this.kit];
+    const { aimPoint } = this.vehicle.command;
+    const flies = FLIGHT_HEIGHT[mount.weapon.def.projectile.look];
+    const wanted =
+      aimPoint === undefined
+        ? 0
+        : pitchToward(height + lift, flies, aimPoint.distanceTo(this.vehicle.turretPivot()));
+    this.heldPitch = stepPitch(this.heldPitch, wanted, seconds);
+    held.position = toBabylonPosition(transform.position, lift);
+    held.rotation.y = toBabylonRotationY(heading);
+    // Positive tips the muzzle down.
+    held.rotation.x = -this.heldPitch;
   }
 
   hitFlash(): void {
@@ -113,31 +142,31 @@ export class InfantryView implements EntityView {
     this.silhouette?.setVisible(visible && !this.throughHisEyes, inSmoke);
   }
 
+  /** His gun's muzzle as drawn: where he holds it, or through his eyes where you see it, tipped toward the aim. */
   muzzlePose(hardpoint: string): MuzzlePose | undefined {
-    const { mounts, def } = this.vehicle;
-    const mount = mounts.find((candidate) => candidate.hardpoint.id === hardpoint);
-    return (
-      mount && {
-        height:
-          gunHeight(def, mount.hardpoint, mount.weapon.def) +
-          (this.throughHisEyes ? HELD[this.kit].lift : -this.figure.gunDrop),
-        setback: 0,
-        pitch: 0,
-      }
-    );
+    const mount = this.vehicle.mounts.find((candidate) => candidate.hardpoint.id === hardpoint);
+    if (mount === undefined) {
+      return undefined;
+    }
+    const { height, reach } = HOLDS[this.kit];
+    const backblast = this.kit === 'rocket' ? reach + TUBE_BACK : undefined;
+    const pose = this.throughHisEyes
+      ? tiltedMuzzle(height + HELD_LIFT[this.kit], reach, this.heldPitch)
+      : { height: height - this.figure.gunDrop, setback: 0, pitch: 0 };
+    return backblast === undefined ? pose : { ...pose, backblast };
   }
 
   update(transform: Transform, frame: FrameTiming): void {
-    const { turret } = this.vehicle;
+    const { turret, mounts } = this.vehicle;
     const facing = lerpAngle(turret.previousHeading, turret.heading, frame.alpha);
     const { pinned } = this.infantry;
     this.pose = stepSoldier(this.pose, transform.position, facing, pinned, frame.seconds);
-    this.figure.pose(this.pose);
-    if (this.held !== undefined) {
-      const { lift, forward } = HELD[this.kit];
-      const ahead = Vec2.fromHeading(facing).scale(forward);
-      this.held.position = toBabylonPosition(transform.position.add(ahead), lift);
-      this.held.rotation.y = toBabylonRotationY(facing);
+    // His gun turns in a little, so its shots meet at what he aims at (P1).
+    const mount = mounts[0];
+    const swing = mount === undefined ? 0 : lerp(mount.previousSwing, mount.swing, frame.alpha);
+    this.figure.pose(this.pose, swing);
+    if (this.held !== undefined && this.throughHisEyes) {
+      this.aimHeld(transform, facing + swing, frame.seconds);
     }
     this.flashAge += frame.seconds;
     const flash = HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration);

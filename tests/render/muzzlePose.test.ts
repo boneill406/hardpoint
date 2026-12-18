@@ -4,6 +4,7 @@ import {
   gunHeight,
   launchPitch,
   muzzleGap,
+  pitchToward,
   stepPitch,
   tiltedMuzzle,
 } from '../../src/render/views/muzzlePose';
@@ -105,5 +106,16 @@ describe('muzzleGap and stepPitch', () => {
     }
     expect(pitch).toBeGreaterThan(0.9);
     expect(pitch).toBeLessThan(1);
+  });
+});
+
+describe('pitchToward', () => {
+  it('tips up toward a spot above the muzzle and down toward one below it', () => {
+    expect(pitchToward(0.7, 0.8, 10)).toBeCloseTo(Math.atan2(0.1, 10), 9);
+    expect(pitchToward(0.9, 0.8, 2)).toBeLessThan(0);
+  });
+
+  it('stays level for a spot nearer than the gun is long', () => {
+    expect(pitchToward(0.7, 0.8, 0.3)).toBe(0);
   });
 });

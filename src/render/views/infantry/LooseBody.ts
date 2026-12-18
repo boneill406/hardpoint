@@ -115,7 +115,7 @@ export class LooseBody {
 
   /** The fall as made rests on the floor: a limb that swings below that is brought back toward it, and bounces. */
   private keepOffFloor(target: FullPose): void {
-    const floor = lowestOf(this.outline, placeJoints(target), JOINTS) - CONTACT.sink;
+    const floor = lowestOf(this.outline, placeJoints(target), BODY) - CONTACT.sink;
     for (const chain of CHAINS) {
       for (let step = 0; step < CONTACT.steps; step++) {
         if (lowestOf(this.outline, placeJoints(this.now), chain) >= floor) {
@@ -135,6 +135,8 @@ export class LooseBody {
 }
 
 const AXES = [0, 1, 2] as const;
+/** All of him but his gun: he drops it as he dies (`DroppedGun`), so it holds nothing off the floor. */
+const BODY: readonly Joint[] = JOINTS.filter((joint) => joint !== 'gun');
 
 /** -1 … 1, the same for the same man: how this joint takes the hit. */
 export function wobble(seed: number, joint: Joint, axis: number): number {

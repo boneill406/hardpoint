@@ -1,10 +1,11 @@
-import { NullEngine, Scene } from '@babylonjs/core';
+import { type Mesh, NullEngine, Scene, Vector3 } from '@babylonjs/core';
 import { describe, expect, it } from 'vitest';
 import { InfantryView } from '../../../src/render/views/InfantryView';
 import { FallenSoldiers } from '../../../src/render/views/infantry/FallenSoldiers';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
-import { RIFLEMAN } from '../../../src/sim/defs/infantry';
+import { HOLDS, RIFLEMAN } from '../../../src/sim/defs/infantry';
+import { PLAYER_SOLDIER, SOLDIER_KITS, SOLDIER_WEAPONS } from '../../../src/sim/defs/playerSoldier';
 import { IDLE_COMMAND } from '../../../src/sim/vehicles/VehicleCommand';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 
@@ -79,6 +80,55 @@ describe('InfantryView', () => {
     frames(80);
     expect(fallen.burning()).toHaveLength(0);
     expect(scene.meshes.length).toBeGreaterThan(0);
+    scene.dispose();
+  });
+});
+
+describe('seen through his eyes (P1)', () => {
+  it.each(SOLDIER_KITS)('the %s is drawn with its muzzle where his shots start', (kit) => {
+    const engine = new NullEngine();
+    engine.getDeltaTime = () => 1000 / 30;
+    const scene = new Scene(engine);
+    const transform = { position: new Vec2(2, 1), heading: 0.4 };
+    const soldier = createVehicle(
+      { ...PLAYER_SOLDIER, loadout: { hands: SOLDIER_WEAPONS[kit] } },
+      { transform, faction: 'player', controller: new ScriptedController(() => IDLE_COMMAND) },
+    );
+    const [mount] = soldier.mounts;
+    if (soldier.infantry === undefined || mount === undefined) throw new Error('not a soldier');
+    // Aiming at something close, up and to his right: the gun has to turn in to meet it.
+    soldier.applyCommand({ ...IDLE_COMMAND, aimPoint: new Vec2(3.2, 3.5) });
+    for (let tick = 0; tick < 120; tick++) soldier.aimTurret(1 / 60);
+    const view = new InfantryView(
+      scene,
+      'man',
+      soldier,
+      soldier.infantry,
+      'flat',
+      new FallenSoldiers(),
+    );
+    view.seeThrough(true);
+    for (let frame = 0; frame < 60; frame++) view.update(transform, { seconds: 1 / 30, alpha: 1 });
+
+    const pose = view.muzzlePose('hands');
+    const held = scene.getMeshByName('man-held') as Mesh;
+    const world = held.computeWorldMatrix(true);
+    const points = held.getPositionData() ?? [];
+    const { reach } = HOLDS[kit];
+    const tip = new Vector3();
+    let count = 0;
+    for (let i = 0; i < points.length; i += 3) {
+      if ((points[i + 2] ?? 0) > reach - 0.01) {
+        tip.addInPlace(new Vector3(points[i], points[i + 1], points[i + 2]));
+        count += 1;
+      }
+    }
+    const drawn = Vector3.TransformCoordinates(tip.scale(1 / count), world);
+    const facing = Vec2.fromHeading(soldier.launchFacing(mount));
+    const starts = soldier.muzzlePosition(mount).sub(facing.scale(pose?.setback ?? 0));
+    expect(drawn.x).toBeCloseTo(starts.x, 2);
+    expect(drawn.z).toBeCloseTo(starts.z, 2);
+    expect(drawn.y).toBeCloseTo(pose?.height ?? 0, 2);
     scene.dispose();
   });
 });

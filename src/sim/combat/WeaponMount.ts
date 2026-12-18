@@ -100,6 +100,8 @@ export class WeaponMount {
   /**
    * Turns the gun in toward a point `distance` u straight ahead of the turret's
    * pivot, so guns on both sides meet there, or at `convergeFrom` if that's nearer.
+   * It is the line of its muzzles that meets there: a soldier's gun is held to
+   * one side of his hardpoint (P1); a twin gun's two sit either side of it.
    */
   swingToward(distance: number, dt: number): void {
     const { convergeFrom, at } = this.hardpoint;
@@ -107,7 +109,7 @@ export class WeaponMount {
       return;
     }
     const ahead = Math.max(distance, convergeFrom) - at.forward;
-    const wanted = Math.atan2(-at.right, ahead);
+    const wanted = Math.atan2(-(at.right + middleOf(this.weapon.def.muzzles)), ahead);
     const step = SWING_RATE * dt;
     this.swung += clamp(wanted - this.swung, -step, step);
   }
@@ -137,4 +139,12 @@ export class WeaponMount {
       ...(this.painter === undefined ? [] : [this.painter.snapshot()]),
     ];
   }
+}
+
+/** How far right (u) of its hardpoint a weapon's muzzles are, on average. */
+function middleOf(muzzles: WeaponDef['muzzles']): number {
+  if (muzzles.length === 0) {
+    return 0;
+  }
+  return muzzles.reduce((sum, { right }) => sum + right, 0) / muzzles.length;
 }

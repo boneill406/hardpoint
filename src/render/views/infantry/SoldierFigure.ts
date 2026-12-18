@@ -23,7 +23,7 @@ import { BodyFire } from './BodyFire';
 import { clearOfCover } from './clearOfCover';
 import { chooseFall, type Death, flight, limpPose, momentsOf, opacityAt } from './deaths';
 import { DroppedGun } from './DroppedGun';
-import { layOut } from './layOut';
+import { layOut, limpArms } from './layOut';
 import { LooseBody } from './LooseBody';
 import { type Angles, type Outline, outlineOf, placeJoints, RIG } from './rig';
 import { buildSoldier, type Joint, JOINTS } from './soldierBody';
@@ -92,10 +92,12 @@ export class SoldierFigure {
     return this.joints?.gunDrop ?? 0;
   }
 
-  pose(pose: SoldierPose): void {
+  /** Stands him as `pose` says, his gun turned `swing` rad (right) off his facing, as the sim turns it. */
+  pose(pose: SoldierPose, swing = 0): void {
     this.root.position = toBabylonPosition(pose.position);
     this.root.rotation.y = toBabylonRotationY(pose.heading);
-    this.joints = bodyJoints(pose, this.kit);
+    const joints = bodyJoints(pose, this.kit);
+    this.joints = { ...joints, arms: { ...joints.arms, yaw: joints.arms.yaw + swing } };
     this.apply(this.joints);
   }
 
@@ -116,7 +118,9 @@ export class SoldierFigure {
     const outline = this.outline();
     const made = momentsOf(fall, from, Math.floor(seed / 6) % 2 === 1);
     const moments = made.map((moment, i) =>
-      i === made.length - 1 ? { ...moment, pose: layOut(moment.pose, outline, seed) } : moment,
+      i === made.length - 1
+        ? { ...moment, pose: layOut(limpArms(moment.pose, outline), outline, seed) }
+        : moment,
     );
     const loose = new LooseBody(from, outline, cause, seed);
     // Lying down, he is drawn back from where his feet stood.

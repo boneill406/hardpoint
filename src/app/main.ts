@@ -552,14 +552,30 @@ async function start(): Promise<void> {
           max: Math.max(...arcs.map((arc) => arc.maxRange)),
         };
   };
-  /** The look's aim: `range` u out, inside the walls, where a lobbed shot should land. */
-  const lookPoint = (): Vec2 =>
-    rangedAimPoint(
-      session.playerTank.transform.position,
-      Vec2.fromHeading(lookAim.heading),
-      lookAim.range,
-      session.simulation.arena ?? UNBOUNDED_FLOOR,
-    );
+  /**
+   * The look's aim. With a lobbed weapon fitted: `range` u out, inside the
+   * walls, where it should land. Otherwise whatever is under the crosshair, so
+   * guns held off to one side (a soldier's, the walker's arms) meet on it (P1);
+   * never so near that the turret would stop following the look.
+   */
+  const lookPoint = (): Vec2 => {
+    const tank = session.playerTank;
+    const direction = Vec2.fromHeading(lookAim.heading);
+    if (lobLimits() !== undefined) {
+      return rangedAimPoint(
+        tank.transform.position,
+        direction,
+        lookAim.range,
+        session.simulation.arena ?? UNBOUNDED_FLOOR,
+      );
+    }
+    const pivot = tank.turretPivot();
+    const far = pivot.add(direction.scale(LOOK_REACH));
+    const hit = session.simulation.queries.firstHitPoint(pivot, far, CROSSHAIR_RAY_RADIUS, tank.id);
+    const nearest = 2 * tank.def.turret.minAimDistance;
+    const reach = Math.max(hit?.distanceTo(pivot) ?? LOOK_REACH, nearest);
+    return pivot.add(direction.scale(reach));
+  };
   const lookIntent = (intent: PlayerIntent, playing: boolean, seconds: number): PlayerIntent => {
     if (view === 'top' || !playing) {
       return intent;

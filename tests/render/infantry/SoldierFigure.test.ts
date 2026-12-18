@@ -1,9 +1,23 @@
-import { NullEngine, Scene, StandardMaterial, TransformNode, type Mesh } from '@babylonjs/core';
+import {
+  NullEngine,
+  Scene,
+  StandardMaterial,
+  TransformNode,
+  VertexBuffer,
+  type Mesh,
+} from '@babylonjs/core';
 import { describe, expect, it } from 'vitest';
 import { SoldierFigure } from '../../../src/render/views/infantry/SoldierFigure';
 import type { Death, DeathCause } from '../../../src/render/views/infantry/deaths';
 import { standingAt, type SoldierPose } from '../../../src/render/views/infantry/soldierMotion';
 import type { CoverProbe } from '../../../src/render/views/infantry/clearOfCover';
+import {
+  buildGun,
+  type Joint,
+  JOINTS,
+  SHOULDER,
+} from '../../../src/render/views/infantry/soldierBody';
+import { HOLDS } from '../../../src/sim/defs/infantry';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import type { SoldierKit } from '../../../src/sim/vehicles/InfantryDef';
 
@@ -122,3 +136,111 @@ describe('a soldier falling beside a crate', () => {
     }
   });
 });
+
+describe('his gun is drawn where he holds it (P1)', () => {
+  it.each(['rifle', 'machine-gun', 'rocket', 'flamer'] as const)(
+    "the %s's muzzle is where his shots leave from",
+    (kit) => {
+      const scene = new Scene(new NullEngine());
+      const points = buildGun(scene, kit).getPositionData() ?? [];
+      const { right, reach, height } = HOLDS[kit];
+      let tip = Number.NEGATIVE_INFINITY;
+      for (let i = 2; i < points.length; i += 3) {
+        tip = Math.max(tip, points[i] ?? 0);
+      }
+      expect(tip).toBeCloseTo(reach, 3);
+      // The end of the barrel is centered on the line his shots leave along.
+      const end = { x: 0, y: 0, count: 0 };
+      for (let i = 0; i < points.length; i += 3) {
+        if ((points[i + 2] ?? 0) > reach - 0.01) {
+          end.x += points[i] ?? 0;
+          end.y += points[i + 1] ?? 0;
+          end.count += 1;
+        }
+      }
+      expect(end.x / end.count).toBeCloseTo(right, 3);
+      expect(end.y / end.count).toBeCloseTo(height, 3);
+      scene.dispose();
+    },
+  );
+});
+
+describe('a dead man lies on the floor (P1)', () => {
+  const STARTS: Readonly<Record<string, Partial<SoldierPose>>> = {
+    standing: {},
+    walking: { speed: 1.4, stride: 1.1, ready: 0.3 },
+    'face down': { prone: 1 },
+  };
+
+  // Seeds 6 to 11 fall mirrored: his arms hold the gun differently, so they aren't mirror images.
+  it.each(CAUSES)(
+    'killed by %s, mirrored or not, he rests on his body, never held up on a hand or forearm',
+    (cause) => {
+      for (const kit of ['rifle', 'rocket'] as const) {
+        for (const [name, start] of Object.entries(STARTS)) {
+          for (const push of [0, Math.PI]) {
+            for (let seed = 0; seed < 12; seed++) {
+              const { lowest, restOfHim } = atRest(kit, start, { cause, push, seed });
+              const label = `${kit}, ${name}, push ${push.toFixed(1)}, seed ${String(seed)}`;
+              expect(lowest, label).toBeGreaterThan(0);
+              expect(lowest, label).toBeLessThan(0.02);
+              expect(restOfHim - lowest, label).toBeLessThan(0.02);
+            }
+          }
+        }
+      }
+    },
+  );
+});
+
+/** A part of his arm this near (u) his shoulder, as he stands, is his shoulder: on his side, he lies on it. */
+const SHOULDER_REACH = 0.1;
+
+/** How low he lies once his fall is over, and how low all of him but his forearms and hands does. */
+function atRest(
+  kit: SoldierKit,
+  start: Partial<SoldierPose>,
+  how: Death,
+): { lowest: number; restOfHim: number } {
+  const engine = new NullEngine();
+  engine.getDeltaTime = () => 1000 / 30;
+  const scene = new Scene(engine);
+  const figure = new SoldierFigure(
+    scene,
+    'man',
+    'insurgent',
+    kit,
+    new StandardMaterial('cloth', scene),
+    new TransformNode('root', scene),
+  );
+  figure.pose({ ...standingAt(Vec2.ZERO, 0), ...start });
+  const mesh = figure.root.getChildMeshes()[0] as Mesh;
+  figure.fall(how);
+  for (let frame = 0; frame < 105; frame++) {
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+  }
+  mesh.skeleton?.prepare(true);
+  const points = mesh.getPositionData(true) ?? [];
+  const standing = mesh.getVerticesData(VertexBuffer.PositionKind) ?? [];
+  const joints = mesh.getVerticesData(VertexBuffer.MatricesIndicesKind) ?? [];
+  const arms = new Set(
+    ['arm-left', 'arm-right', 'gun'].map((joint) => JOINTS.indexOf(joint as Joint)),
+  );
+  const nearShoulder = (i: number): boolean =>
+    Math.hypot(
+      Math.abs(standing[i] ?? 0) - SHOULDER.apart,
+      (standing[i + 1] ?? 0) - SHOULDER.height,
+      standing[i + 2] ?? 0,
+    ) < SHOULDER_REACH;
+  let lowest = Number.POSITIVE_INFINITY;
+  let restOfHim = Number.POSITIVE_INFINITY;
+  for (let i = 0, v = 0; i < points.length; i += 3, v += 4) {
+    const y = (points[i + 1] ?? 0) + figure.root.position.y;
+    lowest = Math.min(lowest, y);
+    if (!arms.has(joints[v] ?? 0) || nearShoulder(i)) {
+      restOfHim = Math.min(restOfHim, y);
+    }
+  }
+  scene.dispose();
+  return { lowest, restOfHim };
+}

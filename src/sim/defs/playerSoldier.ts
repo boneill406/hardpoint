@@ -20,11 +20,14 @@ export const SOLDIER_WEAPONS: Readonly<Record<SoldierKit, WeaponDef>> = {
     limiters: [{ kind: 'magazine', rounds: 30, interval: 7 / 60, reloadSeconds: 1.8 }],
   },
   // The tank's own, carried: kicks more, overheats sooner.
-  'machine-gun': tuneWeapon(MACHINE_GUN, {
-    addSpread: degToRad(2.5),
-    heat: { capacity: 0.8 },
-    barrel: SQUAD_GUN.barrel,
-  }),
+  'machine-gun': {
+    ...tuneWeapon(MACHINE_GUN, {
+      addSpread: degToRad(2.5),
+      heat: { capacity: 0.8 },
+      barrel: SQUAD_GUN.barrel,
+    }),
+    muzzles: SQUAD_GUN.muzzles,
+  },
   rocket: {
     ...SHOULDER_ROCKET,
     damage: 24,
@@ -33,6 +36,7 @@ export const SOLDIER_WEAPONS: Readonly<Record<SoldierKit, WeaponDef>> = {
   },
   flamer: {
     ...tuneWeapon(FLAMETHROWER, { damage: 0.7, barrel: HAND_FLAMER.barrel }),
+    muzzles: HAND_FLAMER.muzzles,
     cone: { range: 5, angle: degToRad(24) },
     visualScale: 0.6,
   },

@@ -23,8 +23,43 @@ const NO_ARMOR: ArmorDef = {
 /** Three machine gun rounds, or one of anything bigger (Brendan, Infantry 13). */
 const HEALTH = 6;
 
+/** Where a soldier holds one kind of gun, standing, measured from his middle (u). */
+export interface Hold {
+  /** To his right: guns are held at the shoulder, not down his middle. */
+  readonly right: number;
+  /** Ahead of him, to the very tip of the muzzle. */
+  readonly reach: number;
+  /** Above the floor, at the muzzle. */
+  readonly height: number;
+}
+
+/**
+ * How each gun is held (P1): the figure draws it here
+ * (`render/views/infantry/soldierBody`) and his shots leave from its muzzle,
+ * turned in to meet at what he aims at, so the two always agree.
+ */
+export const HOLDS: Readonly<Record<SoldierKit, Hold>> = {
+  rifle: { right: 0.06, reach: 0.48, height: 0.625 },
+  'machine-gun': { right: 0.06, reach: 0.61, height: 0.625 },
+  // On his shoulder.
+  rocket: { right: 0.12, reach: 0.49, height: 0.825 },
+  flamer: { right: 0.06, reach: 0.48, height: 0.625 },
+};
+
+/** Nearer than this (u) his shots no longer turn in to meet: a gun held at the shoulder can't swing across his chest. */
+export const SOLDIER_CONVERGE_FROM = 0.8;
+
 /** Carried, not mounted: vehicles and walls never catch on it. */
 const CARRIED: BarrelDef = { length: 0.42, radius: 0.03, look: 'thin-tube', collides: false };
+
+/** `kit`'s barrel, `radius` thick, and its muzzle, where he holds it. */
+export function carried(
+  kit: SoldierKit,
+  radius = CARRIED.radius,
+): Pick<WeaponDef, 'barrel' | 'muzzles'> {
+  const { reach, right } = HOLDS[kit];
+  return { barrel: { ...CARRIED, length: reach, radius }, muzzles: [{ right }] };
+}
 
 /**
  * Short bursts from a magazine of 20, then 2.5 s to change it. Each round is
@@ -34,8 +69,7 @@ export const RIFLE: WeaponDef = {
   name: 'Rifle',
   size: 'small',
   recoil: 'low',
-  barrel: CARRIED,
-  muzzles: [{ right: 0 }],
+  ...carried('rifle'),
   damage: 0.4,
   projectile: { speed: 70, radius: 0.04, lifetime: 2, look: 'tracer' },
   spread: degToRad(7),
@@ -48,20 +82,22 @@ export const RIFLE: WeaponDef = {
  * overheats a little sooner (3 s of fire). Same rate, same heat bar, and it
  * warns you. About twice a rifleman's damage over time (Brendan, Infantry 13).
  */
-export const SQUAD_GUN: WeaponDef = tuneWeapon(MACHINE_GUN, {
-  damage: 0.6,
-  addSpread: degToRad(5),
-  heat: { capacity: 1.2 },
-  warning: { seconds: 0.7, burstGap: 0.2 },
-  barrel: CARRIED,
-});
+export const SQUAD_GUN: WeaponDef = {
+  ...tuneWeapon(MACHINE_GUN, {
+    damage: 0.6,
+    addSpread: degToRad(5),
+    heat: { capacity: 1.2 },
+    warning: { seconds: 0.7, burstGap: 0.2 },
+    barrel: carried('machine-gun').barrel,
+  }),
+  muzzles: carried('machine-gun').muzzles,
+};
 
 /** One rocket, slow enough to step out of the way of, after 1 s of warning. */
 export const SHOULDER_ROCKET: WeaponDef = {
   ...LIGHT_MISSILE_POD,
   name: 'Shoulder rocket',
-  barrel: { ...CARRIED, radius: 0.06 },
-  muzzles: [{ right: 0 }],
+  ...carried('rocket', 0.06),
   damage: 14,
   splash: { radius: 1.2, damage: 6 },
   spread: degToRad(1.5),
@@ -77,8 +113,9 @@ export const HAND_FLAMER: WeaponDef = {
     damage: 0.14,
     heat: { capacity: 0.7, rearmAt: 0 },
     warning: { seconds: 0.4, burstGap: 0.3 },
-    barrel: { ...CARRIED, radius: 0.05 },
+    barrel: carried('flamer', 0.05).barrel,
   }),
+  muzzles: carried('flamer').muzzles,
   cone: { range: 4.6, angle: degToRad(22) },
   burn: { seconds: 1, perSecond: 3 },
   visualScale: 0.6,
@@ -97,7 +134,7 @@ const BODY = {
 };
 
 /** A soldier with `weapon`. Any of them is dropped by a shell passing through, and tanks drive past them. */
-function soldier(name: string, kit: SoldierKit, weapon: WeaponDef, height = 0.625): VehicleDef {
+function soldier(name: string, kit: SoldierKit, weapon: WeaponDef): VehicleDef {
   return {
     name,
     mass: 1,
@@ -127,7 +164,9 @@ function soldier(name: string, kit: SoldierKit, weapon: WeaponDef, height = 0.62
         at: { forward: 0, right: 0 },
         size: 'medium',
         trigger: 'primary',
-        height,
+        convergeFrom: SOLDIER_CONVERGE_FROM,
+        // Cosmetic, like every hardpoint height; drawn by the gun he carries now (`HOLDS`).
+        height: HOLDS[kit].height,
       },
     ],
     loadout: { hands: weapon },
@@ -137,12 +176,7 @@ function soldier(name: string, kit: SoldierKit, weapon: WeaponDef, height = 0.62
 
 export const RIFLEMAN: VehicleDef = soldier('Rifleman', 'rifle', RIFLE);
 
-export const ROCKET_SOLDIER: VehicleDef = soldier(
-  'Rocket soldier',
-  'rocket',
-  SHOULDER_ROCKET,
-  0.82,
-);
+export const ROCKET_SOLDIER: VehicleDef = soldier('Rocket soldier', 'rocket', SHOULDER_ROCKET);
 
 const GUNNER = soldier('Machine gunner', 'machine-gun', SQUAD_GUN);
 /** A heavy gun: he swings it round slower than a rifle, so you can still get past his side, but not stroll. */

@@ -1,5 +1,6 @@
 import { Color3, Mesh, MeshBuilder, VertexBuffer } from '@babylonjs/core';
 import type { Scene } from '@babylonjs/core';
+import { HOLDS } from '../../../sim/defs/infantry';
 import type { Faction } from '../../../sim/vehicles/Faction';
 import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
 import type { LegShape } from './gait';
@@ -26,6 +27,10 @@ export const LEG: LegShape = {
 export const CHEST = 0.7;
 export const NECK = 0.78;
 export const SHOULDER = { height: 0.735, apart: 0.125 } as const;
+/** How thick his upper arm is at the shoulder (u): lying on his side, he lies on it. */
+export const UPPER_ARM_RADIUS = 0.047;
+/** How far behind him (u) his rocket tube is open at the back, where its exhaust blasts out. */
+export const TUBE_BACK = 0.3;
 
 interface Uniform {
   readonly cloth: Color3;
@@ -285,7 +290,7 @@ function arm(scene: Scene, { cloth, vest }: Uniform, grip: Grip['left'], side: 1
   const shoulder: Place = [side * SHOULDER.apart, SHOULDER.height, 0];
   const knuckles: Place = [hand[0] - side * 0.012, hand[1] + 0.005, hand[2] + 0.02];
   return [
-    limb(scene, shoulder, elbow, [0.047, 0.036], cloth, 1),
+    limb(scene, shoulder, elbow, [UPPER_ARM_RADIUS, 0.036], cloth, 1),
     limb(scene, elbow, hand, [0.036, 0.026], cloth, 1),
     limb(scene, hand, knuckles, [0.027, 0.023], vest),
   ];
@@ -320,12 +325,20 @@ function pack(scene: Scene, { vest }: Uniform, kit: SoldierKit, mark: Color3): M
   ];
 }
 
-/** Muzzles end about where the sim's shots start: 0.42 u ahead. */
+/** How far (× its radius) a limb's rounded end reaches past its end point (`softShapes.limb`). */
+const ROUNDED_END = 0.9;
+
+/**
+ * His gun, where `HOLDS` says he holds it (P1): its muzzle is where the sim's
+ * shots leave, so what you see fire is what fires.
+ */
 function gun(scene: Scene, kit: SoldierKit): Mesh[] {
-  const x = 0.06;
-  const y = 0.625;
-  const tube = (from: number, to: number, radius: number, color = STEEL, up = 0): Mesh =>
-    limb(scene, [x, y + up, from], [x, y + up, to], [radius, radius], color);
+  const { right: x, height: y, reach } = HOLDS[kit];
+  const tube = (from: number, to: number, radius: number, color = STEEL): Mesh =>
+    limb(scene, [x, y, from], [x, y, to], [radius, radius], color);
+  /** The last tube, its rounded end at the tip. */
+  const muzzle = (from: number, radius: number, color = STEEL): Mesh =>
+    tube(from, reach - ROUNDED_END * radius, radius, color);
   switch (kit) {
     case 'rifle':
       return [
@@ -333,7 +346,7 @@ function gun(scene: Scene, kit: SoldierKit): Mesh[] {
         box(scene, [0.028, 0.048, 0.15], [x, y, 0.16], STEEL),
         box(scene, [0.03, 0.036, 0.11], [x, y + 0.002, 0.285], WOOD),
         box(scene, [0.02, 0.085, 0.034], [x, y - 0.06, 0.2], STEEL),
-        tube(0.33, 0.47, 0.009),
+        muzzle(0.33, 0.009),
         box(scene, [0.008, 0.026, 0.01], [x, y + 0.02, 0.44], STEEL),
       ];
     case 'machine-gun':
@@ -342,25 +355,23 @@ function gun(scene: Scene, kit: SoldierKit): Mesh[] {
         box(scene, [0.05, 0.07, 0.2], [x, y, 0.17], STEEL),
         box(scene, [0.07, 0.085, 0.1], [x - 0.035, y - 0.07, 0.19], shade(STEEL, 1.5)),
         tube(0.27, 0.44, 0.021),
-        tube(0.44, 0.6, 0.012),
+        muzzle(0.44, 0.012),
         limb(scene, [x, y - 0.015, 0.5], [x - 0.035, y - 0.02, 0.38], [0.007, 0.006], STEEL),
         limb(scene, [x, y - 0.015, 0.5], [x + 0.035, y - 0.02, 0.38], [0.007, 0.006], STEEL),
       ];
-    case 'rocket': {
-      const up = 0.2;
+    case 'rocket':
       return [
-        limb(scene, [0.12, y + up, -0.24], [0.12, y + up, 0.4], [0.04, 0.04], hex('#4d5238')),
-        limb(scene, [0.12, y + up, -0.3], [0.12, y + up, -0.22], [0.058, 0.042], STEEL),
-        limb(scene, [0.12, y + up, 0.38], [0.12, y + up, 0.44], [0.052, 0.052], STEEL),
-        box(scene, [0.02, 0.07, 0.03], [0.12, y + up - 0.06, 0.17], STEEL),
-        box(scene, [0.03, 0.045, 0.06], [0.065, y + up + 0.02, 0.12], STEEL),
+        limb(scene, [x, y, -0.24], [x, y, 0.4], [0.04, 0.04], hex('#4d5238')),
+        limb(scene, [x, y, -TUBE_BACK], [x, y, -0.22], [0.058, 0.042], STEEL),
+        muzzle(0.38, 0.052),
+        box(scene, [0.02, 0.07, 0.03], [x, y - 0.06, 0.17], STEEL),
+        box(scene, [0.03, 0.045, 0.06], [x - 0.055, y + 0.02, 0.12], STEEL),
       ];
-    }
     case 'flamer':
       return [
         box(scene, [0.03, 0.05, 0.16], [x, y - 0.005, 0.1], STEEL),
         tube(0.16, 0.4, 0.02),
-        tube(0.4, 0.45, 0.032),
+        muzzle(0.4, 0.032),
         limb(scene, [x, y - 0.035, 0.2], [x, y - 0.035, 0.43], [0.01, 0.01], hex('#8a6a35')),
       ];
   }

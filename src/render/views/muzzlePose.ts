@@ -18,6 +18,12 @@ export interface MuzzlePose {
   readonly setback: number;
   /** How far up (rad) the gun points: which way its muzzle burst goes (P46). */
   readonly pitch: number;
+  /**
+   * How far behind the muzzle (u) a tube is open at its back: a shoulder
+   * rocket's exhaust comes out there, behind the man, not in his face (P1).
+   * Left out, at the muzzle (a missile pod).
+   */
+  readonly backblast?: number;
 }
 
 /** Pods ride this much (u) above the gun's axis, so the turret's front doesn't hide them from above. */
@@ -45,16 +51,16 @@ const MAX_PITCH = 1.2;
 /** How fast a gun tips to a new pitch (per s): quick, but not a snap when the aim jumps. */
 const PITCH_RATE = 14;
 
-/** The height (u) the axis of `weapon`'s shots is drawn at, with the gun level. */
+/**
+ * The height (u) the axis of `weapon`'s shots is drawn at, with the gun level.
+ * Not a soldier's: his is how he holds it (`HOLDS`, `InfantryView`).
+ */
 export function gunHeight(
-  vehicle: Pick<VehicleDef, 'locomotion' | 'infantry'>,
+  vehicle: Pick<VehicleDef, 'locomotion'>,
   hardpoint: Pick<HardpointDef, 'on' | 'height'>,
   weapon: Pick<WeaponDef, 'barrel' | 'launchFrom'>,
 ): number {
   const { kind } = vehicle.locomotion;
-  if (vehicle.infantry !== undefined) {
-    return hardpoint.height; // carried: straight up from the floor
-  }
   if (weapon.launchFrom === 'turret') {
     return kind === 'legged' ? ROOF.walker : ROOF.tank;
   }
@@ -89,6 +95,16 @@ export function wantedPitch(vehicle: Vehicle, mount: WeaponMount): number {
   const { aimPoint } = vehicle.command;
   return launchPitch(mount.weapon.def, aimPoint?.distanceTo(vehicle.launchPoint(mount)));
 }
+
+/**
+ * How far up (rad) a gun at `from` u above the floor tips to point at a spot
+ * `to` u up and `distance` u ahead: a soldier's gun seen through his eyes (P1),
+ * aimed where its shots will fly. Level when the spot is nearer than its own length.
+ */
+export function pitchToward(from: number, to: number, distance: number): number {
+  return distance > NEAREST_TIP ? clamp(Math.atan2(to - from, distance), -MAX_PITCH, MAX_PITCH) : 0;
+}
+const NEAREST_TIP = 0.5;
 
 /** One frame of a gun tipping from `pitch` toward `target`. */
 export function stepPitch(pitch: number, target: number, seconds: number): number {

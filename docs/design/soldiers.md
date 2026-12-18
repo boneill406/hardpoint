@@ -92,6 +92,7 @@ So: a squad is quick to kill once you deal with it, but left alone it hurts, and
 Each item is a step of its own unless marked. Numbers are starting points: tune by playing and with the fight-score soak.
 
 ### P1. Bugs Brendan hit
+_**Done 2026-12-17** (1 and 2): [plans/soldiers.md](../plans/soldiers.md), dev log "P1"._
 1. **First-person shots from the barrel, along the gun** (render plus where the sim muzzle is for the player's soldier). The sim muzzle for a soldier and the drawn gun must agree: either the sim muzzle moves to the held gun's side (a `muzzles: [{ right }]` offset on the soldier's weapon, as tanks do), or the held gun is drawn on the centerline. The held gun turns to point at the aim point (it converges on it, as the walker's arms do, `convergeFrom`). Aim line, tracer, flash and flame all start at the drawn muzzle. Check in all three views (V) with all four guns. Rocket tube smaller in the view.
 2. **Floating bodies.** Find when a body rests above the floor (burning, `LooseBody` floor bounce, `layOut`, `clearOfCover` slides, a fall that starts lying down) and pin the lowest point of each body to the floor. A test: every fall, every cause, ends with its lowest point within ~2 cm of the floor.
 3. **Death bugs:** covered in P7 (floating and sinking, stiff, floppy).
