@@ -47,6 +47,9 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Soldier models and ragdolls planned (2026-12-18)
+[Plan](plans/soldier-models.md), approved by Brendan: models first (a free rigged CC0/CC-BY soldier, mapped to our skeleton, animation still ours), guns rebuilt in code, then Rapier 3D ragdolls. Dependencies approved: `@babylonjs/loaders`, `@gltf-transform/cli` (dev). Blender is on his machine for scripted fixes; he downloads the assets Claude proposes.
+
 ### P11a: bodies, casings and crate debris stay on the field (2026-12-18)
 [Plan](plans/soldiers.md) P11, Brendan's request while away ("bodies and remains that stay on the field ... shell casings and debris from destroying things"); decisions made for him, listed there.
 - **Built:** the dead lie for the rest of the run; past 40 on the field the one down longest fades (`FallenSoldiers`, `BODIES`). Casings, crate pieces and scorch marks never fade on their own; their pools grew (casings 600 / 60 / 160, pieces 1200, scorches 32), and past those the oldest are reused (T-200). Ones lying still are skipped each frame and buffers upload only when something moved. A new run clears every body (`RenderBridge.clear`).

@@ -15,7 +15,8 @@ _The work in [`design/soldiers.md`](../design/soldiers.md), step by step: decisi
 | P11b | Tank wrecks and how tanks die | Waiting on Brendan's answers (plan below) |
 | P2d | Roles: rifles, gun team, rockets, flamers as data | Approved 2026-12-18; pushed down by Brendan after P3 and P11 |
 | P4 | Hits with height | ADR first |
-| P5–P10 | See the brief | Not started |
+| P9, then P7 | Soldier models (a free rigged model), guns in code, then ragdolls | Approved 2026-12-18: [`soldier-models.md`](soldier-models.md) |
+| P5–P10 | See the brief (P7 and P9 above) | Not started |
 
 ## P1.1: shots from the barrel (done)
 **What was wrong:** the sim fired every soldier's shots from his middle (`muzzles: [{ right: 0 }]`, a 0.42 u barrel), while his gun is drawn at his right shoulder and longer. In first person your eyes are on that middle, so shots, flame and the aim line came out below the crosshair at the bottom of the screen while the gun sat off to the right, pointing past it. The player's rocket was also drawn 0.2 u below its tube, at the rifleman's height.
