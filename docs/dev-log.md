@@ -22,6 +22,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | EMP thrown from the turret: "not quite right" (Brendan, 2026-12-10), to adjust later | T-149 | A pass on deployables' launch feel | Walker spike |
 | Safari stale paint: swarm lock boxes and floating thin marks, fixed 2026-12-11 by removing CSS filters, opacity fades and blurred shadows from moving overlays; confirm in play | — | Brendan sees neither again | Walker spike |
 | Two scouts nosing into the same gap can block each other for over 10 s before one backs out (soak seed 58, wild pilot, patient: 1 run in 320). Same family: a light tank keeps pushing at a gap that a barricade and a walker standing still have plugged (every-weapon soak, walker with barricades, wild pilot, seed 10) | — | Seen in play, or the next work on how enemies drive | P65 |
+| A scout can't turn round in a tight spot: it turns only while rolling and never reverses toward a point behind it, so it arcs forward. Soak seed 21 (wild, patient, 1 run in 160): coming down beside a crate toward a player wedged nose-first in a corner, its arc takes it into the 2.7 u gap between them, and each time the player backs out it rams the scout into the crate. Fix proposed: below a set distance, reverse toward a point behind (a three-point turn), which changes how every scout drives | — | The next work on how enemies drive; Brendan to see scouts reverse first | Soak fix 2026-12-17 |
 | Soldiers look crude up close (Brendan, 2026-12-17, from a first-person recording): faces (blocky jaw, black visor band), hands, joints. Fine from overhead. (The rocket tube filling the first-person view: lowered in P1) | — | A pass on the soldier model, or a bought or motion-captured one (T-185) | Infantry 9 |
 | First person: the machine gun's flash and the flamer's nozzle glow are very big that close to your eye; running, a rifleman's gun is drawn across his chest though he fires straight ahead | — | P5 (weapon feel: flash at the barrel, every gun pointing where it fires) | P1 |
 | Barricade destroyed effect: fine for now, Brendan wants to revisit it | — | A cosmetics pass on deployables | Walker spike |
@@ -45,6 +46,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+### Soak: a scout with no way round its target no longer drives onto it (2026-12-17)
+The old seed-21 soak failure (a known issue in `design/soldiers.md` §0), looked into before new soldier work as Brendan asked.
+- **Found:** played the run headless and traced the scout. With the player wedged in a corner, every point part of the way round it was in a wall or a long way round, so `ScoutController.pickPoint` fell back on "just close in": a path to the player's own position. A scout is meant never to stop or touch its target. It drove into the gap beside the player and wedged there.
+- **Built:** with no way round, it now heads for the spot on its circles (6.5, 8, 9.5 u) nearest straight in from where it is, 15° steps out each way, its own way round first (`pointOnCircles`). Far off, that closes in as before, but stops short. Too close, it backs out. The old path to the target is kept only for when no spot on any circle can be reached. 30° steps on the nearest circle alone found nothing in that corner: walls and the crate closed every one.
+- **Not fixed:** seed 21 still fails, for a second reason. By the time the scout has its new spot it is already rolling south past the crate, and car steering can't turn it round there (follow-up above: three-point turns, a change to how scouts drive, for Brendan to see first).
+- **Checked:** scout tests (new: with no way round it closes in only as far as its circle; too close, it backs out to it; with cover straight in it takes the next open spot); 1,615 tests pass; lint, typecheck, format. Full soak (`npm run soak`): 182 of 183, the same as before: only seed 21 fails.
+- **Process note:** the 2026-12-17 dev log called seed 21 an open follow-up, but it never reached the table; it's there now.
 
 ### P1: first-person shots from the gun, bodies no longer float (2026-12-17)
 [Plan](plans/soldiers.md), the first step of [`design/soldiers.md`](design/soldiers.md); Brendan's two bugs from his 2026-12-17 screenshots.

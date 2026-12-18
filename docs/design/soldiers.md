@@ -28,7 +28,7 @@ _Written 2026-12-17 from a long session with Brendan (questionnaire answers quot
 T-180 (shells pass through soldiers), T-181 (soldiers pass through each other), T-183 (corners from plain geometry), T-184 (soldiers know when your gun is on them), **T-185** (hand-written gait on a code-built skeleton: P9), **T-186** (squad threats measured with the `shaky` pilot), **T-187 / T-188** (keyframed falls on a spring leash: superseded by P7's ragdoll), T-189 (playing as a soldier: one gun at a time). Mark each superseded or revisited when its step lands.
 
 ### Known issues not caused by this work
-- `npm run soak`: 1 of 183 runs fails, seed 21, wild pilot, patient (a scout stuck against a player wedged in a corner). It fails the same way on `main` from before the soldier work; an open follow-up in `dev-log.md`. Don't chase it as a regression.
+- `npm run soak`: 1 of 183 runs fails, seed 21, wild pilot, patient (a scout stuck against a player wedged in a corner). It fails the same way on `main` from before the soldier work. Looked into 2026-12-17: one cause fixed (a scout with no way round drove onto its target), the other is car steering that can't turn round in a tight spot, an open follow-up in `dev-log.md`. Don't chase it as a regression.
 
 ### How Brendan likes to work (beyond `CLAUDE.md`)
 - He's a software engineer learning the codebase: explain what was built and why, concisely; diagrams help.

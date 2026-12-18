@@ -3,7 +3,7 @@ import { mindSoldiers } from '../../ai/mindSoldiers';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
 import { allyBefore, SmokeWatch } from '../../ai/SmokeWatch';
 import type { ScoutAiDef } from '../../ai/ScoutAiDef';
-import { angleDelta } from '../../core/angles';
+import { angleDelta, degToRad } from '../../core/angles';
 import type { SimQueries } from '../../core/SimQueries';
 import { TICK_SECONDS } from '../../core/time';
 import { Vec2 } from '../../core/Vec2';
@@ -14,6 +14,16 @@ import type { ControllerContext } from './Controller';
 
 /** With nobody in sight the gun points this far ahead over the hood (u). */
 const STOW_DISTANCE = 10;
+
+/**
+ * With no way round, it looks for a spot on its circles this far apart, out
+ * from straight in. Fine enough for the open sliver of a circle round a tank
+ * in a corner: walls and a crate closed every spot 30° apart (soak seed 21).
+ */
+const RING_STEP = degToRad(15);
+
+/** Where on its circles it looks, nearest straight in first, its own way round before the other: 0, +15°, −15° … 180°. */
+const RING_OFFSETS = ringOffsets(RING_STEP);
 
 /**
  * Drives the scout (M7-2b3): the opposite of `AiController`, which parks to
@@ -127,10 +137,49 @@ export class ScoutController implements EnemyController {
     }
     this.turnBack(self);
     const back = this.pointRound(self, target, world, this.way(self));
-    // Nowhere round it either way: just close in, and look again next time.
+    if (back !== undefined) {
+      this.setPoint(self, back);
+      return;
+    }
+    // Nowhere round it either way: close in as far as its circles, and look again next time.
     const position = target.transform.position;
-    const path = world.findPath(self.transform.position, position, self.id) ?? [];
-    this.setPoint(self, back ?? { point: position, path });
+    const straightIn = (): { readonly point: Vec2; readonly path: readonly Vec2[] } => ({
+      point: position,
+      path: world.findPath(self.transform.position, position, self.id) ?? [],
+    });
+    this.setPoint(self, this.pointOnCircles(self, target, world) ?? straightIn());
+  }
+
+  /**
+   * The spot on its circles closest to straight in from where it is (the
+   * nearest circle first) that it can get to, however far round: nearer the
+   * target when it is far off, further out when it is too close. Not the target
+   * itself: a scout that drove at a tank wedged in a corner got wedged beside
+   * it (soak seed 21).
+   */
+  private pointOnCircles(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+  ): { readonly point: Vec2; readonly path: readonly Vec2[] } | undefined {
+    const radii = [...this.def.circle.radii].sort((a, b) => a - b);
+    const here = self.transform.position;
+    const center = target.transform.position;
+    const bearing = here.sub(center).heading();
+    const way = this.way(self);
+    for (const offset of RING_OFFSETS) {
+      for (const radius of radii) {
+        const point = center.add(Vec2.fromHeading(bearing + way * offset).scale(radius));
+        if (world.navGrid?.isOpenAt(point) !== true) {
+          continue;
+        }
+        const path = world.findPath(here, point, self.id);
+        if (path !== undefined && path.length > 0) {
+          return { point, path };
+        }
+      }
+    }
+    return undefined;
   }
 
   /** Straight at where the target last was and out the other side, or just to it if there's no way past. */
@@ -234,6 +283,15 @@ export class ScoutController implements EnemyController {
     this.holding = onTarget && !this.allyInLine;
     return { aimPoint, firePrimary: this.holding };
   }
+}
+
+function ringOffsets(step: number): readonly number[] {
+  const offsets = [0];
+  for (let angle = step; angle < Math.PI - 1e-9; angle += step) {
+    offsets.push(angle, -angle);
+  }
+  offsets.push(Math.PI);
+  return offsets;
 }
 
 function pathLength(from: Vec2, path: readonly Vec2[]): number {
