@@ -1,8 +1,46 @@
 # Soldiers: design brief for the next pass
 
-_Written 2026-12-17 from a long session with Brendan (questionnaire answers quoted as **B:**). For the agent that builds the next soldier pass. Read `CLAUDE.md`, `docs/architecture.md`, `docs/plans/infantry.md` (what exists and why), `docs/plans/infantry-play.md` (playing as a soldier) and `docs/plans/infantry-sergeant.md` first._
+_Written 2026-12-17 from a long session with Brendan (questionnaire answers quoted as **B:**). For the agent that builds the next soldier pass, starting from a fresh session: section 0 has what you need to begin. Read `CLAUDE.md`, `docs/architecture.md`, `docs/plans/infantry.md` (what exists and why), `docs/plans/infantry-play.md` (playing as a soldier) and `docs/plans/infantry-sergeant.md` first._
 
 **How to work:** as in `CLAUDE.md`: plan each step, wait for Brendan's approval, branch per step, tests for every sim change, soaks for risky ones, dev log and trade-offs. **B:** ask before big changes; keep 60 fps with three squads and tanks on his Mac; keyboard and mouse first, but gamepad for the on-foot and chase views is in scope now (he'd test with a pad); keep the architecture rules.
+
+## 0. Start here (for a new session)
+
+### Repo state
+- `main` has everything up to Infantry 13 (summary kills by threat with labels, soldier health 6, stronger machine gunner) and this brief. No work in progress on any branch.
+- Brendan's screenshots and a first-person recording from 2026-12-17 are in `screencaps/` at the repo root (untracked, not in git). The 7:57 PM shot shows a floating burning body; the 8:06–8:07 PM shots show first-person shots leaving the screen's bottom center instead of the gun.
+
+### Seeing soldiers in the game
+`npm run dev`, then (the DEV tab bottom-right, or the backtick key, sets these too):
+- `?mode=sandbox&infantry=3&squad=rifles`: three squads on foot hunting your tank; `squad=rifles|rockets|guns|flamers`; `enemies=0` for no tanks.
+- `?mode=sandbox&arsenal=on&chassis=soldier&infantry=3`: you on foot. 1–4 change gun (rifle, machine gun, rocket, flamer), V cycles overhead → over the shoulder → first person; `?view=first` starts there.
+- `?ai=on` draws each enemy's path, spot and state; `?nav=on` tints blocked cells; `?dummies=on` adds still targets; `?seed=N` repeats a run; `?respawn=off` keeps you dead.
+- `?mode=rooms`: generated rooms with squads in the lineups; the wave run (the default) can field squads from wave 1 (each wave picks one of several lineups per run, `defs/waves.ts`).
+- Rendering isn't unit-tested: verify it visually. Headless Chrome driven over the DevTools protocol (`--remote-debugging-port`, `Input.dispatchKeyEvent`, `Page.captureScreenshot`) against `npm run preview` works well for screenshots; scratch pages that build one `SoldierFigure` on a plain floor are the quickest way to look at falls and poses. Keep such scripts out of the repo.
+
+### Where the soldier code is
+- **Sim:** `src/sim/vehicles/` `InfantryDef.ts`, `Infantry.ts` (pin, dive), `runOver.ts`, `stopAtHulls.ts`; `vehicles/controllers/InfantryController.ts` (states Advance / Cover / Peek / Engage / Pinned / Blind, dodging; ~800 lines); `src/sim/ai/`: `Squad.ts`, `TeamGround.ts`, `SquadAiDef.ts`, `InfantryAiDef.ts`, `soldierSpots.ts`, `Corners.ts`, `cornerGround.ts`, `Exposure.ts`, `friendlyLines.ts`, `fireSense.ts`, `underAim.ts`, `pinnedFrom.ts`, `mindSoldiers.ts` (tanks braking for their own); `defs/infantry.ts` (soldiers and their guns), `defs/enemies.ts` (squads and `threat`), `defs/ai.ts` (their AI numbers), `defs/playerSoldier.ts`; `modes/placeEnemy.ts` (a squad's leader and followers); `modes/fightScore.ts`.
+- **Render:** `src/render/views/infantry/`: `SoldierFigure.ts` (the skinned mesh, 14 joints), `soldierBody.ts` (its shapes and the held gun, `HELD` per kit), `bodyJoints.ts`, `gait.ts`, `soldierMotion.ts`, `deaths.ts` + `fallPoses.ts` (falls), `deathOf.ts` (a `Hit` → cause and side), `LooseBody.ts` (the spring-follow ragdoll), `layOut.ts`, `rig.ts`, `clearOfCover.ts`, `BodyFire.ts`, `FallenSoldiers.ts`, `DroppedGun.ts`; `views/InfantryView.ts` (`seeThrough` in first person); `render/camera/lookPose.ts` (chase and first-person rigs); `vfx/soldierFlames.ts`.
+- **App:** `src/app/onFoot.ts` (view cycle, kit refit), `app/GameSession.ts` (`deathAt`, casings, `SOLDIER_CASING_SCALE`), `app/weakestFirst.ts` (summary order), `app/main.ts` (`KIT_KEYS`, wiring).
+- **Tests:** `tests/sim/vehicles/infantry.test.ts` and its neighbors, `tests/sim/ai/`, `tests/render/infantry/` (`deaths`, `LooseBody`, `SoldierFigure`, `clearOfCover`, `InfantryView`, `soldierMotion`); soaks in `tests/soak/` (`soak.test.ts` includes squads, `rooms.test.ts`, `fightScore.test.ts`).
+
+### Trade-offs this pass will touch (`docs/tradeoffs.md`)
+T-180 (shells pass through soldiers), T-181 (soldiers pass through each other), T-183 (corners from plain geometry), T-184 (soldiers know when your gun is on them), **T-185** (hand-written gait on a code-built skeleton: P9), **T-186** (squad threats measured with the `shaky` pilot), **T-187 / T-188** (keyframed falls on a spring leash: superseded by P7's ragdoll), T-189 (playing as a soldier: one gun at a time). Mark each superseded or revisited when its step lands.
+
+### Known issues not caused by this work
+- `npm run soak`: 1 of 183 runs fails, seed 21, wild pilot, patient (a scout stuck against a player wedged in a corner). It fails the same way on `main` from before the soldier work; an open follow-up in `dev-log.md`. Don't chase it as a regression.
+
+### How Brendan likes to work (beyond `CLAUDE.md`)
+- He's a software engineer learning the codebase: explain what was built and why, concisely; diagrams help.
+- American spelling everywhere ("color", "gray", "center", "math").
+- Standing permission for the merge flow: push, wait for green CI, fast-forward `main`, delete the branch. No need to ask each time.
+- After each feature, a short questionnaire (AskUserQuestion): checkboxes where several answers fit, a "Not tested / N/A" option on feedback questions, and the **last tab always "Comments"** (options "No comments", then "Comments" with the description "type them in the Other box below").
+- Long soaks only after risky sim changes, batches and milestones; quick ones otherwise.
+- New effects start from the game's existing smoke and particle look, not new techniques.
+- Things parked while he isn't testing go in `docs/pending.md`; ask him about them later. Also waiting on him outside this brief: his picks from `docs/design/props.md` (props and hazards).
+
+### Suggested first session
+P1 (both bugs: small and visible, and P1.1 settles where shots leave a soldier's gun, which P4 and P5 build on), then plan P2 for approval. P7's ragdoll and P4's ADR are the big ones: plan them early so Brendan can weigh in while smaller steps are built.
 
 ---
 
@@ -67,7 +105,7 @@ The three AI problems are one fix: squads move by **fire and movement**.
 - **Tests:** a squad crossing open ground with a tank in sight stops and fires within ~1 s; one team always covers the other while moving; a squad shot at from behind turns and fights. Soak: no squad reaches the far side of the map without firing at a tank it saw.
 
 ### P3. The sergeant (planned: `docs/plans/infantry-sergeant.md`)
-Decisions made (B): **every squad** has one (the rifle squad's leader; in the others a rifleman takes the role); **a submachine gun** (short range, fast: roughly 0.35/round, 14/s, 30 rounds, wide spread past ~8 u) and **grenades**, thrown when you've sat still ~2 s or are behind cover, with the warning sign; the grenade lands where you are when he throws (no lead; agent's choice, Brendan delegated it); more health (9); a different helmet; his own kill entry, ranked after the rifleman. **The player's soldier gets grenades too** (G).
+Decisions made (B): **every squad** has one (the rifle squad's leader; in the others a rifleman takes the role); **a submachine gun** (short range, fast: roughly 0.35/round, 14/s, 30 rounds, wide spread past ~8 u) and **grenades**, thrown when you've sat still ~2 s or are behind cover, with the warning sign; the grenade lands where you are when he throws (no lead; agent's choice, Brendan delegated it); more health (9); a different helmet; his own kill entry, ranked after the rifleman. **The player's soldier gets grenades too** (G). When he throws, the grenade's numbers, build order and tests are in the plan; follow it, with the SMG in place of the rifle. Add `'sergeant'` to `SoldierKit` and to `weakestFirst`'s ranks (after `rifle`).
 
 ### P4. Hits with height (B: "full 3D hits")
 Today the sim is planar: every shot is a circle cast on the ground, so a soldier is hit anywhere along his height and a crate hides him only from sight. Brendan wants precise hits that make aiming matter, especially in first person and chase view.

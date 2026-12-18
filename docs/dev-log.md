@@ -44,6 +44,9 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Soldier brief: start here (2026-12-17)
+Docs only: `design/soldiers.md` section 0, so a fresh session can start from it: repo state, how to see soldiers in the game (URLs, keys, visual checks), where the code and tests are, the trade-offs this pass will touch, the old seed-21 soak failure, how Brendan likes to work, and a suggested first session.
+
 ### Rapier 3D for corpses approved (2026-12-17)
 Brendan approved `@dimforge/rapier3d` for render-only ragdolls (`design/soldiers.md` P7), and the same world for how tanks die (turret thrown, debris), noted in P11. Wrecks that block stay sim props.
 
