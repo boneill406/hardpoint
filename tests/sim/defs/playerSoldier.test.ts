@@ -12,8 +12,8 @@ import { IDLE_COMMAND } from '../../../src/sim/vehicles/VehicleCommand';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 
 describe('the player as a soldier', () => {
-  it('can carry each of the four guns, and each is known by its kit', () => {
-    expect(SOLDIER_KITS).toEqual(['rifle', 'machine-gun', 'rocket', 'flamer']);
+  it('can carry each of the five guns, and each is known by its kit', () => {
+    expect(SOLDIER_KITS).toEqual(['rifle', 'machine-gun', 'rocket', 'flamer', 'sergeant']);
     for (const kit of SOLDIER_KITS) {
       const weapon = SOLDIER_WEAPONS[kit];
       expect(() =>

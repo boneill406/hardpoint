@@ -1,6 +1,15 @@
 import type { EnemyDef, SoldierDef } from '../modes/WaveDef';
-import { FLAME_AI, GUNNER_AI, HEAVY_AI, INSURGENT_AI, RIFLE_AI, ROCKET_AI, SCOUT_AI } from './ai';
-import { FLAME_SOLDIER, MACHINE_GUNNER, RIFLEMAN, ROCKET_SOLDIER } from './infantry';
+import {
+  FLAME_AI,
+  GUNNER_AI,
+  HEAVY_AI,
+  INSURGENT_AI,
+  RIFLE_AI,
+  ROCKET_AI,
+  SCOUT_AI,
+  SERGEANT_AI,
+} from './ai';
+import { FLAME_SOLDIER, MACHINE_GUNNER, RIFLEMAN, ROCKET_SOLDIER, SERGEANT } from './infantry';
 import { HEAVY_TANK, INSURGENT_TANK, SCOUT } from './vehicles';
 
 // The insurgents' roster (M7-2b): a vehicle and the AI that drives it. Waves
@@ -41,16 +50,22 @@ export const SCOUT_CAR: EnemyDef = {
 // aim is late and unsteady (`shaky`), against what tanks cost that same pilot
 // (T-186). Each squad comes out near one light tank. Damage per second refit
 // 2026-12-18 after squads began fighting from where they meet you and firing
-// on the run (P2a–P2c): each cost about twice its old score.
+// on the run (P2a–P2c): each cost about twice its old score. Again after
+// each got a sergeant (P3): 1.05–1.4 times more (`FIGHT_TRIES=30`).
 
 const RIFLE: SoldierDef = { vehicle: RIFLEMAN, ai: RIFLE_AI };
 /** One who goes round while the base team shoots. */
 const FLANKER: SoldierDef = { ...RIFLE, team: 'flank' };
+/**
+ * Every squad has one (P3, Brendan): he leads the rifles, and in the others
+ * takes a rifleman's place. Grenades for a tank that sits still or hides.
+ */
+const SERGEANT_MAN: SoldierDef = { vehicle: SERGEANT, ai: SERGEANT_AI };
 
-/** Five rifles: harmless one by one, a nuisance together. */
+/** Five rifles, one of them the sergeant: harmless one by one, a nuisance together. */
 export const RIFLE_SQUAD: EnemyDef = {
-  ...RIFLE,
-  threat: { secondsToBeat: 4.9, damagePerSecond: 2.5 },
+  ...SERGEANT_MAN,
+  threat: { secondsToBeat: 4.9, damagePerSecond: 3.1 },
   followers: [RIFLE, RIFLE, FLANKER, FLANKER],
 };
 
@@ -58,16 +73,16 @@ export const RIFLE_SQUAD: EnemyDef = {
 export const ROCKET_TEAM: EnemyDef = {
   vehicle: ROCKET_SOLDIER,
   ai: ROCKET_AI,
-  threat: { secondsToBeat: 3.5, damagePerSecond: 2.1 },
-  followers: [FLANKER, FLANKER],
+  threat: { secondsToBeat: 3.5, damagePerSecond: 3 },
+  followers: [{ ...SERGEANT_MAN, team: 'flank' }, FLANKER],
 };
 
 /** Steady fire that pins you while two riflemen come round. */
 export const GUN_SQUAD: EnemyDef = {
   vehicle: MACHINE_GUNNER,
   ai: GUNNER_AI,
-  threat: { secondsToBeat: 4.7, damagePerSecond: 4.7 },
-  followers: [RIFLE, FLANKER, FLANKER],
+  threat: { secondsToBeat: 4.7, damagePerSecond: 4.9 },
+  followers: [SERGEANT_MAN, FLANKER, FLANKER],
 };
 
 /** Three rifles keep you busy while the flamer sneaks up: shoot him first, and his fuel goes up. */
@@ -75,6 +90,6 @@ export const FLAME_SQUAD: EnemyDef = {
   vehicle: FLAME_SOLDIER,
   ai: FLAME_AI,
   team: 'flank',
-  threat: { secondsToBeat: 3.5, damagePerSecond: 2.1 },
-  followers: [RIFLE, RIFLE, RIFLE],
+  threat: { secondsToBeat: 3.5, damagePerSecond: 3 },
+  followers: [SERGEANT_MAN, RIFLE, RIFLE],
 };

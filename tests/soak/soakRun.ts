@@ -8,7 +8,14 @@ import { Vec2 } from '../../src/sim/core/Vec2';
 import { generateArena } from '../../src/sim/arena/generateArena';
 import { Rng } from '../../src/sim/core/Rng';
 import { canSee } from '../../src/sim/ai/gunnery';
-import { FLAME_AI, GUNNER_AI, NAV_GRID, RIFLE_AI, ROCKET_AI } from '../../src/sim/defs/ai';
+import {
+  FLAME_AI,
+  GUNNER_AI,
+  NAV_GRID,
+  RIFLE_AI,
+  ROCKET_AI,
+  SERGEANT_AI,
+} from '../../src/sim/defs/ai';
 import type { SoldierKit } from '../../src/sim/vehicles/InfantryDef';
 import { WAVE_ARENA } from '../../src/sim/defs/arenas';
 import { SLICE_WAVES } from '../../src/sim/defs/waves';
@@ -120,6 +127,7 @@ interface Sighting {
 /** How far each kind of soldier shoots (`InfantryAiDef.maxRange`). */
 const SOLDIER_RANGE: Readonly<Record<SoldierKit, number>> = {
   rifle: RIFLE_AI.maxRange,
+  sergeant: SERGEANT_AI.maxRange,
   'machine-gun': GUNNER_AI.maxRange,
   rocket: ROCKET_AI.maxRange,
   flamer: FLAME_AI.maxRange,

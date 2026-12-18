@@ -38,4 +38,5 @@ export interface InfantryDef {
   readonly movingSpread?: { readonly above: number; readonly times: number };
 }
 
-export type SoldierKit = 'rifle' | 'machine-gun' | 'rocket' | 'flamer';
+/** What he carries; `sergeant`: a submachine gun and hand grenades (P3). */
+export type SoldierKit = 'rifle' | 'sergeant' | 'machine-gun' | 'rocket' | 'flamer';

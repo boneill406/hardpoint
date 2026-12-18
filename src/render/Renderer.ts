@@ -1098,6 +1098,10 @@ export class Renderer {
       this.vfx.burst('muzzlePlasma', origin, height, forward, scale);
       this.vfx.flashPlasmaLight(origin, height);
     } else if (look === 'grenade') {
+      if (view instanceof InfantryView) {
+        // Thrown by hand (P3): nothing comes out of anything.
+        return;
+      }
       // A soft thump: a puff of smoke out of the tube, no flash.
       this.vfx.burst('muzzleSmoke', origin, height, forward, 0.6 * scale, 1, 1, pitch);
     } else if (look === 'missile') {

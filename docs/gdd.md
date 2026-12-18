@@ -144,7 +144,7 @@ A Humvee: fast, fragile, and never still. It circles you with its gun on you; le
 | Behavior | Circles at about 8 u (6.5 or 9.5 u where cover is in the way), firing within 13 u (P64; was 6.5 and 11). Turns back when the way round is blocked. Holds fire when an ally is in its line of fire |
 
 ### Soldiers on foot (2026-12-17)
-Squads of three to five: rifles, a rocket team, a machine gun or a flamer. Each soldier is on his own, moving from cover to cover; a squad counts as one enemy and is about as dangerous as one light tank. Machine gun, blasts, fire and your tracks all work; a cannon shell goes through them. Details: [`plans/infantry.md`](plans/infantry.md).
+Squads of three to five: rifles, a rocket team, a machine gun or a flamer, each with a sergeant (P3: a submachine gun, more health, a peaked cap with a red band, and hand grenades after a 1 s warning when you sit still 2 s in his range or hide where the squad last saw you). Each soldier is on his own, moving from cover to cover; a squad counts as one enemy and is about as dangerous as one light tank. Machine gun, blasts, fire and your tracks all work; a cannon shell goes through them. Details: [`plans/infantry.md`](plans/infantry.md).
 
 ### AI behavior
 The light and heavy tanks; the scout only circles.

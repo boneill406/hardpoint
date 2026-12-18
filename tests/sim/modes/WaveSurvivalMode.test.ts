@@ -313,8 +313,8 @@ describe('WaveSurvivalMode: lineups (M7-2b)', () => {
         'Light tank, Light tank, Light tank',
         'Scout, Scout, Light tank, Light tank',
         'Heavy tank, Light tank',
-        'Light tank, Machine gunner, Rifleman, Rifleman, Rifleman, Rocket soldier, Rifleman, Rifleman',
-        'Rocket soldier, Rifleman, Rifleman, Light tank, Light tank',
+        'Light tank, Machine gunner, Sergeant, Rifleman, Rifleman, Rocket soldier, Sergeant, Rifleman',
+        'Rocket soldier, Sergeant, Rifleman, Light tank, Light tank',
       ]),
     );
     expect(await fightOf(5)).toBe(await fightOf(5));

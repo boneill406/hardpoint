@@ -19,6 +19,12 @@ interface Member {
   moving: boolean;
 }
 
+/** Where one of them last saw the target, and when (tick). */
+export interface Sighting {
+  readonly at: Vec2;
+  readonly tick: number;
+}
+
 /** A team waiting to move this recently (ticks) goes before the one that moved last (P2c). */
 const WAITING_TICKS = 1;
 
@@ -44,6 +50,7 @@ export class Squad {
     base: Number.NEGATIVE_INFINITY,
     flank: Number.NEGATIVE_INFINITY,
   };
+  private sighting: Sighting | undefined;
 
   constructor(base: SquadAiDef, flank: SquadAiDef = base) {
     this.grounds = { base: new TeamGround(base), flank: new TeamGround(flank) };
@@ -124,6 +131,11 @@ export class Squad {
    * or seeing you in his range) brings the squad into contact; `seeing` you
    * at all keeps it there. As contact begins, each team settles its ground.
    */
+  /** Where any of them last saw the target: the sergeant throws there once it hides (P3). */
+  get lastSighting(): Sighting | undefined {
+    return this.sighting;
+  }
+
   sense(
     world: SimQueries,
     self: VehicleView,
@@ -132,6 +144,9 @@ export class Squad {
     alarmed: boolean,
     seeing: boolean,
   ): void {
+    if (seeing) {
+      this.sighting = { at: target.transform.position, tick };
+    }
     const forget = this.forget();
     const inContact = this.inContact(tick);
     if (forget === undefined || !(alarmed || (seeing && inContact))) {

@@ -48,6 +48,7 @@ const WOOD = hex('#5a3d27');
 
 /** Helmet and pack color of a soldier worth shooting first; riflemen wear the vest's. */
 const MARKS: Partial<Record<SoldierKit, Color3>> = {
+  sergeant: hex('#3d4330'),
   'machine-gun': hex('#2f5f6b'),
   rocket: hex('#96352c'),
   flamer: hex('#c2651f'),
@@ -104,7 +105,7 @@ export function buildSoldier(scene: Scene, faction: Faction, kit: SoldierKit): M
     ...tie(arm(scene, uniform, grip.left, -1), 'arm-left'),
     ...tie(arm(scene, uniform, grip.right, 1), 'arm-right'),
     ...tie(gun(scene, kit), 'gun'),
-    ...tie(head(scene, mark), 'head'),
+    ...tie(kit === 'sergeant' ? [...face(scene), ...cap(scene, mark)] : head(scene, mark), 'head'),
     ...leg(scene, uniform, 'left'),
     ...leg(scene, uniform, 'right'),
   ]);
@@ -245,6 +246,38 @@ function torso(
 }
 
 function head(scene: Scene, helmet: Color3): Mesh[] {
+  return [...face(scene), ...helmetShell(scene, helmet)];
+}
+
+/** The band round a sergeant's cap (P3): red, so you can pick him out of his squad. */
+const CAP_BAND = hex('#8c2a22');
+
+/**
+ * A sergeant's peaked cap (P3) instead of a helmet: taller, flat on top,
+ * with a band and a visor, so his outline differs from across the arena.
+ */
+function cap(scene: Scene, color: Color3): Mesh[] {
+  return [
+    rounded(
+      scene,
+      [
+        { y: 0.868, halfWidth: 0.056, halfDepth: 0.064, z: -0.004 },
+        { y: 0.9, halfWidth: 0.058, halfDepth: 0.066, z: -0.004 },
+        { y: 0.94, halfWidth: 0.068, halfDepth: 0.08, z: 0.006 },
+        { y: 0.965, halfWidth: 0.07, halfDepth: 0.082, z: 0.008 },
+        { y: 0.972, halfWidth: 0.05, halfDepth: 0.06, z: 0.008 },
+      ],
+      color,
+      0.8,
+    ),
+    box(scene, [0.118, 0.022, 0.13], [0, 0.888, -0.004], CAP_BAND),
+    // The visor, tipped down a little at the front.
+    box(scene, [0.1, 0.008, 0.05], [0, 0.878, 0.075], shade(color, 0.6)),
+  ];
+}
+
+/** His neck, head and goggles: the same under a helmet or a cap. */
+function face(scene: Scene): Mesh[] {
   return [
     limb(scene, [0, 0.77, 0.005], [0, 0.81, 0.01], [0.034, 0.034], SKIN),
     rounded(
@@ -268,7 +301,12 @@ function head(scene: Scene, helmet: Color3): Mesh[] {
       ],
       STEEL,
     ),
-    // Low at the back and sides, a short brim in front, a round crown.
+  ];
+}
+
+/** Low at the back and sides, a short brim in front, a round crown. */
+function helmetShell(scene: Scene, helmet: Color3): Mesh[] {
+  return [
     rounded(
       scene,
       [
@@ -340,6 +378,16 @@ function gun(scene: Scene, kit: SoldierKit): Mesh[] {
   const muzzle = (from: number, radius: number, color = STEEL): Mesh =>
     tube(from, reach - ROUNDED_END * radius, radius, color);
   switch (kit) {
+    case 'sergeant':
+      // A submachine gun (P3): folding wire stock, short receiver, the magazine straight down, a short barrel.
+      return [
+        limb(scene, [x, y - 0.02, -0.06], [x, y - 0.005, 0.05], [0.006, 0.006], STEEL),
+        box(scene, [0.03, 0.05, 0.17], [x, y, 0.13], STEEL),
+        box(scene, [0.02, 0.11, 0.028], [x, y - 0.075, 0.17], STEEL),
+        box(scene, [0.02, 0.06, 0.025], [x, y - 0.045, 0.085], WOOD),
+        tube(0.215, 0.33, 0.016),
+        muzzle(0.33, 0.009),
+      ];
     case 'rifle':
       return [
         box(scene, [0.024, 0.05, 0.12], [x, y - 0.012, 0.03], WOOD),

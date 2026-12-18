@@ -8,6 +8,7 @@ export const EMPTY_WORLD: SimQueries = {
   firstVehicleHit: () => undefined,
   firstHitPoint: () => undefined,
   findPath: (_from, to) => [to],
+  lobLanding: (_shooter, _slot, aimPoint) => aimPoint,
   fires: () => [],
   navGrid: undefined,
   footGrid: undefined,

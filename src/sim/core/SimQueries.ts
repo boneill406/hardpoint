@@ -1,5 +1,6 @@
 import type { StealthDef } from '../ai/Exposure';
 import type { NavGrid } from '../ai/NavGrid';
+import type { WeaponSlot } from '../vehicles/VehicleDef';
 import type { VehicleView } from '../vehicles/VehicleView';
 import type { EntityId } from './Entity';
 import type { Vec2 } from './Vec2';
@@ -73,6 +74,13 @@ export interface SimQueries {
     forVehicle?: EntityId,
     stealth?: Stealth,
   ): readonly Vec2[] | undefined;
+  /**
+   * Where a lobbed shot from `shooter`'s weapon on `slot`, thrown now toward
+   * `aimPoint`, would come down: short of it when cover its arc can't clear
+   * is in the way (`Simulation.lobPreview`'s rules, no scatter). Undefined
+   * if that weapon isn't lobbed. A sergeant asks before throwing over cover (P3).
+   */
+  lobLanding(shooter: EntityId, slot: WeaponSlot, aimPoint: Vec2): Vec2 | undefined;
   /** Ground that is burning now. */
   fires(): readonly Fire[];
   /** The current navigation grid (replaced when cover breaks), undefined without an arena. */

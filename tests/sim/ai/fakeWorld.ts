@@ -6,6 +6,7 @@ import { Vec2 } from '../../../src/sim/core/Vec2';
 import { FOOT_GRID, NAV_GRID } from '../../../src/sim/defs/ai';
 import { INSURGENT_TANK } from '../../../src/sim/defs/vehicles';
 import type { Faction } from '../../../src/sim/vehicles/Faction';
+import type { WeaponSlot } from '../../../src/sim/vehicles/VehicleDef';
 import type { VehicleView } from '../../../src/sim/vehicles/VehicleView';
 
 /** Fake hulls are discs this wide (u): about a tank's half-width plus a bit. */
@@ -17,6 +18,7 @@ export interface FakeVehicle extends VehicleView {
   linearVelocity: Vec2;
   turret: { heading: number };
   mainGunReload: number;
+  utilityReload: number;
   pinned: boolean;
   flameRange: number;
   gunSpent: boolean;
@@ -42,6 +44,7 @@ export function fakeVehicle(
     flameRange: 0,
     gunSpent: false,
     mainGunReload: 1,
+    utilityReload: 1,
     turretPivot: () => vehicle.transform.position,
   };
   return vehicle;
@@ -65,6 +68,13 @@ export class FakeWorld implements SimQueries {
   add(vehicle: FakeVehicle): FakeVehicle {
     this.list.push(vehicle);
     return vehicle;
+  }
+
+  /** Where a lob lands; default: right where it was aimed. */
+  lobbed: (shooter: number, aimPoint: Vec2) => Vec2 | undefined = (_shooter, aimPoint) => aimPoint;
+
+  lobLanding(shooter: number, _slot: WeaponSlot, aimPoint: Vec2): Vec2 | undefined {
+    return this.lobbed(shooter, aimPoint);
   }
 
   fires(): readonly Fire[] {

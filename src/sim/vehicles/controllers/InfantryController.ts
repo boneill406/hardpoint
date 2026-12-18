@@ -3,6 +3,7 @@ import { chooseCorner, cornerAt, type Corner, type CornerSearch } from '../../ai
 import { inFire, inFlamerReach, wayOut } from '../../ai/fireSense';
 import { closestPointOnHull } from '../../combat/splash';
 import { friendInFlame } from '../../ai/friendlyLines';
+import { Grenadier } from '../../ai/Grenadier';
 import { allyInLineOfFire, canSee, leadPoint, nearestHostile } from '../../ai/gunnery';
 import type { InfantryAiDef } from '../../ai/InfantryAiDef';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
@@ -79,6 +80,11 @@ type Aim = Pick<VehicleCommand, 'aimPoint' | 'firePrimary'>;
 export class InfantryController implements EnemyController {
   private readonly follower: PathFollower;
   private readonly smoke = new SmokeWatch();
+  /** Only for a soldier with grenades (P3). */
+  private readonly grenadier: Grenadier | undefined;
+  /** Winding up a throw: where at, if you're out of sight, and what he was doing before. */
+  private throwAt: Vec2 | undefined;
+  private resume: AiState = 'advance';
   private mode: AiState = 'idle';
   private spot: Vec2 | undefined;
   /** The corner he fights from, if there is one: `spot` is where he hides behind it. */
@@ -125,6 +131,7 @@ export class InfantryController implements EnemyController {
     private readonly team: Team = 'base',
   ) {
     this.follower = new PathFollower(def.driving, TICK_SECONDS);
+    this.grenadier = def.grenade === undefined ? undefined : new Grenadier(def.grenade);
   }
 
   get debug(): AiDebug {
@@ -149,9 +156,11 @@ export class InfantryController implements EnemyController {
     this.senseDanger(vehicle, target, seen);
     this.sense(world, vehicle, target, tick, seen);
     this.smoke.update(world, vehicle, target, seen);
+    this.grenadier?.watch(target, tick);
     const command = this.act(vehicle, target, world, tick, seen);
-    // Shooting from his place, at a corner or in the open, he covers the others.
-    const covering = (this.mode === 'engage' || this.mode === 'peek') && seen;
+    // Shooting from his place, at a corner or in the open, he covers the others; throwing too.
+    const firing = this.mode === 'engage' || this.mode === 'peek' || this.mode === 'throw';
+    const covering = firing && seen;
     const place = this.spot ?? vehicle.transform.position;
     this.squad.report(vehicle.id, this.team, place, covering, this.mode === 'advance');
     return command;
@@ -214,6 +223,10 @@ export class InfantryController implements EnemyController {
     if (this.smoke.blind) {
       return this.stayDown('blind');
     }
+    const thrown = this.throwing(self, target, world, tick, seen);
+    if (thrown !== undefined) {
+      return thrown;
+    }
     switch (this.mode) {
       case 'engage':
         return this.engage(self, target, world, seen);
@@ -228,6 +241,50 @@ export class InfantryController implements EnemyController {
         this.spot = undefined;
     }
     return this.advance(self, target, world, tick, seen);
+  }
+
+  /**
+   * A sergeant's grenade (P3): at a tank that has sat still in his sight, or
+   * where the squad last saw one that hid. He stands and winds up for the
+   * grenade's warning, aiming at you while he sees you, so it lands where you
+   * are when he lets go; then he goes back to what he was doing. Hit, or
+   * under your gun past his nerve, he gives it up.
+   */
+  private throwing(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+    tick: number,
+    seen: boolean,
+  ): VehicleCommand | undefined {
+    const grenade = this.def.grenade;
+    if (this.grenadier === undefined || grenade === undefined) {
+      return undefined;
+    }
+    if (this.mode === 'throw') {
+      const thrown = self.utilityReload < LOADED;
+      if (thrown || this.threatened || this.modeTicks * TICK_SECONDS > grenade.giveUp) {
+        this.enter(this.resume);
+        return undefined;
+      }
+      return this.windUp(target, seen);
+    }
+    if (this.threatened || this.dashing) {
+      return undefined;
+    }
+    const at = this.grenadier.choose(self, target, world, this.squad, seen, tick);
+    if (at === undefined) {
+      return undefined;
+    }
+    this.resume = this.mode;
+    this.throwAt = at;
+    this.enter('throw');
+    return this.windUp(target, seen);
+  }
+
+  private windUp(target: VehicleView, seen: boolean): VehicleCommand {
+    const aimPoint = seen ? target.transform.position : this.throwAt;
+    return { ...IDLE_COMMAND, aimPoint, fireUtility: true };
   }
 
   /**

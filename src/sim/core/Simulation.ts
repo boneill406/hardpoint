@@ -37,6 +37,7 @@ import type { BodyHandle, CastHit, PhysicsWorld, Segment } from '../physics/Phys
 import type { GameMode, ModeContext } from '../modes/GameMode';
 import { Vehicle } from '../vehicles/Vehicle';
 import { triggerHeld, type PlayerId, type VehicleCommand } from '../vehicles/VehicleCommand';
+import type { WeaponSlot } from '../vehicles/VehicleDef';
 import type { Entity, EntityId, EntitySnapshot } from './Entity';
 import { EventBus } from './EventBus';
 import { Rng } from './Rng';
@@ -152,6 +153,7 @@ export class Simulation {
       this.bodies,
       () => this.nav,
       () => this.footNav,
+      (shooter, slot, aimPoint) => this.lobLandingFor(shooter, slot, aimPoint),
     );
     this.arena = options.arena === undefined ? undefined : new Arena(options.arena);
     if (this.arena !== undefined) {
@@ -1022,6 +1024,21 @@ export class Simulation {
       apex: plan.apex,
     };
     return { origin, landing: plan.landing, shape };
+  }
+
+  /** `SimQueries.lobLanding`: thrown straight at `aimPoint` from where it would leave. */
+  private lobLandingFor(shooter: EntityId, slot: WeaponSlot, aimPoint: Vec2): Vec2 | undefined {
+    const vehicle = this.world.get(shooter);
+    if (!(vehicle instanceof Vehicle)) {
+      return undefined;
+    }
+    const mount = vehicle.mounts.find((candidate) => candidate.hardpoint.trigger === slot);
+    if (mount === undefined) {
+      return undefined;
+    }
+    const origin = vehicle.launchPoint(mount);
+    const heading = aimPoint.sub(origin).heading();
+    return this.planLob(mount, origin, heading, aimPoint, false)?.landing;
   }
 
   /** A lobbed shot's landing and flight (`arcLaunch`); `scatter` draws its random spread from the `Rng`. */

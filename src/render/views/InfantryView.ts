@@ -31,6 +31,7 @@ import { TankSilhouette, type SilhouetteStyle } from './tank/TankSilhouette';
  */
 const HELD_LIFT: Readonly<Record<SoldierKit, number>> = {
   rifle: 0.11,
+  sergeant: 0.11,
   'machine-gun': 0.1,
   rocket: -0.08,
   flamer: 0.08,
@@ -147,6 +148,11 @@ export class InfantryView implements EntityView {
     const mount = this.vehicle.mounts.find((candidate) => candidate.hardpoint.id === hardpoint);
     if (mount === undefined) {
       return undefined;
+    }
+    if (mount.hardpoint.trigger === 'utility') {
+      // A grenade leaves his hand over his head, where its arc starts (P3).
+      const thrown = mount.weapon.def.projectile.arc?.launchHeight ?? HOLDS[this.kit].height;
+      return { height: thrown, setback: 0, pitch: 0 };
     }
     const { height, reach } = HOLDS[this.kit];
     const backblast = this.kit === 'rocket' ? reach + TUBE_BACK : undefined;

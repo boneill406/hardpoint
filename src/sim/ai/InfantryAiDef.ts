@@ -21,6 +21,23 @@ export interface PeekDef extends CornerDef {
   readonly pace: number;
 }
 
+/**
+ * When a soldier with grenades throws one (P3, the sergeant). Ranges come
+ * from the grenade's own arc. Distances in u, times in s.
+ */
+export interface GrenadeAiDef {
+  /** A target that has stayed within `within` u of one place this long is parked: worth a grenade. */
+  readonly parked: { readonly seconds: number; readonly within: number };
+  /** A target out of sight is thrown at only if one of the squad saw it there this recently. */
+  readonly sightedWithin: number;
+  /** ...and only if the throw would land this near where it was (cover the arc can't clear stops it short). */
+  readonly landsWithin: number;
+  /** Never with a squadmate this near where it will land. */
+  readonly friendRoom: number;
+  /** Gives up winding up after this long: something stopped the throw. */
+  readonly giveUp: number;
+}
+
 /** How a soldier on foot fights (infantry plan). Distances in u, times in s, angles in rad. */
 export interface InfantryAiDef {
   readonly kind: 'infantry';
@@ -37,6 +54,8 @@ export interface InfantryAiDef {
   readonly duckToReload: boolean;
   /** Shoots while walking, if the target is in view; others stop first. */
   readonly fireOnMove: boolean;
+  /** Throws grenades at a tank that sits still or hides (the utility trigger); left out, he has none. */
+  readonly grenade?: GrenadeAiDef;
   /** Fights round corners; left out, he comes straight at you. */
   readonly peek?: PeekDef;
   /** How far out of his way he goes to walk unseen and close to walls. */

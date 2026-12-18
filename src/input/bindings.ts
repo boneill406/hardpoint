@@ -30,7 +30,8 @@ export const KEYBOARD_BINDINGS: KeyboardBindings = {
   right: ['KeyD', 'ArrowRight'],
   firePrimary: ['Space'],
   fireSecondary: ['KeyF'],
-  fireUtility: ['KeyE'],
+  // G as well: on foot, a grenade (P3).
+  fireUtility: ['KeyE', 'KeyG'],
   mousePrimary: [0],
   mouseSecondary: [2],
 };
@@ -63,7 +64,7 @@ export const LOOK_AIM = {
 export const VIEW_KEY = 'KeyV';
 
 /** On foot: pick a weapon, in the order of `SOLDIER_KITS`. */
-export const KIT_KEYS: readonly string[] = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
+export const KIT_KEYS: readonly string[] = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'];
 
 /**
  * Indices in the browser's "standard" gamepad mapping (an Xbox pad reports it).

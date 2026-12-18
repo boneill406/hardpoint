@@ -4,14 +4,15 @@ import type { KillCount } from './RunStats';
 
 /**
  * How dangerous each soldier is in practice (Brendan's pick): a rifleman
- * least, then the machine gunner, the rocket soldier, and the flamer, whose
+ * least, then the sergeant (P3), the machine gunner, the rocket soldier, and the flamer, whose
  * fuel goes up as well. Every soldier counts below every vehicle.
  */
 const SOLDIER_RANK: Readonly<Record<SoldierKit, number>> = {
   rifle: 0,
-  'machine-gun': 1,
-  rocket: 2,
-  flamer: 3,
+  sergeant: 1,
+  'machine-gun': 2,
+  rocket: 3,
+  flamer: 4,
 };
 
 /**

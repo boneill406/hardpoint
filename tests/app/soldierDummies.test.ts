@@ -19,7 +19,7 @@ describe('soldier dummies', () => {
 
   it('every kind of soldier stands in each of the three rows, facing your start', () => {
     const kinds = new Set(spots.map((spot) => spot.def.name));
-    expect(kinds.size).toBe(4);
+    expect(kinds.size).toBe(5);
     expect(spots).toHaveLength(kinds.size * 3);
     for (const { transform } of spots) {
       const start = SLICE_ARENA.playerStart.position;

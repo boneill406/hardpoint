@@ -10,7 +10,13 @@ import { SQUADS, type SquadKind } from './squads';
 import { LIGHT } from '../sim/defs/enemies';
 import type { EnemyDef } from '../sim/modes/WaveDef';
 import { HEAVY_TANK, INSURGENT_TANK, SCOUT } from '../sim/defs/vehicles';
-import { FLAME_SOLDIER, MACHINE_GUNNER, RIFLEMAN, ROCKET_SOLDIER } from '../sim/defs/infantry';
+import {
+  FLAME_SOLDIER,
+  MACHINE_GUNNER,
+  RIFLEMAN,
+  ROCKET_SOLDIER,
+  SERGEANT,
+} from '../sim/defs/infantry';
 import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import { PlayerController } from '../sim/vehicles/controllers/PlayerController';
 import { createVehicle } from '../sim/vehicles/VehicleFactory';
@@ -95,11 +101,23 @@ function addFromGate(simulation: Simulation, name: string, enemy: EnemyDef, inse
  * side); in front of the long top walls (a wall behind him). Spots clear of
  * the slice arena's cover by at least 0.4 u.
  */
-const SOLDIER_KINDS = [RIFLEMAN, MACHINE_GUNNER, ROCKET_SOLDIER, FLAME_SOLDIER] as const;
+const SOLDIER_KINDS = [RIFLEMAN, SERGEANT, MACHINE_GUNNER, ROCKET_SOLDIER, FLAME_SOLDIER] as const;
 const SOLDIER_ROWS: readonly (readonly Vec2[])[] = [
-  [new Vec2(-7.5, -2), new Vec2(-2.5, -2), new Vec2(2.5, -2), new Vec2(7.5, -2)],
-  [new Vec2(-12.6, 6.5), new Vec2(-12.6, 9.5), new Vec2(12.6, 6.5), new Vec2(12.6, 9.5)],
-  [new Vec2(-7, 12.6), new Vec2(-5, 12.6), new Vec2(5, 12.6), new Vec2(7, 12.6)],
+  [new Vec2(-8, -2), new Vec2(-4, -2), new Vec2(0, -2), new Vec2(4, -2), new Vec2(8, -2)],
+  [
+    new Vec2(-12.6, 6.5),
+    new Vec2(-12.6, 8),
+    new Vec2(-12.6, 9.5),
+    new Vec2(12.6, 6.5),
+    new Vec2(12.6, 9.5),
+  ],
+  [
+    new Vec2(-7.5, 12.6),
+    new Vec2(-6, 12.6),
+    new Vec2(-4.5, 12.6),
+    new Vec2(5, 12.6),
+    new Vec2(7, 12.6),
+  ],
 ];
 
 /**

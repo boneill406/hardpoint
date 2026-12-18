@@ -137,6 +137,12 @@ export class Vehicle extends Entity implements VehicleView {
     return reload?.kind === 'reload' ? reload.progress : 1;
   }
 
+  get utilityReload(): number {
+    const mount = this.mountList.find((candidate) => candidate.hardpoint.trigger === 'utility');
+    const reload = mount?.weapon.describe().find((status) => status.kind === 'reload');
+    return reload?.kind === 'reload' ? reload.progress : 1;
+  }
+
   get gunSpent(): boolean {
     const gun = this.mountList[0]?.weapon.describe() ?? [];
     return gun.some(

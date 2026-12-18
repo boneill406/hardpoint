@@ -12,6 +12,7 @@ import { Hazard } from '../hazards/Hazard';
 import type { PhysicsBridge } from '../physics/PhysicsBridge';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { Vehicle } from '../vehicles/Vehicle';
+import type { WeaponSlot } from '../vehicles/VehicleDef';
 import type { VehicleView } from '../vehicles/VehicleView';
 import type { EntityId } from './Entity';
 import type { Fire, SightLine, SimQueries, Stealth } from './SimQueries';
@@ -37,7 +38,12 @@ export class WorldQueries implements SimQueries {
     private readonly bodies: PhysicsBridge,
     private readonly currentNavGrid: () => NavGrid | undefined,
     private readonly currentFootGrid: () => NavGrid | undefined,
+    private readonly lob: (shooter: EntityId, slot: WeaponSlot, aimPoint: Vec2) => Vec2 | undefined,
   ) {}
+
+  lobLanding(shooter: EntityId, slot: WeaponSlot, aimPoint: Vec2): Vec2 | undefined {
+    return this.lob(shooter, slot, aimPoint);
+  }
 
   get navGrid(): NavGrid | undefined {
     return this.currentNavGrid();

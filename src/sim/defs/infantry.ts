@@ -40,6 +40,7 @@ export interface Hold {
  */
 export const HOLDS: Readonly<Record<SoldierKit, Hold>> = {
   rifle: { right: 0.06, reach: 0.48, height: 0.625 },
+  sergeant: { right: 0.06, reach: 0.4, height: 0.625 },
   'machine-gun': { right: 0.06, reach: 0.61, height: 0.625 },
   // On his shoulder.
   rocket: { right: 0.12, reach: 0.49, height: 0.825 },
@@ -93,6 +94,65 @@ export const SQUAD_GUN: WeaponDef = {
   muzzles: carried('machine-gun').muzzles,
 };
 
+/**
+ * The sergeant's submachine gun (P3, Brendan): short and fast. A round does
+ * less than a rifle's but there are twice as many, and they spread wide, so
+ * past about 8 u most miss a tank. Starting numbers.
+ */
+export const SUBMACHINE_GUN: WeaponDef = {
+  name: 'Submachine gun',
+  size: 'small',
+  recoil: 'low',
+  ...carried('sergeant'),
+  damage: 0.35,
+  projectile: { speed: 60, radius: 0.04, lifetime: 0.3, look: 'tracer' },
+  spread: degToRad(11),
+  breaksCover: false,
+  limiters: [{ kind: 'magazine', rounds: 30, interval: 1 / 14, reloadSeconds: 2.5 }],
+};
+
+/**
+ * The sergeant's hand grenade (P3): lobbed like the grenade launcher's, over
+ * cover, but thrown short and slow, after 1 s of warning. It flies to where
+ * you were when he let go, so a tank that moves off is missed. It rolls a
+ * little and goes off 1.6 s after leaving his hand, or at once on touching a
+ * tank. Splash only. Starting numbers.
+ */
+export const HAND_GRENADE: WeaponDef = {
+  name: 'Hand grenade',
+  size: 'small',
+  recoil: 'low',
+  // Nothing to see: it leaves his hand, over his head.
+  barrel: { length: 0.1, radius: 0.03, look: 'thin-tube', collides: false },
+  muzzles: [{ right: 0 }],
+  damage: 10,
+  projectile: {
+    // Unused: a lobbed shot's speed comes from its range and flight time.
+    speed: 10,
+    radius: 0.07,
+    // A safety net only: the fuse always decides first.
+    lifetime: 5,
+    look: 'grenade',
+    arc: { launchHeight: 1, minRange: 4, maxRange: 9, flightTime: 0.9, apex: 1.8 },
+  },
+  grenade: {
+    tapWindow: 0.25,
+    tapFuse: 1.6,
+    maxFuse: 3,
+    rollFraction: 0.25,
+    rollFriction: 6,
+    bounce: 0.4,
+  },
+  splash: { radius: 1.6, damage: 10 },
+  spread: 0,
+  breaksCover: false,
+  visualScale: 0.7,
+  limiters: [
+    { kind: 'reload', seconds: 8 },
+    { kind: 'windup', seconds: 1 },
+  ],
+};
+
 /** One rocket, slow enough to step out of the way of, after 1 s of warning. */
 export const SHOULDER_ROCKET: WeaponDef = {
   ...LIGHT_MISSILE_POD,
@@ -135,8 +195,14 @@ const BODY = {
   },
 };
 
-/** A soldier with `weapon`. Any of them is dropped by a shell passing through, and tanks drive past them. */
-function soldier(name: string, kit: SoldierKit, weapon: WeaponDef): VehicleDef {
+/** Where a soldier carries grenades: thrown with the utility trigger (E or G for you). */
+export const POCKET = 'pocket';
+
+/**
+ * A soldier with `weapon`, and grenades if he has `thrown`. Any of them is
+ * dropped by a shell passing through, and tanks drive past them.
+ */
+function soldier(name: string, kit: SoldierKit, weapon: WeaponDef, thrown?: WeaponDef): VehicleDef {
   return {
     name,
     mass: 1,
@@ -170,13 +236,31 @@ function soldier(name: string, kit: SoldierKit, weapon: WeaponDef): VehicleDef {
         // Cosmetic, like every hardpoint height; drawn by the gun he carries now (`HOLDS`).
         height: HOLDS[kit].height,
       },
+      {
+        id: POCKET,
+        on: 'turret',
+        at: { forward: 0, right: 0.05 },
+        size: 'small',
+        trigger: 'utility',
+        // Cosmetic: no grenade is drawn in his hand.
+        height: 0.9,
+      },
     ],
-    loadout: { hands: weapon },
+    loadout: thrown === undefined ? { hands: weapon } : { hands: weapon, [POCKET]: thrown },
     infantry: { kit, ...BODY },
   };
 }
 
 export const RIFLEMAN: VehicleDef = soldier('Rifleman', 'rifle', RIFLE);
+
+/**
+ * One to each squad (P3, Brendan): a little tougher, a submachine gun, and
+ * grenades for a tank that sits still or hides behind cover.
+ */
+export const SERGEANT: VehicleDef = {
+  ...soldier('Sergeant', 'sergeant', SUBMACHINE_GUN, HAND_GRENADE),
+  health: 9,
+};
 
 export const ROCKET_SOLDIER: VehicleDef = soldier('Rocket soldier', 'rocket', SHOULDER_ROCKET);
 

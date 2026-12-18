@@ -3,7 +3,16 @@ import type { WeaponDef } from '../combat/WeaponDef';
 import { degToRad } from '../core/angles';
 import type { SoldierKit } from '../vehicles/InfantryDef';
 import type { VehicleDef } from '../vehicles/VehicleDef';
-import { HAND_FLAMER, RIFLE, RIFLEMAN, SHOULDER_ROCKET, SQUAD_GUN } from './infantry';
+import {
+  HAND_FLAMER,
+  HAND_GRENADE,
+  POCKET,
+  RIFLE,
+  RIFLEMAN,
+  SHOULDER_ROCKET,
+  SQUAD_GUN,
+  SUBMACHINE_GUN,
+} from './infantry';
 import { FLAMETHROWER, MACHINE_GUN } from './weapons';
 
 // You as a soldier on foot (sandbox, `?chassis=soldier`). Starting numbers.
@@ -40,6 +49,23 @@ export const SOLDIER_WEAPONS: Readonly<Record<SoldierKit, WeaponDef>> = {
     cone: { range: 5, angle: degToRad(24) },
     visualScale: 0.6,
   },
+  // Key 5: the sergeant's (P3), steadier in your hands.
+  sergeant: {
+    ...SUBMACHINE_GUN,
+    damage: 1.2,
+    spread: degToRad(5),
+  },
+};
+
+/**
+ * Your grenades (P3, G or E): no warning to wait out. Tap to throw, with a
+ * 1.6 s fuse; hold to cook it, and it goes off when you let go. One every 4 s.
+ */
+export const PLAYER_GRENADE: WeaponDef = {
+  ...HAND_GRENADE,
+  damage: 24,
+  splash: { radius: 1.8, damage: 24 },
+  limiters: [{ kind: 'semi' }, { kind: 'reload', seconds: 4 }],
 };
 
 /** The order of the number keys that pick them. */
@@ -62,7 +88,7 @@ export const PLAYER_SOLDIER: VehicleDef = {
   name: 'Soldier',
   health: 30,
   locomotion: locomotion.kind === 'legged' ? { ...locomotion, topSpeed: 3.8 } : locomotion,
-  loadout: { hands: SOLDIER_WEAPONS.rifle },
+  loadout: { hands: SOLDIER_WEAPONS.rifle, [POCKET]: PLAYER_GRENADE },
   ...(infantry === undefined
     ? {}
     : {

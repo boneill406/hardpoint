@@ -5,6 +5,7 @@ import {
   MACHINE_GUNNER,
   RIFLEMAN,
   ROCKET_SOLDIER,
+  SERGEANT,
 } from '../../src/sim/defs/infantry';
 import { HEAVY_TANK, INSURGENT_TANK, SCOUT } from '../../src/sim/defs/vehicles';
 
@@ -17,6 +18,7 @@ describe('weakestFirst', () => {
       ROCKET_SOLDIER,
       INSURGENT_TANK,
       MACHINE_GUNNER,
+      SERGEANT,
       RIFLEMAN,
     ];
     const byName = new Map(defs.map((def) => [def.name, def]));
@@ -27,6 +29,7 @@ describe('weakestFirst', () => {
     const order = weakestFirst(kills, (name) => byName.get(name)).map(({ vehicle }) => vehicle);
     expect(order).toEqual([
       RIFLEMAN.name,
+      SERGEANT.name,
       MACHINE_GUNNER.name,
       ROCKET_SOLDIER.name,
       FLAME_SOLDIER.name,

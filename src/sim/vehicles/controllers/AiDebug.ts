@@ -1,9 +1,18 @@
 import type { Vec2 } from '../../core/Vec2';
 import type { Controller } from './Controller';
 
-/** GDD §5 behavior states; `circle` is the scout's; `blind` while smoke hides its target (P69); `pinned` a squad driven over; `peek` a soldier leaning out from a corner; `idle` when there is nobody to fight. */
+/** GDD §5 behavior states; `circle` is the scout's; `blind` while smoke hides its target (P69); `pinned` a squad driven over; `peek` a soldier leaning out from a corner; `throw` a sergeant winding up to throw a grenade (P3); `idle` when there is nobody to fight. */
 export type AiState =
-  'advance' | 'engage' | 'cover' | 'reposition' | 'blind' | 'circle' | 'pinned' | 'peek' | 'idle';
+  | 'advance'
+  | 'engage'
+  | 'cover'
+  | 'reposition'
+  | 'blind'
+  | 'circle'
+  | 'pinned'
+  | 'peek'
+  | 'throw'
+  | 'idle';
 
 /** What the `?ai=on` view draws, and the soak runs check. Read-only; nothing in the sim reads it. */
 export interface AiDebug {

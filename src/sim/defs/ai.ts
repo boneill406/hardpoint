@@ -256,6 +256,25 @@ export const RIFLE_AI: InfantryAiDef = {
   },
 };
 
+/**
+ * The sergeant (P3): a rifleman's habits with a submachine gun's shorter
+ * reach, and grenades for a tank parked 2 s, or one that hid behind cover
+ * where the squad last saw it. Starting numbers.
+ */
+export const SERGEANT_AI: InfantryAiDef = {
+  ...RIFLE_AI,
+  maxRange: 17,
+  // Long bursts: thirty rounds go fast.
+  gun: { ...RIFLE_AI.gun, burst: { on: 0.6, off: 0.6 } },
+  grenade: {
+    parked: { seconds: 2, within: 1 },
+    sightedWithin: 4,
+    landsWithin: 1.2,
+    friendRoom: 2.4,
+    giveUp: 1.6,
+  },
+};
+
 /** Stops to fire one rocket, then keeps out of sight until the next is loaded. */
 export const ROCKET_AI: InfantryAiDef = {
   ...RIFLE_AI,
