@@ -1380,10 +1380,15 @@ export interface CasingKindDef {
 
 export type CasingKind = 'mg' | 'cannon' | 'autocannon';
 
+/** A soldier's brass, × his gun's: rifle and carried machine gun rounds are smaller than a tank's. */
+export const SOLDIER_CASING_SCALE = 0.7;
+
 export const CASINGS = {
+  // Brendan: 0.16 × 0.055 looked huge beside tanks and soldiers. Still about
+  // twice true size, or brass would vanish from the overhead camera.
   mg: {
-    length: 0.16,
-    diameter: 0.055,
+    length: 0.075,
+    diameter: 0.026,
     // Out of the coax's own side: it sits left of the cannon (Brendan).
     side: [-3, -1.8],
     back: [-0.4, 0.4],
@@ -1394,9 +1399,10 @@ export const CASINGS = {
     delay: 0,
     color: [0.85, 0.66, 0.28],
   } satisfies CasingKindDef,
+  // Brendan: 0.42 × 0.13 too big as well.
   cannon: {
-    length: 0.42,
-    diameter: 0.13,
+    length: 0.28,
+    diameter: 0.085,
     side: [-0.5, 0.5],
     back: [1.4, 2.2],
     up: [2.2, 3.2],
@@ -1411,8 +1417,8 @@ export const CASINGS = {
    * so cases come out at the gun's own rate, and enough for two magazines.
    */
   autocannon: {
-    length: 0.3,
-    diameter: 0.09,
+    length: 0.2,
+    diameter: 0.06,
     side: [1.6, 2.6],
     back: [-0.2, 0.6],
     up: [2, 3],

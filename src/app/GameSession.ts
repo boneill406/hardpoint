@@ -3,6 +3,7 @@ import {
   blastScale,
   clashStrength,
   CASINGS,
+  SOLDIER_CASING_SCALE,
   casingOf,
   casingScaleOf,
   SHAKE_TRAUMA,
@@ -575,7 +576,8 @@ export class GameSession {
           due.kind,
           breech,
           found.vehicle.mountFacing(found.mount),
-          casingScaleOf(found.mount.weapon.def),
+          casingScaleOf(found.mount.weapon.def) *
+            (found.vehicle.infantry === undefined ? 1 : SOLDIER_CASING_SCALE),
         );
       }
     }

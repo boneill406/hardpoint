@@ -22,7 +22,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | EMP thrown from the turret: "not quite right" (Brendan, 2026-12-10), to adjust later | T-149 | A pass on deployables' launch feel | Walker spike |
 | Safari stale paint: swarm lock boxes and floating thin marks, fixed 2026-12-11 by removing CSS filters, opacity fades and blurred shadows from moving overlays; confirm in play | — | Brendan sees neither again | Walker spike |
 | Two scouts nosing into the same gap can block each other for over 10 s before one backs out (soak seed 58, wild pilot, patient: 1 run in 320). Same family: a light tank keeps pushing at a gap that a barricade and a walker standing still have plugged (every-weapon soak, walker with barricades, wild pilot, seed 10) | — | Seen in play, or the next work on how enemies drive | P65 |
-| Soldiers look crude up close (Brendan, 2026-12-17, from a first-person recording): faces (blocky jaw, black visor band), hands, joints. Fine from overhead. Also on foot: your machine gun throws the tank's big casings; the rocket tube still fills much of the first-person view | — | A pass on the soldier model, or a bought or motion-captured one (T-185) | Infantry 9 |
+| Soldiers look crude up close (Brendan, 2026-12-17, from a first-person recording): faces (blocky jaw, black visor band), hands, joints. Fine from overhead. Also the rocket tube still fills much of the first-person view | — | A pass on the soldier model, or a bought or motion-captured one (T-185) | Infantry 9 |
 | Barricade destroyed effect: fine for now, Brendan wants to revisit it | — | A cosmetics pass on deployables | Walker spike |
 
 ## Known environment issues
@@ -43,6 +43,9 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+### Smaller casings (2026-12-17)
+Brendan: casings looked huge on tanks and soldiers. Machine gun brass 0.16 × 0.055 → 0.075 × 0.026 u (about twice true size, so it still shows from overhead), cannon 0.42 × 0.13 → 0.28 × 0.085, autocannon 0.3 × 0.09 → 0.2 × 0.06; a soldier's ×0.7 again (`SOLDIER_CASING_SCALE`). Viewed on foot and in a tank.
 
 ### Infantry 9: play as a soldier in the sandbox (2026-12-17)
 [Plan](plans/infantry-play.md). `?mode=sandbox&chassis=soldier`: walk twin-stick, 1–4 change weapon, V cycles overhead, over the shoulder and first person (your arms and gun at the bottom of the screen; eyes below crate height, so cover hides things from you too).
