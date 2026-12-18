@@ -123,6 +123,8 @@ export const HAND_FLAMER: WeaponDef = {
 
 const BODY = {
   pinSeconds: 2,
+  // A brisk walk is fine; running (the drawn run starts about here), his shots go wide. Starting numbers.
+  movingSpread: { above: 1.2, times: 2.5 },
   nearMiss: { pinSeconds: 1.2, margin: 1 },
   dive: {
     speed: 5.5,

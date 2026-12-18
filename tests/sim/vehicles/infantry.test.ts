@@ -5,6 +5,8 @@ import { Simulation } from '../../../src/sim/core/Simulation';
 import type { SimEvents } from '../../../src/sim/core/SimEvents';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
+import { angleDelta } from '../../../src/sim/core/angles';
+import { PLAYER_SOLDIER } from '../../../src/sim/defs/playerSoldier';
 import type { InfantryAiDef } from '../../../src/sim/ai/InfantryAiDef';
 import { GUNNER_AI, INSURGENT_AI, RIFLE_AI } from '../../../src/sim/defs/ai';
 import { FLAME_SQUAD, GUN_SQUAD, RIFLE_SQUAD, ROCKET_TEAM } from '../../../src/sim/defs/enemies';
@@ -763,4 +765,85 @@ describe('arrival: spread out, into cover (P2b)', () => {
       }
     },
   );
+});
+
+describe('bounding: one team moves while the other fires (P2c)', () => {
+  const stateOf = (man: Vehicle): string => aiDebugOf(man.controller)?.state ?? '';
+  const inPlace = (state: string): boolean => ['engage', 'peek', 'cover'].includes(state);
+  const shooting = (state: string): boolean => state === 'engage' || state === 'peek';
+
+  it('a man leaves his place only while one of the other team is shooting', async () => {
+    const crates = [-5, -1.5, 2, 5.5].flatMap((x) => [
+      { center: new Vec2(x, 9), width: 1.2, depth: 1.2 },
+      { center: new Vec2(x + 1.5, 12), width: 1.2, depth: 1.2 },
+    ]);
+    const made = await field({ crates });
+    const aside = { ...IDLE_COMMAND, aimPoint: new Vec2(20, 0) };
+    made.add({ ...PLAYER_TANK, health: 1000 }, 'player', Vec2.ZERO, aside);
+    const men = placeEnemy(RIFLE_SQUAD, { position: new Vec2(0, 16), heading: Math.PI });
+    men.forEach((man) => made.sim.world.add(man));
+    const teamOf = (man: Vehicle): string =>
+      (man.controller as unknown as { readonly team: string }).team;
+    let was = men.map(stateOf);
+    const unguarded: string[] = [];
+    let moves = 0;
+    made.run(60 * 30, () => {
+      const now = men.map(stateOf);
+      men.forEach((man, i) => {
+        if (!inPlace(was[i] ?? '') || now[i] !== 'advance') return;
+        moves++;
+        const theirs = men.filter(
+          (other) => teamOf(other) !== teamOf(man) && made.sim.world.get(other.id) !== undefined,
+        );
+        const covered =
+          theirs.length === 0 || theirs.some((other) => shooting(was[men.indexOf(other)] ?? ''));
+        if (!covered) unguarded.push(`${made.sim.tickCount} ${man.id} from ${was[i]}`);
+      });
+      was = now;
+    });
+    expect(moves).toBeGreaterThan(3);
+    expect(unguarded).toEqual([]);
+  });
+});
+
+describe('shooting on the run (P2c)', () => {
+  /** How far apart his shots go (rad): the widest pair, each measured from where he aimed. */
+  const spreadOf = async (running: boolean): Promise<number> => {
+    const made = await field();
+    const aimPoint = new Vec2(0, 20);
+    const man = made.add(
+      RIFLEMAN,
+      'insurgent',
+      Vec2.ZERO,
+      new ScriptedController((tick) => ({
+        ...IDLE_COMMAND,
+        aimPoint,
+        firePrimary: true,
+        // Back and forth across, flat out, a second each way.
+        ...(running ? { move: new Vec2(Math.floor(tick / 60) % 2 === 0 ? 1 : -1, 0) } : {}),
+      })),
+    );
+    const offsets: number[] = [];
+    made.sim.events.on('ShotFired', ({ shooter, origin, heading }) => {
+      if (shooter === man.id && made.sim.tickCount > 30) {
+        offsets.push(angleDelta(aimPoint.sub(origin).heading(), heading));
+      }
+    });
+    made.run(60 * 30);
+    made.sim.dispose();
+    expect(offsets.length).toBeGreaterThan(40);
+    return Math.max(...offsets) - Math.min(...offsets);
+  };
+
+  it("a running soldier's shots spread about 2.5 times as wide as a standing one's", async () => {
+    const standing = await spreadOf(false);
+    const running = await spreadOf(true);
+    expect(running / standing).toBeGreaterThan(2.1);
+    expect(running / standing).toBeLessThan(2.9);
+  });
+
+  it('your own soldier pays the same for running and gunning', () => {
+    expect(PLAYER_SOLDIER.infantry?.movingSpread).toEqual(RIFLEMAN.infantry?.movingSpread);
+    expect(PLAYER_SOLDIER.infantry?.movingSpread?.times).toBe(2.5);
+  });
 });

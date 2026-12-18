@@ -15,14 +15,19 @@ interface Member {
   spot: Vec2 | undefined;
   /** In place with the target in view: he covers the others while they move. */
   covering: boolean;
+  /** On his way somewhere: while he is, the other team holds its places (P2c). */
+  moving: boolean;
 }
+
+/** A team waiting to move this recently (ticks) goes before the one that moved last (P2c). */
+const WAITING_TICKS = 1;
 
 /**
  * What the soldiers of one squad share (infantry plan): each team's ground,
  * which spots are taken, and who is covering whom. Everything else each
  * soldier decides for himself. The base team opens fire first; then the other
  * moves to ground well round from it, and after that they take turns, one
- * moving only while the other shoots. Once any of them is in contact with
+ * moving only while the other holds and shoots (`mayMove`, P2c). Once any of them is in contact with
  * you, all of them are, and each team fights from where it is (P2a). Their
  * controllers hold it between them; it is changed only while they decide, in
  * world order, so runs replay identically.
@@ -33,6 +38,12 @@ export class Squad {
   private readonly lastTick: Record<Team, number> = { base: -1, flank: -1 };
   /** In contact before this tick. */
   private contactUntil = Number.NEGATIVE_INFINITY;
+  /** Bounding (P2c): which team last set off, and when each last wanted to. */
+  private lastMoved: Team | undefined;
+  private readonly wanted: Record<Team, number> = {
+    base: Number.NEGATIVE_INFINITY,
+    flank: Number.NEGATIVE_INFINITY,
+  };
 
   constructor(base: SquadAiDef, flank: SquadAiDef = base) {
     this.grounds = { base: new TeamGround(base), flank: new TeamGround(flank) };
@@ -58,8 +69,40 @@ export class Squad {
     );
   }
 
-  report(id: EntityId, team: Team, spot: Vec2 | undefined, covering: boolean): void {
-    this.members.set(id, { team, spot, covering });
+  report(
+    id: EntityId,
+    team: Team,
+    spot: Vec2 | undefined,
+    covering: boolean,
+    moving: boolean,
+  ): void {
+    this.members.set(id, { team, spot, covering, moving });
+  }
+
+  /**
+   * Bounding (P2c): may he set off from where he is? Only while the other team
+   * holds its places with someone shooting, or has nobody left; and if both
+   * teams want to go, the one that went last waits. A yes is his team's turn,
+   * so ask only when about to move.
+   */
+  mayMove(id: EntityId, tick: number): boolean {
+    const team = this.members.get(id)?.team;
+    if (team === undefined) {
+      return true;
+    }
+    const theirs = [...this.members.values()].filter((member) => member.team !== team);
+    if (theirs.length === 0) {
+      return true;
+    }
+    this.wanted[team] = tick;
+    const holding = !theirs.some((member) => member.moving);
+    const shooting = theirs.some((member) => member.covering);
+    const theirTurn = this.lastMoved === team && tick - this.wanted[other(team)] <= WAITING_TICKS;
+    if (!holding || !shooting || theirTurn) {
+      return false;
+    }
+    this.lastMoved = team;
+    return true;
   }
 
   /**

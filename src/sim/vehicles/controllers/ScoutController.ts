@@ -22,6 +22,8 @@ const STOW_DISTANCE = 10;
  */
 const RING_STEP = degToRad(15);
 
+/** A spot on its circles at least this far (u) beyond its arrival radius: somewhere to drive to. */
+const LEAST_DRIVE = 1;
 /** Where on its circles it looks, nearest straight in first, its own way round before the other: 0, +15°, −15° … 180°. */
 const RING_OFFSETS = ringOffsets(RING_STEP);
 
@@ -170,7 +172,10 @@ export class ScoutController implements EnemyController {
     for (const offset of RING_OFFSETS) {
       for (const radius of radii) {
         const point = center.add(Vec2.fromHeading(bearing + way * offset).scale(radius));
-        if (world.navGrid?.isOpenAt(point) !== true) {
+        // Already on a circle, the spot straight in is where it stands: it would "arrive" at
+        // once and choose it again, parked for good (a soak run, 2026-12-18).
+        const reached = point.distanceTo(here) <= this.def.driving.arriveRadius + LEAST_DRIVE;
+        if (reached || world.navGrid?.isOpenAt(point) !== true) {
           continue;
         }
         const path = world.findPath(here, point, self.id);

@@ -394,10 +394,16 @@ export class Vehicle extends Entity implements VehicleView {
   }
 
   private shotHeading(mount: WeaponMount, rng: Rng): number {
-    const spread = mount.weapon.spread();
+    const spread = mount.weapon.spread() * this.runningSpread();
     // No draw for accurate weapons, so adding the cannon doesn't shift everyone else's spread.
     const offset = spread > 0 ? rng.range(-spread / 2, spread / 2) : 0;
     return wrapAngle(this.launchFacing(mount) + offset);
+  }
+
+  /** A soldier shooting on the run sprays wider (P2c); anyone else, or standing, as his gun does. */
+  private runningSpread(): number {
+    const moving = this.infantry?.def.movingSpread;
+    return moving !== undefined && this.linearVelocity.length() > moving.above ? moving.times : 1;
   }
 
   override snapshot(): VehicleSnapshot {

@@ -9,7 +9,7 @@ _The work in [`design/soldiers.md`](../design/soldiers.md), step by step: decisi
 | P1.3 | From Brendan's screenshots: the rocket tube in view, the rocket out of its mouth, no corpse propped on his arms | **Done** 2026-12-18 |
 | P2a | Contact: never run past a tank in sight | **Done** 2026-12-18 (as built, below) |
 | P2b | Arrival: out of the gate spread out, into cover | Done 2026-12-18 (as built, below) |
-| P2c | Bounding: one team moves while the other fires | Approved 2026-12-18 |
+| P2c | Bounding: one team moves while the other fires | Done 2026-12-18 (as built, below) |
 | P2d | Roles: rifles, gun team, rockets, flamers as data | Approved 2026-12-18 |
 | P3 | The sergeant | Approved: [`infantry-sergeant.md`](infantry-sergeant.md) |
 | P4 | Hits with height | ADR first |
@@ -87,6 +87,12 @@ stateDiagram-v2
 - **D7. The moving team fires on the run** when it sees you (`fireOnMove` for rifles and machine gunners), with wider spread: `InfantryDef.movingSpread` (×2.5 to tune) applied by the sim to a soldier moving faster than a walk. Shots stay where the sim fires them, so nothing changes in render.
 - **Question for Brendan:** should your own soldier get the same penalty when he runs and guns? Recommended: yes, one rule for everyone. It makes stopping to aim matter in first person too.
 - **Tests:** while one team moves, at least one man of the other is in place firing (or none is left alive); a running soldier's shots spread 2.5 times as wide as a standing one's (fixed seed, measured over many shots).
+- **As built (2026-12-18), where it differs:**
+  - `mayLeave` stays for ducking back behind a corner (anyone else shooting will do); a new `Squad.mayMove` gates every move from a place (engage, peek, cover): the other team must have someone shooting (engage or peek, seeing you) and nobody on the move, or be all dead; if both teams want to go, the one that went last waits. Hit, under your gun, or his corner lost or burning, he still goes at once.
+  - A man out at his corner who sees nothing from it now ducks back and waits for cover instead of moving on (two men set off unguarded that way in the test).
+  - "Faster than a walk" is 1.2 u/s, about where the drawn run starts (`InfantryDef.movingSpread`). Your soldier pays the same (the recommended default; Brendan's question left open, so it's one number to change).
+  - Rocket soldiers don't fire on the run.
+  - Squads cost about twice their old scores in the fight-score soak (rifles 37 against 19, gunners 66 against 25), so their damage per second was refit now rather than in P2d; CI's quick check failed on it.
 
 ### P2d. Roles as data
 The four personalities (brief §2) as numbers in `SquadAiDef` / `InfantryAiDef`, no new behavior classes:

@@ -233,7 +233,8 @@ export const RIFLE_AI: InfantryAiDef = {
   shootTime: 2.2,
   nerve: 0.6,
   duckToReload: false,
-  fireOnMove: false,
+  // Seeing you on his way, he fires as he goes, wide (P2c, `InfantryDef.movingSpread`).
+  fireOnMove: true,
   peek: {
     ...SOLDIER_CORNER,
     search: 8,
@@ -260,6 +261,8 @@ export const ROCKET_AI: InfantryAiDef = {
   ...RIFLE_AI,
   maxRange: 23,
   duckToReload: true,
+  // A rocket wants a steady shoulder: he stops for it.
+  fireOnMove: false,
   gun: { tolerance: degToRad(3), holdSlack: 3, aimLead: 0.5 },
 };
 

@@ -140,7 +140,7 @@ export class InfantryController implements EnemyController {
     const target = nearestHostile(world, vehicle);
     if (target === undefined) {
       this.enter('idle');
-      this.squad.report(vehicle.id, this.team, undefined, false);
+      this.squad.report(vehicle.id, this.team, undefined, false, false);
       return IDLE_COMMAND;
     }
     this.modeTicks++;
@@ -150,9 +150,10 @@ export class InfantryController implements EnemyController {
     this.sense(world, vehicle, target, tick, seen);
     this.smoke.update(world, vehicle, target, seen);
     const command = this.act(vehicle, target, world, tick, seen);
-    const covering = this.mode === 'engage' && seen;
+    // Shooting from his place, at a corner or in the open, he covers the others.
+    const covering = (this.mode === 'engage' || this.mode === 'peek') && seen;
     const place = this.spot ?? vehicle.transform.position;
-    this.squad.report(vehicle.id, this.team, place, covering);
+    this.squad.report(vehicle.id, this.team, place, covering, this.mode === 'advance');
     return command;
   }
 
@@ -353,6 +354,11 @@ export class InfantryController implements EnemyController {
     this.spot = position;
     this.shifting = false;
     this.enter('engage');
+  }
+
+  /** Set off from his place: covered by the other team, his team's turn (P2c). */
+  private mayMove(self: VehicleView): boolean {
+    return this.squad.mayMove(self.id, this.now);
   }
 
   /** His team's ground is more than a leash from where it was when he chose his place by it. */
@@ -565,7 +571,7 @@ export class InfantryController implements EnemyController {
       return IDLE_COMMAND;
     }
     this.blockedTicks = this.allyInLine ? this.blockedTicks + 1 : 0;
-    if (this.blockedTicks * TICK_SECONDS >= BLOCKED_TIME && this.squad.mayLeave(self.id)) {
+    if (this.blockedTicks * TICK_SECONDS >= BLOCKED_TIME && this.mayMove(self)) {
       this.moveOn();
       this.shifting = true;
       return IDLE_COMMAND;
@@ -573,7 +579,9 @@ export class InfantryController implements EnemyController {
     const done = this.def.duckToReload
       ? justFired
       : this.modeTicks * TICK_SECONDS >= this.def.shootTime * vary(self.id);
-    if (done && this.squad.mayLeave(self.id)) {
+    // Ducking back behind his corner needs someone shooting; moving on, the other team holding (P2c).
+    const ducking = this.corner !== undefined && !this.strayed(self);
+    if (done && (ducking ? this.squad.mayLeave(self.id) : this.mayMove(self))) {
       this.leave(self, target, world);
     }
     return { ...IDLE_COMMAND, ...follow, ...this.aimAndFire(self, target, world, seen) };
@@ -671,11 +679,7 @@ export class InfantryController implements EnemyController {
     const there = off <= IN_PLACE;
     this.hiddenTicks = there ? this.hiddenTicks + 1 : 0;
     const late = off > AT_GROUND && this.modeTicks * TICK_SECONDS >= STEP_TIME;
-    if (
-      late ||
-      (off <= STEP_ARRIVE && seen) ||
-      (this.strayed(self) && this.squad.mayLeave(self.id))
-    ) {
+    if (late || (off <= STEP_ARRIVE && seen) || (this.strayed(self) && this.mayMove(self))) {
       this.moveOn();
       return IDLE_COMMAND;
     }
@@ -702,7 +706,7 @@ export class InfantryController implements EnemyController {
     const there = this.atGround(self);
     const { turns = 0, turnsOnTheWay = 0 } = this.def.peek ?? {};
     const known = this.turns >= (there ? turns : turnsOnTheWay);
-    if (known && this.squad.mayLeave(self.id)) {
+    if (known && this.mayMove(self)) {
       this.moveOn();
       this.shifting = there;
       return;
@@ -723,16 +727,21 @@ export class InfantryController implements EnemyController {
       this.enter('engage');
       return this.engage(self, target, world, seen);
     }
-    const out =
-      corner === undefined || self.transform.position.distanceTo(corner.peek) <= STEP_ARRIVE;
-    if (
-      corner === undefined ||
-      out ||
-      inFire(world, corner.peek) ||
-      this.modeTicks * TICK_SECONDS >= STEP_TIME
-    ) {
+    if (corner === undefined || inFire(world, corner.peek)) {
+      // You have come round it, or it is burning: no waiting for anyone.
       this.moveOn();
       this.shifting = true;
+      return IDLE_COMMAND;
+    }
+    const out = self.transform.position.distanceTo(corner.peek) <= STEP_ARRIVE;
+    if (out || this.modeTicks * TICK_SECONDS >= STEP_TIME) {
+      // Out, and nothing to see from here: another place, once the other team covers him (P2c).
+      if (this.mayMove(self)) {
+        this.moveOn();
+        this.shifting = true;
+      } else {
+        this.duck(self);
+      }
       return IDLE_COMMAND;
     }
     return stepTo(self, corner.peek, target, this.def.peek?.pace ?? 1);

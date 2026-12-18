@@ -150,6 +150,17 @@ describe('ScoutController', () => {
     expect(s.scout.debug.spot?.z).toBeCloseTo(0, 6);
   });
 
+  it('with no way round and already on its circle, it drives on round it rather than park where it is', () => {
+    const s = scene(new Vec2(NEAREST_CIRCLE, 0));
+    noWayRound(s);
+    expect(s.decide().throttle).toBeGreaterThan(0);
+    const spot = s.scout.debug.spot ?? Vec2.ZERO;
+    expect(spot.distanceTo(new Vec2(NEAREST_CIRCLE, 0))).toBeGreaterThan(
+      SCOUT_AI.driving.arriveRadius,
+    );
+    expect(SCOUT_AI.circle.radii.some((r) => Math.abs(r - spot.length()) < 1e-6)).toBe(true);
+  });
+
   it('with no way round and cover straight in on its nearest circle, it takes the next open spot on its circles', () => {
     const crate = { center: new Vec2(NEAREST_CIRCLE, 0), width: 2, depth: 2 };
     const s = scene(new Vec2(15, 0), 2, [crate]);

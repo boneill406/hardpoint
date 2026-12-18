@@ -31,6 +31,11 @@ export interface InfantryDef {
     /** Fire landing within `notice` u of him, he leaps from too, and is up again after `seconds`. */
     readonly fromFire: { readonly notice: number; readonly seconds: number };
   };
+  /**
+   * Shooting on the run (P2c): faster than `above` u/s, his gun's spread is
+   * `times` as wide. Stopping to aim matters, for you on foot too.
+   */
+  readonly movingSpread?: { readonly above: number; readonly times: number };
 }
 
 export type SoldierKit = 'rifle' | 'machine-gun' | 'rocket' | 'flamer';
