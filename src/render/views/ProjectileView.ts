@@ -15,7 +15,7 @@ import { RENDER_GROUP } from '../renderGroups';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { EntityView } from './EntityView';
 import { visualScaleOf } from '../vfx/effects';
-import { MUZZLE_EASE, muzzleGap, type MuzzlePose } from './muzzlePose';
+import { MUZZLE_EASE, muzzleExit, type MuzzlePose } from './muzzlePose';
 
 type Look = WeaponDef['projectile']['look'];
 
@@ -292,6 +292,8 @@ export class ProjectileView implements EntityView {
   private readonly rods: Mesh[] = [];
   private drawnAt = Vec2.ZERO;
   private drawnHeight = 0;
+  /** How far up (rad) it points as drawn: along the barrel just out of it, then level. */
+  private drawnPitch = 0;
   /** Full length of those rods (u). */
   private rodLength = TRACER.length;
   /** A missile's motor flame, shown once the motor lights. */
@@ -345,6 +347,8 @@ export class ProjectileView implements EntityView {
     const tip = this.tipAt(transform.position, transform.heading);
     this.root.position = toBabylonPosition(tip, this.height);
     this.root.rotation.y = toBabylonRotationY(transform.heading);
+    // Positive tips the nose down.
+    this.root.rotation.x = -this.drawnPitch;
     const sinceMuzzle = tip.distanceTo(this.tipAt(this.projectile.origin, transform.heading));
     this.clipRod(sinceMuzzle);
     this.updateStreak(sinceMuzzle);
@@ -383,6 +387,7 @@ export class ProjectileView implements EntityView {
     const usual = arc === undefined ? FLIGHT_HEIGHT[this.look] : (projectile.airHeight ?? radius);
     this.drawnAt = position;
     this.drawnHeight = usual;
+    this.drawnPitch = 0;
     if (muzzle === undefined || (arc !== undefined && projectile.airHeight === undefined)) {
       return;
     }
@@ -392,10 +397,13 @@ export class ProjectileView implements EntityView {
       lobbed === undefined
         ? MUZZLE_EASE.straight
         : lobbed.landing.distanceTo(projectile.origin) * MUZZLE_EASE.lobbed;
-    const gap = muzzleGap(meets > 0 ? traveled / meets : 1);
     const from = arc?.launchHeight ?? usual;
-    this.drawnHeight = usual + (muzzle.height - from) * gap;
-    this.drawnAt = position.sub(Vec2.fromHeading(heading).scale(muzzle.setback * gap));
+    // A lobbing gun is tipped to its arc's own slope, so only a straight shot leaves at an angle to its path.
+    const slope = arc === undefined ? Math.tan(muzzle.pitch) : 0;
+    const exit = muzzleExit(muzzle.height - from, slope, traveled, meets);
+    this.drawnHeight = usual + exit.rise;
+    this.drawnAt = position.sub(Vec2.fromHeading(heading).scale(muzzle.setback * exit.left));
+    this.drawnPitch = arc === undefined ? Math.atan(exit.slope) : 0;
   }
 
   private buildStreak(scene: Scene, name: string, look: Look): Mesh {

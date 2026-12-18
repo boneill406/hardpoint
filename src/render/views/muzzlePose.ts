@@ -120,11 +120,37 @@ export function tiltedMuzzle(height: number, length: number, pitch: number): Muz
   };
 }
 
+/** A shot just out of its drawn muzzle, against the sim's path. */
+export interface MuzzleExit {
+  /** How far (u) above the sim's path it is drawn; negative is below. */
+  readonly rise: number;
+  /** How much of the muzzle's setback is left: 1 at the muzzle, 0 where the paths meet. */
+  readonly left: number;
+  /** How steeply (rise per u) its drawn path climbs against the sim's: which way it points. */
+  readonly slope: number;
+}
+
 /**
- * How much of the gap between the drawn muzzle and the sim's path is left
- * once a shot is `progress` (0 … 1) of the way to where they meet: all of it
- * at the muzzle, none from 1 on, arriving smoothly.
+ * A shot `traveled` u out of a muzzle drawn `gap` u off the sim's path, its
+ * barrel pointing `slope` (rise per u) off that path: it leaves along the
+ * barrel and joins the path `meets` u out, level with it (a cubic Hermite
+ * curve). Rising from the first tick instead, a rocket's tail came up
+ * through the top of the tube it was still in (Brendan, 2026-12-18).
  */
-export function muzzleGap(progress: number): number {
-  return (1 - clamp(progress, 0, 1)) ** 2;
+export function muzzleExit(
+  gap: number,
+  slope: number,
+  traveled: number,
+  meets: number,
+): MuzzleExit {
+  if (meets <= 0 || traveled >= meets) {
+    return { rise: 0, left: 0, slope: 0 };
+  }
+  const t = clamp(traveled / meets, 0, 1);
+  // Hermite's weights: of where it starts, and of the way it starts.
+  const fromStart = 2 * t ** 3 - 3 * t ** 2 + 1;
+  const fromBarrel = t ** 3 - 2 * t ** 2 + t;
+  const rise = gap * fromStart + slope * meets * fromBarrel;
+  const climb = (gap * (6 * t ** 2 - 6 * t)) / meets + slope * (3 * t ** 2 - 4 * t + 1);
+  return { rise, left: fromStart, slope: climb };
 }

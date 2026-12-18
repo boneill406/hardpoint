@@ -1,7 +1,12 @@
 import type { Angles, LimpPose } from './rig';
 
 const DEG = Math.PI / 180;
-/** The resting poses were solved so that chest, hips and limbs all lie on the floor; `SoldierFigure` then sets his height. */
+/**
+ * The resting poses were solved so that chest, hips and limbs all lie on the
+ * floor; `SoldierFigure` then sets his height. Face down his chest lies flat:
+ * bent back over an arm under him, it propped him up like a sphinx (fixed
+ * 2026-12-18, with `limpArms` measuring from his trunk).
+ */
 export const deg = (pitch: number, yaw = 0, roll = 0): Angles => [
   pitch * DEG,
   yaw * DEG,
@@ -38,11 +43,11 @@ export const TWISTED: LimpPose = {
   'arm-left': deg(10, 83, 7),
   'arm-right': deg(-55, 149, 1),
 };
-/** On his face, one arm under him and one out ahead, a leg drawn up. */
+/** On his face, one arm out ahead and one bent beside him, a leg drawn up. */
 export const ON_HIS_FACE: LimpPose = {
   body: deg(89, 0, 0),
   pelvis: deg(0, -8, 0),
-  chest: deg(-21, 12, 0),
+  chest: deg(0, 12, 0),
   head: deg(22, 62, 0),
   'thigh-left': deg(-19, 0, -30),
   'shin-left': deg(48, 0, 0),
@@ -50,8 +55,8 @@ export const ON_HIS_FACE: LimpPose = {
   'thigh-right': deg(-6, 0, 8),
   'shin-right': deg(4, 0, 0),
   'foot-right': deg(68, 0, 0),
-  'arm-left': deg(-60, -75, 3),
-  'arm-right': deg(40, 60, -28),
+  'arm-left': deg(-86, -75, -49),
+  'arm-right': deg(45, 60, -19),
 };
 /** Curled up on his side. */
 export const ON_HIS_SIDE: LimpPose = {
@@ -72,7 +77,7 @@ export const ON_HIS_SIDE: LimpPose = {
 export const SPRAWLED: LimpPose = {
   body: deg(89, 0, 0),
   pelvis: deg(0, 14, 0),
-  chest: deg(-24, -16, 0),
+  chest: deg(0, -16, 0),
   head: deg(26, -70, 0),
   'thigh-left': deg(4, 0, -34),
   'shin-left': deg(12, 0, 0),
@@ -80,8 +85,8 @@ export const SPRAWLED: LimpPose = {
   'thigh-right': deg(-30, 0, 38),
   'shin-right': deg(58, 0, 0),
   'foot-right': deg(50, 30, 0),
-  'arm-left': deg(-55, -56, 40),
-  'arm-right': deg(-30, 51, -1),
+  'arm-left': deg(-115, -56, 47),
+  'arm-right': deg(-8, 51, 33),
 };
 /** On his back, a knee fallen out to the side, one arm up past his head. */
 export const KNEE_OUT: LimpPose = {
@@ -102,7 +107,7 @@ export const KNEE_OUT: LimpPose = {
 export const FACE_DOWN: LimpPose = {
   body: deg(89, 0, 0),
   pelvis: deg(0, 6, 0),
-  chest: deg(-21, -12, 0),
+  chest: deg(0, -12, 0),
   head: deg(22, -62, 0),
   'thigh-left': deg(-3, 14, -15),
   'shin-left': deg(8, 0, 0),
@@ -111,7 +116,7 @@ export const FACE_DOWN: LimpPose = {
   'shin-right': deg(16, 0, 0),
   'foot-right': deg(61, 20, 1),
   'arm-left': deg(66, -22, -8),
-  'arm-right': deg(-59, 33, -2),
+  'arm-right': deg(-111, 33, 7),
 };
 /** Rolled half onto his side, knees apart. */
 export const HALF_ON_HIS_SIDE: LimpPose = {

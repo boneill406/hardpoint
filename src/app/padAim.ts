@@ -1,4 +1,4 @@
-import { MUZZLE_EASE, muzzleGap, type MuzzlePose } from '../render/views/muzzlePose';
+import { MUZZLE_EASE, muzzleExit, type MuzzlePose } from '../render/views/muzzlePose';
 import { arcHeight } from '../sim/combat/landing';
 import type { LobPreview } from '../sim/core/Simulation';
 import type { WeaponSlot } from '../sim/vehicles/VehicleDef';
@@ -102,10 +102,11 @@ export function arcPoints(preview: LobPreview, muzzle?: MuzzlePose, samples = 16
     flight.length() > 0 ? flight.scale(-(muzzle?.setback ?? 0) / flight.length()) : flight;
   for (let i = 0; i <= samples; i++) {
     const t = i / samples;
-    const gap = muzzleGap(t / MUZZLE_EASE.lobbed);
+    // As `ProjectileView` draws the shell: a lobbing gun is tipped to the arc, so it leaves along it.
+    const exit = muzzleExit(rise, 0, t, MUZZLE_EASE.lobbed);
     points.push({
-      point: preview.origin.lerp(preview.landing, t).add(back.scale(gap)),
-      height: arcHeight(preview.shape, t) + rise * gap,
+      point: preview.origin.lerp(preview.landing, t).add(back.scale(exit.left)),
+      height: arcHeight(preview.shape, t) + exit.rise,
     });
   }
   return points;

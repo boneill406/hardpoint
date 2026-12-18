@@ -6,10 +6,11 @@ _The work in [`design/soldiers.md`](../design/soldiers.md), step by step: decisi
 |---|---|---|
 | P1.1 | First-person shots from the barrel, along the gun | **Done** 2026-12-17 |
 | P1.2 | Floating bodies | **Done** 2026-12-17 |
-| P2a | Contact: never run past a tank in sight | Planned below, waiting on approval |
-| P2b | Arrival: out of the gate spread out, into cover | Planned below, waiting on approval |
-| P2c | Bounding: one team moves while the other fires | Planned below, waiting on approval |
-| P2d | Roles: rifles, gun team, rockets, flamers as data | Planned below, waiting on approval |
+| P1.3 | From Brendan's screenshots: the rocket tube in view, the rocket out of its mouth, no corpse propped on his arms | **Done** 2026-12-18 |
+| P2a | Contact: never run past a tank in sight | Approved 2026-12-18 |
+| P2b | Arrival: out of the gate spread out, into cover | Approved 2026-12-18 |
+| P2c | Bounding: one team moves while the other fires | Approved 2026-12-18 |
+| P2d | Roles: rifles, gun team, rockets, flamers as data | Approved 2026-12-18 |
 | P3 | The sergeant | Approved: [`infantry-sergeant.md`](infantry-sergeant.md) |
 | P4 | Hits with height | ADR first |
 | P5–P11 | See the brief | Not started |

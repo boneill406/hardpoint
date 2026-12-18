@@ -3,7 +3,7 @@ import { HEAVY_TANK_MG, SCOUT_MG } from '../../src/sim/defs/enemyWeapons';
 import {
   gunHeight,
   launchPitch,
-  muzzleGap,
+  muzzleExit,
   pitchToward,
   stepPitch,
   tiltedMuzzle,
@@ -91,12 +91,27 @@ describe('tiltedMuzzle', () => {
   });
 });
 
-describe('muzzleGap and stepPitch', () => {
-  it('closes from all of the gap at the muzzle to none where the paths meet', () => {
-    expect(muzzleGap(0)).toBe(1);
-    expect(muzzleGap(0.5)).toBeCloseTo(0.25, 9);
-    expect(muzzleGap(1)).toBe(0);
-    expect(muzzleGap(3)).toBe(0);
+describe('muzzleExit and stepPitch', () => {
+  it('leaves along its barrel and joins the sim’s path level with it', () => {
+    expect(muzzleExit(-0.2, 0.04, 0, 5)).toEqual({ rise: -0.2, left: 1, slope: 0.04 });
+    expect(muzzleExit(-0.2, 0.04, 5, 5)).toEqual({ rise: 0, left: 0, slope: 0 });
+    expect(muzzleExit(-0.2, 0.04, 9, 5)).toEqual({ rise: 0, left: 0, slope: 0 });
+    // Its slope is how its height changes on the way.
+    const step = 1e-4;
+    const climbed =
+      muzzleExit(-0.2, 0.04, 2 + step, 5).rise - muzzleExit(-0.2, 0.04, 2 - step, 5).rise;
+    expect(muzzleExit(-0.2, 0.04, 2, 5).slope).toBeCloseTo(climbed / (2 * step), 6);
+  });
+
+  it('keeps a rocket on its tube’s line until its tail is out (Brendan, 2026-12-18)', () => {
+    // A level tube 0.2 u below the rocket's path; the rocket is 0.34 u long.
+    const out = muzzleExit(-0.2, 0, 0.34, 5);
+    expect(out.rise + 0.2).toBeLessThan(0.006);
+    expect(Math.abs(out.slope)).toBeLessThan(0.03);
+  });
+
+  it('is on the sim’s path when there is no way to ease', () => {
+    expect(muzzleExit(-0.2, 0.04, 0, 0)).toEqual({ rise: 0, left: 0, slope: 0 });
   });
 
   it('tips most of the way in a fifth of a second without passing the target', () => {

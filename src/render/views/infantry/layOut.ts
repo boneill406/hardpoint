@@ -25,6 +25,10 @@ const LIFT = { step: 0.15, most: 1.65 };
 const REST_OF_HIM: readonly Joint[] = JOINTS.filter(
   (joint) => joint !== 'arm-left' && joint !== 'arm-right' && joint !== 'gun',
 );
+/** His body without arms or legs. Lying, this is what rests on the floor. */
+const TRUNK: readonly Joint[] = ['body', 'pelvis', 'chest', 'arms', 'head'];
+/** His trunk within this (u) of the lowest of the rest of him, he is lying, not kneeling or sitting. */
+const LYING = 0.25;
 const ARMS = ['arm-left', 'arm-right'] as const;
 
 /** `pose` as this man ends up in it: limbs a little elsewhere, but each still resting as high as it was made to. */
@@ -52,7 +56,9 @@ export function layOut(pose: FullPose, outline: Outline, seed: number): FullPose
  * him is turned at the shoulder until it lies on the same floor. Falls are
  * made for one side and mirrored for the other, and his arms aren't mirror
  * images (each holds the gun its own way), so a mirrored fall can put a hand
- * under him; the floor he rests on is then that hand, and he floats.
+ * under him; the floor he rests on is then that hand, and he floats. Lying,
+ * the floor is his trunk's, not his legs': an arm under his chest would prop
+ * it up while his legs lie flat (Brendan's screenshots, 2026-12-18).
  */
 export function limpArms(pose: FullPose, outline: Outline): FullPose {
   let laid = pose;
@@ -60,7 +66,9 @@ export function limpArms(pose: FullPose, outline: Outline): FullPose {
     const placed = placeJoints(laid);
     // On his side he lies on his shoulder, which no turn of the arm lifts.
     const shoulder = (placed.get(arm)?.getTranslation().y ?? 0) - UPPER_ARM_RADIUS;
-    const floor = Math.min(lowestOf(outline, placed, REST_OF_HIM), shoulder);
+    const trunk = lowestOf(outline, placed, TRUNK);
+    const whole = lowestOf(outline, placed, REST_OF_HIM);
+    const floor = Math.min(trunk - whole <= LYING ? trunk : whole, shoulder);
     if (lowestOf(outline, placed, [arm]) < floor - REST.near) {
       const clear = leastTurnClear(laid, arm, floor, outline);
       laid = rest(clear, arm, [arm], floor, outline, REST).pose;

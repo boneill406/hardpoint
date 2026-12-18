@@ -32,7 +32,7 @@ import { TankSilhouette, type SilhouetteStyle } from './tank/TankSilhouette';
 const HELD_LIFT: Readonly<Record<SoldierKit, number>> = {
   rifle: 0.11,
   'machine-gun': 0.1,
-  rocket: -0.17,
+  rocket: -0.08,
   flamer: 0.08,
 };
 

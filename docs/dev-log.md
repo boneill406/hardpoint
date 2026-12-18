@@ -47,6 +47,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P1.3: the rocket tube in view, the rocket out of its mouth, corpses lie flat (2026-12-18)
+From Brendan's screenshots after P1.
+- **Propped corpses:** several face-down falls bent his chest back about 20° over an arm tucked under him, so he lay like a sphinx, shoulders 21 cm up where a flat body's are 12. P1's check missed it: it only asked that something other than an arm touched the floor, and his hips did. The chest is now straight in those falls (on his face, face down, sprawled) and the arm that held him up goes out ahead or beside him. `limpArms` also measures the floor from his trunk while he's lying, not from his legs, so an arm under his chest counts as under him (T-190 updated). Bodies lying on their backs were left: straightened, the pack leaves the hips hanging.
+- **The rocket tube in view:** in first person it sat so low (17 cm below where he holds it) that you saw only its mouth in the bottom corner. Now 8 cm below: a big tube on his shoulder, from the bottom-right corner toward the crosshair (`HELD_LIFT`).
+- **The rocket over the tube:** froze the game (the window losing focus pauses it) a few frames after firing. The rocket started climbing toward its flight height (0.2 u above the drawn tube) at once, so its tail, still in the tube, came up through the tube's top. Shots now leave along the barrel and bend onto the sim's path, level with it, 5 u out (`muzzleExit`, a cubic curve, replacing `muzzleGap`), and are drawn pointing along that path. The arc preview uses the same curve, so lobbed aim lines still match their shells.
+- **Checked:** 1,621 tests pass (new: lying face down, mirrored or not, any man: chest on the floor, shoulders as low as lying flat; an arm under his chest is moved out; `muzzleExit` leaves along the barrel, keeps a rocket on its tube's line until its tail is out, and meets the path level); lint, typecheck, format, build. Falls side-on and low on a scratch page, the launch frame by frame in the game.
+
 ### Soak: a scout with no way round its target no longer drives onto it (2026-12-17)
 The old seed-21 soak failure (a known issue in `design/soldiers.md` §0), looked into before new soldier work as Brendan asked.
 - **Found:** played the run headless and traced the scout. With the player wedged in a corner, every point part of the way round it was in a wall or a long way round, so `ScoutController.pickPoint` fell back on "just close in": a path to the player's own position. A scout is meant never to stop or touch its target. It drove into the gap beside the player and wedged there.
