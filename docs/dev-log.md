@@ -44,6 +44,9 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Rapier 3D for corpses approved (2026-12-17)
+Brendan approved `@dimforge/rapier3d` for render-only ragdolls (`design/soldiers.md` P7), and the same world for how tanks die (turret thrown, debris), noted in P11. Wrecks that block stay sim props.
+
 ### Soldier brief: deaths (2026-12-17)
 Docs only: `design/soldiers.md` P7 rewritten from Brendan's answers on deaths: what's wrong (float or sink, stiff, floppy, repetitive, no weight), a ragdoll for corpses with Rapier 3D in the render layer only (recommended, waiting on his OK; Rapier 3D for the whole game weighed and rejected for flat ground), many randomized falls handed to the physics, blasts that throw, hit-part reactions, slow deaths, proper run-overs, four kinds of burning death, injuries that change how a soldier fights, bodies kept for the wave.
 

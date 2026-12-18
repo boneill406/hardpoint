@@ -97,7 +97,7 @@ B wants all four, plus: "the weapons appear to actually be pointing where you ar
 
 Today: a keyframed fall per cause and side (`deaths.ts`, `fallPoses.ts`), each joint following on a spring (`LooseBody`) with limits, a jerk from the hit and a floor bounce; `layOut` varies the rest pose; walls and cover handled (`GameSession.deathAt`, `clearOfCover`).
 
-**Physics (recommended, Brendan to confirm):** a real ragdoll for corpses with **Rapier 3D in the render layer only** (`@dimforge/rapier3d`, a new dependency: ask first). Each body is capsules for the limbs with joint limits and mass; the floor, walls and props are static shapes built from the sim's arena; a fall starts keyframed and hands over to the ragdoll (powered joints holding the pose, then loosening), so it keeps intent and gains weight. Cosmetic only: corpses never affect the sim (they block nothing), so determinism is untouched. Rapier 3D for the whole game was weighed and rejected for now: rewriting physics and locomotion buys nothing on flat ground; hits with height (P4) don't need it. Revisit with terrain that has height.
+**Physics (approved by Brendan 2026-12-17):** a real ragdoll for corpses with **Rapier 3D in the render layer only** (`@dimforge/rapier3d`, dependency approved; corpses only, not the sim). Each body is capsules for the limbs with joint limits and mass; the floor, walls and props are static shapes built from the sim's arena; a fall starts keyframed and hands over to the ragdoll (powered joints holding the pose, then loosening), so it keeps intent and gains weight. Cosmetic only: corpses never affect the sim (they block nothing), so determinism is untouched. Rapier 3D for the whole game was weighed and rejected for now: rewriting physics and locomotion buys nothing on flat ground; hits with height (P4) don't need it. Revisit with terrain that has height.
 
 **Variety (B: many falls + physics + randomness):** a large set of keyframed starts per cause, side and (with P4) hit part, each randomized in timing and strength, then handed to the physics, so no two land alike.
 
@@ -129,12 +129,12 @@ Twin-stick on foot (left stick moves, right stick looks), triggers fire, bumpers
 
 ### P11. Lasting remains (lower priority, same doc by Brendan's choice)
 - **Vehicle wrecks:** a destroyed tank leaves a burnt hull instead of vanishing: charred, smoking for a while, staying for the wave (or the run). Decide with Brendan: is a wreck cover (a `Prop` with a body, blocking shots and movement, on the nav grid) or just a decal? Cover changes play and the nav grid; plan it as its own step.
+- **How a tank dies uses the same render-only Rapier 3D world as the corpses** (Brendan asked; agreed in principle): turret blown off and tumbling, hull jolting and settling, tracks, hatches and chunks bouncing off crates and walls, a wreck nudged by later blasts. Anything that must change play (a wreck that blocks) is a sim `Prop`; the render physics only plays the violence, and the settled wreck lines up with that prop. A turret landing far off is decoration unless made a prop too.
 - **Bodies stay longer:** today the dead are kept for the fire and then fade. Keep them for the wave (cap the count for frame rate, fading the oldest).
 
 ---
 
 ## 4. Open questions for Brendan (ask as each step comes up)
-- Deaths: confirm corpse physics with Rapier 3D in the render layer (P7).
 - Hits with height: approve the ADR; tanks in the same pass or after soldiers (P4).
 - Wounded: count as kills? Medics in which squads? (P6.3)
 - Models: procedural, bought, or more joints (P9).
