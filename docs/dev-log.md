@@ -22,6 +22,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | EMP thrown from the turret: "not quite right" (Brendan, 2026-12-10), to adjust later | T-149 | A pass on deployables' launch feel | Walker spike |
 | Safari stale paint: swarm lock boxes and floating thin marks, fixed 2026-12-11 by removing CSS filters, opacity fades and blurred shadows from moving overlays; confirm in play | — | Brendan sees neither again | Walker spike |
 | Two scouts nosing into the same gap can block each other for over 10 s before one backs out (soak seed 58, wild pilot, patient: 1 run in 320). Same family: a light tank keeps pushing at a gap that a barricade and a walker standing still have plugged (every-weapon soak, walker with barricades, wild pilot, seed 10) | — | Seen in play, or the next work on how enemies drive | P65 |
+| Soldiers look crude up close (Brendan, 2026-12-17, from a first-person recording): faces (blocky jaw, black visor band), hands, joints. Fine from overhead. Also on foot: your machine gun throws the tank's big casings; the rocket tube still fills much of the first-person view | — | A pass on the soldier model, or a bought or motion-captured one (T-185) | Infantry 9 |
 | Barricade destroyed effect: fine for now, Brendan wants to revisit it | — | A cosmetics pass on deployables | Walker spike |
 
 ## Known environment issues
