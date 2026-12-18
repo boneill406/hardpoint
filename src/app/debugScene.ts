@@ -10,6 +10,7 @@ import { SQUADS, type SquadKind } from './squads';
 import { LIGHT } from '../sim/defs/enemies';
 import type { EnemyDef } from '../sim/modes/WaveDef';
 import { HEAVY_TANK, INSURGENT_TANK, SCOUT } from '../sim/defs/vehicles';
+import { FLAME_SOLDIER, MACHINE_GUNNER, RIFLEMAN, ROCKET_SOLDIER } from '../sim/defs/infantry';
 import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import { PlayerController } from '../sim/vehicles/controllers/PlayerController';
 import { createVehicle } from '../sim/vehicles/VehicleFactory';
@@ -87,8 +88,40 @@ function addFromGate(simulation: Simulation, name: string, enemy: EnemyDef, inse
   }
 }
 
-/** The armor dummies' spots (`?dummies=on`), for `DummyRange`: each shows the player start one face. */
-export function dummySpots(): DummySpot[] {
+/**
+ * Soldier dummies (`?dummies=soldiers`), for watching them die: every kind,
+ * in three rows, since what is behind a man changes how he falls. Out in the
+ * open ahead of the center pillar; beside the side pillars (a wall to his
+ * side); in front of the long top walls (a wall behind him). Spots clear of
+ * the slice arena's cover by at least 0.4 u.
+ */
+const SOLDIER_KINDS = [RIFLEMAN, MACHINE_GUNNER, ROCKET_SOLDIER, FLAME_SOLDIER] as const;
+const SOLDIER_ROWS: readonly (readonly Vec2[])[] = [
+  [new Vec2(-7.5, -2), new Vec2(-2.5, -2), new Vec2(2.5, -2), new Vec2(7.5, -2)],
+  [new Vec2(-12.6, 6.5), new Vec2(-12.6, 9.5), new Vec2(12.6, 6.5), new Vec2(12.6, 9.5)],
+  [new Vec2(-7, 12.6), new Vec2(-5, 12.6), new Vec2(5, 12.6), new Vec2(7, 12.6)],
+];
+
+/**
+ * The dummies' spots for `DummyRange`: the armor dummies (`on`), each
+ * showing the player start one face, or the soldiers, facing it.
+ */
+export function dummySpots(kind: 'on' | 'soldiers'): DummySpot[] {
+  return kind === 'soldiers' ? soldierSpots() : armorSpots();
+}
+
+function soldierSpots(): DummySpot[] {
+  const start = SLICE_ARENA.playerStart.position;
+  return SOLDIER_ROWS.flatMap((row) =>
+    row.flatMap((position, i) => {
+      const def = SOLDIER_KINDS[i];
+      const heading = start.sub(position).heading();
+      return def === undefined ? [] : [{ def, transform: { position, heading } }];
+    }),
+  );
+}
+
+function armorSpots(): DummySpot[] {
   return DUMMIES.map((dummy) => {
     // Nose toward the player start, then turned so the chosen face points at it.
     const towardStart = SLICE_ARENA.playerStart.position.sub(dummy.position).heading();

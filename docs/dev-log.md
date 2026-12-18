@@ -47,6 +47,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Soldier dummies, for watching deaths (2026-12-18)
+Brendan's request while testing: a place where every soldier stands as a dummy, killed with any weapon and back 2 s later, to keep trying death animations.
+- **Built:** `?dummies=soldiers` (the dev panel's "Dummies" is now a choice: off, on for the armor dummies, soldiers). Rifleman, machine gunner, rocket soldier and flamer stand in three rows, since what is behind a man changes how he falls: in the open, beside the side pillars (a wall to his side) and in front of the long top walls (a wall behind him), all facing your start. The existing `DummyRange` brings each back at his spot 2 s after he dies. They stand idle (no AI), so they never dodge; a tank charging one can still make him dive, which is the sim's, not his brain's.
+- **Use:** `?mode=sandbox&dummies=soldiers&enemies=0&arsenal=on`, L for the weapon picker. Bodies lie 4 s and fade (`deaths.AFTER`), as in play.
+- **Checked:** tests (new: every kind in every row, facing your start; every spot at least 0.4 u clear of walls and cover; one shot dead by your cannon stands again at his spot 2 s later); the option list still parses every value; in the game: a machine gunner thrown back by a shell, standing again at his spot afterwards.
+
 ### P2b: squads arrive spread out, and never walk the open in your sights (2026-12-18)
 [Plan](plans/soldiers.md) P2b, approved by Brendan.
 - **Built:** a squad comes out of its gate in ranks 1.6 u apart (3 wide, then 2 in the gaps), forward from the slot into the arena, each place clear of walls, cover and tank hulls (`modes/openGround`, T-195) and in the squad's own lane at the gate, so the light tank beside it doesn't come out on top of anyone. A man who sees you in his range never walks across open ground to shoot (T-194): he runs flat out for cover within a dash, or takes a place a step (2.5 u) away by his team, or fights where he stands. Changing places because your gun is on him, he never picks a place still under it.

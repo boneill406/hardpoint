@@ -6,6 +6,14 @@ import { CHASSIS, SANDBOX_CHASSIS, type ChassisName } from './playerVehicle';
 import type { ViewMode } from '../render/camera/lookPose';
 import type { SilhouetteStyle } from '../render/views/tank/TankSilhouette';
 
+/** Still targets in the sandbox (`?dummies=`): none, the armor dummies, or soldiers. */
+export const DUMMY_KINDS = ['off', 'on', 'soldiers'] as const;
+export type DummyKind = (typeof DUMMY_KINDS)[number];
+
+function isDummyKind(value: string): value is DummyKind {
+  return (DUMMY_KINDS as readonly string[]).includes(value);
+}
+
 /** Debug switches read from the page URL, e.g. `http://localhost:5173/?fps=20&interp=off&pad=direct`. */
 export interface DebugParams {
   /** Render at most this many frames per second, to see how the game copes with a slow machine. */
@@ -59,8 +67,8 @@ export interface DebugParams {
   readonly infantry: number;
   /** Which kind (`?squad=rifles|rockets|guns|flamers`). */
   readonly squad: SquadKind;
-  /** `?dummies=on` adds the M3 armor dummies. */
-  readonly dummies: boolean;
+  /** `?dummies=on` adds the M3 armor dummies; `soldiers`, one of each soldier in three places, for their deaths. */
+  readonly dummies: DummyKind;
   /** `?respawn=off` stops the sandbox bringing your tank back 2 s after it's destroyed (walker spike; on by default). */
   readonly respawn: boolean;
   /** `?ai=on` draws each enemy's path, firing spot and state. */
@@ -206,11 +214,12 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
   },
   {
     name: 'dummies',
-    label: 'Armor dummies',
+    label: 'Dummies',
     group: 'Game',
-    kind: 'toggle',
+    kind: 'choice',
+    options: [...DUMMY_KINDS],
     default: 'off',
-    help: 'Sandbox only: every kind of enemy, standing still, seen from the front, side and rear',
+    help: 'Sandbox only, each back 2 s after it dies. on: every kind of enemy vehicle, front, side and rear. soldiers: every kind of soldier in the open, beside a pillar and in front of a wall, to watch them die (with Hunting tanks 0, and the arsenal for weapons)',
   },
   {
     name: 'respawn',
@@ -466,6 +475,12 @@ export function readDebugParams(search: string): DebugParams {
     warn('squad', squad, Object.keys(SQUADS).join(' | '));
   }
 
+  const dummies = params.get('dummies');
+  const dummiesValid = dummies !== null && isDummyKind(dummies);
+  if (dummies !== null && !dummiesValid) {
+    warn('dummies', dummies, DUMMY_KINDS.join(' | '));
+  }
+
   const mode = params.get('mode');
   const modeValid = mode !== null && isGameModeName(mode);
   if (mode !== null && !modeValid) {
@@ -507,7 +522,6 @@ export function readDebugParams(search: string): DebugParams {
     'interp',
     'grid',
     'hp',
-    'dummies',
     'respawn',
     'ai',
     'nav',
@@ -541,7 +555,7 @@ export function readDebugParams(search: string): DebugParams {
     enemies: enemiesValid ? enemies : DEFAULT_ENEMIES,
     infantry: infantryValid ? infantry : 0,
     squad: squadValid ? squad : 'rifles',
-    dummies: params.get('dummies') === 'on',
+    dummies: dummiesValid ? dummies : 'off',
     respawn: params.get('respawn') !== 'off',
     ai: params.get('ai') === 'on',
     nav: params.get('nav') === 'on',

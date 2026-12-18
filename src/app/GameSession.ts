@@ -214,7 +214,9 @@ export class GameSession {
                 player,
               }),
             mode: new ModeGroup([
-              ...(debug.dummies ? [new DummyRange(dummySpots(), DUMMY_RESPAWN_SECONDS)] : []),
+              ...(debug.dummies === 'off'
+                ? []
+                : [new DummyRange(dummySpots(debug.dummies), DUMMY_RESPAWN_SECONDS)]),
               ...(debug.respawn
                 ? [
                     new PlayerRespawn(
