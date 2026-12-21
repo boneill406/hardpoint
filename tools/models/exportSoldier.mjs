@@ -1,8 +1,9 @@
-// node tools/models/exportSoldier.mjs <reduced.glb> <out dir> [sheet name]
+// node tools/models/exportSoldier.mjs <reduced.glb> <out dir> [sheet name | -] [model name]
 // The game's soldier from a posed, reduced one (fit_soldier.py, then gltf-transform simplify):
 // soldier.json (his mesh in the game's space, tied to the game's 14 joints) and soldier.jpg (his
 // texture sheet; or [sheet name], such as soldier_insurgent.jpg: each side's sheet, on the same
-// mesh). The skeleton he came with is folded into ours: every Mixamo bone counts as the
+// mesh; `-` for none), or [model name] (soldier_rocket.json: his arms on the rocket tube's grip,
+// on the same sheets). The skeleton he came with is folded into ours: every Mixamo bone counts as the
 // joint of ours it moves with (fingers with the arm, toes with the foot), so `SoldierFigure` drives
 // him exactly as it drives the soldier built in code.
 /* global process, console */
@@ -31,10 +32,10 @@ const INFLUENCES = 4;
 /** Weights smaller than this are dropped, and the rest scaled back up to 1. */
 const LEAST = 0.02;
 
-const [src, outDir, sheet = 'soldier.jpg'] = process.argv.slice(2);
+const [src, outDir, sheet = 'soldier.jpg', modelName = 'soldier.json'] = process.argv.slice(2);
 if (src === undefined || outDir === undefined || outDir.includes('/art/source')) {
   throw new Error(
-    'usage: exportSoldier.mjs <reduced.glb> <out dir> [sheet name]; never into art/source',
+    'usage: exportSoldier.mjs <reduced.glb> <out dir> [sheet name | -] [model name]; never into art/source',
   );
 }
 
@@ -155,11 +156,11 @@ const file = {
   indices: out.indices,
 };
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, 'soldier.json'), JSON.stringify(file));
+writeFileSync(join(outDir, modelName), JSON.stringify(file));
 const texture = primitive.getMaterial().getBaseColorTexture();
 if (texture.getMimeType() !== 'image/jpeg')
   throw new Error('expected a JPEG texture sheet (fit_soldier.py)');
-writeFileSync(join(outDir, sheet), texture.getImage());
+if (sheet !== '-') writeFileSync(join(outDir, sheet), texture.getImage());
 
 const ys = file.positions.filter((_, i) => i % 3 === 1);
 console.log(

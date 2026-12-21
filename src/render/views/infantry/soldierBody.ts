@@ -119,11 +119,42 @@ export function buildSoldier(scene: Scene, faction: Faction, kit: SoldierKit): M
 }
 
 /**
- * A body made elsewhere (the model soldier, `soldierModel`) with this kit's gun
- * merged in: the body keeps its own uvs, the gun points at the sheet's blank corner.
+ * How much further back (u) a pack sits on the model soldier than on the body
+ * built in code: his plate carrier stands out further from his back (M3b).
  */
-export function withGun(scene: Scene, body: Mesh, kit: SoldierKit): Mesh {
-  return merge(tie(gun(scene, kit), 'gun'), [body]);
+const MODEL_PACK_BACK = 0.03;
+
+/**
+ * The kit's mark on the model soldier (M3b): the machine gunner's, rocket
+ * man's and flamer's; riflemen and the sergeant wear none. His helmet is tinted
+ * with it (`soldierModel`) and his pack or fuel bottles are painted it.
+ */
+export function modelMark(kit: SoldierKit): Color3 | undefined {
+  return kit === 'sergeant' ? undefined : MARKS[kit];
+}
+
+/**
+ * A body made elsewhere (the model soldier, `soldierModel`) with this kit's gun
+ * merged in, and for a kit with a mark (`modelMark`) his pack or fuel bottles
+ * in it: the body keeps its own uvs, the parts point at the sheet's blank corner.
+ */
+export function withKit(scene: Scene, body: Mesh, faction: Faction, kit: SoldierKit): Mesh {
+  const parts = tie(gun(scene, kit), 'gun');
+  const mark = modelMark(kit);
+  if (mark !== undefined) {
+    const packed = shiftBack(pack(scene, UNIFORMS[faction], kit, mark), MODEL_PACK_BACK);
+    parts.push(...tie(packed, 'chest'));
+  }
+  return merge(parts, [body]);
+}
+
+/** Moves `parts` back (−z) by `by`. */
+function shiftBack(parts: Mesh[], by: number): Mesh[] {
+  for (const part of parts) {
+    part.position.z -= by;
+    part.bakeCurrentTransformIntoVertices();
+  }
+  return parts;
 }
 
 /** Just the gun and the arms holding it, where he'd hold them: what he sees of himself. */

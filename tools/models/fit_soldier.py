@@ -1,6 +1,6 @@
 """Pose a Mixamo-rigged soldier for the game and export him as one textured, skinned mesh.
 
-blender -b --python fit_soldier.py -- <trimmed.glb> <posed.glb> [preview dir]
+[GRIP=rifle|rocket] blender -b --python fit_soldier.py -- <trimmed.glb> <posed.glb> [preview dir]
 
 Input: a soldier after fixMaterials.mjs and trim_hidden_skin.py (T-pose, Mixamo bones, parts named
 Body, Tops, Bottoms, Gloves, Shoes, Hats, Masks, Eyes, default as in doctortex's soldiers).
@@ -11,7 +11,7 @@ Next: exportSoldier.mjs reduces him and writes the game's file.
    over his eyes).
 2. His three textures go onto one sheet (one material, one draw call): each its own quarter, the
    fourth white, for the parts the game builds in code (the gun) and colors by vertex.
-3. Fingers curl, and the arms are posed onto the rifle (T-203); guns fit his arms, never the other
+3. Fingers curl, and the arms are posed onto the rifle, or the rocket tube (`GRIP`, T-203); guns fit his arms, never the other
    way round, so STRETCH stays 1. The pose is baked into the mesh.
 4. He is scaled so his hip joints are at the game's 0.46 u and his soles on the floor (so his knees
    and ankles land within millimeters of the game's too, T-202); the scale and lift go in the
@@ -30,13 +30,23 @@ os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
 HIP = 0.46              # u, the game's hip joints (`soldierBody` HIP.height)
 SHEET = 2048            # px, the texture sheet; each of his textures gets a quarter, at half its size
 ROLES = ['cloth', 'vest', 'helmet', 'goggles', 'mask', 'gloves', 'boots', 'skin', 'eyes']
-# Where his wrists go and his elbows point, in the game's space (u). The right hand is today's
-# `RIFLE_GRIP`; his arms are a real man's length (today's are long), so the left hand holds the
-# magazine well instead of the handguard.
-GRIP = {
-    'Right': {'wrist': (0.085, 0.605, 0.1), 'elbow': (0.2, 0.6, 0.0)},
-    'Left': {'wrist': (0.01, 0.6, 0.165), 'elbow': (-0.12, 0.58, 0.08)},
+# Where his wrists go and his elbows point, in the game's space (u), for each way of holding a gun
+# (`GRIP=rifle|rocket`; one model file each). The rifle's right hand is today's `RIFLE_GRIP`; his
+# arms are a real man's length (today's are long), so the left hand holds the magazine well
+# instead of the handguard. Every kit but the rocket holds its gun so. The rocket tube rides his
+# right shoulder (`HOLDS`): the right hand on its grip, the left under it, as far forward as his
+# arm reaches.
+GRIPS = {
+    'rifle': {
+        'Right': {'wrist': (0.085, 0.605, 0.1), 'elbow': (0.2, 0.6, 0.0)},
+        'Left': {'wrist': (0.01, 0.6, 0.165), 'elbow': (-0.12, 0.58, 0.08)},
+    },
+    'rocket': {
+        'Right': {'wrist': (0.125, 0.745, 0.13), 'elbow': (0.21, 0.6, 0.05)},
+        'Left': {'wrist': (0.055, 0.765, 0.19), 'elbow': (-0.06, 0.6, 0.12)},
+    },
 }
+GRIP = GRIPS[os.environ.get('GRIP', 'rifle')]
 STRETCH = 1.0
 CURL = {'Thumb': (0.35, 0.25, 0.2), 'Index': (0.9, 1.0, 0.6), 'Middle': (1.0, 1.1, 0.7)}
 DROP = ('default',)     # eyelashes: cut-out cards that would show as solid squares

@@ -1,8 +1,8 @@
-import { Mesh, Texture, VertexData } from '@babylonjs/core';
+import { type Color3, Mesh, Texture, VertexData } from '@babylonjs/core';
 import type { Scene } from '@babylonjs/core';
 import type { Faction } from '../../../sim/vehicles/Faction';
 import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
-import { BLANK_UV, JOINTS, withGun } from './soldierBody';
+import { BLANK_UV, JOINTS, modelMark, withKit } from './soldierBody';
 
 /**
  * Which soldier body is drawn (`?body=`, soldier models plan M2): the one built
@@ -11,8 +11,13 @@ import { BLANK_UV, JOINTS, withGun } from './soldierBody';
 export const SOLDIER_BODIES = ['shapes', 'model', 'both'] as const;
 export type SoldierBodies = (typeof SOLDIER_BODIES)[number];
 
-/** Where the game's soldier model is served from (`tools/models` makes it). */
-const MODEL_URL = 'models/soldier.json';
+/**
+ * Where the game's soldier models are served from (`tools/models` makes them):
+ * one mesh per grip, both on the same texture sheets. Every kit holds his gun
+ * as a rifleman does except the rocket man, whose hands are up under the tube
+ * on his shoulder (soldier models M3b).
+ */
+const MODEL_URLS = { rifle: 'models/soldier.json', rocket: 'models/soldier_rocket.json' } as const;
 /**
  * His texture sheet for each side, on the same mesh: the player's soldier in
  * the Russian's own green camo, insurgents in the Ukrainian's tan digital camo
@@ -113,11 +118,30 @@ export function parseSoldierModel(data: unknown): SoldierModel {
   };
 }
 
-/** Fetches the model; its texture loads with the first soldier drawn (`soldierTexture`). */
-export async function loadSoldierModel(): Promise<SoldierModel> {
-  const response = await fetch(`${import.meta.env.BASE_URL}${MODEL_URL}`);
+/** The model soldier for each grip (M3b): the rifleman's, which every kit but one uses, and the rocket man's. */
+export interface SoldierModels {
+  readonly rifle: SoldierModel;
+  readonly rocket: SoldierModel;
+}
+
+/** The mesh this kit's soldier is drawn with: his hands where his gun is held. */
+export function modelFor(models: SoldierModels, kit: SoldierKit): SoldierModel {
+  return kit === 'rocket' ? models.rocket : models.rifle;
+}
+
+/** Fetches the models; their textures load with the first soldier drawn (`soldierTexture`). */
+export async function loadSoldierModels(): Promise<SoldierModels> {
+  const [rifle, rocket] = await Promise.all([
+    fetchModel(MODEL_URLS.rifle),
+    fetchModel(MODEL_URLS.rocket),
+  ]);
+  return { rifle, rocket };
+}
+
+async function fetchModel(url: string): Promise<SoldierModel> {
+  const response = await fetch(`${import.meta.env.BASE_URL}${url}`);
   if (!response.ok) {
-    throw new Error(`soldier model: ${MODEL_URL} ${String(response.status)}`);
+    throw new Error(`soldier model: ${url} ${String(response.status)}`);
   }
   return parseSoldierModel(await response.json());
 }
@@ -148,16 +172,32 @@ export function soldierTexture(scene: Scene, faction: Faction): Texture {
 
 /**
  * The model soldier in one mesh, standing straight, tied to our joints, with
- * his gun built in code merged in (`soldierBody`'s, pointing at the sheet's
- * blank corner and colored by vertex): one draw call, as the soldier built in
- * code is.
+ * his gun and kit marks built in code merged in (`soldierBody`'s, pointing at
+ * the sheet's blank corner and colored by vertex): one draw call, as the
+ * soldier built in code is.
  */
-export function buildModelSoldier(scene: Scene, model: SoldierModel, kit: SoldierKit): Mesh {
-  return withGun(scene, modelBody(scene, model), kit);
+export function buildModelSoldier(
+  scene: Scene,
+  models: SoldierModels,
+  faction: Faction,
+  kit: SoldierKit,
+): Mesh {
+  return withKit(scene, modelBody(scene, modelFor(models, kit), modelMark(kit)), faction, kit);
 }
 
-/** His body alone, white by vertex, so the texture shows as it is. */
-function modelBody(scene: Scene, model: SoldierModel): Mesh {
+/**
+ * How strongly the kit's mark is laid over his helmet's camo (M3b): the vertex
+ * color multiplies the sheet, so the mark is brightened to make up for the camo
+ * under it being darker than white, and the pattern still shows through.
+ */
+const HELMET_TINT = 1.5;
+
+/**
+ * His body alone, white by vertex, so the texture shows as it is; with a mark,
+ * his helmet tinted with it, which reads from the camera high above as the
+ * colored helmet of the body built in code does (a band round it did not).
+ */
+function modelBody(scene: Scene, model: SoldierModel, mark?: Color3): Mesh {
   const data = new VertexData();
   data.positions = model.positions;
   data.normals = model.normals;
@@ -165,7 +205,17 @@ function modelBody(scene: Scene, model: SoldierModel): Mesh {
   data.indices = model.indices;
   data.matricesIndices = model.vertexJoints;
   data.matricesWeights = model.vertexWeights;
-  data.colors = new Float32Array((model.positions.length / 3) * 4).fill(1);
+  const colors = new Float32Array((model.positions.length / 3) * 4).fill(1);
+  if (mark !== undefined) {
+    const helmet = model.roles.indexOf('helmet');
+    const tint = [mark.r, mark.g, mark.b].map((c) => c * HELMET_TINT);
+    model.vertexRoles.forEach((role, v) => {
+      if (role === helmet) {
+        colors.set(tint, v * 4);
+      }
+    });
+  }
+  data.colors = colors;
   const mesh = new Mesh('soldier-model', scene);
   data.applyToMesh(mesh);
   return mesh;

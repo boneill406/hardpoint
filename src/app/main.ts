@@ -84,7 +84,7 @@ import {
   type WeaponChoice,
 } from './weaponChoice';
 import { HitStop } from './HitStop';
-import { loadSoldierModel } from '../render/views/infantry/soldierModel';
+import { loadSoldierModels } from '../render/views/infantry/soldierModel';
 import { RunPerformance, type PerformanceSummary } from './RunPerformance';
 import { formatAccuracy, formatDeployable, formatRunTime, type RunStatsSummary } from './RunStats';
 
@@ -357,7 +357,9 @@ async function start(): Promise<void> {
     silhouette: debug.silhouette,
     renderScale: debug.res,
     soldiers:
-      debug.body === 'shapes' ? undefined : { model: await loadSoldierModel(), bodies: debug.body },
+      debug.body === 'shapes'
+        ? undefined
+        : { models: await loadSoldierModels(), bodies: debug.body },
   });
   await renderer.warmUp();
   window.addEventListener('resize', () => renderer.resize());

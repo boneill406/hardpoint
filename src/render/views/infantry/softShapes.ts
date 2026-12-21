@@ -99,6 +99,15 @@ function finish(
   color: Color3,
   mottle: number,
 ): Mesh {
+  // The rings above wind each triangle counterclockwise seen from outside; Babylon's front
+  // faces are clockwise. Turned round here, a part shows its outside: before (until soldier
+  // models M3b) every part was drawn inside out, its far inner wall lit by inward normals,
+  // which looks right alone but lets whatever it wraps (the model's helmet) show through.
+  for (let i = 0; i < indices.length; i += 3) {
+    const second = indices[i + 1] ?? 0;
+    indices[i + 1] = indices[i + 2] ?? 0;
+    indices[i + 2] = second;
+  }
   const data = new VertexData();
   data.positions = positions;
   data.indices = indices;

@@ -3,7 +3,7 @@
  * and as the model, side by side under the game's lights, standing, walking, running or falling.
  * Drag to turn the camera, scroll to zoom. Dev only: `npm run dev`, then /tools/soldier-look.html.
  * Query: pose (stand, walk, run, crouch, fall), cam (front, back, side, three, top), side (insurgent, player),
- * r (camera distance), x and y (what it looks at).
+ * kit (rifle, sergeant, machine-gun, rocket, flamer), r (camera distance), x and y (what it looks at).
  */
 import {
   ArcRotateCamera,
@@ -21,11 +21,8 @@ import {
 } from '@babylonjs/core';
 import { SoldierFigure } from '../src/render/views/infantry/SoldierFigure';
 import { stepSoldier, standingAt } from '../src/render/views/infantry/soldierMotion';
-import {
-  loadSoldierModel,
-  soldierTexture,
-  type SoldierModel,
-} from '../src/render/views/infantry/soldierModel';
+import { loadSoldierModels, soldierTexture } from '../src/render/views/infantry/soldierModel';
+import { SOLDIER_KITS } from '../src/sim/defs/playerSoldier';
 import { Vec2 } from '../src/sim/core/Vec2';
 import type { Faction } from '../src/sim/vehicles/Faction';
 
@@ -71,6 +68,7 @@ function links(): string {
     `pose: ${row('pose', POSES, param('pose', POSES, 'stand'))}`,
     `camera: ${row('cam', CAMS, param('cam', CAMS, 'three'))}`,
     `side: ${row('side', SIDES, param('side', SIDES, 'insurgent'))}`,
+    `kit: ${row('kit', SOLDIER_KITS, param('kit', SOLDIER_KITS, 'rifle'))}`,
     'the model wears the camo; the other is built in code',
   ].join('<br>');
 }
@@ -129,8 +127,9 @@ async function start(): Promise<void> {
   camera.wheelPrecision = 80;
   camera.attachControl(canvas, true);
 
-  const model: SoldierModel = await loadSoldierModel();
+  const models = await loadSoldierModels();
   const side = param('side', SIDES, 'insurgent');
+  const kit = param('kit', SOLDIER_KITS, 'rifle');
   const root = new TransformNode('soldiers', scene);
   const made = (name: string, withModel: boolean): SoldierFigure => {
     const material = new StandardMaterial(name, scene);
@@ -139,10 +138,10 @@ async function start(): Promise<void> {
       scene,
       name,
       side,
-      'rifle',
+      kit,
       material,
       root,
-      withModel ? model : undefined,
+      withModel ? models : undefined,
     );
     if (figure.textured) {
       material.diffuseTexture = soldierTexture(scene, side);

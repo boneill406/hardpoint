@@ -90,7 +90,7 @@ export interface DebugParams {
   readonly res: number;
   /** How tanks show through cover (M6-7b): `flat` (default, Brendan's pick), `outline`, or `off`. */
   readonly silhouette: SilhouetteStyle;
-  /** `?body=`: soldiers built in code (`shapes`), the downloaded model, or both side by side (soldier models plan M2). */
+  /** `?body=`: the downloaded model (the default since soldier models M3b), soldiers built in code (`shapes`), or both side by side (M2). */
   readonly body: SoldierBodies;
   /** Controller aim assist (M5-8); `?assist=off` to compare. */
   readonly assist: boolean;
@@ -309,8 +309,8 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     group: 'Feel',
     kind: 'choice',
     options: [...SOLDIER_BODIES],
-    default: 'shapes',
-    help: 'Riflemen built in code, the downloaded model (textured), or both: every other soldier',
+    default: 'model',
+    help: 'Soldiers built in code, the downloaded model (textured, the default), or both: every other soldier',
   },
   {
     name: 'hp',
@@ -588,7 +588,7 @@ export function readDebugParams(search: string): DebugParams {
     assist: params.get('assist') !== 'off',
     bloom: params.get('bloom') !== 'off',
     silhouette: silhouetteValid ? silhouette : 'flat',
-    body: bodyValid ? body : 'shapes',
+    body: bodyValid ? body : 'model',
     res: resValid ? Number(resText) : DEFAULT_RES,
     warnings,
   };

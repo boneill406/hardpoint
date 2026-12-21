@@ -9,7 +9,7 @@ import { Hazard } from '../sim/hazards/Hazard';
 import type { EntityView } from './views/EntityView';
 import { InfantryView } from './views/InfantryView';
 import { FallenSoldiers } from './views/infantry/FallenSoldiers';
-import type { SoldierModel } from './views/infantry/soldierModel';
+import type { SoldierModels } from './views/infantry/soldierModel';
 import { HazardView } from './views/HazardView';
 import type { MuzzlePose } from './views/muzzlePose';
 import { MineView } from './views/MineView';
@@ -27,11 +27,11 @@ export interface RenderBridgeOptions {
   /** How tanks show through cover (M6-7b; `?silhouette=`). */
   readonly silhouette: SilhouetteStyle;
   /**
-   * The model soldier and who wears it (`?body=`, soldier models plan M2):
-   * every soldier, or every other one beside the body built in code. Without
-   * it, every soldier is built in code.
+   * The model soldiers and who wears them (`?body=`, soldier models plan M2):
+   * every soldier (the default since M3b), or every other one beside the body
+   * built in code. Without it, every soldier is built in code.
    */
-  readonly soldiers?: { readonly model: SoldierModel; readonly bodies: 'model' | 'both' };
+  readonly soldiers?: { readonly models: SoldierModels; readonly bodies: 'model' | 'both' };
 }
 
 /**
@@ -149,13 +149,13 @@ export class RenderBridge {
     throw new Error(`No view for entity ${entity.id} (${entity.constructor.name})`);
   }
 
-  /** The model soldier, if this one wears it: with `both`, every other soldier does. */
-  private modelFor(vehicle: Vehicle): SoldierModel | undefined {
+  /** The model soldiers, if this one wears one: with `both`, every other soldier does. */
+  private modelFor(vehicle: Vehicle): SoldierModels | undefined {
     const soldiers = this.options.soldiers;
     if (soldiers === undefined || (soldiers.bodies === 'both' && vehicle.id % 2 === 1)) {
       return undefined;
     }
-    return soldiers.model;
+    return soldiers.models;
   }
 
   /** The drawn muzzle `shot` just left, if its shooter is still here and has a view with guns. */
@@ -194,10 +194,10 @@ function vehicleView(
   vehicle: Vehicle,
   silhouette: SilhouetteStyle,
   fallen: FallenSoldiers,
-  model: SoldierModel | undefined,
+  models: SoldierModels | undefined,
 ): EntityView {
   if (vehicle.infantry !== undefined) {
-    return new InfantryView(scene, name, vehicle, vehicle.infantry, silhouette, fallen, model);
+    return new InfantryView(scene, name, vehicle, vehicle.infantry, silhouette, fallen, models);
   }
   switch (vehicle.def.locomotion.kind) {
     case 'static':

@@ -27,7 +27,7 @@ import { layOut, limpArms } from './layOut';
 import { LooseBody } from './LooseBody';
 import { type Angles, type Outline, outlineOf, placeJoints, RIG } from './rig';
 import { buildSoldier, type Joint, JOINTS } from './soldierBody';
-import { buildModelSoldier, MODEL_INFLUENCES, type SoldierModel } from './soldierModel';
+import { buildModelSoldier, MODEL_INFLUENCES, type SoldierModels } from './soldierModel';
 import type { SoldierPose } from './soldierMotion';
 
 /** A body at rest lies this far (u) clear of the floor: below it he'd show as if seen through cover. */
@@ -50,14 +50,12 @@ const FLAMES: readonly (readonly [Joint, number, number, number])[] = [
   ['shin-right', 0, -0.06, 0],
 ];
 
-/** Kits the model soldier is drawn for so far (soldier models plan M2); the rest keep the body built in code. */
-const MODEL_KITS: ReadonlySet<SoldierKit> = new Set(['rifle']);
-
 /**
  * One soldier (infantry plan): body, gear and gun in a single mesh colored by
  * vertex, moved by a skeleton of fourteen joints. One draw call each. Given
- * the model (soldier models plan M2), his body is the downloaded soldier's,
- * textured, on the same joints, so every pose, fall and death is unchanged.
+ * the models (soldier models plan M2; every kit since M3b), his body is the
+ * downloaded soldier's, textured, on the same joints, so every pose, fall and
+ * death is unchanged.
  */
 export class SoldierFigure {
   readonly root: TransformNode;
@@ -79,15 +77,15 @@ export class SoldierFigure {
     private readonly kit: SoldierKit,
     private readonly material: StandardMaterial,
     parent: TransformNode,
-    model?: SoldierModel,
+    models?: SoldierModels,
   ) {
     this.root = new TransformNode(name, scene);
     this.root.parent = parent;
-    this.textured = model !== undefined && MODEL_KITS.has(kit);
+    this.textured = models !== undefined;
     this.mesh =
-      model !== undefined && this.textured
-        ? buildModelSoldier(scene, model, kit)
-        : buildSoldier(scene, faction, kit);
+      models === undefined
+        ? buildSoldier(scene, faction, kit)
+        : buildModelSoldier(scene, models, faction, kit);
     this.mesh.name = `${name}-part`;
     this.mesh.parent = this.root;
     this.mesh.material = material;

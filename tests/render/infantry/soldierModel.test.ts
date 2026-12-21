@@ -13,17 +13,24 @@ import { SoldierFigure } from '../../../src/render/views/infantry/SoldierFigure'
 import type { DeathCause } from '../../../src/render/views/infantry/deaths';
 import {
   MODEL_INFLUENCES,
+  modelFor,
   parseSoldierModel,
   soldierTexture,
   type SoldierModel,
+  type SoldierModels,
 } from '../../../src/render/views/infantry/soldierModel';
+import { buildGun } from '../../../src/render/views/infantry/soldierBody';
+import { SOLDIER_KITS } from '../../../src/sim/defs/playerSoldier';
+import type { SoldierKit } from '../../../src/sim/vehicles/InfantryDef';
 import { standingAt } from '../../../src/render/views/infantry/soldierMotion';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 
-const FILE = join(__dirname, '../../../public/models/soldier.json');
-const raw = (): Record<string, unknown> =>
-  JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, unknown>;
+const MODELS = join(__dirname, '../../../public/models');
+const raw = (file = 'soldier.json'): Record<string, unknown> =>
+  JSON.parse(readFileSync(join(MODELS, file), 'utf8')) as Record<string, unknown>;
 const model = parseSoldierModel(raw());
+const rocket = parseSoldierModel(raw('soldier_rocket.json'));
+const models: SoldierModels = { rifle: model, rocket };
 const count = model.positions.length / 3;
 
 function heights(m: SoldierModel): number[] {
@@ -63,6 +70,23 @@ describe('the model soldier file (soldier models plan M2)', () => {
     expect(() => parseSoldierModel(stale)).toThrow(/joints/);
   });
 
+  it('has a second mesh for the rocket grip, on the same sheets and budget (M3b)', () => {
+    // Reduced in its own pose, so its triangles are its own; its uvs point into the same sheet.
+    expect(rocket.indices.length / 3).toBeLessThanOrEqual(8500);
+    expect(rocket.roles).toEqual(model.roles);
+    expect(Math.min(...rocket.uvs)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...rocket.uvs)).toBeLessThanOrEqual(1);
+    const ys = heights(rocket);
+    expect(Math.min(...ys)).toBeCloseTo(0, 2);
+    expect(Math.max(...ys)).toBeCloseTo(Math.max(...heights(model)), 2);
+  });
+
+  it('gives the rocket man the rocket grip and every other kit the rifle grip', () => {
+    for (const kit of SOLDIER_KITS) {
+      expect(modelFor(models, kit)).toBe(kit === 'rocket' ? rocket : model);
+    }
+  });
+
   it('is refused if a list is short', () => {
     const file = raw();
     const short = { ...file, normals: (file.normals as number[]).slice(3) };
@@ -82,30 +106,70 @@ function lowestOf(figure: SoldierFigure): number {
   return low + figure.root.position.y;
 }
 
-function rifleman(scene: Scene): SoldierFigure {
+function soldier(scene: Scene, kit: SoldierKit = 'rifle'): SoldierFigure {
   const root = new TransformNode('root', scene);
   return new SoldierFigure(
     scene,
     'man',
     'insurgent',
-    'rifle',
+    kit,
     new StandardMaterial('cloth', scene),
     root,
-    model,
+    models,
   );
 }
 
+/** How many vertices built in code (gun, pack, band) were merged into his body. */
+function partsOf(figure: SoldierFigure, kit: SoldierKit): number {
+  const mesh = figure.root.getChildMeshes()[0] as Mesh;
+  return mesh.getTotalVertices() - modelFor(models, kit).positions.length / 3;
+}
+
 describe('the model soldier in the game (soldier models plan M2)', () => {
-  it('is drawn textured for a rifleman, with his body and gun in one mesh', () => {
+  it.each(SOLDIER_KITS)(
+    'is drawn textured for every kit (%s), body and gun in one mesh (M3b)',
+    (kit) => {
+      const scene = new Scene(new NullEngine());
+      const figure = soldier(scene, kit);
+      expect(figure.textured).toBe(true);
+      const meshes = figure.root.getChildMeshes();
+      expect(meshes).toHaveLength(1);
+      const mesh = meshes[0] as Mesh;
+      expect(mesh.numBoneInfluencers).toBe(MODEL_INFLUENCES);
+      expect(mesh.isVerticesDataPresent(VertexBuffer.UVKind)).toBe(true);
+      expect(partsOf(figure, kit)).toBeGreaterThan(0);
+      scene.dispose();
+    },
+  );
+
+  it('marks the machine gunner, rocket man and flamer with a pack and a tinted helmet; riflemen and the sergeant wear neither', () => {
     const scene = new Scene(new NullEngine());
-    const figure = rifleman(scene);
-    expect(figure.textured).toBe(true);
-    const meshes = figure.root.getChildMeshes();
-    expect(meshes).toHaveLength(1);
-    const mesh = meshes[0] as Mesh;
-    expect(mesh.numBoneInfluencers).toBe(MODEL_INFLUENCES);
-    expect(mesh.isVerticesDataPresent(VertexBuffer.UVKind)).toBe(true);
-    expect(mesh.getTotalVertices()).toBeGreaterThan(count);
+    const helmet = model.roles.indexOf('helmet');
+    for (const kit of SOLDIER_KITS) {
+      const figure = soldier(scene, kit);
+      const packs = partsOf(figure, kit) - buildGun(scene, kit).getTotalVertices();
+      const colors =
+        (figure.root.getChildMeshes()[0] as Mesh).getVerticesData(VertexBuffer.ColorKind) ?? [];
+      const body = modelFor(models, kit);
+      let tinted = 0;
+      let elsewhere = 0;
+      for (let v = 0; v < body.positions.length / 3; v++) {
+        const white = [0, 1, 2].every((c) => colors[v * 4 + c] === 1);
+        if (body.vertexRoles[v] === helmet) {
+          tinted += white ? 0 : 1;
+        } else {
+          elsewhere += white ? 0 : 1;
+        }
+      }
+      // The rest of him is white by vertex whatever his kit, so his sheet shows as it is.
+      expect(elsewhere, kit).toBe(0);
+      if (kit === 'rifle' || kit === 'sergeant') {
+        expect([packs, tinted], kit).toEqual([0, 0]);
+      } else {
+        expect(packs, kit).toBeGreaterThan(0);
+        expect(tinted, kit).toBe(body.vertexRoles.filter((role) => role === helmet).length);
+      }
+    }
     scene.dispose();
   });
 
@@ -120,7 +184,7 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
     scene.getEngine().dispose();
   });
 
-  it('keeps the body built in code for kits the model does not wear yet', () => {
+  it('is built in code without the models (`?body=shapes`)', () => {
     const scene = new Scene(new NullEngine());
     const figure = new SoldierFigure(
       scene,
@@ -129,7 +193,6 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
       'rocket',
       new StandardMaterial('cloth', scene),
       new TransformNode('root', scene),
-      model,
     );
     expect(figure.textured).toBe(false);
     scene.dispose();
@@ -137,10 +200,12 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
 
   it('walks and crouches without going into the floor', () => {
     const scene = new Scene(new NullEngine());
-    const figure = rifleman(scene);
-    for (const pose of [{}, { speed: 1.4, stride: 0.5, ready: 0.3 }, { crouch: 1 }]) {
-      figure.pose({ ...standingAt(Vec2.ZERO, 0), ...pose });
-      expect(lowestOf(figure)).toBeGreaterThan(-0.02);
+    for (const kit of ['rifle', 'rocket'] as const) {
+      const figure = soldier(scene, kit);
+      for (const pose of [{}, { speed: 1.4, stride: 0.5, ready: 0.3 }, { crouch: 1 }]) {
+        figure.pose({ ...standingAt(Vec2.ZERO, 0), ...pose });
+        expect(lowestOf(figure), kit).toBeGreaterThan(-0.02);
+      }
     }
     scene.dispose();
   });
@@ -148,12 +213,19 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
   it.each(['shot', 'shell', 'blast', 'run-over', 'burned'] as const)(
     'killed by %s, he falls and ends up lying on the floor',
     (cause: DeathCause) => {
-      for (const push of [0, Math.PI]) {
-        for (const seed of [0, 3, 7]) {
+      for (const [push, seed, kit] of [
+        [0, 0, 'rifle'],
+        [0, 3, 'flamer'],
+        [0, 7, 'rocket'],
+        [Math.PI, 0, 'machine-gun'],
+        [Math.PI, 3, 'rocket'],
+        [Math.PI, 7, 'sergeant'],
+      ] as const) {
+        {
           const engine = new NullEngine();
           engine.getDeltaTime = () => 1000 / 30;
           const scene = new Scene(engine);
-          const figure = rifleman(scene);
+          const figure = soldier(scene, kit);
           figure.pose(standingAt(Vec2.ZERO, 0));
           figure.fall({ cause, push, seed });
           let lowest = Number.POSITIVE_INFINITY;
@@ -161,7 +233,7 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
             scene.onBeforeRenderObservable.notifyObservers(scene);
             lowest = Math.min(lowest, lowestOf(figure));
           }
-          const label = `push ${push.toFixed(1)}, seed ${String(seed)}`;
+          const label = `${kit}, push ${push.toFixed(1)}, seed ${String(seed)}`;
           expect(lowest, label).toBeGreaterThan(-0.01);
           expect(lowestOf(figure), label).toBeLessThan(0.03);
           scene.dispose();

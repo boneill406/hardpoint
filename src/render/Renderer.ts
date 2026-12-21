@@ -11,7 +11,7 @@ import {
   Scene,
   Vector3,
 } from '@babylonjs/core';
-import { Constants, MeshBuilder, StandardMaterial } from '@babylonjs/core';
+import { Constants, MeshBuilder, StandardMaterial, Texture } from '@babylonjs/core';
 import type { AbstractMesh, Mesh } from '@babylonjs/core';
 import type { NavGrid } from '../sim/ai/NavGrid';
 import type { Arena } from '../sim/arena/Arena';
@@ -60,6 +60,7 @@ import { chargeMotes } from './vfx/chargeMotes';
 import type { ScatterSpot } from './vfx/Scatter';
 import type { BurningSoldier } from './views/infantry/FallenSoldiers';
 import { InfantryView } from './views/InfantryView';
+import { soldierTexture } from './views/infantry/soldierModel';
 import { TankView } from './views/TankView';
 import { SentryView } from './views/SentryView';
 import { BarricadeView } from './views/BarricadeView';
@@ -185,6 +186,8 @@ const FAR_ASIDE = 10;
 
 /** Frames drawn before the game appears (`Renderer.warmUp`). */
 const WARM_UP_FRAMES = 12;
+/** The longest `warmUp` waits (ms) for the soldiers' texture sheets. */
+const SHEETS_WAIT_MS = 5000;
 /** No entity has this id: the camera follows nothing. */
 const NOBODY = -1;
 
@@ -225,6 +228,8 @@ export class Renderer {
   /** Where a lobbed shot will land, drawn on the floor (chase and first person only). */
   private landingMark: Mesh | undefined;
   private readonly bridge: RenderBridge;
+  /** Whether soldiers wear the models (`?body=`), whose texture sheets `warmUp` loads. */
+  private readonly wearsModels: boolean;
   /** Tanks drawn last frame, so EMP bolts know a hull from a mine. */
   private drawnTankIds = new Set<EntityId>();
   /** Each barricade's wear stage last frame, to mark each drop (`drawWornCover`). */
@@ -272,6 +277,7 @@ export class Renderer {
     }
 
     this.bridge = new RenderBridge(this.scene, options);
+    this.wearsModels = options.soldiers !== undefined;
     this.profiles = new VehicleProfiles(this.scene, this.bridge);
     this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.slug);
     this.instrumentation = new SceneInstrumentation(this.scene);
@@ -292,6 +298,18 @@ export class Renderer {
    * the game for up to 0.4 s at the first shot on a browser new to it.
    */
   async warmUp(): Promise<void> {
+    if (this.wearsModels) {
+      // A mesh is drawn only once its texture has loaded: left until the first soldier of a
+      // side appeared, his sheet kept him unseen (but for his shadow) for his first frames.
+      // A sheet that fails to load never says so: the wait is capped, so loading goes on.
+      const sheets = (['insurgent', 'player'] as const).map((side) =>
+        soldierTexture(this.scene, side),
+      );
+      await Promise.race([
+        new Promise<void>((resolve) => Texture.WhenAllReady(sheets, resolve)),
+        new Promise((resolve) => setTimeout(resolve, SHEETS_WAIT_MS)),
+      ]);
+    }
     const canvas = this.engine.getRenderingCanvas();
     const extras = [...warmUpShots(), warmUpSoldier()];
     canvas?.style.setProperty('visibility', 'hidden');

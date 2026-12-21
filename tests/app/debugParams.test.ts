@@ -91,7 +91,7 @@ describe('readDebugParams', () => {
       assist: true,
       bloom: true,
       silhouette: 'flat',
-      body: 'shapes',
+      body: 'model',
       res: 1.5,
       warnings: [],
     });
