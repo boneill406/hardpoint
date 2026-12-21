@@ -6,8 +6,9 @@ doctortex's two soldiers wear the same jacket (the same mesh, the same texture l
 Ukrainian's carrier is only paint on it: two smooth coyote panels, front and back, where the
 Russian's olive harness has holes. So the panels are found in the Ukrainian's jacket texture
 (their color, smoothed, grown out from a point inside each) and painted into the Russian's in
-`CARRIER_COLOR`, keeping only their light and shade (stitching, weave), grown a little to meet the
-harness, with a soft edge. No geometry changes. Writes a new file; the downloads are never touched.
+`CARRIER_COLOR` (their own coyote by default), keeping only their light and shade (stitching,
+weave), grown a little to meet the harness, with a soft edge. No geometry changes. Writes a new
+file; the downloads are never touched.
 """
 import bpy, os, sys
 import numpy as np
@@ -26,8 +27,9 @@ SHARE = 0.55    # of that box that must be panel-colored
 TRIM = 8        # px: tendrils thinner than twice this are cut off the panels
 GROW = 4        # px the paint reaches past the panels, so no camo shows between them and the harness
 FEATHER = 2     # px of soft edge where the paint meets the Russian's jacket
-# The carrier's color (sRGB hex): dark olive by default.
-CARRIER_COLOR = os.environ.get('CARRIER_COLOR', '#474b36')
+# The carrier's color: `coyote` (the Ukrainian's own, the default) or an sRGB hex such as
+# '#474b36' (dark olive, the M2 color).
+CARRIER_COLOR = os.environ.get('CARRIER_COLOR', 'coyote')
 SHADE = (0.7, 1.3)  # how far the panels' light and shade may darken or lighten that color
 
 
@@ -96,7 +98,10 @@ luma = theirs[..., :3] @ np.array([0.3, 0.59, 0.11], dtype=np.float32)
 core = panels & near
 shade = np.where(core, luma / np.median(luma[core]), 1.0)
 shade = np.clip(box(shade.astype(np.float32), 1), *SHADE)
-paint = np.array([int(CARRIER_COLOR[i:i + 2], 16) / 255 for i in (1, 3, 5)], dtype=np.float32)
+if CARRIER_COLOR == 'coyote':
+    paint = color.astype(np.float32)
+else:
+    paint = np.array([int(CARRIER_COLOR[i:i + 2], 16) / 255 for i in (1, 3, 5)], dtype=np.float32)
 carrier = np.concatenate([shade[..., None] * paint, theirs[..., 3:]], axis=-1)
 region = box(panels.astype(np.float32), GROW) > 0.001
 soft = box(region.astype(np.float32), FEATHER)[..., None]

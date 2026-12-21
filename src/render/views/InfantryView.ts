@@ -75,7 +75,7 @@ export class InfantryView implements EntityView {
     this.kit = kit;
     this.figure = new SoldierFigure(scene, name, faction, kit, this.material, this.root, model);
     if (this.figure.textured) {
-      this.material.diffuseTexture = soldierTexture(scene);
+      this.material.diffuseTexture = soldierTexture(scene, faction);
     }
     this.pose = standingAt(transform.position, turret.heading);
     this.silhouette =

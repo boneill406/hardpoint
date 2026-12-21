@@ -1,5 +1,6 @@
 import { Mesh, Texture, VertexData } from '@babylonjs/core';
 import type { Scene } from '@babylonjs/core';
+import type { Faction } from '../../../sim/vehicles/Faction';
 import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
 import { BLANK_UV, JOINTS, withGun } from './soldierBody';
 
@@ -12,7 +13,15 @@ export type SoldierBodies = (typeof SOLDIER_BODIES)[number];
 
 /** Where the game's soldier model is served from (`tools/models` makes it). */
 const MODEL_URL = 'models/soldier.json';
-const TEXTURE_URL = 'models/soldier.jpg';
+/**
+ * His texture sheet for each side, on the same mesh: the player's soldier in
+ * the Russian's own green camo, insurgents in the Ukrainian's tan digital camo
+ * with dark gray gear (soldier models M3a, `tan_camo.py`).
+ */
+const TEXTURE_URLS: Readonly<Record<Faction, string>> = {
+  player: 'models/soldier.jpg',
+  insurgent: 'models/soldier_insurgent.jpg',
+};
 
 /** How many joints move one of his vertices (`Mesh.numBoneInfluencers`). */
 export const MODEL_INFLUENCES = 4;
@@ -113,18 +122,26 @@ export async function loadSoldierModel(): Promise<SoldierModel> {
   return parseSoldierModel(await response.json());
 }
 
-const textures = new WeakMap<Scene, Texture>();
+const textures = new WeakMap<Scene, Map<Faction, Texture>>();
 
-/** His texture sheet: one for every soldier of the scene, so it is fetched and uploaded once. */
-export function soldierTexture(scene: Scene): Texture {
-  let texture = textures.get(scene);
+/**
+ * His texture sheet for a side: one for every soldier of that side in the
+ * scene, so each is fetched and uploaded once.
+ */
+export function soldierTexture(scene: Scene, faction: Faction): Texture {
+  let sheets = textures.get(scene);
+  if (sheets === undefined) {
+    sheets = new Map();
+    textures.set(scene, sheets);
+  }
+  let texture = sheets.get(faction);
   if (texture === undefined) {
     // The model's uvs are glTF's: v runs down from the image's top.
-    texture = new Texture(`${import.meta.env.BASE_URL}${TEXTURE_URL}`, scene, {
+    texture = new Texture(`${import.meta.env.BASE_URL}${TEXTURE_URLS[faction]}`, scene, {
       invertY: false,
     });
-    texture.name = 'soldier-sheet';
-    textures.set(scene, texture);
+    texture.name = `soldier-sheet-${faction}`;
+    sheets.set(faction, texture);
   }
   return texture;
 }

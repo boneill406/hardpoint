@@ -14,6 +14,7 @@ import type { DeathCause } from '../../../src/render/views/infantry/deaths';
 import {
   MODEL_INFLUENCES,
   parseSoldierModel,
+  soldierTexture,
   type SoldierModel,
 } from '../../../src/render/views/infantry/soldierModel';
 import { standingAt } from '../../../src/render/views/infantry/soldierMotion';
@@ -106,6 +107,17 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
     expect(mesh.isVerticesDataPresent(VertexBuffer.UVKind)).toBe(true);
     expect(mesh.getTotalVertices()).toBeGreaterThan(count);
     scene.dispose();
+  });
+
+  it('wears a sheet per side, one sheet for every soldier of a side (M3a)', () => {
+    const scene = new Scene(new NullEngine());
+    const player = soldierTexture(scene, 'player');
+    const insurgent = soldierTexture(scene, 'insurgent');
+    expect(soldierTexture(scene, 'player')).toBe(player);
+    expect(insurgent).not.toBe(player);
+    expect(player.url).toMatch(/models\/soldier\.jpg$/);
+    expect(insurgent.url).toMatch(/models\/soldier_insurgent\.jpg$/);
+    scene.getEngine().dispose();
   });
 
   it('keeps the body built in code for kits the model does not wear yet', () => {

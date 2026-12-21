@@ -6,7 +6,8 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 |---|---|---|
 | M1 | Find free rigged soldier models (CC0 or CC-BY); Brendan picks and downloads; measure cost | Done 2026-12-21: doctortex's "Russian Soldier" (CC BY), 8k triangles |
 | M2 | Spike: the pick as one mesh, its bones mapped to ours, one kit on the dummy range beside today's | Done 2026-12-21: riflemen, `?body=model` or `both`; D8 and D9 reversed (D11–D14) |
-| M3 | Every kit: tints by kit and side, helmets, cap, packs and tanks as parts on the head and chest; elbows and a grip per gun; first person | Next |
+| M3a | A sheet per side: insurgents in the Ukrainian's tan digital camo with dark gray gear, the player's soldier in the Russian's green; carrier coyote | Done 2026-12-21 (D15, D16) |
+| M3 | Every kit: tints by kit, helmets, cap, packs and tanks as parts on the head and chest; elbows and a grip per gun; first person | Next |
 | M4 | Guns rebuilt in code, more detail, real proportions | Not started |
 | R1 | Ragdoll spike: Rapier 3D, one kind of death, beside today's | Not started |
 | R2 | Ragdolls for every death; blasts throw bodies | Not started |
@@ -38,7 +39,12 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 - **D11, the original camo:** the flat colors (D8) looked worse; the model keeps its own textures, on one sheet (one material, one draw call, as D8 wanted; T-204).
 - **D12, his eyes, goggles up:** the balaclava shows his eyes; the goggles stay on the helmet as the model has them. `fit_soldier.py` can still lower them (`GOGGLES=down`), but the helmet's strap stays up.
 - **D13, a plate carrier, dark olive:** the Ukrainian's carrier, front and back, is painted onto the Russian's jacket (the two wear the same jacket mesh); dark olive over coyote and dark gray. Its rough spots up close are a follow-up.
+- **D13 was changed in M3a** (D15): the carrier is coyote again.
 - **D14, guns fit the soldier:** his arms are never stretched to a gun; the gun's place and shape change to fit his hands instead. His left hand holds the magazine well (T-203).
+
+## Decisions (Brendan, 2026-12-21, M3a)
+- **D15, the carrier coyote:** the Ukrainian's own color (`add_carrier.py`'s default now), on both sides.
+- **D16, a camo per side:** insurgents wear tan, the player's soldier keeps the Russian's green. Of the two ways tried, recoloring the Russian's own pattern tan and putting the Ukrainian's pattern on, Brendan picked the Ukrainian's (`tools/models/tan_camo.py`, `CAMO=pattern`): his jacket comes over as it is (the same mesh), his trousers' pattern is laid on the Russian's trousers and helmet cover. On the insurgents the olive gear (leg straps, knee pads, holster, gloves, face cover, goggle strap) is dark gray. One mesh, one sheet per side (`soldier.jpg`, `soldier_insurgent.jpg`; T-205).
 
 ## Models (M1–M4)
 - **Budget:** about 8k triangles a soldier (D7), one mesh and one material (D11), so three squads and 40 bodies hold 60 fps.

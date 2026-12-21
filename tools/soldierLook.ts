@@ -145,7 +145,7 @@ async function start(): Promise<void> {
       withModel ? model : undefined,
     );
     if (figure.textured) {
-      material.diffuseTexture = soldierTexture(scene);
+      material.diffuseTexture = soldierTexture(scene, side);
     }
     for (const mesh of figure.root.getChildMeshes()) {
       shadows.addShadowCaster(mesh);

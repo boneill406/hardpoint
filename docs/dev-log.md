@@ -26,7 +26,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | Soldiers look crude up close (Brendan, 2026-12-17, from a first-person recording): faces (blocky jaw, black visor band), hands, joints. Fine from overhead. (The rocket tube filling the first-person view: lowered in P1) | — | A pass on the soldier model, or a bought or motion-captured one (T-185) | Infantry 9 |
 | First person: the machine gun's flash and the flamer's nozzle glow are very big that close to your eye; running, a rifleman's gun is drawn across his chest though he fires straight ahead | — | P5 (weapon feel: flash at the barrel, every gun pointing where it fires) | P1 |
 | Barricade destroyed effect: fine for now, Brendan wants to revisit it | — | A cosmetics pass on deployables | Walker spike |
-| The model soldier's plate carrier looks a little wonky in spots up close (Brendan, 2026-12-21): it is the Ukrainian's carrier painted onto the Russian's jacket (`tools/models/add_carrier.py`), recolored dark olive, so its edges follow the paint, not the harness | — | A pass on the soldier's textures (M3, or repainting the carrier by hand in Blender) | Soldier models M2 |
+| The model soldier's plate carrier looks a little wonky in spots up close (Brendan, 2026-12-21): it is the Ukrainian's carrier painted onto the Russian's jacket (`tools/models/add_carrier.py`), recolored (dark olive then, coyote since M3a), so its edges follow the paint, not the harness | — | A pass on the soldier's textures (M3, or repainting the carrier by hand in Blender) | Soldier models M2 |
 
 ## Known environment issues
 Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't rediscovered.
@@ -49,6 +49,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+### Soldier models M3a: insurgents in tan, the player in green (2026-12-21)
+- **Built:** the model soldier has a texture sheet per side on one mesh (`soldierTexture(scene, faction)`): insurgent riflemen wear the Ukrainian's tan digital camo with dark gray gear, the player's soldier on foot keeps the Russian's green; both wear the plate carrier in its own coyote again (D15, D16). New step `tools/models/tan_camo.py`: `CAMO=pattern` copies the Ukrainian's jacket pixels (the same jacket mesh), lays his trousers' pattern over the Russian's trousers and helmet cover as a mirrored swatch scaled to the same size on the body, and paints the olive gear `GEAR_COLOR`; `CAMO=none` runs the green through the same Blender round trip so both sheets fit one `soldier.json`. `exportSoldier.mjs` takes the sheet's name (`soldier_insurgent.jpg`). The close-up page's side switch shows each.
+- **Issues:** projecting the Ukrainian's trousers and helmet onto the Russian's (a bake) smeared his helmet band and night-vision mount over the cover and missed half the trousers: the two are other shapes, so the pattern is laid on instead. Telling camo from gear by how busy the texture is lost the webbing straps (their stitching is busy) or the camo's big blots; by hue it works (the Russian's camo mixes greens, teal and brown, his gear is all one olive), weighted by chroma so the black goggles don't count. The green and tan exports differed by 5 vertices (one more Blender round trip): `CAMO=none` gives the green the same one.
+- **Trade-offs:** T-205 (a second sheet; the swatch repeats; camo and gear told apart by script). T-204's side half is cleared.
+- **For Brendan:** `?mode=sandbox&dummies=soldiers&enemies=0&body=model` (insurgents), `/tools/soldier-look.html` with side insurgent or player, and `?chassis=soldier&body=model` with a squad (`&infantry=1`) for both at once. Still only riflemen wear the model.
 
 ### Soldier models M2: the model soldier in the game (2026-12-21)
 [Plan](plans/soldier-models.md) M2, decisions D11–D14 (D8 and D9 reversed).
