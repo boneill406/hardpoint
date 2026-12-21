@@ -18,6 +18,7 @@ import type { Death } from './infantry/deaths';
 import type { BurningSoldier, FallenSoldiers } from './infantry/FallenSoldiers';
 import { SoldierFigure } from './infantry/SoldierFigure';
 import { buildHeldGun, TUBE_BACK } from './infantry/soldierBody';
+import { soldierTexture, type SoldierModel } from './infantry/soldierModel';
 import { standingAt, stepSoldier, type SoldierPose } from './infantry/soldierMotion';
 import { pitchToward, stepPitch, tiltedMuzzle, type MuzzlePose } from './muzzlePose';
 import { FLIGHT_HEIGHT } from './ProjectileView';
@@ -63,6 +64,7 @@ export class InfantryView implements EntityView {
     private readonly infantry: Infantry,
     silhouette: SilhouetteStyle,
     private readonly fallen: FallenSoldiers,
+    model?: SoldierModel,
   ) {
     const { faction, transform, turret } = vehicle;
     this.root = new TransformNode(name, scene);
@@ -71,7 +73,10 @@ export class InfantryView implements EntityView {
     // You can change your gun (a refit rebuilds the view); a squad's soldiers keep theirs.
     const kit = kitOf(vehicle.mounts[0]?.weapon.def) ?? infantry.def.kit;
     this.kit = kit;
-    this.figure = new SoldierFigure(scene, name, faction, kit, this.material, this.root);
+    this.figure = new SoldierFigure(scene, name, faction, kit, this.material, this.root, model);
+    if (this.figure.textured) {
+      this.material.diffuseTexture = soldierTexture(scene);
+    }
     this.pose = standingAt(transform.position, turret.heading);
     this.silhouette =
       silhouette === 'off' ? undefined : new TankSilhouette(scene, this.root, silhouette, faction);

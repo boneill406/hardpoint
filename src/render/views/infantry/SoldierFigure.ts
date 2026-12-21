@@ -27,6 +27,7 @@ import { layOut, limpArms } from './layOut';
 import { LooseBody } from './LooseBody';
 import { type Angles, type Outline, outlineOf, placeJoints, RIG } from './rig';
 import { buildSoldier, type Joint, JOINTS } from './soldierBody';
+import { buildModelSoldier, MODEL_INFLUENCES, type SoldierModel } from './soldierModel';
 import type { SoldierPose } from './soldierMotion';
 
 /** A body at rest lies this far (u) clear of the floor: below it he'd show as if seen through cover. */
@@ -49,15 +50,22 @@ const FLAMES: readonly (readonly [Joint, number, number, number])[] = [
   ['shin-right', 0, -0.06, 0],
 ];
 
+/** Kits the model soldier is drawn for so far (soldier models plan M2); the rest keep the body built in code. */
+const MODEL_KITS: ReadonlySet<SoldierKit> = new Set(['rifle']);
+
 /**
  * One soldier (infantry plan): body, gear and gun in a single mesh colored by
- * vertex, moved by a skeleton of fourteen joints. One draw call each.
+ * vertex, moved by a skeleton of fourteen joints. One draw call each. Given
+ * the model (soldier models plan M2), his body is the downloaded soldier's,
+ * textured, on the same joints, so every pose, fall and death is unchanged.
  */
 export class SoldierFigure {
   readonly root: TransformNode;
   private readonly mesh: Mesh;
   private readonly skeleton: Skeleton;
   private readonly bones: ReadonlyMap<Joint, Bone>;
+  /** Whether his body is the model's, drawn with its texture sheet. */
+  readonly textured: boolean;
   private joints: BodyJoints | undefined;
   private fire: BodyFire | undefined;
   /** Seconds since he fell, and his age when he was told to go (P11). */
@@ -69,18 +77,24 @@ export class SoldierFigure {
     name: string,
     faction: Faction,
     private readonly kit: SoldierKit,
-    material: StandardMaterial,
+    private readonly material: StandardMaterial,
     parent: TransformNode,
+    model?: SoldierModel,
   ) {
     this.root = new TransformNode(name, scene);
     this.root.parent = parent;
-    this.mesh = buildSoldier(scene, faction, kit);
+    this.textured = model !== undefined && MODEL_KITS.has(kit);
+    this.mesh =
+      model !== undefined && this.textured
+        ? buildModelSoldier(scene, model, kit)
+        : buildSoldier(scene, faction, kit);
     this.mesh.name = `${name}-part`;
     this.mesh.parent = this.root;
     this.mesh.material = material;
     this.mesh.isPickable = false;
     this.mesh.renderingGroupId = RENDER_GROUP.tanks;
-    this.mesh.numBoneInfluencers = 1;
+    // The model bends smoothly at his joints; the body built in code is rigid parts.
+    this.mesh.numBoneInfluencers = this.textured ? MODEL_INFLUENCES : 1;
     // Upright, lying or in the air: never culled while any of him shows.
     this.mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1, 0, -1), new Vector3(1, 1.5, 1)));
     castShadow(this.mesh);
@@ -112,6 +126,7 @@ export class SoldierFigure {
     this.root.parent = null;
     const look = new StandardMaterial(`${this.root.name}-fallen`, this.scene);
     look.specularColor = Color3.Black();
+    look.diffuseTexture = this.material.diffuseTexture;
     this.mesh.material = look;
     const facing = this.root.rotation.y;
     const { seed, cause, push } = death;

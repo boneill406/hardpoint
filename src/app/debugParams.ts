@@ -5,6 +5,7 @@ import type { FaceRule } from '../sim/combat/ArmorDef';
 import { CHASSIS, SANDBOX_CHASSIS, type ChassisName } from './playerVehicle';
 import type { ViewMode } from '../render/camera/lookPose';
 import type { SilhouetteStyle } from '../render/views/tank/TankSilhouette';
+import { SOLDIER_BODIES, type SoldierBodies } from '../render/views/infantry/soldierModel';
 
 /** Still targets in the sandbox (`?dummies=`): none, the armor dummies, or soldiers. */
 export const DUMMY_KINDS = ['off', 'on', 'soldiers'] as const;
@@ -12,6 +13,10 @@ export type DummyKind = (typeof DUMMY_KINDS)[number];
 
 function isDummyKind(value: string): value is DummyKind {
   return (DUMMY_KINDS as readonly string[]).includes(value);
+}
+
+function isSoldierBodies(value: string): value is SoldierBodies {
+  return (SOLDIER_BODIES as readonly string[]).includes(value);
 }
 
 /** Debug switches read from the page URL, e.g. `http://localhost:5173/?fps=20&interp=off&pad=direct`. */
@@ -85,6 +90,8 @@ export interface DebugParams {
   readonly res: number;
   /** How tanks show through cover (M6-7b): `flat` (default, Brendan's pick), `outline`, or `off`. */
   readonly silhouette: SilhouetteStyle;
+  /** `?body=`: soldiers built in code (`shapes`), the downloaded model, or both side by side (soldier models plan M2). */
+  readonly body: SoldierBodies;
   /** Controller aim assist (M5-8); `?assist=off` to compare. */
   readonly assist: boolean;
   /** Sun shadows (M6-7a); `?shadows=off` for the performance check. */
@@ -297,6 +304,15 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     help: 'You always; enemies only while you can see them',
   },
   {
+    name: 'body',
+    label: 'Soldier body',
+    group: 'Feel',
+    kind: 'choice',
+    options: [...SOLDIER_BODIES],
+    default: 'shapes',
+    help: 'Riflemen built in code, the downloaded model (textured), or both: every other soldier',
+  },
+  {
     name: 'hp',
     label: 'Health bars + damage numbers',
     group: 'Debug views',
@@ -481,6 +497,12 @@ export function readDebugParams(search: string): DebugParams {
     warn('dummies', dummies, DUMMY_KINDS.join(' | '));
   }
 
+  const body = params.get('body');
+  const bodyValid = body !== null && isSoldierBodies(body);
+  if (body !== null && !bodyValid) {
+    warn('body', body, SOLDIER_BODIES.join(' | '));
+  }
+
   const mode = params.get('mode');
   const modeValid = mode !== null && isGameModeName(mode);
   if (mode !== null && !modeValid) {
@@ -566,6 +588,7 @@ export function readDebugParams(search: string): DebugParams {
     assist: params.get('assist') !== 'off',
     bloom: params.get('bloom') !== 'off',
     silhouette: silhouetteValid ? silhouette : 'flat',
+    body: bodyValid ? body : 'shapes',
     res: resValid ? Number(resText) : DEFAULT_RES,
     warnings,
   };

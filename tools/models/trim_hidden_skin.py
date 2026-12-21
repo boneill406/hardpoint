@@ -2,7 +2,9 @@
 
 The skin is the biggest mesh of the material the eyes share (PackedMaterial0 in the doctortex
 soldiers). A skin face goes if a ray out along its normal, from its middle and every corner,
-meets clothing within 10 cm. Never writes the source.
+meets clothing within 10 cm. Only clothing counts: the eyes and the lashes share the skin's
+material, and counting the lashes, which stand just in front of the eyelids, took the eyelids away.
+Never writes the source.
 
 blender -b --python trim_hidden_skin.py -- <in.glb> <out.glb>
 """
@@ -20,7 +22,7 @@ meshes = [o for o in bpy.data.objects if o.type == 'MESH']
 skin = max((o for o in meshes if o.material_slots[0].material.name.startswith('PackedMaterial0')), key=lambda o: len(o.data.polygons))
 verts, polys = [], []
 for o in meshes:
-    if o is skin: continue
+    if o.material_slots[0].material.name.startswith('PackedMaterial0'): continue
     base = len(verts)
     verts += [o.matrix_world @ v.co for v in o.data.vertices]
     polys += [[base + i for i in p.vertices] for p in o.data.polygons]

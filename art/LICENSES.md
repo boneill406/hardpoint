@@ -4,8 +4,8 @@ Third-party models used, or being tried, in Hardpoint. CC BY 4.0 asks for credit
 
 | Model | Author | Source | License | Use |
 |---|---|---|---|---|
-| "Russian Soldier" | doctortex | https://skfb.ly/ot9wx | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | Picked 2026-12-21 as the base of every soldier: reduced, repainted in flat colors, goggles over the eyes, national details removed |
-| "Ukrainian Soldier" | doctortex | https://skfb.ly/ot9Ny | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | Compared, not used |
+| "Russian Soldier" | doctortex | https://skfb.ly/ot9wx | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | The game's soldier (`public/models/soldier.json`, `.jpg`), since 2026-12-21: posed, reduced to 7.7k triangles, his textures on one sheet, the plate carrier below painted on dark olive |
+| "Ukrainian Soldier" | doctortex | https://skfb.ly/ot9Ny | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | Its plate carrier, front and back, painted onto the Russian's jacket (`tools/models/add_carrier.py`) |
 
 Credit lines as the author asks for them:
 - "Russian Soldier" (https://skfb.ly/ot9wx) by doctortex is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).

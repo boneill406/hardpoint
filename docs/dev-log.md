@@ -26,6 +26,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | Soldiers look crude up close (Brendan, 2026-12-17, from a first-person recording): faces (blocky jaw, black visor band), hands, joints. Fine from overhead. (The rocket tube filling the first-person view: lowered in P1) | — | A pass on the soldier model, or a bought or motion-captured one (T-185) | Infantry 9 |
 | First person: the machine gun's flash and the flamer's nozzle glow are very big that close to your eye; running, a rifleman's gun is drawn across his chest though he fires straight ahead | — | P5 (weapon feel: flash at the barrel, every gun pointing where it fires) | P1 |
 | Barricade destroyed effect: fine for now, Brendan wants to revisit it | — | A cosmetics pass on deployables | Walker spike |
+| The model soldier's plate carrier looks a little wonky in spots up close (Brendan, 2026-12-21): it is the Ukrainian's carrier painted onto the Russian's jacket (`tools/models/add_carrier.py`), recolored dark olive, so its edges follow the paint, not the harness | — | A pass on the soldier's textures (M3, or repainting the carrier by hand in Blender) | Soldier models M2 |
 
 ## Known environment issues
 Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't rediscovered.
@@ -48,6 +49,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+### Soldier models M2: the model soldier in the game (2026-12-21)
+[Plan](plans/soldier-models.md) M2, decisions D11–D14 (D8 and D9 reversed).
+- **Built:** riflemen can be drawn as doctortex's Russian soldier: `?body=model`, or `both` for every other soldier, beside the body built in code (dev panel, Feel). He is one mesh of 7.7k triangles on the same 14 joints (`soldierModel`: the file checked as it loads, his body, the gun built in code merged in pointing at the sheet's white corner), textured from one sheet, so `SoldierFigure` walks, kneels, falls and lays him out unchanged; 4 joints a vertex, heaviest first. The pipeline in `tools/models/`: `add_carrier.py` paints the Ukrainian's plate carrier onto his jacket in dark olive; `fit_soldier.py` gives every part a role, puts his textures on one sheet, curls his fingers, poses his arms onto the rifle (no stretch), bakes it and scales him so his hips are at 0.46 u and his soles on the floor; `exportSoldier.mjs` folds his 50 bones into our 14 and writes `public/models/soldier.json` and `.jpg` (820 KB together). A close-up page, `/tools/soldier-look.html`, shows the game's figure both ways, standing, walking, running, kneeling or falling, from any side.
+- **Issues:** a white "eyeshadow" was eyelids deleted by `trim_hidden_skin.py`, which counted the eyelash cards as clothing; only clothing counts now. The goggles are two pieces, frame and lens: lowering only the frame left the lens on the helmet (since reversed, D12). The model drew inside out: glTF is right-handed and Babylon left-handed, so the mirror in x already keeps front faces in front and the extra flip showed his insides. The exporter wrote uvs with a third number (a shared scratch array); the file check caught it. Blender's glTF exporter drops custom attributes not named with an underscore.
+- **For Brendan:** look at him with `?mode=sandbox&dummies=soldiers&enemies=0&body=both`, and up close at `/tools/soldier-look.html`. Insurgent riflemen wear green camo for now (T-204); his knees and ankles bend a little off his own joints (T-202); his arms don't bend (T-203). Other kits keep the body built in code until M3.
+- **Checked:** new tests (`soldierModel`: the file within budget, on the floor, weights heaviest first adding to 1, roles known, stale or short files refused; the model rifleman textured in one mesh, other kits built in code, walking and kneeling above the floor, every death ending on it); lint, typecheck, format, build; headless Chrome on the dummy range and the close-up page (no console errors).
+
 
 ### Soldier models M1: a model picked and measured (2026-12-21)
 [Plan](plans/soldier-models.md) M1, decisions D6–D10.

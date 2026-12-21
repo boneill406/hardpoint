@@ -32,6 +32,13 @@ export const UPPER_ARM_RADIUS = 0.047;
 /** How far behind him (u) his rocket tube is open at the back, where its exhaust blasts out. */
 export const TUBE_BACK = 0.3;
 
+/**
+ * Where on a soldier's texture sheet (glTF uv, v down) it is white: the parts
+ * built here, colored by vertex, point there, so they look the same whether
+ * his material has the model's sheet or none.
+ */
+export const BLANK_UV = [0.75, 0.25] as const;
+
 interface Uniform {
   readonly cloth: Color3;
   readonly vest: Color3;
@@ -109,6 +116,14 @@ export function buildSoldier(scene: Scene, faction: Faction, kit: SoldierKit): M
     ...leg(scene, uniform, 'left'),
     ...leg(scene, uniform, 'right'),
   ]);
+}
+
+/**
+ * A body made elsewhere (the model soldier, `soldierModel`) with this kit's gun
+ * merged in: the body keeps its own uvs, the gun points at the sheet's blank corner.
+ */
+export function withGun(scene: Scene, body: Mesh, kit: SoldierKit): Mesh {
+  return merge(tie(gun(scene, kit), 'gun'), [body]);
 }
 
 /** Just the gun and the arms holding it, where he'd hold them: what he sees of himself. */
@@ -432,12 +447,19 @@ function box(scene: Scene, [width, height, depth]: Place, [x, y, z]: Place, colo
   return paint(mesh, color);
 }
 
-function merge(parts: Mesh[]): Mesh {
+/** `parts` (built here, colored by vertex) and `textured` (with their own uvs) in one mesh. */
+function merge(parts: Mesh[], textured: readonly Mesh[] = []): Mesh {
   for (const part of parts) {
-    // Merging needs every part to carry the same kinds of data; nothing here is textured.
-    part.removeVerticesData('uv');
+    // Merging needs every part to carry the same kinds of data.
+    const count = part.getTotalVertices();
+    const uvs = new Float32Array(count * 2);
+    for (let i = 0; i < count; i++) {
+      uvs[i * 2] = BLANK_UV[0];
+      uvs[i * 2 + 1] = BLANK_UV[1];
+    }
+    part.setVerticesData(VertexBuffer.UVKind, uvs);
   }
-  const merged = Mesh.MergeMeshes(parts, true);
+  const merged = Mesh.MergeMeshes([...textured, ...parts], true);
   if (merged === null) {
     throw new Error('A soldier has no parts');
   }

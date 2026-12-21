@@ -1,0 +1,155 @@
+import { Mesh, Texture, VertexData } from '@babylonjs/core';
+import type { Scene } from '@babylonjs/core';
+import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
+import { BLANK_UV, JOINTS, withGun } from './soldierBody';
+
+/**
+ * Which soldier body is drawn (`?body=`, soldier models plan M2): the one built
+ * in code, the downloaded model, or both, every other soldier, to compare.
+ */
+export const SOLDIER_BODIES = ['shapes', 'model', 'both'] as const;
+export type SoldierBodies = (typeof SOLDIER_BODIES)[number];
+
+/** Where the game's soldier model is served from (`tools/models` makes it). */
+const MODEL_URL = 'models/soldier.json';
+const TEXTURE_URL = 'models/soldier.jpg';
+
+/** How many joints move one of his vertices (`Mesh.numBoneInfluencers`). */
+export const MODEL_INFLUENCES = 4;
+
+/**
+ * The downloaded soldier, already fitted to the game (soldier models plan M2):
+ * his mesh in the figure's space (faces +z, feet at 0), every vertex tied to up
+ * to four of our `JOINTS`, the heaviest first, and his texture sheet.
+ */
+export interface SoldierModel {
+  readonly positions: Float32Array;
+  readonly normals: Float32Array;
+  readonly uvs: Float32Array;
+  /** Per vertex, an index into `roles`: what he is wearing there (cloth, helmet, skin…). */
+  readonly vertexRoles: Uint8Array;
+  readonly roles: readonly string[];
+  /** Per vertex, four indices into `JOINTS`, the heaviest first, and their weights. */
+  readonly vertexJoints: Float32Array;
+  readonly vertexWeights: Float32Array;
+  readonly indices: Uint32Array;
+}
+
+/** What `exportSoldier.mjs` writes. */
+interface ModelFile {
+  readonly joints: readonly string[];
+  readonly roles: readonly string[];
+  readonly blank: readonly number[];
+  readonly positions: readonly number[];
+  readonly normals: readonly number[];
+  readonly uvs: readonly number[];
+  readonly vertexRoles: readonly number[];
+  readonly vertexJoints: readonly number[];
+  readonly vertexWeights: readonly number[];
+  readonly indices: readonly number[];
+}
+
+/** Checks a model file against the game it is drawn in, so a stale or broken one fails at load. */
+export function parseSoldierModel(data: unknown): SoldierModel {
+  const file = data as Partial<ModelFile>;
+  const lists = [
+    'joints',
+    'roles',
+    'blank',
+    'positions',
+    'normals',
+    'uvs',
+    'vertexRoles',
+    'vertexJoints',
+    'vertexWeights',
+    'indices',
+  ] as const;
+  for (const list of lists) {
+    if (!Array.isArray(file[list])) {
+      throw new Error(`soldier model: no ${list}`);
+    }
+  }
+  const model = file as ModelFile;
+  if (model.joints.join() !== JOINTS.join()) {
+    throw new Error('soldier model: its joints are not the game’s (re-export it)');
+  }
+  if (model.blank[0] !== BLANK_UV[0] || model.blank[1] !== BLANK_UV[1]) {
+    throw new Error('soldier model: its blank corner is not where the game’s parts point');
+  }
+  const count = model.positions.length / 3;
+  const expected = [
+    ['normals', count * 3],
+    ['uvs', count * 2],
+    ['vertexRoles', count],
+    ['vertexJoints', count * MODEL_INFLUENCES],
+    ['vertexWeights', count * MODEL_INFLUENCES],
+  ] as const;
+  for (const [list, length] of expected) {
+    if (model[list].length !== length) {
+      throw new Error(`soldier model: ${list} has the wrong length`);
+    }
+  }
+  if (model.indices.some((i) => i >= count)) {
+    throw new Error('soldier model: a triangle uses a vertex it does not have');
+  }
+  return {
+    positions: Float32Array.from(model.positions),
+    normals: Float32Array.from(model.normals),
+    uvs: Float32Array.from(model.uvs),
+    vertexRoles: Uint8Array.from(model.vertexRoles),
+    roles: model.roles,
+    vertexJoints: Float32Array.from(model.vertexJoints),
+    vertexWeights: Float32Array.from(model.vertexWeights),
+    indices: Uint32Array.from(model.indices),
+  };
+}
+
+/** Fetches the model; its texture loads with the first soldier drawn (`soldierTexture`). */
+export async function loadSoldierModel(): Promise<SoldierModel> {
+  const response = await fetch(`${import.meta.env.BASE_URL}${MODEL_URL}`);
+  if (!response.ok) {
+    throw new Error(`soldier model: ${MODEL_URL} ${String(response.status)}`);
+  }
+  return parseSoldierModel(await response.json());
+}
+
+const textures = new WeakMap<Scene, Texture>();
+
+/** His texture sheet: one for every soldier of the scene, so it is fetched and uploaded once. */
+export function soldierTexture(scene: Scene): Texture {
+  let texture = textures.get(scene);
+  if (texture === undefined) {
+    // The model's uvs are glTF's: v runs down from the image's top.
+    texture = new Texture(`${import.meta.env.BASE_URL}${TEXTURE_URL}`, scene, {
+      invertY: false,
+    });
+    texture.name = 'soldier-sheet';
+    textures.set(scene, texture);
+  }
+  return texture;
+}
+
+/**
+ * The model soldier in one mesh, standing straight, tied to our joints, with
+ * his gun built in code merged in (`soldierBody`'s, pointing at the sheet's
+ * blank corner and colored by vertex): one draw call, as the soldier built in
+ * code is.
+ */
+export function buildModelSoldier(scene: Scene, model: SoldierModel, kit: SoldierKit): Mesh {
+  return withGun(scene, modelBody(scene, model), kit);
+}
+
+/** His body alone, white by vertex, so the texture shows as it is. */
+function modelBody(scene: Scene, model: SoldierModel): Mesh {
+  const data = new VertexData();
+  data.positions = model.positions;
+  data.normals = model.normals;
+  data.uvs = model.uvs;
+  data.indices = model.indices;
+  data.matricesIndices = model.vertexJoints;
+  data.matricesWeights = model.vertexWeights;
+  data.colors = new Float32Array((model.positions.length / 3) * 4).fill(1);
+  const mesh = new Mesh('soldier-model', scene);
+  data.applyToMesh(mesh);
+  return mesh;
+}

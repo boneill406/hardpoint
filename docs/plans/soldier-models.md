@@ -5,8 +5,8 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 | Step | What | Status |
 |---|---|---|
 | M1 | Find free rigged soldier models (CC0 or CC-BY); Brendan picks and downloads; measure cost | Done 2026-12-21: doctortex's "Russian Soldier" (CC BY), 8k triangles |
-| M2 | Spike: the pick as one mesh in flat colors with goggles down, its bones mapped to ours, one kit on the dummy range beside today's | Next |
-| M3 | Every kit: tints, helmets, cap, packs and tanks as parts on the head and chest; first person | Not started |
+| M2 | Spike: the pick as one mesh, its bones mapped to ours, one kit on the dummy range beside today's | Done 2026-12-21: riflemen, `?body=model` or `both`; D8 and D9 reversed (D11–D14) |
+| M3 | Every kit: tints by kit and side, helmets, cap, packs and tanks as parts on the head and chest; elbows and a grip per gun; first person | Next |
 | M4 | Guns rebuilt in code, more detail, real proportions | Not started |
 | R1 | Ragdoll spike: Rapier 3D, one kind of death, beside today's | Not started |
 | R2 | Ragdolls for every death; blasts throw bodies | Not started |
@@ -31,10 +31,17 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
   Ten times the triangles cost 2 ms of GPU; what grows is CPU, per soldier: draw calls (3 parts, each drawn again for shadows) and the skeleton. 4k lost the chest straps and pouches up close and saves little.
 - **D8, flat colors:** each part one solid color by kit and side, as today, stored on the mesh (vertex colors): no textures, and with the gun merged in, one mesh and one material a soldier, so one draw call and one for its shadow, like today's (3.6–4.3k triangles, 14 bones, 1 mesh).
 - **D9, goggles over the eyes:** the model shows eyes in the balaclava's opening; the helmet's goggles come down over them, so faces stay covered.
+- **D8 and D9 were reversed in M2** (D11, D12): kept here as decided at the time.
 - **D10, fewer bones:** 50 come with it, 24 of them fingers; fingers fold into the hands (about 22 left), and only the joints `bodyJoints` drives move. Bodies that have settled stop updating their skeletons.
 
+## Decisions (Brendan, 2026-12-21, M2)
+- **D11, the original camo:** the flat colors (D8) looked worse; the model keeps its own textures, on one sheet (one material, one draw call, as D8 wanted; T-204).
+- **D12, his eyes, goggles up:** the balaclava shows his eyes; the goggles stay on the helmet as the model has them. `fit_soldier.py` can still lower them (`GOGGLES=down`), but the helmet's strap stays up.
+- **D13, a plate carrier, dark olive:** the Ukrainian's carrier, front and back, is painted onto the Russian's jacket (the two wear the same jacket mesh); dark olive over coyote and dark gray. Its rough spots up close are a follow-up.
+- **D14, guns fit the soldier:** his arms are never stretched to a gun; the gun's place and shape change to fit his hands instead. His left hand holds the magazine well (T-203).
+
 ## Models (M1–M4)
-- **Budget:** about 8k triangles a soldier (D7), one mesh and one material (D8), so three squads and 40 bodies hold 60 fps.
+- **Budget:** about 8k triangles a soldier (D7), one mesh and one material (D11), so three squads and 40 bodies hold 60 fps.
 - **Readable from overhead:** kit colors stay; helmets, the sergeant's cap, packs and fuel bottles are separate small meshes on the head and chest bones, bigger than life if they must be.
 - **Files:** the downloads in `art/source/` (read-only, gitignored), finished models under `public/models/` (served as is), credits in `art/LICENSES.md` (CC-BY credit also goes in the game's credits when there is a screen for it). The steps from one to the other are scripts in [`tools/models/`](../../tools/models/README.md); the test page `tools/soldier-perf.html` measures a candidate's cost.
 - **Code:** a glTF-backed body behind the same `SoldierFigure` interface, so views, deaths and first person don't change; `bodyJoints` drives the mapped bones. The procedural body stays until the new one is approved.

@@ -9,6 +9,7 @@ import { Hazard } from '../sim/hazards/Hazard';
 import type { EntityView } from './views/EntityView';
 import { InfantryView } from './views/InfantryView';
 import { FallenSoldiers } from './views/infantry/FallenSoldiers';
+import type { SoldierModel } from './views/infantry/soldierModel';
 import { HazardView } from './views/HazardView';
 import type { MuzzlePose } from './views/muzzlePose';
 import { MineView } from './views/MineView';
@@ -25,6 +26,12 @@ export interface RenderBridgeOptions {
   readonly interpolate: boolean;
   /** How tanks show through cover (M6-7b; `?silhouette=`). */
   readonly silhouette: SilhouetteStyle;
+  /**
+   * The model soldier and who wears it (`?body=`, soldier models plan M2):
+   * every soldier, or every other one beside the body built in code. Without
+   * it, every soldier is built in code.
+   */
+  readonly soldiers?: { readonly model: SoldierModel; readonly bodies: 'model' | 'both' };
 }
 
 /**
@@ -83,7 +90,7 @@ export class RenderBridge {
 
   /** A view outside the game, for a picture (`VehicleProfiles`): no silhouette; the caller disposes it. */
   createVehicleView(vehicle: Vehicle, name: string): EntityView {
-    return vehicleView(this.scene, name, vehicle, 'off', this.fallen);
+    return vehicleView(this.scene, name, vehicle, 'off', this.fallen, this.modelFor(vehicle));
   }
 
   /** Drops one entity's view; the next `sync` builds it again from the entity as it is now (a refit). */
@@ -136,9 +143,19 @@ export class RenderBridge {
     }
     if (entity instanceof Vehicle) {
       const { silhouette } = this.options;
-      return vehicleView(this.scene, `vehicle-${entity.id}`, entity, silhouette, this.fallen);
+      const name = `vehicle-${entity.id}`;
+      return vehicleView(this.scene, name, entity, silhouette, this.fallen, this.modelFor(entity));
     }
     throw new Error(`No view for entity ${entity.id} (${entity.constructor.name})`);
+  }
+
+  /** The model soldier, if this one wears it: with `both`, every other soldier does. */
+  private modelFor(vehicle: Vehicle): SoldierModel | undefined {
+    const soldiers = this.options.soldiers;
+    if (soldiers === undefined || (soldiers.bodies === 'both' && vehicle.id % 2 === 1)) {
+      return undefined;
+    }
+    return soldiers.model;
   }
 
   /** The drawn muzzle `shot` just left, if its shooter is still here and has a view with guns. */
@@ -177,9 +194,10 @@ function vehicleView(
   vehicle: Vehicle,
   silhouette: SilhouetteStyle,
   fallen: FallenSoldiers,
+  model: SoldierModel | undefined,
 ): EntityView {
   if (vehicle.infantry !== undefined) {
-    return new InfantryView(scene, name, vehicle, vehicle.infantry, silhouette, fallen);
+    return new InfantryView(scene, name, vehicle, vehicle.infantry, silhouette, fallen, model);
   }
   switch (vehicle.def.locomotion.kind) {
     case 'static':
