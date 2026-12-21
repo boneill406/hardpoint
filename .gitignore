@@ -5,3 +5,8 @@ coverage/
 *.log
 .vite/
 .claude/settings.local.json
+
+# soldier model downloads, copies and previews: not committed until finished (docs/plans/soldier-models.md)
+public/models/candidates/
+art/source/
+art/*.png

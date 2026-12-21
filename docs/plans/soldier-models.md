@@ -4,8 +4,8 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 
 | Step | What | Status |
 |---|---|---|
-| M1 | Find 3–4 free rigged soldier models (CC0 or CC-BY), with pictures, links and licenses; Brendan picks and downloads | Next |
-| M2 | Spike: load the pick, map its bones to ours, one kit on the dummy range beside today's | Not started |
+| M1 | Find free rigged soldier models (CC0 or CC-BY); Brendan picks and downloads; measure cost | Done 2026-12-21: doctortex's "Russian Soldier" (CC BY), 8k triangles |
+| M2 | Spike: the pick as one mesh in flat colors with goggles down, its bones mapped to ours, one kit on the dummy range beside today's | Next |
 | M3 | Every kit: tints, helmets, cap, packs and tanks as parts on the head and chest; first person | Not started |
 | M4 | Guns rebuilt in code, more detail, real proportions | Not started |
 | R1 | Ragdoll spike: Rapier 3D, one kind of death, beside today's | Not started |
@@ -18,10 +18,25 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 - **D4, tools:** `@babylonjs/loaders` (glTF) and `@gltf-transform/cli` (dev: clean and shrink model files) approved; Blender is on Brendan's machine, scripted from the command line (`blender --background --python`) to rescale, reduce, rename bones and export. Brendan downloads the assets; Claude proposes them with links and licenses.
 - **D5, order:** models first (M1–M4), then the ragdoll (R1–R2), then gore (P8), which needs bodies that land properly.
 
+## Decisions (Brendan, 2026-12-21, M1)
+- **D6, the model:** doctortex's "Russian Soldier" (Sketchfab, CC BY 4.0; credits in [`art/LICENSES.md`](../../art/LICENSES.md)), over the same author's Ukrainian soldier. Modern regular army; Tripo (AI text-to-3D) was tried first, but its downloads need a paid plan. Neither model carries insignia or anything national; the camo goes with the repaint (D8).
+- **D7, 8k triangles a soldier** (the plan said 2–4k), from the test page on Brendan's Mac at 60 fps throughout (T-201):
+
+  | Soldiers (8k, parts joined, shadows on) | Triangles | CPU | GPU | Draw calls |
+  |---|---|---|---|---|
+  | 20 | 161k | 2.7 ms | 6.2 ms | 126 |
+  | 80 | 644k | 4.1 ms | 6.7 ms | 486 |
+  | 200 | 1.6M | 11.3 ms | 8.3 ms | 1206 |
+
+  Ten times the triangles cost 2 ms of GPU; what grows is CPU, per soldier: draw calls (3 parts, each drawn again for shadows) and the skeleton. 4k lost the chest straps and pouches up close and saves little.
+- **D8, flat colors:** each part one solid color by kit and side, as today, stored on the mesh (vertex colors): no textures, and with the gun merged in, one mesh and one material a soldier, so one draw call and one for its shadow, like today's (3.6–4.3k triangles, 14 bones, 1 mesh).
+- **D9, goggles over the eyes:** the model shows eyes in the balaclava's opening; the helmet's goggles come down over them, so faces stay covered.
+- **D10, fewer bones:** 50 come with it, 24 of them fingers; fingers fold into the hands (about 22 left), and only the joints `bodyJoints` drives move. Bodies that have settled stop updating their skeletons.
+
 ## Models (M1–M4)
-- **Budget:** about 2–4k triangles a soldier, one material a kit (a tint), so three squads and 40 bodies hold 60 fps.
+- **Budget:** about 8k triangles a soldier (D7), one mesh and one material (D8), so three squads and 40 bodies hold 60 fps.
 - **Readable from overhead:** kit colors stay; helmets, the sergeant's cap, packs and fuel bottles are separate small meshes on the head and chest bones, bigger than life if they must be.
-- **Files:** under `public/models/` (served as is), with a `LICENSES.md` naming each model, author, source and license (CC-BY credit also goes in the game's credits when there is a screen for it).
+- **Files:** the downloads in `art/source/` (read-only, gitignored), finished models under `public/models/` (served as is), credits in `art/LICENSES.md` (CC-BY credit also goes in the game's credits when there is a screen for it). The steps from one to the other are scripts in [`tools/models/`](../../tools/models/README.md); the test page `tools/soldier-perf.html` measures a candidate's cost.
 - **Code:** a glTF-backed body behind the same `SoldierFigure` interface, so views, deaths and first person don't change; `bodyJoints` drives the mapped bones. The procedural body stays until the new one is approved.
 - **Tests:** every bone we drive exists in the mapping; the rest pose stands on the floor; the gun's muzzle lands at `HOLDS` (as today).
 

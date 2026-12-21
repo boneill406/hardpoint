@@ -47,9 +47,9 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': 'off' },
   },
 
-  // Plain JS (this file) is not part of the TS project: skip type-aware rules.
+  // Plain JS (this file, tools/models scripts) is not part of the TS project: skip type-aware rules.
   {
-    files: ['**/*.js'],
+    files: ['**/*.js', '**/*.mjs'],
     ...tseslint.configs.disableTypeChecked,
   },
 

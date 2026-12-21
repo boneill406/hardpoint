@@ -41,11 +41,21 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 | `gh` can't read the macOS keychain from the sandbox | Run `gh` commands outside the sandbox. `gh auth status` works in a normal terminal |
 | Git commands that write `.git/config` (`push -u`, `branch -D`) warn "could not lock config file" in the sandbox | The main action still succeeds. Run `git branch --set-upstream-to=origin/<branch>` in a normal terminal if tracking is needed |
 | npm 11 skips `fsevents`'s install script (asks for approval) | Harmless: the prebuilt binary works. Optional: `npm install-scripts approve fsevents`. Review any newly flagged package before approving |
+| Blender (`blender -b`) crashes at start in the sandbox, in its Metal GPU check (crash log in `/tmp/claude-501/blender.crash.txt`) | Run Blender outside the sandbox |
+| Headless Chrome with SwiftShader draws no shadows, and its fps and frame times mean nothing (virtual time) | Judge shadows and speed on Brendan's machine; use headless shots for the look only |
 | Local Node must be ≥ 22.12 (Vite); CI uses `.nvmrc` | Brendan upgraded Homebrew Node 23 → 26 (Active LTS). An old Node 20 install in `/usr/local/bin` (pkg installer) may shadow Homebrew in some tools; removal recommended |
 
 ---
 
 ## Entries
+
+### Soldier models M1: a model picked and measured (2026-12-21)
+[Plan](plans/soldier-models.md) M1, decisions D6–D10.
+- **Built:** nothing in the game yet. Brendan downloaded two CC BY soldiers by doctortex (Sketchfab), rigged with a Mixamo skeleton and in separate parts; the downloads sit read-only in `art/source/` (gitignored), credits in `art/LICENSES.md`. Scripts in `tools/models/` make copies: fix the materials, trim the skin hidden under the clothes, lower the arms into the rest pose, reduce to 8k or 4k (gltf-transform, meshoptimizer), shrink textures, join parts by material; and render previews from the game camera, close up and as clay. A dev-only test page (`/tools/soldier-perf.html`) walks up to 200 of a candidate under the game's camera, lights, shadows and bloom, with frame times. `@babylonjs/loaders` (runtime) and `@gltf-transform/*` (dev) added, as approved 2026-12-18.
+- **Picked:** the Russian soldier at 8k (T-201), repainted in flat colors with goggles over the eyes (D8, D9).
+- **Issues:** Blender's Decimate tore the camo at texture seams; meshoptimizer keeps them. Both models marked every material see-through and double-sided, so the uniforms drew like glass (the back of the clothes through the front) and faces vanished; `fixMaterials.mjs` makes them opaque. A script bug skipped the first model in comparisons and made it look like the originals were torn too. Blender crashes in the sandbox; headless Chrome draws no shadows (environment issues).
+- **For Brendan:** M2 is next: the soldier as one mesh in flat colors on the dummy range beside today's.
+- **Checked:** lint, typecheck, format; the test page in headless Chrome (a look only) and on Brendan's Mac (60 fps with 20, 80 and 200 soldiers).
 
 ### Soldier models and ragdolls planned (2026-12-18)
 [Plan](plans/soldier-models.md), approved by Brendan: models first (a free rigged CC0/CC-BY soldier, mapped to our skeleton, animation still ours), guns rebuilt in code, then Rapier 3D ragdolls. Dependencies approved: `@babylonjs/loaders`, `@gltf-transform/cli` (dev). Blender is on his machine for scripted fixes; he downloads the assets Claude proposes.

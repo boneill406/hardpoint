@@ -1,6 +1,6 @@
 # Architecture
 
-_Working title: **Hardpoint**. Last updated 2026-12-18. Decisions referenced: ADR-0001 to ADR-0007._
+_Working title: **Hardpoint**. Last updated 2026-12-21. Decisions referenced: ADR-0001 to ADR-0007._
 
 ## 1. Layers
 
@@ -43,6 +43,8 @@ src/
                  keyboardMapping.ts, gamepadMapping.ts, intentToCommand.ts, MenuInput + menuMapping.ts (menu and pause input, M5-4)
   ui/            Hud + hudState (M3-6), Banner + waveHud (run line and center banners, M5-6a), EdgeIndicators + edgeArrow (off-screen arrows, M5-6b), TelegraphSigns + telegraphSign (enemy fire warning, M4-5b), PaintMarkers (swarm launcher paint, walker spike), HealthOverlay (debug, `?hp=on`), MenuScreen + MenuNavigator (title, pause, summary, M5-4)
   app/           main.ts — wiring and the main loop; GameFlow (title → playing ⇄ paused → ending → summary, pure), GameSession (one run: its Simulation, mode, per-run overlays and RunStats), RunStats (summary numbers from sim events, M5-5), debugParams, debugScene
+tools/           dev only, never built: models/ (scripts that turn a downloaded model into a game one, README there), soldier-perf.html + soldierPerf.ts (a candidate soldier's cost: `npm run dev`, /tools/soldier-perf.html)
+art/             LICENSES.md (credits for third-party models); source/ holds the downloads, read-only and gitignored
 tests/           mirrors src/sim/; tests/tooling/ guards build/lint config (e.g., boundary rules);
                  tests/input/, tests/app/ and tests/render/ cover pure mapping, parsing and view-math functions
 docs/            this folder

@@ -22,6 +22,10 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@gltf-transform/cli": "4.5.1",
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.8",
     "prettier": "3.10.1",
@@ -32,6 +36,7 @@
   },
   "dependencies": {
     "@babylonjs/core": "9.34.0",
+    "@babylonjs/loaders": "9.34.0",
     "@dimforge/rapier2d-compat": "0.21.0"
   }
 }
