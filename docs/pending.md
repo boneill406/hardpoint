@@ -40,6 +40,14 @@ Props (below): ask him before working on them. **Playing as a soldier** was buil
 ## Chase view: merged without its extras (2026-12-17)
 V switches. Still missing (T-182): fights eased for it, a radar, controller support, a sky, and closer-up detail on walls and models. First person only by `?view=first`.
 
+## Work queue (Brendan, 2026-12-22)
+In his order; he said to keep working through it.
+1. ~~**Soldier models M3c:** the elbows (a balloon animal's twist) and his hands on the guns.~~ Done 2026-12-22: to judge up close and in play (P79 in the playtest plan).
+2. **The ragdoll** (soldier models R1, R2): Rapier 3D in the render layer, for bodies only (approved).
+3. **Tank and Humvee wrecks and deaths** (P11b): "the destruction to the tank when destroyed should be proportional to the weapon that destroyed them"; the turret and other parts may come off or be blown off in some cases (dying by explosions), not always. Wrecks are cover. Plan first.
+4. **If out of work:** destructible concrete barriers and walls; better object placement when maps are generated, and more kinds of objects ([`design/props.md`](design/props.md)).
+- After the ragdoll unless he says otherwise: soldier models M3d (first person's forearms and gloves) and M3e (the sergeant's radio pack and whip antenna).
+
 ## To discuss soon (Brendan, 2026-12-22)
 "Sometime soon I want to develop the game more in terms of the upgrade system, modes/match/room types, better maps, and refining the enemies. As it stands, the soldiers is quite difficult - not that it's a bad thing, but we have to talk about balance."
 - **Soldier balance:** a talk first (what feels too hard: damage, accuracy, grenades, numbers, how hard they are to see), then a tuning pass and a refit of the squads' `threat` (`FIGHT_TRIES=40`).

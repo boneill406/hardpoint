@@ -13,7 +13,6 @@ import { SoldierFigure } from '../../../src/render/views/infantry/SoldierFigure'
 import type { DeathCause } from '../../../src/render/views/infantry/deaths';
 import {
   MODEL_INFLUENCES,
-  modelFor,
   parseSoldierModel,
   soldierTexture,
   type SoldierModel,
@@ -30,10 +29,8 @@ const MODELS = join(__dirname, '../../../public/models');
 const raw = (file = 'soldier.json'): Record<string, unknown> =>
   JSON.parse(readFileSync(join(MODELS, file), 'utf8')) as Record<string, unknown>;
 const model = parseSoldierModel(raw());
-const rocket = parseSoldierModel(raw('soldier_rocket.json'));
-const pistol = parseSoldierModel(raw('soldier_pistol.json'));
 const guns = parseGunModels(raw('guns.json'));
-const models: SoldierModels = { rifle: model, rocket, pistol, guns };
+const models: SoldierModels = { soldier: model, guns };
 const count = model.positions.length / 3;
 
 function heights(m: SoldierModel): number[] {
@@ -73,32 +70,27 @@ describe('the model soldier file (soldier models plan M2)', () => {
     expect(() => parseSoldierModel(stale)).toThrow(/joints/);
   });
 
-  it.each([
-    ['rocket', rocket],
-    ['pistol', pistol],
-  ] as const)('has a mesh for the %s grip, on the same sheets and budget (M3b, M4)', (_, grip) => {
-    // Reduced in its own pose, so its triangles are its own; its uvs point into the same sheet.
-    expect(grip.indices.length / 3).toBeLessThanOrEqual(8500);
-    expect(grip.roles).toEqual(model.roles);
-    expect(Math.min(...grip.uvs)).toBeGreaterThanOrEqual(0);
-    expect(Math.max(...grip.uvs)).toBeLessThanOrEqual(1);
-    const ys = heights(grip);
-    expect(Math.min(...ys)).toBeCloseTo(0, 2);
-    expect(Math.max(...ys)).toBeCloseTo(Math.max(...heights(model)), 2);
+  it('says where each arm was baked bending (M3c): its joints and fist on him, a palm and a hinge', () => {
+    for (const side of ['left', 'right'] as const) {
+      const { shoulder, elbow, wrist, fist, palm, hinge } = model.arms[side];
+      const length = (a: readonly number[], b: readonly number[] = [0, 0, 0]): number =>
+        Math.hypot(...a.map((c, i) => c - (b[i] ?? 0)));
+      // A man's arm: upper arm and forearm each about 28 cm (0.14 u), his fist past his wrist.
+      expect(length(elbow, shoulder), side).toBeCloseTo(0.14, 1);
+      expect(length(wrist, elbow), side).toBeCloseTo(0.14, 1);
+      expect(length(fist, wrist), side).toBeGreaterThan(0.02);
+      expect(length(palm), side).toBeCloseTo(1, 3);
+      expect(length(hinge), side).toBeCloseTo(1, 3);
+      // His shoulders at his sides, a little below his neck; his hands ahead of them, on the gun.
+      expect(Math.sign(shoulder[0]), side).toBe(side === 'left' ? -1 : 1);
+      expect(fist[2], side).toBeGreaterThan(shoulder[2] + 0.1);
+    }
   });
 
-  it('gives the rocket man the rocket grip, the insurgent sergeant the pistol grip, and every other soldier the rifle grip', () => {
-    for (const faction of ['insurgent', 'player'] as const) {
-      for (const kit of SOLDIER_KITS) {
-        const expected =
-          kit === 'rocket'
-            ? rocket
-            : kit === 'sergeant' && faction === 'insurgent'
-              ? pistol
-              : model;
-        expect(modelFor(models, faction, kit), `${faction} ${kit}`).toBe(expected);
-      }
-    }
+  it('is refused without its arms, as an export from before M3c would be', () => {
+    const old = raw();
+    delete old.arms;
+    expect(() => parseSoldierModel(old)).toThrow(/left shoulder/);
   });
 
   it('is refused if a list is short', () => {
@@ -134,9 +126,9 @@ function soldier(scene: Scene, kit: SoldierKit = 'rifle'): SoldierFigure {
 }
 
 /** How many vertices not of his body (gun, pack) were merged into it. */
-function partsOf(figure: SoldierFigure, kit: SoldierKit): number {
+function partsOf(figure: SoldierFigure): number {
   const mesh = figure.root.getChildMeshes()[0] as Mesh;
-  return mesh.getTotalVertices() - modelFor(models, 'insurgent', kit).positions.length / 3;
+  return mesh.getTotalVertices() - model.positions.length / 3;
 }
 
 describe('the model soldier in the game (soldier models plan M2)', () => {
@@ -151,7 +143,7 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
       const mesh = meshes[0] as Mesh;
       expect(mesh.numBoneInfluencers).toBe(MODEL_INFLUENCES);
       expect(mesh.isVerticesDataPresent(VertexBuffer.UVKind)).toBe(true);
-      expect(partsOf(figure, kit)).toBeGreaterThan(0);
+      expect(partsOf(figure)).toBeGreaterThan(0);
       scene.dispose();
     },
   );
@@ -162,10 +154,10 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
     for (const kit of SOLDIER_KITS) {
       const figure = soldier(scene, kit);
       const gun = buildGun(scene, kit, buildModelGun(scene, guns, 'insurgent', kit));
-      const packs = partsOf(figure, kit) - gun.getTotalVertices();
+      const packs = partsOf(figure) - gun.getTotalVertices();
       const colors =
         (figure.root.getChildMeshes()[0] as Mesh).getVerticesData(VertexBuffer.ColorKind) ?? [];
-      const body = modelFor(models, 'insurgent', kit);
+      const body = model;
       let tinted = 0;
       let elsewhere = 0;
       for (let v = 0; v < body.positions.length / 3; v++) {

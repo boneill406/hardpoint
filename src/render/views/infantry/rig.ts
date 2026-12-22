@@ -6,10 +6,17 @@ export type Angles = readonly [pitch: number, yaw: number, roll: number];
 /** Joints left out hang straight. */
 export type LimpPose = Partial<Record<Joint, Angles>>;
 
+type Point = readonly [number, number, number];
+
 /** Each joint's parent, and where it sits against it (u) when he stands straight. */
-export const RIG: Readonly<
-  Record<Joint, { readonly on?: Joint; readonly at: readonly [number, number, number] }>
-> = {
+export type Rig = Readonly<Record<Joint, { readonly on?: Joint; readonly at: Point }>>;
+
+/**
+ * The body built in code. Its arms are rigid from the shoulder (each one part
+ * on `arm-*`), so its elbows and wrists only need to be somewhere sensible:
+ * where its rifleman's arms bend (`soldierBody` RIFLE_GRIP).
+ */
+export const RIG: Rig = {
   body: { at: [0, 0, 0] },
   pelvis: { on: 'body', at: [0, HIP.height, 0] },
   chest: { on: 'pelvis', at: [0, 0, 0] },
@@ -23,16 +30,54 @@ export const RIG: Readonly<
   'foot-right': { on: 'shin-right', at: [0, -SHIN, 0] },
   'arm-left': { on: 'arms', at: [-SHOULDER.apart, SHOULDER.height - CHEST, 0] },
   'arm-right': { on: 'arms', at: [SHOULDER.apart, SHOULDER.height - CHEST, 0] },
+  'forearm-left': { on: 'arm-left', at: [0.015, -0.135, 0.14] },
+  'hand-left': { on: 'forearm-left', at: [0.155, 0, 0.15] },
+  'forearm-right': { on: 'arm-right', at: [0.06, -0.12, 0.02] },
+  'hand-right': { on: 'forearm-right', at: [-0.115, -0.015, 0.11] },
   gun: { on: 'arms', at: [0, 0, 0] },
 };
+
+/** Where one of the model soldier's arms bends, as his mesh was baked (figure space, u). */
+export interface ArmJoints {
+  readonly shoulder: Point;
+  readonly elbow: Point;
+  readonly wrist: Point;
+}
+
+/**
+ * The model soldier's rig (soldier models M3c): the code body's, but his arms
+ * bend at his own shoulders, elbows and wrists, so turning a forearm swings it
+ * about his elbow and not a point beside it.
+ */
+export function modelRig(arms: Readonly<Record<'left' | 'right', ArmJoints>>): Rig {
+  const between = (from: Point, to: Point): Point => [
+    to[0] - from[0],
+    to[1] - from[1],
+    to[2] - from[2],
+  ];
+  const armsAt: Point = [0, CHEST, 0];
+  const chain = (side: 'left' | 'right'): Partial<Record<Joint, { on: Joint; at: Point }>> => {
+    const { shoulder, elbow, wrist } = arms[side];
+    return {
+      [`arm-${side}`]: { on: 'arms', at: between(armsAt, shoulder) },
+      [`forearm-${side}`]: { on: `arm-${side}`, at: between(shoulder, elbow) },
+      [`hand-${side}`]: { on: `forearm-${side}`, at: between(elbow, wrist) },
+    };
+  };
+  return { ...RIG, ...chain('left'), ...chain('right') };
+}
 
 export type FullPose = Readonly<Record<Joint, Angles>>;
 
 /** Where every joint is and how it is turned, in the figure's own space; `at` is where his feet's level is. */
-export function placeJoints(pose: FullPose, at: Vector3 = Vector3.Zero()): Map<Joint, Matrix> {
+export function placeJoints(
+  pose: FullPose,
+  at: Vector3 = Vector3.Zero(),
+  rig: Rig = RIG,
+): Map<Joint, Matrix> {
   const placed = new Map<Joint, Matrix>();
   for (const joint of JOINTS) {
-    const { on, at: offset } = RIG[joint];
+    const { on, at: offset } = rig[joint];
     const [pitch, yaw, roll] = pose[joint];
     const own = Matrix.RotationYawPitchRoll(yaw, pitch, roll);
     own.setTranslation(joint === 'body' ? at : new Vector3(...offset));
@@ -42,8 +87,14 @@ export function placeJoints(pose: FullPose, at: Vector3 = Vector3.Zero()): Map<J
   return placed;
 }
 
-/** The points of each joint's part that stick out furthest, standing straight, from the joint. */
-export type Outline = ReadonlyMap<Joint, readonly Vector3[]>;
+/**
+ * The points of each joint's part that stick out furthest, standing straight,
+ * from the joint; and the rig they hang on, which every pose of them is placed by.
+ */
+export interface Outline {
+  readonly rig: Rig;
+  readonly parts: ReadonlyMap<Joint, readonly Vector3[]>;
+}
 
 /** Enough directions that a part's lowest point is found to within a few millimeters however it is turned. */
 const DIRECTIONS: readonly Vector3[] = [-1, 0, 1].flatMap((x) =>
@@ -53,8 +104,12 @@ const DIRECTIONS: readonly Vector3[] = [-1, 0, 1].flatMap((x) =>
 );
 
 /** `positions` and `joints` as the mesh holds them: three numbers and four joint indices a vertex. */
-export function outlineOf(positions: ArrayLike<number>, joints: ArrayLike<number>): Outline {
-  const origins = placeJoints(STRAIGHT_UP);
+export function outlineOf(
+  positions: ArrayLike<number>,
+  joints: ArrayLike<number>,
+  rig: Rig = RIG,
+): Outline {
+  const origins = placeJoints(STRAIGHT_UP, Vector3.Zero(), rig);
   const parts = new Map<Joint, Vector3[]>();
   for (let v = 0; v * 3 < positions.length; v++) {
     const joint = JOINTS[joints[v * 4] ?? 0];
@@ -67,7 +122,12 @@ export function outlineOf(positions: ArrayLike<number>, joints: ArrayLike<number
     part.push(point.subtract(origin));
     parts.set(joint, part);
   }
-  return new Map([...parts].map(([joint, points]) => [joint, extremes(points)]));
+  return { rig, parts: new Map([...parts].map(([joint, points]) => [joint, extremes(points)])) };
+}
+
+/** Where every joint is for `pose`, on the rig `outline` hangs on. */
+export function placeOn(outline: Outline, pose: FullPose): Map<Joint, Matrix> {
+  return placeJoints(pose, Vector3.Zero(), outline.rig);
 }
 
 /** How low `parts` of him reach (u), over the level his feet stand on. */
@@ -82,7 +142,7 @@ export function lowestOf(
     if (m === undefined) {
       continue;
     }
-    for (const { x, y, z } of outline.get(joint) ?? []) {
+    for (const { x, y, z } of outline.parts.get(joint) ?? []) {
       low = Math.min(low, x * (m[1] ?? 0) + y * (m[5] ?? 0) + z * (m[9] ?? 0) + (m[13] ?? 0));
     }
   }

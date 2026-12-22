@@ -8,7 +8,9 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 | M2 | Spike: the pick as one mesh, its bones mapped to ours, one kit on the dummy range beside today's | Done 2026-12-21: riflemen, `?body=model` or `both`; D8 and D9 reversed (D11–D14) |
 | M3a | A sheet per side: insurgents in the Ukrainian's tan digital camo with dark gray gear, the player's soldier in the Russian's green; carrier coyote on insurgents, dark olive on the player | Done 2026-12-21 (D15, D16) |
 | M3b | Every kit wears the model, by default: a second mesh for the rocket grip; the machine gunner, rocket man and flamer marked by a tinted helmet and the code body's pack or fuel bottles | Done 2026-12-21 (D17–D19) |
-| M3 | The rest: elbows; the sergeant's cap or mark; first person's arms | Next: being planned (2026-12-22) |
+| M3c | Elbows and wrists: one mesh for every kit, his arms bent at run time to each gun's grips; the elbows hinge and the arms' twist is spread along them (no pinch) | Done 2026-12-22 (D25–D28) |
+| M3d | First person's arms: forearms and gloves in view | After the ragdoll |
+| M3e | The sergeant's mark: a radio pack and whip antenna | After the ragdoll |
 | M4 | The soldiers' guns from r2detta's low-poly weapon pack (Brendan's download, not built in code as first planned), each at its true size in his hands; a pistol grip; every finger rigged and wrapped round the grip | Done 2026-12-21 (D20–D24) |
 | R1 | Ragdoll spike: Rapier 3D, one kind of death, beside today's | Not started |
 | R2 | Ragdolls for every death; blasts throw bodies | Not started |
@@ -58,6 +60,12 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 - **D22, about 1,200 triangles a gun, measured:** a lossless cleanup brings them to 384–1,456 (T-208).
 - **D23, hands on the gun:** the right hand on the pistol grip, the left on the handguard (Brendan), which D14's square stance could not reach: he stands bladed, his chest turned 30° and his left shoulder forward. The guns are their true size against him (0.5 u a meter); the machine guns' and sergeant's holds come in to where those guns end (T-211). Supersedes D14's left hand on the magazine well.
 - **D24, fingers:** the download's hand is rigged as a mitten; every finger gets its own three bones (Brendan) and wraps the grip instead of closing into a fist (T-210).
+
+## Decisions (2026-12-22, M3c; planned with Brendan, approved as proposed)
+- **D25, elbows that hinge:** "the elbows look pretty weird, like the point at which a long balloon for balloon animals is twisted"; "the elbow is still messed up and the upper arm is all weird still" (Brendan). The bake had turned the whole palm turn on the forearm bone. Now each elbow only hinges, and each arm's twist is spread over eight twist bones on the upper arm and eight on the forearm, as a real arm's is (T-212).
+- **D26, arms bent at run time:** one mesh, the rifle bake, for every kit; the rocket and pistol meshes go. The game solves each arm once per soldier (`armReach`): the elbow out toward a hint, the hand turned about the forearm to a palm, the wrist bent toward a grip, the fist closed on its mark (T-213). Supersedes the baked grips of D17 (rocket) and D23 (pistol); the bladed stance stays.
+- **D27, wrists (Brendan asked for them in M4):** "the hand positioning is still weird on the guns" (Brendan). The wrist bends up to 35°, so each hand's knuckles lie along what it holds and its fingers curl round it: the left hand palm up under each handguard and tube, knuckles along the barrel; both hands round the pistol's raked grip, the left over the right's fingers; the rocket man's right fist round the tube's grip. The left hand's place on each gun is picked by eye (`gunModels` `support`).
+- **D28, the sergeant's reach:** his hold 0.34 → 0.33 u, so his arms reach the pistol at its true size (T-211). The support arm is nearly straight on the AK (165°): the guns sit about 7 cm (u) forward of a shouldered rifle's place; moving them back is a change to the sim's holds, left for Brendan to call (dev log follow-up).
 
 ## Models (M1–M4)
 - **Budget:** about 8k triangles a soldier (D7), one mesh and one material (D11), so three squads and 40 bodies hold 60 fps.

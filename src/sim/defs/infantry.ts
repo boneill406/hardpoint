@@ -41,9 +41,10 @@ export interface Hold {
 export const HOLDS: Readonly<Record<SoldierKit, Hold>> = {
   // Rifles, machine guns and the sergeant's guns where the model's hands hold the weapon pack's
   // guns at their true size (soldier models M4): the machine guns' muzzles nearer than before
-  // (0.61), the sergeant's pistol out in both hands as far as a man's arms reach.
+  // (0.61), the sergeant's pistol out in both hands as far as a man's arms reach (M3c: a
+  // centimeter nearer than M4's, which his arms, bent at run time, couldn't quite reach).
   rifle: { right: 0.06, reach: 0.48, height: 0.61 },
-  sergeant: { right: 0.06, reach: 0.34, height: 0.6 },
+  sergeant: { right: 0.06, reach: 0.33, height: 0.6 },
   'machine-gun': { right: 0.06, reach: 0.53, height: 0.62 },
   // On his shoulder.
   rocket: { right: 0.12, reach: 0.49, height: 0.825 },

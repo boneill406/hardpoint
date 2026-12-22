@@ -2,7 +2,9 @@ import { type Color3, Mesh, Texture, VertexData } from '@babylonjs/core';
 import type { Scene } from '@babylonjs/core';
 import type { Faction } from '../../../sim/vehicles/Faction';
 import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
-import { buildModelGun, gripOf, loadGunModels, type GunModels } from './gunModels';
+import type { ArmRest } from './armReach';
+import { buildModelGun, loadGunModels, type GunModels } from './gunModels';
+import type { ArmSide } from './heldArms';
 import { BLANK_UV, JOINTS, modelMark, withKit } from './soldierBody';
 
 /**
@@ -13,17 +15,11 @@ export const SOLDIER_BODIES = ['shapes', 'model', 'both'] as const;
 export type SoldierBodies = (typeof SOLDIER_BODIES)[number];
 
 /**
- * Where the game's soldier models are served from (`tools/models` makes them):
- * one mesh per grip, all on the same texture sheets. Most hold their gun as a
- * rifleman does; the rocket man's hands are up under the tube on his shoulder
- * (soldier models M3b), and a soldier with a pistol holds it out in both
- * hands (M4).
+ * Where the game's soldier model is served from (`tools/models` makes it): one
+ * mesh, baked holding a rifle, whose arms bend to every other gun's grips
+ * (soldier models M3c; until then the rocket man and the pistol had a mesh each).
  */
-const MODEL_URLS = {
-  rifle: 'models/soldier.json',
-  rocket: 'models/soldier_rocket.json',
-  pistol: 'models/soldier_pistol.json',
-} as const;
+const MODEL_URL = 'models/soldier.json';
 /**
  * His texture sheet for each side, on the same mesh: the player's soldier in
  * the Russian's own green camo, insurgents in the Ukrainian's tan digital camo
@@ -53,6 +49,8 @@ export interface SoldierModel {
   readonly vertexJoints: Float32Array;
   readonly vertexWeights: Float32Array;
   readonly indices: Uint32Array;
+  /** His arms as the mesh was baked: where they bend, and how (M3c). */
+  readonly arms: Readonly<Record<ArmSide, ArmRest>>;
 }
 
 /** What `exportSoldier.mjs` writes. */
@@ -67,6 +65,7 @@ interface ModelFile {
   readonly vertexJoints: readonly number[];
   readonly vertexWeights: readonly number[];
   readonly indices: readonly number[];
+  readonly arms: unknown;
 }
 
 /** Checks a model file against the game it is drawn in, so a stale or broken one fails at load. */
@@ -113,6 +112,7 @@ export function parseSoldierModel(data: unknown): SoldierModel {
     throw new Error('soldier model: a triangle uses a vertex it does not have');
   }
   return {
+    arms: { left: parseArm(model.arms, 'left'), right: parseArm(model.arms, 'right') },
     positions: Float32Array.from(model.positions),
     normals: Float32Array.from(model.normals),
     uvs: Float32Array.from(model.uvs),
@@ -124,34 +124,36 @@ export function parseSoldierModel(data: unknown): SoldierModel {
   };
 }
 
-/**
- * The model soldier for each grip: the rifleman's, which most use, the rocket
- * man's (M3b) and the pistol's (M4); and the guns they carry (M4).
- */
-export interface SoldierModels {
-  readonly rifle: SoldierModel;
-  readonly rocket: SoldierModel;
-  readonly pistol: SoldierModel;
-  readonly guns: GunModels;
+/** One arm's joints, fist, palm and hinge, each three numbers. */
+function parseArm(arms: unknown, side: ArmSide): ArmRest {
+  const arm = (arms as Partial<Record<ArmSide, Record<string, unknown>>> | undefined)?.[side];
+  const point = (name: keyof ArmRest): readonly [number, number, number] => {
+    const value = arm?.[name];
+    if (!Array.isArray(value) || value.length !== 3 || !value.every((c) => typeof c === 'number')) {
+      throw new Error(`soldier model: no ${side} ${name} (re-export it)`);
+    }
+    return [value[0] as number, value[1] as number, value[2] as number];
+  };
+  return {
+    shoulder: point('shoulder'),
+    elbow: point('elbow'),
+    wrist: point('wrist'),
+    fist: point('fist'),
+    palm: point('palm'),
+    hinge: point('hinge'),
+  };
 }
 
-/** The mesh this soldier is drawn with: his hands where his gun is held. */
-export function modelFor(models: SoldierModels, faction: Faction, kit: SoldierKit): SoldierModel {
-  if (kit === 'rocket') {
-    return models.rocket;
-  }
-  return gripOf(faction, kit) === 'pistol' ? models.pistol : models.rifle;
+/** The model soldier and the guns his kits carry (M4). */
+export interface SoldierModels {
+  readonly soldier: SoldierModel;
+  readonly guns: GunModels;
 }
 
 /** Fetches the models; their textures load with the first soldier drawn (`soldierTexture`). */
 export async function loadSoldierModels(): Promise<SoldierModels> {
-  const [rifle, rocket, pistol, guns] = await Promise.all([
-    fetchModel(MODEL_URLS.rifle),
-    fetchModel(MODEL_URLS.rocket),
-    fetchModel(MODEL_URLS.pistol),
-    loadGunModels(),
-  ]);
-  return { rifle, rocket, pistol, guns };
+  const [soldier, guns] = await Promise.all([fetchModel(MODEL_URL), loadGunModels()]);
+  return { soldier, guns };
 }
 
 async function fetchModel(url: string): Promise<SoldierModel> {
@@ -199,7 +201,7 @@ export function buildModelSoldier(
   faction: Faction,
   kit: SoldierKit,
 ): Mesh {
-  const body = modelBody(scene, modelFor(models, faction, kit), modelMark(kit));
+  const body = modelBody(scene, models.soldier, modelMark(kit));
   return withKit(scene, body, faction, kit, buildModelGun(scene, models.guns, faction, kit));
 }
 

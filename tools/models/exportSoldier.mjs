@@ -1,10 +1,10 @@
 // node tools/models/exportSoldier.mjs <reduced.glb> <out dir> [sheet name | -] [model name]
 // The game's soldier from a posed, reduced one (fit_soldier.py, then gltf-transform simplify):
-// soldier.json (his mesh in the game's space, tied to the game's 14 joints) and soldier.jpg (his
+// soldier.json (his mesh in the game's space, tied to the game's 18 joints) and soldier.jpg (his
 // texture sheet; or [sheet name], such as soldier_insurgent.jpg: each side's sheet, on the same
-// mesh; `-` for none), or [model name] (soldier_rocket.json: his arms on the rocket tube's grip,
-// on the same sheets). The skeleton he came with is folded into ours: every Mixamo bone counts as the
-// joint of ours it moves with (fingers with the arm, toes with the foot), so `SoldierFigure` drives
+// mesh; `-` for none), or [model name] (another pose of him, on the same sheets; every kit has
+// used the one rifle pose since M3c). The skeleton he came with is folded into ours: every Mixamo bone counts as the
+// joint of ours it moves with (fingers with the hand, toes with the foot), so `SoldierFigure` drives
 // him exactly as it drives the soldier built in code.
 /* global process, console */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -25,6 +25,10 @@ const JOINTS = [
   'foot-right',
   'arm-left',
   'arm-right',
+  'forearm-left',
+  'hand-left',
+  'forearm-right',
+  'hand-right',
   'gun',
 ];
 /** At most this many joints move one vertex (the game's `numBoneInfluencers`). */
@@ -52,7 +56,11 @@ function jointOf(name) {
   if (part === 'UpLeg') return `thigh-${s}`;
   if (part === 'Leg') return `shin-${s}`;
   if (/^(Foot|ToeBase|Toe_End)$/.test(part)) return `foot-${s}`;
-  if (/^(Arm|ForeArm|Hand)/.test(part)) return `arm-${s}`;
+  // Each arm's twist bones (fit_soldier.py, T-212) go with the bone they spread the twist of.
+  if (/^Arm(Twist\d+)?$/.test(part)) return `arm-${s}`;
+  if (/^ForeArm(Twist\d+)?$/.test(part)) return `forearm-${s}`;
+  // The hand and every finger: the fingers keep the curl they were baked in (fit_soldier.py).
+  if (/^Hand/.test(part)) return `hand-${s}`;
   throw new Error(`no joint for bone ${name}`);
 }
 
@@ -75,7 +83,8 @@ const round = (digits) => (v) => Number(v.toFixed(digits));
 
 const doc = await new NodeIO().read(src);
 const root = doc.getRoot();
-const { scale, lift, roles } = root.listScenes()[0].getExtras().game;
+const { scale, lift, roles, arms } = root.listScenes()[0].getExtras().game;
+if (arms === undefined) throw new Error('no arms in the extras: run fit_soldier.py again');
 const node = root.listNodes().find((n) => n.getMesh() !== null && n.getSkin() !== null);
 const skin = node.getSkin();
 const [primitive, ...others] = node.getMesh().listPrimitives();
@@ -140,11 +149,31 @@ for (let v = 0; v < count; v++) {
 const indices = primitive.getIndices().getArray();
 out.indices.push(...indices);
 
+// Each hand's middle as he holds the gun (the glove's vertices on that hand): where his fist closes.
+const gloves = roles.indexOf('gloves');
+function fistOf(side) {
+  const joint = JOINTS.indexOf(`hand-${side}`);
+  const sum = [0, 0, 0];
+  let n = 0;
+  for (let v = 0; v < count; v++) {
+    if (out.vertexRoles[v] !== gloves || out.vertexJoints[v * INFLUENCES] !== joint) continue;
+    for (let k = 0; k < 3; k++) sum[k] += out.positions[v * 3 + k];
+    n++;
+  }
+  if (n === 0) throw new Error(`no glove on the ${side} hand`);
+  return sum.map((c) => Number((c / n).toFixed(5)));
+}
+const armsOut = Object.fromEntries(
+  ['left', 'right'].map((side) => [side, { ...arms[side], fist: fistOf(side) }]),
+);
+
 const file = {
   about:
     '"Russian Soldier" (https://skfb.ly/ot9wx) by doctortex, CC BY 4.0, with the plate carrier of his "Ukrainian Soldier" (https://skfb.ly/ot9Ny); posed and reduced for Hardpoint by tools/models. Credits: art/LICENSES.md',
   joints: JOINTS,
   roles,
+  // His arms' joints as the mesh was baked (the rifle grip), and each palm's way and fist's middle.
+  arms: armsOut,
   // The texture sheet's blank (white) quarter, for parts colored by vertex: glTF's uv, v down.
   blank: [0.75, 0.25],
   positions: out.positions.map(round(4)),

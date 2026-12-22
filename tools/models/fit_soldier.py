@@ -1,6 +1,6 @@
 """Pose a Mixamo-rigged soldier for the game and export him as one textured, skinned mesh.
 
-[GRIP=rifle|rocket|pistol] blender -b --python fit_soldier.py -- <trimmed.glb> <posed.glb> [preview dir]
+blender -b --python fit_soldier.py -- <trimmed.glb> <posed.glb> [preview dir]
 
 Input: a soldier after fixMaterials.mjs and trim_hidden_skin.py (T-pose, Mixamo bones, parts named
 Body, Tops, Bottoms, Gloves, Shoes, Hats, Masks, Eyes, default as in doctortex's soldiers).
@@ -11,8 +11,10 @@ Next: exportSoldier.mjs reduces him and writes the game's file.
    over his eyes).
 2. His three textures go onto one sheet (one material, one draw call): each its own quarter, the
    fourth white, for the parts the game builds in code (the gun) and colors by vertex.
-3. Fingers curl, and the arms are posed onto the rifle, or the rocket tube (`GRIP`, T-203); guns fit his arms, never the other
-   way round, so STRETCH stays 1. The pose is baked into the mesh.
+3. Fingers curl, and the arms are posed onto the rifle (`GRIP`); the game bends them from there to
+   every other gun's grips (soldier models M3c, `armReach`). Each elbow only hinges; each arm's twist
+   is spread along it by twist bones (T-212). Guns fit his arms, never the other way round. The pose
+   is baked into the mesh.
 4. He is scaled so his hip joints are at the game's 0.46 u and his soles on the floor (so his knees
    and ankles land within millimeters of the game's too, T-202); the scale and lift go in the
    file's extras.
@@ -30,40 +32,27 @@ os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
 HIP = 0.46              # u, the game's hip joints (`soldierBody` HIP.height)
 SHEET = 2048            # px, the texture sheet; each of his textures gets a quarter, at half its size
 ROLES = ['cloth', 'vest', 'helmet', 'goggles', 'mask', 'gloves', 'boots', 'skin', 'eyes']
-# Where his wrists go and his elbows point, in the game's space (u), for each way of holding a gun
-# (`GRIP=rifle|rocket|pistol`; one model file each). The rifle's right hand is today's `RIFLE_GRIP`; his
-# arms are a real man's length (today's are long), so the left hand holds the magazine well
-# instead of the handguard. Every kit but the rocket holds its gun so. The rocket tube rides his
-# right shoulder (`HOLDS`): the right hand on its grip, the left under it, as far forward as his
-# arm reaches.
-GRIPS = {
-    # M4: the right hand on the pistol grip (a little lower than M2's, which held the receiver) and
-    # the left on the handguard, reached by turning his chest (`TWISTS`).
-    'rifle': {
-        'Right': {'wrist': (0.105, 0.58, 0.1), 'elbow': (0.21, 0.58, 0.0)},
-        'Left': {'wrist': (0.05, 0.588, 0.25), 'elbow': (-0.1, 0.55, 0.12)},
-    },
-    'rocket': {
-        'Right': {'wrist': (0.125, 0.745, 0.13), 'elbow': (0.21, 0.6, 0.05)},
-        'Left': {'wrist': (0.055, 0.765, 0.19), 'elbow': (-0.06, 0.6, 0.12)},
-    },
-    # Held out in both hands just under his shoulders (soldier models M4): the right on its grip
-    # (`gunModels.HANDS`, measured on the result), the left wrapped round it from the left, palm in.
-    'pistol': {
-        'Right': {'wrist': (0.08, 0.68, 0.22), 'elbow': (0.18, 0.64, 0.06), 'palm': (-1, -0.1, 0)},
-        'Left': {'wrist': (0.025, 0.67, 0.205), 'elbow': (-0.1, 0.62, 0.05), 'palm': (1, 0.3, 0)},
-    },
+# Where his wrists go, his elbows point and his palms face, in the game's space (u), holding the
+# rifle: every kit's mesh is baked so, and the game bends his arms from here to each gun's own grips
+# (soldier models M3c, `armReach`). The right hand on the pistol grip; the left under the handguard,
+# its elbow a little bent, down and out, as a shooter's support arm is (it was locked straight, with
+# no reach left for a longer gun).
+GRIP = {
+    'Right': {'wrist': (0.105, 0.58, 0.1), 'elbow': (0.21, 0.58, 0.0), 'palm': (-1, 0.3, 0)},
+    'Left': {'wrist': (0.043, 0.596, 0.239), 'elbow': (-0.1, 0.55, 0.12), 'palm': (0.4, 1, 0)},
 }
-GRIP_NAME = os.environ.get('GRIP', 'rifle')
-GRIP = GRIPS[GRIP_NAME]
-# How far (degrees) his chest turns to his right for a grip, left shoulder forward, his head turned
-# back to the front: a man shouldering a rifle stands bladed, which is how his left hand reaches
-# the handguard on arms of a real man's length (M4).
-TWISTS = {'rifle': 30}
+# How far (degrees) his chest turns to his right, left shoulder forward, his head turned back to the
+# front: a man shouldering a rifle stands bladed, which is how his left hand reaches the handguard on
+# arms of a real man's length (M4).
+TWIST = 30
 # And how far (degrees) his left shoulder rolls forward on top of that, as a shooter's support
 # shoulder does: the last few centimeters to the handguard.
-REACHES = {'rifle': 25}
-STRETCH = 1.0
+REACH = 25
+# Twist bones on each upper arm and forearm (T-212): each turns a share of the arm's twist, so no
+# stretch of sleeve between two of them turns more than an eighth of it.
+TWIST_LEVELS = 8
+TWIST_STEPS = {'Arm': range(TWIST_LEVELS), 'ForeArm': range(1, TWIST_LEVELS + 1)}
+FRONT = Vector((0, -1, 0))  # his front (game +z), in Blender's world
 DROP = ('default',)     # eyelashes: cut-out cards that would show as solid squares
 GOGGLES_DOWN = os.environ.get('GOGGLES', 'up') == 'down'  # Brendan, 2026-12-21: up, as the model has them
 GOGGLES_FORWARD = 0.012  # m (model units): lowered, the goggles sit on the balaclava, not in it
@@ -391,6 +380,52 @@ CURL = {'Index': (0.85, 0.85, 0.45), 'Middle': (1.0, 1.05, 0.55), 'Ring': (1.05,
         'Pinky': (1.1, 1.1, 0.55)}
 THUMB = (0.35, 0.25, 0.2)
 
+def add_twist_bones(side):
+    """Spread an arm's twist along it, as a real one's is: a fan of bones over the upper arm and over the
+    forearm, each turned a share of the way, the sleeve weighted across them by how far along it a
+    vertex lies. One bone taking the whole turn squeezed the sleeve into a twisted waist at the elbow
+    (Brendan, M3c: like the twist between two of a balloon animal's segments).
+
+    The upper arm's own bone keeps the whole turn (its forearm hangs from it), and its twist bones
+    turn back from it, the one at the shoulder all the way; the forearm's own bone turns none of it,
+    and its twist bones turn a share each, the one at the wrist all of it, as the hand does."""
+    W = arm.matrix_world
+    spans = {}
+    for part in ('Arm', 'ForeArm'):
+        b = next(b for b in arm.data.bones if bone_name(b.name) == f'{side}{part}')
+        spans[part] = (b.name, W @ b.head_local, W @ b.tail_local)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    for part, (name, _, _) in spans.items():
+        parent = arm.data.edit_bones[name]
+        for j in TWIST_STEPS[part]:
+            eb = arm.data.edit_bones.new(f'mixamorig:{side}{part}Twist{j}')
+            eb.head, eb.tail, eb.roll = parent.head.copy(), parent.tail.copy(), parent.roll
+            eb.parent = parent
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for part, (name, head, tail) in spans.items():
+        span = tail - head
+        own = TWIST_LEVELS if part == 'Arm' else 0
+        for o in parts.values():
+            group = o.vertex_groups.get(name)
+            if group is None:
+                continue
+            levels = {j: o.vertex_groups.new(name=f'mixamorig:{side}{part}Twist{j}') for j in TWIST_STEPS[part]}
+            levels[own] = group
+            for v in o.data.vertices:
+                weight = next((g.weight for g in v.groups if g.group == group.index), 0.0)
+                if weight <= 0:
+                    continue
+                t = min(1.0, max(0.0, ((o.matrix_world @ v.co) - head).dot(span) / span.length_squared))
+                j = min(int(t * TWIST_LEVELS), TWIST_LEVELS - 1)
+                f = t * TWIST_LEVELS - j
+                group.remove([v.index])
+                for level, share in ((j, 1 - f), (j + 1, f)):
+                    if share > 1e-4:
+                        levels[level].add([v.index], weight * share, 'ADD')
+    bpy.context.view_layer.update()
+
+
 for side in ('Left', 'Right'):
     rig_fingers(side)
     for finger, angles in CURL.items():
@@ -400,6 +435,7 @@ for side in ('Left', 'Right'):
     for seg, angle in enumerate(THUMB, start=1):
         pb = pose(f'{side}HandThumb{seg}')
         rotate_world(pb, Matrix.Rotation(angle, 3, direction(pb).cross(Vector((0, -1, 0))).normalized()))
+    add_twist_bones(side)
 
 
 def game_point(w):
@@ -407,7 +443,7 @@ def game_point(w):
     return tuple(round(c, 3) for c in (-w.x * S, w.z * S + DY, -w.y * S))
 
 
-twist = math.radians(TWISTS.get(GRIP_NAME, 0))
+twist = math.radians(TWIST)
 if twist:
     before = [game_point(arm.matrix_world @ pose(f'{side}Arm').head) for side in ('Left', 'Right')]
     # Game +z is Blender's -Y and game x is Blender's -X: turning to his right (clockwise from
@@ -415,44 +451,98 @@ if twist:
     for name in ('Spine1', 'Spine2'):
         rotate_world(pose(name), Matrix.Rotation(-twist / 2, 3, 'Z'))
     rotate_world(pose('Neck'), Matrix.Rotation(twist, 3, 'Z'))
-    roll = math.radians(REACHES.get(GRIP_NAME, 0))
+    roll = math.radians(REACH)
     # The left collarbone's tip goes forward (game +z, Blender -Y) from his left (Blender +X).
     rotate_world(pose('LeftShoulder'), Matrix.Rotation(-roll, 3, 'Z'))
     after = [game_point(arm.matrix_world @ pose(f'{side}Arm').head) for side in ('Left', 'Right')]
     print('TWIST', round(math.degrees(twist)), 'shoulders', before, '→', after)
 
+def hinge_of(side):
+    """The elbow's axis in the forearm's own frame. In the T-pose, palms down, an elbow bends the forearm
+    forward, about the vertical; the bone turns with the arm, so this is its axis in any pose."""
+    frame = A @ pose(f'{side}ForeArm').bone.matrix_local.to_3x3()
+    return frame.inverted() @ (frame @ Vector((0, 1, 0))).cross(FRONT).normalized()
+
+
+def frame(a, n):
+    """The rotation whose columns are a, n and a x n."""
+    return Matrix((a, n, a.cross(n))).transposed()
+
+
+def signed_angle(a, b, axis):
+    return math.atan2(a.cross(b).dot(axis), a.dot(b))
+
+
+HINGES = {}
 for side, grip in GRIP.items():
     upper, fore, hand = pose(f'{side}Arm'), pose(f'{side}ForeArm'), pose(f'{side}Hand')
-    shoulder = arm.matrix_world @ upper.head
-    L1 = ((arm.matrix_world @ fore.head) - shoulder).length
-    L2 = ((arm.matrix_world @ hand.head) - (arm.matrix_world @ fore.head)).length
+    W = arm.matrix_world
+    shoulder = W @ upper.head
+    L1 = ((W @ fore.head) - shoulder).length
+    L2 = ((W @ hand.head) - (W @ fore.head)).length
     wrist, hint = to_world(grip['wrist']), to_world(grip['elbow'])
-    reach = (wrist - shoulder).length
-    k = min(STRETCH, max(1.0, reach / ((L1 + L2) * 0.985)))
-    if k > 1:
-        for pb in (upper, fore):
-            pb.scale = (1, k, 1)
-        hand.bone.inherit_scale = 'NONE'
-        bpy.context.view_layer.update()
-        L1, L2 = L1 * k, L2 * k
-    d = min(reach, (L1 + L2) * 0.999)
+    d = min((wrist - shoulder).length, (L1 + L2) * 0.999)
     u = (wrist - shoulder).normalized()
     v = (hint - shoulder) - u * (hint - shoulder).dot(u)
     v.normalize()
     a = (L1 * L1 - L2 * L2 + d * d) / (2 * d)
     elbow = shoulder + u * a + v * math.sqrt(max(0.0, L1 * L1 - a * a))
-    rotate_world(upper, direction(upper).rotation_difference((elbow - shoulder).normalized()).to_matrix())
-    rotate_world(fore, direction(fore).rotation_difference((wrist - (arm.matrix_world @ fore.head)).normalized()).to_matrix())
-    # Twist the forearm so the palm faces the gun: the right one inward, the left one up and in.
-    want = grip.get('palm', (-1, 0.3, 0) if side == 'Right' else (0.4, 1, 0))
-    want = to_world(want) - to_world((0, 0, 0))
-    axis = direction(fore)
+    reached = shoulder + u * d
+    # The upper arm turns as a whole, taking the elbow's axis square to the plane the arm bends in
+    # (the hint's: which way the elbow points). Its roll about itself is spread back to the shoulder.
+    along, upper_to = direction(upper), (elbow - shoulder).normalized()
+    # Square to the upper arm: in the T-pose his arm is not quite straight.
+    hinge = (A @ fore.matrix.to_3x3()) @ hinge_of(side)
+    hinge = (hinge - along * hinge.dot(along)).normalized()
+    bend = v.cross(u).normalized()
+    rotate_world(upper, frame(upper_to, bend) @ frame(along, hinge).transposed())
+    roll = signed_angle(along.rotation_difference(upper_to).to_matrix() @ hinge, bend, upper_to)
+    for j in TWIST_STEPS['Arm']:
+        rotate_world(pose(f'{side}ArmTwist{j}'), Matrix.Rotation(-roll * (1 - j / TWIST_LEVELS), 3, upper_to))
+    # The elbow only hinges (to within the T-pose's own bend, a degree or so).
+    fore_to = (reached - elbow).normalized()
+    flex = signed_angle(direction(fore), fore_to, bend)
+    rotate_world(fore, direction(fore).rotation_difference(fore_to).to_matrix())
+    # The palm faces the gun: the hand turns about the forearm, the right one inward, the left one up
+    # and in, and the forearm's twist bones share the turn out along it, as a forearm does.
+    want = to_world(grip['palm']) - to_world((0, 0, 0))
     palm_local = (A @ hand.bone.matrix_local.to_3x3()).inverted() @ PALM
     palm = (A @ hand.matrix.to_3x3()) @ palm_local
-    p = (palm - axis * palm.dot(axis)).normalized()
-    w = (want - axis * want.dot(axis)).normalized()
-    rotate_world(fore, Matrix.Rotation(math.atan2(p.cross(w).dot(axis), p.dot(w)), 3, axis))
-    print('ARM', side, 'stretch', round(k, 3), 'wrist off by', round(((arm.matrix_world @ hand.head) - wrist).length * S, 4), 'u')
+    p = (palm - fore_to * palm.dot(fore_to)).normalized()
+    w = (want - fore_to * want.dot(fore_to)).normalized()
+    turn = signed_angle(p, w, fore_to)
+    rotate_world(hand, Matrix.Rotation(turn, 3, fore_to))
+    for j in TWIST_STEPS['ForeArm']:
+        rotate_world(pose(f'{side}ForeArmTwist{j}'), Matrix.Rotation(turn * j / TWIST_LEVELS, 3, fore_to))
+    HINGES[side] = bend
+    print('ARM', side, 'roll', round(math.degrees(roll)), 'elbow', round(math.degrees(flex)),
+          'palm turn', round(math.degrees(turn)), 'wrist off by', round(((W @ hand.head) - wrist).length * S, 4), 'u')
+
+# Where his arms' joints are in this pose, and which way each palm faces (game space, u): the game
+# bends the arms from here at run time (soldier models M3c), so it needs the pivots the mesh was
+# baked round.
+def game_exact(w):
+    return tuple(round(c, 5) for c in (-w.x * S, w.z * S + DY, -w.y * S))
+
+
+def game_direction(w):
+    d = Vector((-w.x, w.z, -w.y)).normalized()
+    return tuple(round(c, 5) for c in d)
+
+
+ARMS = {}
+for side in ('Left', 'Right'):
+    upper, fore, hand = pose(f'{side}Arm'), pose(f'{side}ForeArm'), pose(f'{side}Hand')
+    W = arm.matrix_world
+    palm_local = (A @ hand.bone.matrix_local.to_3x3()).inverted() @ PALM
+    ARMS[side.lower()] = {
+        'shoulder': game_exact(W @ upper.head),
+        'elbow': game_exact(W @ fore.head),
+        'wrist': game_exact(W @ hand.head),
+        'palm': game_direction((A @ hand.matrix.to_3x3()) @ palm_local),
+        'hinge': game_direction(HINGES[side]),
+    }
+    print('JOINTS', side, ARMS[side.lower()])
 
 # --- bake the pose, join, export ----------------------------------------------------------------
 for o in parts.values():
@@ -470,7 +560,7 @@ body = bpy.context.view_layer.objects.active
 body.name = 'soldier'
 # Exported at rest, so the mesh is written exactly as baked; only its weights matter downstream.
 arm.data.pose_position = 'REST'
-bpy.context.scene['game'] = {'scale': S, 'lift': DY, 'roles': ROLES}
+bpy.context.scene['game'] = {'scale': S, 'lift': DY, 'roles': ROLES, 'arms': ARMS}
 body.data.calc_loop_triangles()
 print('TRIANGLES', len(body.data.loop_triangles))
 # JPEG: a tenth of the PNG's size, and the sheet has no see-through parts.

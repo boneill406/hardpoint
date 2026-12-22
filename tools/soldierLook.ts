@@ -118,8 +118,11 @@ async function start(): Promise<void> {
   floor.material = floorLook;
   floor.receiveShadows = true;
 
-  const [heading, height] = VIEWS[param('cam', CAMS, 'three')];
   const query = new URLSearchParams(location.search);
+  // `a` and `b` turn the camera to any heading and height (rad), for close looks at his hands.
+  const [viewHeading, viewHeight] = VIEWS[param('cam', CAMS, 'three')];
+  const heading = Number(query.get('a') ?? viewHeading);
+  const height = Number(query.get('b') ?? viewHeight);
   const distance = Number(query.get('r') ?? 2.6);
   const at = new Vector3(
     Number(query.get('x') ?? 0),

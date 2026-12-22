@@ -1,4 +1,4 @@
-import { type Angles, type FullPose, lowestOf, type Outline, placeJoints } from './rig';
+import { type Angles, type FullPose, lowestOf, type Outline, placeOn } from './rig';
 import { type Joint, JOINTS, UPPER_ARM_RADIUS } from './soldierBody';
 import { wobble } from './LooseBody';
 
@@ -10,9 +10,13 @@ const VARIETY: Partial<Record<Joint, number>> = {
   'thigh-left': 0.14,
   'thigh-right': 0.14,
 };
+/** Each arm from the shoulder: upper arm, forearm and hand (soldier models M3c). */
+const ARM_CHAINS = {
+  'arm-left': ['arm-left', 'forearm-left', 'hand-left'],
+  'arm-right': ['arm-right', 'forearm-right', 'hand-right'],
+} as const satisfies Record<string, readonly Joint[]>;
 const LIMBS: Partial<Record<Joint, readonly Joint[]>> = {
-  'arm-left': ['arm-left'],
-  'arm-right': ['arm-right'],
+  ...ARM_CHAINS,
   'thigh-left': ['thigh-left', 'shin-left', 'foot-left'],
   'thigh-right': ['thigh-right', 'shin-right', 'foot-right'],
 };
@@ -23,7 +27,8 @@ const LIFT = { step: 0.15, most: 1.65 };
 
 /** Everything of him a dead man's arms may not hold up: all but the arms, and the gun he has dropped. */
 const REST_OF_HIM: readonly Joint[] = JOINTS.filter(
-  (joint) => joint !== 'arm-left' && joint !== 'arm-right' && joint !== 'gun',
+  (joint) =>
+    joint !== 'gun' && !Object.values(ARM_CHAINS).some((chain) => chain.includes(joint as never)),
 );
 /** His body without arms or legs. Lying, this is what rests on the floor. */
 const TRUNK: readonly Joint[] = ['body', 'pelvis', 'chest', 'arms', 'head'];
@@ -44,7 +49,7 @@ export function layOut(pose: FullPose, outline: Outline, seed: number): FullPose
       laid = tried;
       continue;
     }
-    const goal = lowestOf(outline, placeJoints(pose), limb);
+    const goal = lowestOf(outline, placeOn(outline, pose), limb);
     const rested = rest(tried, joint, limb, goal, outline, REST);
     laid = rested.off <= REST.near * 3 ? rested.pose : laid;
   }
@@ -63,15 +68,15 @@ export function layOut(pose: FullPose, outline: Outline, seed: number): FullPose
 export function limpArms(pose: FullPose, outline: Outline): FullPose {
   let laid = pose;
   for (const arm of ARMS) {
-    const placed = placeJoints(laid);
+    const placed = placeOn(outline, laid);
     // On his side he lies on his shoulder, which no turn of the arm lifts.
     const shoulder = (placed.get(arm)?.getTranslation().y ?? 0) - UPPER_ARM_RADIUS;
     const trunk = lowestOf(outline, placed, TRUNK);
     const whole = lowestOf(outline, placed, REST_OF_HIM);
     const floor = Math.min(trunk - whole <= LYING ? trunk : whole, shoulder);
-    if (lowestOf(outline, placed, [arm]) < floor - REST.near) {
+    if (lowestOf(outline, placed, ARM_CHAINS[arm]) < floor - REST.near) {
       const clear = leastTurnClear(laid, arm, floor, outline);
-      laid = rest(clear, arm, [arm], floor, outline, REST).pose;
+      laid = rest(clear, arm, ARM_CHAINS[arm], floor, outline, REST).pose;
     }
   }
   return laid;
@@ -82,7 +87,12 @@ export function limpArms(pose: FullPose, outline: Outline): FullPose {
  * `floor`. A step at a time can stall (a bent arm's elbow and hand trade
  * places as the lowest point), so every turn on a coarse grid is tried.
  */
-function leastTurnClear(pose: FullPose, arm: Joint, floor: number, outline: Outline): FullPose {
+function leastTurnClear(
+  pose: FullPose,
+  arm: (typeof ARMS)[number],
+  floor: number,
+  outline: Outline,
+): FullPose {
   const [pitch, yaw, roll] = pose[arm];
   const count = Math.round(LIFT.most / LIFT.step);
   let best = pose;
@@ -95,7 +105,7 @@ function leastTurnClear(pose: FullPose, arm: Joint, floor: number, outline: Outl
       }
       const turned: Angles = [pitch + i * LIFT.step, yaw, roll + j * LIFT.step];
       const next = { ...pose, [arm]: turned };
-      if (lowestOf(outline, placeJoints(next), [arm]) >= floor) {
+      if (lowestOf(outline, placeOn(outline, next), ARM_CHAINS[arm]) >= floor) {
         best = next;
         least = turn;
       }
@@ -113,7 +123,7 @@ function rest(
   outline: Outline,
   search: typeof REST,
 ): { readonly pose: FullPose; readonly off: number } {
-  const height = (of: FullPose): number => lowestOf(outline, placeJoints(of), limb);
+  const height = (of: FullPose): number => lowestOf(outline, placeOn(outline, of), limb);
   let best = pose;
   let off = Math.abs(height(best) - goal);
   let step = search.step;

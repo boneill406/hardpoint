@@ -1,6 +1,6 @@
 import { clamp } from '../../../sim/core/scalar';
 import type { DeathCause } from './deaths';
-import { type Angles, type FullPose, lowestOf, type Outline, placeJoints } from './rig';
+import { type Angles, type FullPose, lowestOf, type Outline, placeOn } from './rig';
 import { type Joint, JOINTS } from './soldierBody';
 
 /** How loosely a joint follows the fall: how quickly it swings (Hz), how soon that dies out (1: no overshoot), and how far off it may be (rad). */
@@ -12,6 +12,9 @@ interface Slack {
 
 const NECK: Slack = { swing: 3, damping: 0.4, limit: 0.5 };
 const ARM: Slack = { swing: 2.6, damping: 0.38, limit: 0.8 };
+/** Elbows and wrists go loose too (soldier models M3c): a dead man's forearms drape. */
+const ELBOW: Slack = { swing: 3, damping: 0.35, limit: 0.6 };
+const WRIST: Slack = { swing: 4, damping: 0.4, limit: 0.5 };
 const HIP: Slack = { swing: 4, damping: 0.5, limit: 0.35 };
 const KNEE: Slack = { swing: 3.6, damping: 0.45, limit: 0.5 };
 /** The trunk stays close to the fall as made: it decides how the whole of him lies. */
@@ -20,6 +23,10 @@ const SLACK: Partial<Record<Joint, Slack>> = {
   head: NECK,
   'arm-left': ARM,
   'arm-right': ARM,
+  'forearm-left': ELBOW,
+  'forearm-right': ELBOW,
+  'hand-left': WRIST,
+  'hand-right': WRIST,
   'thigh-left': HIP,
   'thigh-right': HIP,
   'shin-left': KNEE,
@@ -41,8 +48,8 @@ const KNEE_BEND = { least: 0, most: 2.5 };
 /** Limbs that meet the floor separately, from the trunk out. */
 const CHAINS: readonly (readonly Joint[])[] = [
   ['chest', 'head'],
-  ['arm-left'],
-  ['arm-right'],
+  ['arm-left', 'forearm-left', 'hand-left'],
+  ['arm-right', 'forearm-right', 'hand-right'],
   ['thigh-left', 'shin-left', 'foot-left'],
   ['thigh-right', 'shin-right', 'foot-right'],
 ];
@@ -115,10 +122,10 @@ export class LooseBody {
 
   /** The fall as made rests on the floor: a limb that swings below that is brought back toward it, and bounces. */
   private keepOffFloor(target: FullPose): void {
-    const floor = lowestOf(this.outline, placeJoints(target), BODY) - CONTACT.sink;
+    const floor = lowestOf(this.outline, placeOn(this.outline, target), BODY) - CONTACT.sink;
     for (const chain of CHAINS) {
       for (let step = 0; step < CONTACT.steps; step++) {
-        if (lowestOf(this.outline, placeJoints(this.now), chain) >= floor) {
+        if (lowestOf(this.outline, placeOn(this.outline, this.now), chain) >= floor) {
           break;
         }
         const keep = 1 - 1 / (CONTACT.steps - step);

@@ -24,9 +24,10 @@ import { clearOfCover } from './clearOfCover';
 import { bodyOpacity, chooseFall, type Death, flight, limpPose, momentsOf } from './deaths';
 import { DroppedGun } from './DroppedGun';
 import { buildModelGun, gunLiftOf } from './gunModels';
+import { ARM_SIDES, heldArms } from './heldArms';
 import { layOut, limpArms } from './layOut';
 import { LooseBody } from './LooseBody';
-import { type Angles, type Outline, outlineOf, placeJoints, RIG } from './rig';
+import { type Angles, modelRig, type Outline, outlineOf, placeJoints, RIG, type Rig } from './rig';
 import { buildGun, buildSoldier, type Joint, JOINTS } from './soldierBody';
 import { buildModelSoldier, MODEL_INFLUENCES, type SoldierModels } from './soldierModel';
 import type { SoldierPose } from './soldierMotion';
@@ -45,6 +46,8 @@ const FLAMES: readonly (readonly [Joint, number, number, number])[] = [
   ['head', 0, 0.08, 0],
   ['arm-left', 0, -0.08, 0.06],
   ['arm-right', 0, -0.08, 0.06],
+  ['forearm-left', 0, 0, 0],
+  ['forearm-right', 0, 0, 0],
   ['thigh-left', 0, -0.12, 0],
   ['thigh-right', 0, -0.12, 0],
   ['shin-left', 0, -0.06, 0],
@@ -53,16 +56,19 @@ const FLAMES: readonly (readonly [Joint, number, number, number])[] = [
 
 /**
  * One soldier (infantry plan): body, gear and gun in a single mesh colored by
- * vertex, moved by a skeleton of fourteen joints. One draw call each. Given
+ * vertex, moved by a skeleton of eighteen joints. One draw call each. Given
  * the models (soldier models plan M2; every kit since M3b), his body is the
  * downloaded soldier's, textured, on the same joints, so every pose, fall and
- * death is unchanged.
+ * death is unchanged; his arms bend at his own elbows and wrists to close his
+ * hands on his gun's grips (M3c).
  */
 export class SoldierFigure {
   readonly root: TransformNode;
   private readonly mesh: Mesh;
   private readonly skeleton: Skeleton;
   private readonly bones: ReadonlyMap<Joint, Bone>;
+  /** Where his joints are: the model's arms bend at his own elbows and wrists. */
+  private readonly rig: Rig;
   /** Whether his body is the model's, drawn with its texture sheet. */
   readonly textured: boolean;
   private joints: BodyJoints | undefined;
@@ -99,8 +105,28 @@ export class SoldierFigure {
     castShadow(this.mesh);
     this.skeleton = new Skeleton(`${name}-skeleton`, name, scene);
     this.skeleton.useTextureToStoreBoneMatrices = false;
-    this.bones = addBones(this.skeleton);
+    this.rig = models === undefined ? RIG : modelRig(models.soldier.arms);
+    this.bones = addBones(this.skeleton, this.rig);
     this.mesh.skeleton = this.skeleton;
+    if (models !== undefined) {
+      this.hold(models);
+    }
+  }
+
+  /**
+   * Closes his hands on what he carries (M3c): his gun is fixed in them while he
+   * lives, so his arms are turned once, here, and move with `arms` after that.
+   */
+  private hold(models: SoldierModels): void {
+    const held = heldArms(models.soldier.arms, models.guns, this.faction, this.kit);
+    for (const side of ARM_SIDES) {
+      const angles = held[side];
+      if (angles !== undefined) {
+        this.turn(`arm-${side}`, ...angles.arm);
+        this.turn(`forearm-${side}`, ...angles.forearm);
+        this.turn(`hand-${side}`, ...angles.hand);
+      }
+    }
   }
 
   /** How far (u) his gun is below where he'd hold it standing: shots are drawn from there. */
@@ -156,7 +182,7 @@ export class SoldierFigure {
         ? Vec2.ZERO
         : clearOfCover(
             new Vec2(start.x, start.z),
-            limbEnds(lying, landed, facing + turn),
+            limbEnds(lying, landed, facing + turn, this.rig),
             death.probe,
           ),
     );
@@ -231,7 +257,7 @@ export class SoldierFigure {
     if (this.root.isDisposed()) {
       return [];
     }
-    const placed = placeJoints(this.angles(), this.bones.get('body')?.position);
+    const placed = placeJoints(this.angles(), this.bones.get('body')?.position, this.rig);
     const world = this.root.computeWorldMatrix(true);
     return FLAMES.flatMap(([joint, x, y, z]) => {
       const at = placed.get(joint);
@@ -270,6 +296,7 @@ export class SoldierFigure {
     return outlineOf(
       this.mesh.getVerticesData(VertexBuffer.PositionKind) ?? [],
       this.mesh.getVerticesData(VertexBuffer.MatricesIndicesKind) ?? [],
+      this.rig,
     );
   }
 
@@ -323,10 +350,10 @@ export class SoldierFigure {
   }
 }
 
-function addBones(skeleton: Skeleton): ReadonlyMap<Joint, Bone> {
+function addBones(skeleton: Skeleton, rig: Rig): ReadonlyMap<Joint, Bone> {
   const bones = new Map<Joint, Bone>();
   for (const joint of JOINTS) {
-    const { on, at } = RIG[joint];
+    const { on, at } = rig[joint];
     const parent = on === undefined ? null : (bones.get(on) ?? null);
     bones.set(joint, new Bone(joint, skeleton, parent, Matrix.Translation(...at)));
   }
@@ -337,8 +364,8 @@ function addBones(skeleton: Skeleton): ReadonlyMap<Joint, Bone> {
 const ENDS: readonly (readonly [Joint, number, number, number])[] = [
   ['head', 0, 0.12, 0],
   ['chest', 0, 0.22, 0],
-  ['arm-left', 0, -0.32, 0],
-  ['arm-right', 0, -0.32, 0],
+  ['hand-left', 0, 0, 0],
+  ['hand-right', 0, 0, 0],
   ['shin-left', 0, 0, 0],
   ['shin-right', 0, 0, 0],
   ['foot-left', 0, -0.03, 0.1],
@@ -346,8 +373,13 @@ const ENDS: readonly (readonly [Joint, number, number, number])[] = [
 ];
 
 /** Where the ends of him are on the floor, lying in `pose` at `at`, turned to `heading`. */
-function limbEnds(pose: Readonly<Record<Joint, Angles>>, at: Vector3, heading: number): Vec2[] {
-  const placed = placeJoints(pose);
+function limbEnds(
+  pose: Readonly<Record<Joint, Angles>>,
+  at: Vector3,
+  heading: number,
+  rig: Rig,
+): Vec2[] {
+  const placed = placeJoints(pose, Vector3.Zero(), rig);
   const forward = Vec2.fromHeading(heading);
   const right = Vec2.fromHeading(heading + Math.PI / 2);
   return ENDS.flatMap(([joint, x, y, z]) => {

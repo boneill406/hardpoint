@@ -90,9 +90,15 @@ export const JOINTS = [
   'thigh-right',
   'shin-right',
   'foot-right',
-  // Still while he lives, moving with `arms`; they come loose when he dies.
+  // Still while he lives, moving with `arms`; they come loose when he dies. The model soldier's
+  // forearms and hands bend from them to reach his gun's grips (soldier models M3c); the body
+  // built in code is rigid from the shoulder down.
   'arm-left',
   'arm-right',
+  'forearm-left',
+  'hand-left',
+  'forearm-right',
+  'hand-right',
   'gun',
 ] as const;
 export type Joint = (typeof JOINTS)[number];

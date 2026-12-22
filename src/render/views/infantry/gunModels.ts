@@ -23,27 +23,42 @@ export const CARRIED_GUNS: Readonly<Record<Faction, Partial<Record<SoldierKit, G
   player: { rifle: 'm16a4', 'machine-gun': 'm249', sergeant: 'fn2000' },
 };
 
-/** How a gun is held, and so which of the model soldier's bodies holds it. */
+/** How a gun is held: at his shoulder, or out in both hands. */
 export type GunGrip = 'rifle' | 'pistol';
 
+type Point = readonly [number, number, number];
+
 /**
- * How each gun is fitted to him (guns fit his arms, never the other way round,
- * T-203): at its true size, its grip in his right fist. A shouldered gun's
- * barrel, from `barrel` m behind the muzzle on, is then stretched or shortened
- * so the muzzle is where the sim fires from (`HOLDS`); a pistol, which has no
- * barrel standing out, is sized instead so its muzzle lands there.
+ * How each gun is fitted to him: at its true size, its grip in his right fist.
+ * A shouldered gun's barrel, from `barrel` m behind the muzzle on, is then
+ * stretched or shortened so the muzzle is where the sim fires from (`HOLDS`);
+ * a pistol, which has no barrel standing out, is sized instead so its muzzle
+ * lands there. His arms bend to each gun's grips (soldier models M3c): a
+ * shouldered gun's `support` is where the middle of his left fist goes (the
+ * gun's own units, as its grip), just under its handguard and no further
+ * forward than his arm reaches.
  */
 type GunFit =
-  | { readonly grip: 'rifle'; readonly length: number; readonly barrel: number }
+  | {
+      readonly grip: 'rifle';
+      readonly length: number;
+      readonly barrel: number;
+      readonly support: Point;
+    }
   | { readonly grip: 'pistol'; readonly length: number };
 
 /** `length`: the real gun's, m. The pack draws them at their own sizes. */
 const FITS: Readonly<Record<GunId, GunFit>> = {
-  ak47: { grip: 'rifle', length: 0.88, barrel: 0.1 },
-  m16a4: { grip: 'rifle', length: 1.0, barrel: 0.1 },
-  m60: { grip: 'rifle', length: 1.105, barrel: 0.06 },
-  m249: { grip: 'rifle', length: 1.04, barrel: 0.04 },
-  fn2000: { grip: 'rifle', length: 0.69, barrel: 0.05 },
+  // The back of the handguard, just ahead of the magazine.
+  ak47: { grip: 'rifle', length: 0.88, barrel: 0.1, support: [0, -0.04, -0.34] },
+  // The back half of the handguard.
+  m16a4: { grip: 'rifle', length: 1.0, barrel: 0.1, support: [0, -0.05, -0.5] },
+  // Under the front of the receiver: the handguard is past his reach.
+  m60: { grip: 'rifle', length: 1.105, barrel: 0.06, support: [0, -0.095, -0.64] },
+  // The back of the handguard.
+  m249: { grip: 'rifle', length: 1.04, barrel: 0.04, support: [0, -0.09, -0.5] },
+  // The forend of the bullpup, ahead of its trigger.
+  fn2000: { grip: 'rifle', length: 0.69, barrel: 0.05, support: [0, -0.095, -0.22] },
   glock17: { grip: 'pistol', length: 0.186 },
 };
 
@@ -51,15 +66,15 @@ const FITS: Readonly<Record<GunId, GunFit>> = {
 export const U_PER_M = 0.5;
 
 /**
- * Where his right fist closes (u), measured on the model soldier's bodies
- * (`fit_soldier.py` poses them): on a rifle's grip, and out in front of him on
- * a pistol's. The middle of his glove there, but the rifle's 1.3 cm higher: his
- * fist is taller than the grip, and the gun sits in its lower part, the back of
- * his hand under the receiver, not over it.
+ * Where his right fist closes (u): on a rifle's grip, where the baked rifleman's
+ * hand is (`fit_soldier.py`), and out in front of him on a pistol's, where his
+ * arms reach it (soldier models M3c, `heldArms`). The middle of his glove there,
+ * but the rifle's 1.3 cm higher: his fist is taller than the grip, and the gun
+ * sits in its lower part, the back of his hand under the receiver, not over it.
  */
 export const HANDS: Readonly<Record<GunGrip, readonly [number, number, number]>> = {
   rifle: [0.069, 0.581, 0.146],
-  pistol: [0.04, 0.684, 0.264],
+  pistol: [0.04, 0.69, 0.255],
 };
 
 /**
@@ -205,6 +220,32 @@ export function trueSizeOf(gun: GunModel, id: GunId, kit: SoldierKit): number {
 export function barrelOf(id: GunId): number {
   const fit = FITS[id];
   return fit.grip === 'pistol' ? 0 : fit.barrel;
+}
+
+/** Where his hands close on `gun`, held for `kit`, in his space (u; soldier models M3c). */
+export interface HandsOn {
+  /** The point on its grip his right fist closes on. */
+  readonly grip: Point;
+  /** Where the middle of his left fist goes on a shouldered gun. */
+  readonly support?: Point;
+}
+
+/** Where his hands go on `gun` (pure: tested). */
+export function handsOn(gun: GunModel, id: GunId, kit: SoldierKit): HandsOn {
+  const placement = placeGun(gun, id, kit);
+  const fit = FITS[id];
+  const grip = placedPoint(gun.grip, placement);
+  return fit.grip === 'rifle' ? { grip, support: placedPoint(fit.support, placement) } : { grip };
+}
+
+/** One of the gun's own points where `placement` puts it. */
+function placedPoint([x, y, z]: Point, placement: GunPlacement): Point {
+  const { scale, offset, barrelFrom, stretch } = placement;
+  return [
+    x * scale + offset[0],
+    y * scale + offset[1],
+    z * scale + offset[2] + (z > barrelFrom ? stretch : 0),
+  ];
 }
 
 /** `gun`'s corners where `placement` puts them. */
