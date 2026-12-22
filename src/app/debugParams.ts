@@ -16,7 +16,7 @@ function isDummyKind(value: string): value is DummyKind {
 }
 
 /** How soldiers shot dead fall (`?ragdoll=`). */
-export const RAGDOLL_MODES = ['off', 'on', 'pure'] as const;
+export const RAGDOLL_MODES = ['off', 'on', 'pure', 'jolt'] as const;
 export type RagdollMode = (typeof RAGDOLL_MODES)[number];
 
 function isRagdollMode(value: string): value is RagdollMode {
@@ -332,7 +332,7 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     kind: 'choice',
     options: [...RAGDOLL_MODES],
     default: 'off',
-    help: 'Soldiers shot dead fall with physics (Rapier 3D): after their hand-made fall (on), or limp from the hit (pure); other deaths as before',
+    help: 'Soldiers shot dead fall with physics (Rapier 3D): after their hand-made fall (on), or limp from the hit (pure; jolt: the same on Jolt Physics); other deaths as before',
   },
   {
     name: 'hp',

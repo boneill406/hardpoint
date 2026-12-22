@@ -73,6 +73,11 @@ export default tseslint.config(
                 "Rapier 3D is the render layer's, for corpses only (ragdoll plan R1); the sim moves on Rapier 2D.",
             },
             {
+              group: ['jolt-physics*'],
+              message:
+                "Jolt is the render layer's, for corpses only (ragdoll spike); the sim moves on Rapier 2D.",
+            },
+            {
               regex: '(^|/)(render|input|ui|app)(/|$)',
               message: 'src/sim must not import render/, input/, ui/ or app/ (ADR-0003).',
             },

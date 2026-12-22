@@ -72,6 +72,8 @@ import { Projectile } from '../sim/combat/Projectile';
 import { warmUpShots } from './warmUpShots';
 import { warmUpSoldier } from './warmUpSoldier';
 import type { Death } from './views/infantry/deaths';
+import type { CorpseWorld } from './ragdoll/CorpseWorld';
+import { JoltWorld } from './ragdoll/JoltWorld';
 import { RAGDOLL_CAUSES, RagdollWorld } from './ragdoll/RagdollWorld';
 import type { MuzzlePose } from './views/muzzlePose';
 import { VehicleProfiles, type VehicleProfile } from './VehicleProfiles';
@@ -131,7 +133,7 @@ export interface RendererOptions extends RenderBridgeOptions {
   /** Bloom on (`?bloom=off` turns it off, M6-5). */
   readonly bloom: boolean;
   /** Soldiers shot dead fall as ragdolls (`?ragdoll=on|pure`, ragdoll plan R1): Rapier 3D loads in `warmUp`. */
-  readonly ragdolls: 'off' | 'on' | 'pure';
+  readonly ragdolls: 'off' | 'on' | 'pure' | 'jolt';
 }
 
 /**
@@ -247,8 +249,8 @@ export class Renderer {
   private arenaDef: ArenaDef;
   private arena: Arena;
   /** Whether the dead fall into physics (`?ragdoll=on`), and the world they fall in once loaded. */
-  private readonly wantsRagdolls: 'off' | 'on' | 'pure';
-  private ragdolls: RagdollWorld | undefined;
+  private readonly wantsRagdolls: 'off' | 'on' | 'pure' | 'jolt';
+  private ragdolls: CorpseWorld | undefined;
   private readonly showGrid: boolean;
   private readonly vfx: Vfx;
   private readonly shaker = new CameraShake(SHAKE);
@@ -308,7 +310,10 @@ export class Renderer {
    */
   async warmUp(): Promise<void> {
     if (this.wantsRagdolls !== 'off') {
-      this.ragdolls = await RagdollWorld.load(this.arena, this.wantsRagdolls === 'pure');
+      this.ragdolls =
+        this.wantsRagdolls === 'jolt'
+          ? await JoltWorld.load(this.arena)
+          : await RagdollWorld.load(this.arena, this.wantsRagdolls === 'pure');
     }
     if (this.wearsModels) {
       // A mesh is drawn only once its texture has loaded: left until the first soldier of a

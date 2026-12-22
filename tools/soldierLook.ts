@@ -22,6 +22,8 @@ import {
   TransformNode,
   Vector3,
 } from '@babylonjs/core';
+import type { CorpseWorld } from '../src/render/ragdoll/CorpseWorld';
+import { JoltWorld } from '../src/render/ragdoll/JoltWorld';
 import { RagdollWorld } from '../src/render/ragdoll/RagdollWorld';
 import { SoldierFigure } from '../src/render/views/infantry/SoldierFigure';
 import { stepSoldier, standingAt } from '../src/render/views/infantry/soldierMotion';
@@ -188,8 +190,8 @@ async function start(): Promise<void> {
   const width = count > 0 ? count * ROW_APART : 2 * APART;
   const mode = query.get('ragdoll');
   const ragdoll =
-    mode === 'on' || mode === 'pure'
-      ? await ragdollWorld(scene, width, mode === 'pure')
+    mode === 'on' || mode === 'pure' || mode === 'jolt'
+      ? await ragdollWorld(scene, width, mode)
       : undefined;
   if (pose === 'fall') {
     const seed = Number(query.get('seed') ?? 0);
@@ -228,8 +230,10 @@ async function start(): Promise<void> {
  * The physics the dead fall in, with cover behind the soldiers if `cover` asks
  * (drawn as a gray block): a crate or a pillar `width` wide.
  */
-async function ragdollWorld(scene: Scene, width: number, pure: boolean): Promise<RagdollWorld> {
-  const physics = await RagdollWorld.load(new Arena(SLICE_ARENA), pure);
+async function ragdollWorld(scene: Scene, width: number, mode: string): Promise<CorpseWorld> {
+  const arena = new Arena(SLICE_ARENA);
+  const physics =
+    mode === 'jolt' ? await JoltWorld.load(arena) : await RagdollWorld.load(arena, mode === 'pure');
   const kind = param('cover', COVERS, 'crate');
   if (new URLSearchParams(location.search).get('cover') === null) {
     return physics;

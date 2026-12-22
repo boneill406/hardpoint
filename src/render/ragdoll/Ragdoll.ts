@@ -2,6 +2,7 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core';
 import type * as Rapier3d from '@dimforge/rapier3d-compat';
 import type { BoxDef } from '../../sim/arena/ArenaDef';
 import { clamp } from '../../sim/core/scalar';
+import type { Corpse } from './CorpseWorld';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import { type FullPose, placeJoints, type Rig } from '../views/infantry/rig';
 import { type Joint, JOINTS } from '../views/infantry/soldierBody';
@@ -108,7 +109,7 @@ const LONGEST = 8;
 /** Limits widen this far (rad) past a pose he is already in, so the joint doesn't snap. */
 const LIMIT_MARGIN = 0.05;
 
-interface Placement {
+export interface Placement {
   at: Vector3;
   turn: Quaternion;
 }
@@ -132,7 +133,7 @@ interface Body {
  * going slack, until he lies still and sleeps. Cosmetic: nothing in the sim
  * sees him.
  */
-export class Ragdoll {
+export class Ragdoll implements Corpse {
   private readonly bodies = new Map<Joint, Body>();
   /** Turns of the bones that have no body of their own (the shoulders, hands, feet), as he was hit. */
   private readonly kept = new Map<Joint, Quaternion>();
@@ -525,7 +526,7 @@ function anglesOf(link: Link, turn: Quaternion): readonly number[] {
 }
 
 /** Every bone of him in the world, `frame`'s pose at its root. */
-function placedIn(frame: FallFrame, rig: Rig): Map<Joint, Matrix> {
+export function placedIn(frame: FallFrame, rig: Rig): Map<Joint, Matrix> {
   const placed = placeJoints(frame.pose, Vector3.Zero(), rig);
   for (const [joint, matrix] of placed) {
     placed.set(joint, matrix.multiply(frame.root));
@@ -534,7 +535,7 @@ function placedIn(frame: FallFrame, rig: Rig): Map<Joint, Matrix> {
 }
 
 /** A shape's own frame within its bone's: a capsule's middle, turned so its length runs along it. */
-function shapeFrame(shape: PieceShape): Matrix {
+export function shapeFrame(shape: PieceShape): Matrix {
   if (shape.kind !== 'capsule') {
     return Matrix.Translation(...shape.center);
   }
@@ -558,7 +559,7 @@ function shapeOf(rapier: Rapier, shape: PieceShape): Rapier3d.ColliderDesc {
   return rapier.ColliderDesc.capsule(length / 2, shape.radius);
 }
 
-function decompose(matrix: Matrix): Placement {
+export function decompose(matrix: Matrix): Placement {
   const at = new Vector3();
   const turn = new Quaternion();
   matrix.decompose(undefined, turn, at);

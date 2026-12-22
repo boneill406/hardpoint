@@ -16,7 +16,8 @@ import { Vec2 } from '../../../sim/core/Vec2';
 import type { Faction } from '../../../sim/vehicles/Faction';
 import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
 import { toBabylonPosition, toBabylonRotationY } from '../../coords';
-import { holdFor, type Ragdoll } from '../../ragdoll/Ragdoll';
+import type { Corpse } from '../../ragdoll/CorpseWorld';
+import { holdFor } from '../../ragdoll/Ragdoll';
 import { ragdollParts } from '../../ragdoll/ragdollParts';
 import { RENDER_GROUP } from '../../renderGroups';
 import { castShadow } from '../../shadows';
@@ -257,7 +258,7 @@ export class SoldierFigure {
    * clears the floor; he is left be until something wakes it (cover breaking
    * under him). True while he lies still.
    */
-  private limp(ragdoll: Ragdoll, alpha: number, still: boolean): boolean {
+  private limp(ragdoll: Corpse, alpha: number, still: boolean): boolean {
     if (still && ragdoll.asleep) {
       return true;
     }

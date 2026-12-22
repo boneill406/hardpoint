@@ -6,6 +6,7 @@ import { Prop } from '../../sim/arena/Prop';
 import type { Entity, EntityId } from '../../sim/core/Entity';
 import { PROP_HEIGHT } from '../../sim/defs/arenas';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
+import type { Corpse, CorpseWorld } from './CorpseWorld';
 import type { DeathCause } from '../views/infantry/deaths';
 import { RAGDOLL_GROUPS, RAGDOLL_STEP, Ragdoll, type Rapier, type RagdollStart } from './Ragdoll';
 
@@ -35,7 +36,7 @@ const LEANING = 0.35;
  * game: a new run clears it, a new arena rebuilds its walls. Nothing here
  * reaches the sim: corpses block nothing.
  */
-export class RagdollWorld {
+export class RagdollWorld implements CorpseWorld {
   private readonly world: Rapier3d.World;
   private arena: Rapier3d.Collider[] = [];
   private readonly props = new Map<EntityId, { collider: Rapier3d.Collider; prop: Prop }>();
@@ -127,9 +128,10 @@ export class RagdollWorld {
   }
 
   /** His body is gone (faded): out of the world. */
-  remove(ragdoll: Ragdoll): void {
-    ragdoll.remove();
-    this.ragdolls = this.ragdolls.filter((other) => other !== ragdoll);
+  remove(corpse: Corpse): void {
+    const ragdoll = this.ragdolls.find((other) => other === corpse);
+    ragdoll?.remove();
+    this.ragdolls = this.ragdolls.filter((other) => other !== corpse);
   }
 
   /** A new run: no corpses, no cover (the next run's props arrive with its first frame). */
