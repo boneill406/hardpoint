@@ -15,6 +15,14 @@ function isDummyKind(value: string): value is DummyKind {
   return (DUMMY_KINDS as readonly string[]).includes(value);
 }
 
+/** How soldiers shot dead fall (`?ragdoll=`). */
+export const RAGDOLL_MODES = ['off', 'on', 'pure'] as const;
+export type RagdollMode = (typeof RAGDOLL_MODES)[number];
+
+function isRagdollMode(value: string): value is RagdollMode {
+  return (RAGDOLL_MODES as readonly string[]).includes(value);
+}
+
 function isSoldierBodies(value: string): value is SoldierBodies {
   return (SOLDIER_BODIES as readonly string[]).includes(value);
 }
@@ -92,8 +100,11 @@ export interface DebugParams {
   readonly silhouette: SilhouetteStyle;
   /** `?body=`: the downloaded model (the default since soldier models M3b), soldiers built in code (`shapes`), or both side by side (M2). */
   readonly body: SoldierBodies;
-  /** `?ragdoll=on`: soldiers shot dead fall as ragdolls (Rapier 3D, ragdoll plan R1); off, every death as keyframed. */
-  readonly ragdoll: boolean;
+  /**
+   * `?ragdoll=on`: soldiers shot dead fall as ragdolls after their hand-made fall (Rapier 3D,
+   * ragdoll plan R1); `pure`: limp from the hit, no hand-made fall (spike); off, every death keyframed.
+   */
+  readonly ragdoll: RagdollMode;
   /** Controller aim assist (M5-8); `?assist=off` to compare. */
   readonly assist: boolean;
   /** Sun shadows (M6-7a); `?shadows=off` for the performance check. */
@@ -318,9 +329,10 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     name: 'ragdoll',
     label: 'Ragdoll deaths (R1)',
     group: 'Feel',
-    kind: 'toggle',
+    kind: 'choice',
+    options: [...RAGDOLL_MODES],
     default: 'off',
-    help: 'Soldiers shot dead fall with physics (Rapier 3D); other deaths as before',
+    help: 'Soldiers shot dead fall with physics (Rapier 3D): after their hand-made fall (on), or limp from the hit (pure); other deaths as before',
   },
   {
     name: 'hp',
@@ -507,6 +519,11 @@ export function readDebugParams(search: string): DebugParams {
     warn('dummies', dummies, DUMMY_KINDS.join(' | '));
   }
 
+  const ragdoll = params.get('ragdoll');
+  const ragdollValid = ragdoll !== null && isRagdollMode(ragdoll);
+  if (ragdoll !== null && !ragdollValid) {
+    warn('ragdoll', ragdoll, RAGDOLL_MODES.join(' | '));
+  }
   const body = params.get('body');
   const bodyValid = body !== null && isSoldierBodies(body);
   if (body !== null && !bodyValid) {
@@ -563,7 +580,6 @@ export function readDebugParams(search: string): DebugParams {
     'shadows',
     'assist',
     'bloom',
-    'ragdoll',
   ]) {
     const value = params.get(name);
     if (value !== null && !ON_OFF.includes(value)) {
@@ -600,7 +616,7 @@ export function readDebugParams(search: string): DebugParams {
     bloom: params.get('bloom') !== 'off',
     silhouette: silhouetteValid ? silhouette : 'flat',
     body: bodyValid ? body : 'model',
-    ragdoll: params.get('ragdoll') === 'on',
+    ragdoll: ragdollValid ? ragdoll : 'off',
     res: resValid ? Number(resText) : DEFAULT_RES,
     warnings,
   };

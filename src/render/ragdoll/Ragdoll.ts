@@ -38,6 +38,12 @@ export interface RagdollStart {
   readonly settles: number;
   /** How fast (rad/s, world) the hit sets each part turning. */
   readonly jerk: (joint: Joint) => Vector3;
+  /**
+   * Spike (`?ragdoll=pure`): limp from the hit, no hand-made fall. The hit's
+   * push (u/s, world), given in full to the top of him and less lower down,
+   * so he topples rather than slides.
+   */
+  readonly kick?: Vector3;
 }
 
 /** How he is drawn: where his figure's root goes, and every joint's turn against its parent. */
@@ -83,6 +89,14 @@ const LOOSENING = 0.35;
 /** How a corpse touches the floor and slows: grippy, hardly bouncing, a little drag. */
 const SURFACE = { friction: 0.8, restitution: 0.02 } as const;
 const DAMPING = { linear: 0.05, angular: 0.2 } as const;
+/** Limp from the hit (`kick`): his joints only resist moving (1/s), like a dead man's muscles. */
+const JOINT_FRICTION = 4;
+/**
+ * How high (u) the kick is given in full: his hips, so all above them moves as
+ * one (given more, his head would snap back); below them, less, down to none
+ * at the floor.
+ */
+const KICK_TOP = 0.46;
 /**
  * Moving slower than this (u/s, rad/s) for `seconds`, he has come to rest and
  * sleeps. Judged over at least `least` seconds: a part lying on the floor
@@ -148,7 +162,11 @@ export class Ragdoll {
     for (const part of start.parts) {
       this.bodies.set(part.joint, this.build(part, placed));
     }
-    this.drive(0);
+    if (start.kick === undefined) {
+      this.drive(0);
+    } else {
+      this.limpFrom(placed, first.pose, start.kick);
+    }
   }
 
   /** Seconds since he was hit, in steps taken. */
@@ -372,6 +390,9 @@ export class Ragdoll {
 
   /** The fall `age` in: it places him while it holds him, then pulls his joints toward its pose, held then slack. */
   private drive(age: number): void {
+    if (this.start.kick !== undefined) {
+      return;
+    }
     const { hold, settles } = this.start;
     const through = clamp((age - hold) / LOOSENING, 0, 1);
     // Slack, and the fall made: nothing changes from here (and a motor touched wakes him).
@@ -406,6 +427,22 @@ export class Ragdoll {
     const before = placedIn(was, this.start.rig);
     for (const entry of this.bodies.values()) {
       this.letGo(entry, before, placed, [was.pose, frame.pose]);
+    }
+  }
+
+  /** Spike: every part goes limp at once, as `placed`, the top of him pushed along `kick`. */
+  private limpFrom(placed: ReadonlyMap<Joint, Matrix>, pose: FullPose, kick: Vector3): void {
+    this.led = false;
+    for (const entry of this.bodies.values()) {
+      const { part, body } = entry;
+      body.setBodyType(this.rapier.RigidBodyType.Dynamic, true);
+      const share = clamp(entry.now.at.y / KICK_TOP, 0, 1);
+      body.setLinvel(kick.scale(share), true);
+      if (part.on !== undefined) {
+        body.setAngvel(this.start.jerk(part.joint), true);
+      }
+      this.link(entry, placed, [pose]);
+      this.aim(entry, pose, 0, JOINT_FRICTION);
     }
   }
 

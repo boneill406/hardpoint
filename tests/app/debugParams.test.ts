@@ -35,7 +35,7 @@ describe('readDebugParams', () => {
       bloom: false,
       silhouette: 'outline',
       body: 'both',
-      ragdoll: true,
+      ragdoll: 'on',
       res: 2,
       warnings: [],
     });
@@ -93,7 +93,7 @@ describe('readDebugParams', () => {
       bloom: true,
       silhouette: 'flat',
       body: 'model',
-      ragdoll: false,
+      ragdoll: 'off',
       res: 1.5,
       warnings: [],
     });

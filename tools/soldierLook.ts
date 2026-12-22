@@ -5,7 +5,7 @@
  * Query: pose (stand, walk, run, crouch, fall), cam (front, back, side, three, top), side (insurgent, player),
  * kit (rifle, sergeant, machine-gun, rocket, flamer), r (camera distance), x and y (what it looks at).
  * Falling (pose=fall): seed (which fall), push (the way the shot pushes him, rad), ragdoll=on (the
- * physics fall, ragdoll plan R1), count (that many model soldiers in a row, seeds counting up),
+ * physics fall, ragdoll plan R1; `pure`: limp from the hit, no hand-made fall), count (that many model soldiers in a row, seeds counting up),
  * cover=crate|pillar (a block behind them to fall against), at (seconds: the physics stops there).
  */
 import {
@@ -186,7 +186,11 @@ async function start(): Promise<void> {
     stand.step('stand', 1 / 60);
   }
   const width = count > 0 ? count * ROW_APART : 2 * APART;
-  const ragdoll = query.get('ragdoll') === 'on' ? await ragdollWorld(scene, width) : undefined;
+  const mode = query.get('ragdoll');
+  const ragdoll =
+    mode === 'on' || mode === 'pure'
+      ? await ragdollWorld(scene, width, mode === 'pure')
+      : undefined;
   if (pose === 'fall') {
     const seed = Number(query.get('seed') ?? 0);
     const push = Number(query.get('push') ?? Math.PI);
@@ -224,8 +228,8 @@ async function start(): Promise<void> {
  * The physics the dead fall in, with cover behind the soldiers if `cover` asks
  * (drawn as a gray block): a crate or a pillar `width` wide.
  */
-async function ragdollWorld(scene: Scene, width: number): Promise<RagdollWorld> {
-  const physics = await RagdollWorld.load(new Arena(SLICE_ARENA));
+async function ragdollWorld(scene: Scene, width: number, pure: boolean): Promise<RagdollWorld> {
+  const physics = await RagdollWorld.load(new Arena(SLICE_ARENA), pure);
   const kind = param('cover', COVERS, 'crate');
   if (new URLSearchParams(location.search).get('cover') === null) {
     return physics;

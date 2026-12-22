@@ -44,15 +44,17 @@ export class RagdollWorld {
   private owed = 0;
 
   /** Loads Rapier 3D (its own chunk, fetched only when corpses need physics) and builds the world. */
-  static async load(arena: Arena): Promise<RagdollWorld> {
+  static async load(arena: Arena, pure = false): Promise<RagdollWorld> {
     const rapier = await import('@dimforge/rapier3d-compat');
     await rapier.init();
-    return new RagdollWorld(rapier, arena);
+    return new RagdollWorld(rapier, arena, pure);
   }
 
   constructor(
     private readonly rapier: Rapier,
     arena: Arena,
+    /** Spike: the dead go limp at the hit, with no hand-made fall first (`?ragdoll=pure`). */
+    readonly pure = false,
   ) {
     this.world = new rapier.World({ x: 0, y: -GRAVITY, z: 0 });
     this.world.timestep = RAGDOLL_STEP;

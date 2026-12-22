@@ -35,6 +35,8 @@ import { buildGun, buildSoldier, type Joint, JOINTS } from './soldierBody';
 import { buildModelSoldier, MODEL_INFLUENCES, type SoldierModels } from './soldierModel';
 import type { SoldierPose } from './soldierMotion';
 
+/** Spike (`?ragdoll=pure`): how fast (u/s) a shot pushes the top of him, along the hit. */
+const KICK = 1.4;
 /** Once his fall is over he goes on settling for this long (s). */
 const SETTLING = 0.9;
 /** A corpse at rest this near the floor (u) is lowered or raised onto it: his mesh, not his shapes, touches it. */
@@ -205,8 +207,9 @@ export class SoldierFigure {
         rig: this.rig,
         parts: ragdollParts(this.rig, arms, this.kit),
         fall: fallFrames({ fall, moments, outline, start, facing, turn, way, slide }),
-        hold: holdFor(settled, seed),
-        settles: settled,
+        hold: physics.pure ? 0 : holdFor(settled, seed),
+        settles: physics.pure ? 0 : settled,
+        ...(physics.pure ? { kick: way.scale(KICK) } : {}),
         jerk: (joint) =>
           new Vector3(wobble(seed, joint, 0), wobble(seed, joint, 1), wobble(seed, joint, 2)).scale(
             JERK[cause],
