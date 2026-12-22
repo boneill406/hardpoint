@@ -35,8 +35,8 @@ const SLACK: Partial<Record<Joint, Slack>> = {
   'foot-right': KNEE,
 };
 
-/** How hard the hit jerks his joints (rad/s). */
-const JERK: Readonly<Record<DeathCause, number>> = {
+/** How hard the hit jerks his joints (rad/s); a ragdoll's parts start turning as fast. */
+export const JERK: Readonly<Record<DeathCause, number>> = {
   shot: 5,
   shell: 9,
   blast: 11,

@@ -23,6 +23,7 @@ import {
   ROLLED_ON_HIS_BACK,
   deg,
 } from './fallPoses';
+import type { RagdollWorld } from '../../ragdoll/RagdollWorld';
 import type { CoverProbe } from './clearOfCover';
 import type { Angles, FullPose, LimpPose } from './rig';
 import type { Joint } from './soldierBody';
@@ -40,6 +41,8 @@ export interface Death {
   readonly room?: number;
   /** Asks where cover stops a line, so no part of him ends up inside it; left out, nothing does. */
   readonly probe?: CoverProbe;
+  /** The physics corpses fall in (`?ragdoll=on`, ragdoll plan R1): he goes limp into it; left out, his fall is all keyframed. */
+  readonly ragdoll?: RagdollWorld;
 }
 
 /** One moment of a fall: the pose he is in `at` seconds after the hit. */

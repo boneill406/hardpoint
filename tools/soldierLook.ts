@@ -4,6 +4,9 @@
  * Drag to turn the camera, scroll to zoom. Dev only: `npm run dev`, then /tools/soldier-look.html.
  * Query: pose (stand, walk, run, crouch, fall), cam (front, back, side, three, top), side (insurgent, player),
  * kit (rifle, sergeant, machine-gun, rocket, flamer), r (camera distance), x and y (what it looks at).
+ * Falling (pose=fall): seed (which fall), push (the way the shot pushes him, rad), ragdoll=on (the
+ * physics fall, ragdoll plan R1), count (that many model soldiers in a row, seeds counting up),
+ * cover=crate|pillar (a block behind them to fall against), at (seconds: the physics stops there).
  */
 import {
   ArcRotateCamera,
@@ -19,9 +22,16 @@ import {
   TransformNode,
   Vector3,
 } from '@babylonjs/core';
+import { RagdollWorld } from '../src/render/ragdoll/RagdollWorld';
 import { SoldierFigure } from '../src/render/views/infantry/SoldierFigure';
 import { stepSoldier, standingAt } from '../src/render/views/infantry/soldierMotion';
 import { loadSoldierModels, soldierTexture } from '../src/render/views/infantry/soldierModel';
+import { Arena } from '../src/sim/arena/Arena';
+import { Prop, type PropKind } from '../src/sim/arena/Prop';
+import { EventBus } from '../src/sim/core/EventBus';
+import type { SimEvents } from '../src/sim/core/SimEvents';
+import { World } from '../src/sim/core/World';
+import { PROP_HEIGHT, SLICE_ARENA } from '../src/sim/defs/arenas';
 import { SOLDIER_KITS } from '../src/sim/defs/playerSoldier';
 import { Vec2 } from '../src/sim/core/Vec2';
 import type { Faction } from '../src/sim/vehicles/Faction';
@@ -47,6 +57,11 @@ const SPEEDS: Readonly<Record<Pose, number>> = {
 };
 /** How far apart (u) the two soldiers stand. */
 const APART = 0.7;
+/** How far apart (u) a row of soldiers stands (`count`): room for each to lie. */
+const ROW_APART = 1.3;
+/** Cover behind them (`cover`): how far behind (u, center) and its size. */
+const COVER = { behind: 1.1, depth: 0.8 } as const;
+const COVERS: readonly PropKind[] = ['crate', 'pillar'];
 
 function param<T extends string>(name: string, options: readonly T[], fallback: T): T {
   const value = new URLSearchParams(location.search).get(name);
@@ -111,7 +126,7 @@ async function start(): Promise<void> {
   sun.position = new Vector3(4, 10, -6);
   const shadows = new ShadowGenerator(1024, sun);
   shadows.usePercentageCloserFiltering = true;
-  const floor = MeshBuilder.CreateGround('floor', { width: 8, height: 8 }, scene);
+  const floor = MeshBuilder.CreateGround('floor', { width: 16, height: 16 }, scene);
   const floorLook = new StandardMaterial('floor', scene);
   floorLook.diffuseColor = new Color3(0.36, 0.35, 0.31);
   floorLook.specularColor = Color3.Black();
@@ -158,25 +173,76 @@ async function start(): Promise<void> {
     }
     return figure;
   };
-  const stands = [
-    new Stand(made('shapes', false), -APART / 2),
-    new Stand(made('model', true), APART / 2),
-  ];
+  const count = Math.max(0, Math.floor(Number(query.get('count') ?? 0)));
+  const stands =
+    count > 0
+      ? Array.from(
+          { length: count },
+          (_, i) => new Stand(made(`model-${i}`, true), (i - (count - 1) / 2) * ROW_APART),
+        )
+      : [new Stand(made('shapes', false), -APART / 2), new Stand(made('model', true), APART / 2)];
   const pose = param('pose', POSES, 'stand');
   for (const stand of stands) {
     stand.step('stand', 1 / 60);
   }
+  const width = count > 0 ? count * ROW_APART : 2 * APART;
+  const ragdoll = query.get('ragdoll') === 'on' ? await ragdollWorld(scene, width) : undefined;
   if (pose === 'fall') {
-    stands.forEach((stand, i) => stand.figure.fall({ cause: 'shot', push: Math.PI, seed: i }));
+    const seed = Number(query.get('seed') ?? 0);
+    const push = Number(query.get('push') ?? Math.PI);
+    stands.forEach((stand, i) =>
+      stand.figure.fall({ cause: 'shot', push, seed: seed + i, ragdoll }),
+    );
   }
+  // `at`: the physics runs that long up front, then stops, so a still picture catches the fall.
+  const stopAt = query.get('at');
+  if (ragdoll !== undefined && stopAt !== null) {
+    for (let t = 0; t < Number(stopAt); t += 1 / 60) {
+      ragdoll.step(1 / 60);
+    }
+  }
+  let frames = 0;
   engine.runRenderLoop(() => {
     const seconds = Math.min(engine.getDeltaTime() / 1000, 0.1);
     for (const stand of stands) {
       stand.step(pose, seconds);
     }
+    if (stopAt === null) {
+      ragdoll?.step(seconds);
+    }
     scene.render();
+    // For screenshot scripts: the page is drawn.
+    frames += 1;
+    if (frames === 10) {
+      document.body.dataset.ready = 'yes';
+    }
   });
   window.addEventListener('resize', () => engine.resize());
+}
+
+/**
+ * The physics the dead fall in, with cover behind the soldiers if `cover` asks
+ * (drawn as a gray block): a crate or a pillar `width` wide.
+ */
+async function ragdollWorld(scene: Scene, width: number): Promise<RagdollWorld> {
+  const physics = await RagdollWorld.load(new Arena(SLICE_ARENA));
+  const kind = param('cover', COVERS, 'crate');
+  if (new URLSearchParams(location.search).get('cover') === null) {
+    return physics;
+  }
+  const world = new World(new EventBus<SimEvents>());
+  const at = new Vec2(0, -COVER.behind);
+  const prop = new Prop({ position: at, heading: 0 }, kind, { width, depth: COVER.depth }, false);
+  world.add(prop);
+  physics.syncProps(world.all());
+  const height = PROP_HEIGHT[kind];
+  const block = MeshBuilder.CreateBox('cover', { width, depth: COVER.depth, height }, scene);
+  block.position.set(at.x, height / 2, at.z);
+  const look = new StandardMaterial('cover', scene);
+  look.diffuseColor = new Color3(0.55, 0.53, 0.48);
+  look.specularColor = Color3.Black();
+  block.material = look;
+  return physics;
 }
 
 void start();

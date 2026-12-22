@@ -7,7 +7,8 @@ type Point = readonly [number, number, number];
  * One of the model soldier's arms as his mesh was baked (soldier models M3c;
  * `fit_soldier.py` measures it): its joints and the middle of its fist in the
  * figure's space (u), which way its palm faces, and the axis its elbow bends
- * about, positive closing the forearm on the upper arm.
+ * about (in the game's axes a positive turn about it opens the elbow; the
+ * ragdoll's `elbow` measures that rather than assume it).
  */
 export interface ArmRest {
   readonly shoulder: Point;

@@ -43,7 +43,7 @@ V switches. Still missing (T-182): fights eased for it, a radar, controller supp
 ## Work queue (Brendan, 2026-12-22)
 In his order; he said to keep working through it.
 1. ~~**Soldier models M3c:** the elbows (a balloon animal's twist) and his hands on the guns.~~ Done 2026-12-22: to judge up close and in play (P79 in the playtest plan).
-2. **The ragdoll** (soldier models R1, R2): Rapier 3D in the render layer, for bodies only (approved).
+2. **The ragdoll** (soldier models R1, R2): Rapier 3D in the render layer, for bodies only (approved). R1 done 2026-12-22, behind `?ragdoll=on`: soldiers shot dead, on the model body. To judge in play (P80 in the playtest plan), and to confirm D29–D33 in [`plans/soldier-models.md`](plans/soldier-models.md); R2 (every death, blasts throwing bodies, on by default) after his answer.
 3. **Tank and Humvee wrecks and deaths** (P11b): "the destruction to the tank when destroyed should be proportional to the weapon that destroyed them"; the turret and other parts may come off or be blown off in some cases (dying by explosions), not always. Wrecks are cover. Plan first.
 4. **If out of work:** destructible concrete barriers and walls; better object placement when maps are generated, and more kinds of objects ([`design/props.md`](design/props.md)).
 - After the ragdoll unless he says otherwise: soldier models M3d (first person's forearms and gloves) and M3e (the sergeant's radio pack and whip antenna).

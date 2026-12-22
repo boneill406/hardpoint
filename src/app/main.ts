@@ -356,6 +356,7 @@ async function start(): Promise<void> {
     bloom: debug.bloom,
     silhouette: debug.silhouette,
     renderScale: debug.res,
+    ragdolls: debug.ragdoll,
     soldiers:
       debug.body === 'shapes'
         ? undefined

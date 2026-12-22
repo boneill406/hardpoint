@@ -1,4 +1,4 @@
-import { Matrix, Vector3 } from '@babylonjs/core';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core';
 import { CHEST, HIP, type Joint, JOINTS, KNEE, NECK, SHIN, SHOULDER } from './soldierBody';
 
 /** A joint's angles (rad): pitch forward, yaw right, roll. */
@@ -81,6 +81,23 @@ export function placeJoints(
     const [pitch, yaw, roll] = pose[joint];
     const own = Matrix.RotationYawPitchRoll(yaw, pitch, roll);
     own.setTranslation(joint === 'body' ? at : new Vector3(...offset));
+    const parent = on === undefined ? undefined : placed.get(on);
+    placed.set(joint, parent === undefined ? own : own.multiply(parent));
+  }
+  return placed;
+}
+
+/** As `placeJoints`, each joint turned by a quaternion (a ragdoll's pose) rather than angles. */
+export function placeTurned(
+  turns: ReadonlyMap<Joint, Quaternion>,
+  at: Vector3 = Vector3.Zero(),
+  rig: Rig = RIG,
+): Map<Joint, Matrix> {
+  const placed = new Map<Joint, Matrix>();
+  for (const joint of JOINTS) {
+    const { on, at: offset } = rig[joint];
+    const turn = turns.get(joint) ?? Quaternion.Identity();
+    const own = Matrix.Compose(Vector3.One(), turn, joint === 'body' ? at : new Vector3(...offset));
     const parent = on === undefined ? undefined : placed.get(on);
     placed.set(joint, parent === undefined ? own : own.multiply(parent));
   }

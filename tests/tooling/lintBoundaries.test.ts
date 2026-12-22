@@ -38,6 +38,11 @@ const violations: ReadonlyArray<{ name: string; code: string; rule: string }> = 
     rule: 'no-restricted-imports',
   },
   {
+    name: 'importing Rapier 3D (corpses, render only)',
+    code: "import RAPIER from '@dimforge/rapier3d-compat';\nexport const r = RAPIER;",
+    rule: 'no-restricted-imports',
+  },
+  {
     name: 'importing from render/',
     code: "import { View } from '../../render/View';\nexport const v = View;",
     rule: 'no-restricted-imports',

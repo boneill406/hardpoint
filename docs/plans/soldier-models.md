@@ -12,7 +12,7 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 | M3d | First person's arms: forearms and gloves in view | After the ragdoll |
 | M3e | The sergeant's mark: a radio pack and whip antenna | After the ragdoll |
 | M4 | The soldiers' guns from r2detta's low-poly weapon pack (Brendan's download, not built in code as first planned), each at its true size in his hands; a pistol grip; every finger rigged and wrapped round the grip | Done 2026-12-21 (D20–D24) |
-| R1 | Ragdoll spike: Rapier 3D, one kind of death, beside today's | Not started |
+| R1 | Ragdoll spike: Rapier 3D, one kind of death, beside today's | Done 2026-12-22, behind `?ragdoll=on`: shot deaths of the model soldier (D29–D33) |
 | R2 | Ragdolls for every death; blasts throw bodies | Not started |
 
 ## Decisions (Brendan, 2026-12-18)
@@ -75,7 +75,15 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 - **Tests:** every bone we drive exists in the mapping; the rest pose stands on the floor; the gun's muzzle lands at `HOLDS` (as today).
 
 ## Ragdoll (R1–R2)
-- `@dimforge/rapier3d-compat` in the render layer only (approved 2026-12-17): one world per run, the floor, walls, pillars and crates as static shapes from the sim's arena; about 11 capsules a body with joint limits and mass.
-- A fall starts from today's keyframes with joint motors holding the pose for 0.2–0.5 s, then lets go. The hit's direction and weapon give the push; blasts throw by distance.
-- Fixed 60 Hz steps, drawn between; settled bodies sleep; at most about 12 simulating at once.
-- **Tests:** every death rests on the floor within 2 cm and inside nothing; the same at 30, 60 and 144 fps; 15 active ragdolls step in under 1 ms.
+- `@dimforge/rapier3d-compat` 0.21 in the render layer only (approved 2026-12-17; ESLint keeps it out of the sim), its own chunk (4.3 MB, 1.7 MB gzipped) fetched in `Renderer.warmUp` only when corpses need it. One world per game (`render/ragdoll/RagdollWorld`): the floor, the arena's walls and the cover standing now as fixed shapes, kept in step with the sim's props every frame. Eleven bodies a soldier (`ragdollParts`): capsules, boxes and balls, with shapes for his gear by kit; 60–80 kg, the chest heaviest; the elbows hinge as the model's mesh bends (M3c), the knees hinge, the rest are ball joints with a man's limits.
+- As built (D29): the hand-made fall (`deaths`, `fallFrames`) places every part until about 0.25 s before its end, then he is physics, moving as the fall moved him plus the hit's jerk; his joints are pulled toward the rest of the fall, firmly at first, slack within 0.35 s. The plan's motors holding the pose for 0.2–0.5 s were tried first and left heaps. The hit's direction gives the push through the fall it picks; blasts throw by distance in R2.
+- Fixed 60 Hz steps, drawn between; a corpse at rest sleeps; at most 12 move at once (D32).
+- **Tests** (`tests/render/ragdoll/`): every shot death of every kit comes to rest on the floor (lowest point within 2 cm) within 10 s; beside a crate nothing ends up inside it; taking the crate away wakes the corpses by it, and they come to rest on the floor again; the same at 30, 60 and 144 fps (within 1 mm); 15 at once step in under 4 ms a frame (about 1 ms on Brendan's Mac in Node at the worst moment, the plan's target; the test allows for CI machines); each kit's mesh lies within its shapes; every pose up to the hand-over is within the joints' limits.
+- **R2:** every cause of death; blasts throw bodies (fast throws need continuous collision); the ragdoll on by default, with an ADR for Rapier 3D as the render layer's second physics engine.
+
+## Decisions (2026-12-22, R1; made in the spike, for Brendan to confirm)
+- **D29, the fall leads, then lets go:** the plan had joint motors hold the hand-made pose for 0.2–0.5 s. They can't swing his chest, head and arms that fast (a 58° turn took 0.35 s and first went the wrong way), and let go that early, most falls are in a pause (on his knees, doubled over), so he crumpled where he knelt. Every part follows the hand-made fall exactly (kinematic bodies) until about 0.25 s before its end, a little different for each man (`holdFor`), then turns to physics moving as the fall moved it (T-215).
+- **D30, joints as he is:** joints are made at that moment, with a man's limits widened to take the poses he is in then: the hand-made falls bend some joints further than a man's go, and a joint made outside its limits snaps him into them (T-216).
+- **D31, what corpses touch:** the floor, the walls and the cover standing now (pillars, crates, barricades, doors), never each other, the living or tanks. Cover taken away wakes the corpses lying against it (T-214).
+- **D32, at rest:** a corpse sleeps (his bodies leave the physics) once every part has moved less than 2 cm/s and 0.15 rad/s for half a second, or 8 s after he last woke; at most 12 move at once. Asleep, his mesh is set onto the floor (T-217).
+- **D33, the spike's reach:** `?ragdoll=on` (dev panel, Feel); shot deaths only (R1's one kind), on the model soldier only: the body built in code (`?body=shapes`) and every other cause fall as before (T-218). His gear (packs, fuel bottles and hose) has shapes of its own, so it lies on the floor, not in it.

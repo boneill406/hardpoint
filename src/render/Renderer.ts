@@ -72,6 +72,7 @@ import { Projectile } from '../sim/combat/Projectile';
 import { warmUpShots } from './warmUpShots';
 import { warmUpSoldier } from './warmUpSoldier';
 import type { Death } from './views/infantry/deaths';
+import { RAGDOLL_CAUSES, RagdollWorld } from './ragdoll/RagdollWorld';
 import type { MuzzlePose } from './views/muzzlePose';
 import { VehicleProfiles, type VehicleProfile } from './VehicleProfiles';
 import { FLIGHT_HEIGHT, ProjectileView } from './views/ProjectileView';
@@ -129,6 +130,8 @@ export interface RendererOptions extends RenderBridgeOptions {
   readonly renderScale: number;
   /** Bloom on (`?bloom=off` turns it off, M6-5). */
   readonly bloom: boolean;
+  /** Soldiers shot dead fall as ragdolls (`?ragdoll=on`, ragdoll plan R1): Rapier 3D loads in `warmUp`. */
+  readonly ragdolls: boolean;
 }
 
 /**
@@ -242,6 +245,10 @@ export class Renderer {
   private charges: ReadonlyMap<string, number> = new Map();
   private arenaView: ArenaView;
   private arenaDef: ArenaDef;
+  private arena: Arena;
+  /** Whether the dead fall into physics (`?ragdoll=on`), and the world they fall in once loaded. */
+  private readonly wantsRagdolls: boolean;
+  private ragdolls: RagdollWorld | undefined;
   private readonly showGrid: boolean;
   private readonly vfx: Vfx;
   private readonly shaker = new CameraShake(SHAKE);
@@ -269,6 +276,8 @@ export class Renderer {
     this.showGrid = options.grid;
 
     this.arenaDef = options.arena.def;
+    this.arena = options.arena;
+    this.wantsRagdolls = options.ragdolls;
     this.sliceCamera = new SliceCamera(this.scene, options.camera, groundBounds(options.arena));
     this.lookCamera = new LookCamera(this.sliceCamera.camera);
     this.measureCameraView();
@@ -298,6 +307,9 @@ export class Renderer {
    * the game for up to 0.4 s at the first shot on a browser new to it.
    */
   async warmUp(): Promise<void> {
+    if (this.wantsRagdolls) {
+      this.ragdolls = await RagdollWorld.load(this.arena);
+    }
     if (this.wearsModels) {
       // A mesh is drawn only once its texture has loaded: left until the first soldier of a
       // side appeared, his sheet kept him unseen (but for his shadow) for his first frames.
@@ -343,6 +355,9 @@ export class Renderer {
     followId: EntityId,
     frameSeconds: number,
   ): void {
+    // Before the views: a corpse is drawn where this frame's steps leave him.
+    this.ragdolls?.syncProps(entities);
+    this.ragdolls?.step(frameSeconds);
     this.bridge.sync(entities, alpha, frameSeconds);
     this.arenaView.update(frameSeconds);
     this.vfx.update(
@@ -863,6 +878,7 @@ export class Renderer {
    */
   resetWorld(): void {
     this.bridge.clear();
+    this.ragdolls?.clear();
     this.vfx.clear();
     this.shaker.reset();
     this.arenaView.clearWarnings();
@@ -875,6 +891,8 @@ export class Renderer {
       return;
     }
     this.arenaDef = arena.def;
+    this.arena = arena;
+    this.ragdolls?.setArena(arena);
     this.arenaView.dispose();
     this.arenaView = new ArenaView(this.scene, arena, this.showGrid);
     this.sliceCamera.setBounds(groundBounds(arena));
@@ -1023,7 +1041,9 @@ export class Renderer {
   soldierDown(id: EntityId, fallback: Vec2, death: Death | undefined): void {
     const view = this.bridge.viewOf(id);
     if (death !== undefined && view instanceof InfantryView) {
-      view.slain(death);
+      const { ragdolls } = this;
+      const limp = ragdolls !== undefined && RAGDOLL_CAUSES.includes(death.cause);
+      view.slain(limp ? { ...death, ragdoll: ragdolls } : death);
     }
     const point = this.bridge.drawnTransform(id)?.position ?? fallback;
     this.vfx.burst('dustSmall', point, 0.2, Vec2.ZERO);

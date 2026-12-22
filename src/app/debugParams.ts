@@ -92,6 +92,8 @@ export interface DebugParams {
   readonly silhouette: SilhouetteStyle;
   /** `?body=`: the downloaded model (the default since soldier models M3b), soldiers built in code (`shapes`), or both side by side (M2). */
   readonly body: SoldierBodies;
+  /** `?ragdoll=on`: soldiers shot dead fall as ragdolls (Rapier 3D, ragdoll plan R1); off, every death as keyframed. */
+  readonly ragdoll: boolean;
   /** Controller aim assist (M5-8); `?assist=off` to compare. */
   readonly assist: boolean;
   /** Sun shadows (M6-7a); `?shadows=off` for the performance check. */
@@ -311,6 +313,14 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     options: [...SOLDIER_BODIES],
     default: 'model',
     help: 'Soldiers built in code, the downloaded model (textured, the default), or both: every other soldier',
+  },
+  {
+    name: 'ragdoll',
+    label: 'Ragdoll deaths (R1)',
+    group: 'Feel',
+    kind: 'toggle',
+    default: 'off',
+    help: 'Soldiers shot dead fall with physics (Rapier 3D); other deaths as before',
   },
   {
     name: 'hp',
@@ -553,6 +563,7 @@ export function readDebugParams(search: string): DebugParams {
     'shadows',
     'assist',
     'bloom',
+    'ragdoll',
   ]) {
     const value = params.get(name);
     if (value !== null && !ON_OFF.includes(value)) {
@@ -589,6 +600,7 @@ export function readDebugParams(search: string): DebugParams {
     bloom: params.get('bloom') !== 'off',
     silhouette: silhouetteValid ? silhouette : 'flat',
     body: bodyValid ? body : 'model',
+    ragdoll: params.get('ragdoll') === 'on',
     res: resValid ? Number(resText) : DEFAULT_RES,
     warnings,
   };

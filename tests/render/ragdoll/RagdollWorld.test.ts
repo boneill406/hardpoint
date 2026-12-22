@@ -1,0 +1,260 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { performance } from 'node:perf_hooks';
+import {
+  type Mesh,
+  NullEngine,
+  Scene,
+  StandardMaterial,
+  TransformNode,
+  Vector3,
+} from '@babylonjs/core';
+import { describe, expect, it } from 'vitest';
+import { RagdollWorld } from '../../../src/render/ragdoll/RagdollWorld';
+import type { CoverProbe } from '../../../src/render/views/infantry/clearOfCover';
+import type { Death } from '../../../src/render/views/infantry/deaths';
+import { parseGunModels } from '../../../src/render/views/infantry/gunModels';
+import { SoldierFigure } from '../../../src/render/views/infantry/SoldierFigure';
+import {
+  parseSoldierModel,
+  type SoldierModels,
+} from '../../../src/render/views/infantry/soldierModel';
+import { standingAt } from '../../../src/render/views/infantry/soldierMotion';
+import { Arena } from '../../../src/sim/arena/Arena';
+import { Prop } from '../../../src/sim/arena/Prop';
+import { EventBus } from '../../../src/sim/core/EventBus';
+import type { SimEvents } from '../../../src/sim/core/SimEvents';
+import { Vec2 } from '../../../src/sim/core/Vec2';
+import { World } from '../../../src/sim/core/World';
+import { SLICE_ARENA } from '../../../src/sim/defs/arenas';
+import { SOLDIER_KITS } from '../../../src/sim/defs/playerSoldier';
+import type { SoldierKit } from '../../../src/sim/vehicles/InfantryDef';
+
+const MODELS = join(__dirname, '../../../public/models');
+const read = (file: string): unknown =>
+  JSON.parse(readFileSync(join(MODELS, file), 'utf8')) as unknown;
+const models: SoldierModels = {
+  soldier: parseSoldierModel(read('soldier.json')),
+  guns: parseGunModels(read('guns.json')),
+};
+const arena = new Arena(SLICE_ARENA);
+const PUSHES = [0, Math.PI / 2, Math.PI, -Math.PI / 2] as const;
+
+interface Standing {
+  readonly kit: SoldierKit;
+  readonly at: Vec2;
+  readonly inCode: boolean;
+}
+
+/** Soldiers shot dead together, in a scene and a corpse physics of their own. */
+class Fallen {
+  readonly engine = new NullEngine();
+  readonly scene = new Scene(this.engine);
+  readonly figures: SoldierFigure[] = [];
+
+  constructor(readonly physics: RagdollWorld) {}
+
+  /**
+   * One more, standing at `at` facing +z, shot dead as `death` says: the model
+   * soldier carrying `kit`, or with `inCode`, the body built in code.
+   */
+  fall(
+    death: Omit<Death, 'cause' | 'ragdoll'>,
+    { kit = 'rifle', at = Vec2.ZERO, inCode = false }: Partial<Standing> = {},
+  ): SoldierFigure {
+    const name = `man-${String(this.figures.length)}`;
+    const figure = new SoldierFigure(
+      this.scene,
+      name,
+      'insurgent',
+      kit,
+      new StandardMaterial(name, this.scene),
+      new TransformNode(name, this.scene),
+      inCode ? undefined : models,
+    );
+    figure.pose(standingAt(at, 0));
+    figure.fall({ cause: 'shot', ...death, ragdoll: this.physics });
+    this.figures.push(figure);
+    return figure;
+  }
+
+  /** `seconds` of frames at `fps`: the physics steps, then each corpse is drawn. */
+  play(seconds: number, fps = 30): void {
+    this.engine.getDeltaTime = () => 1000 / fps;
+    for (let frame = 0; frame < Math.round(seconds * fps); frame++) {
+      this.physics.step(1 / fps);
+      this.scene.onBeforeRenderObservable.notifyObservers(this.scene);
+    }
+  }
+
+  dispose(): void {
+    this.physics.clear();
+    this.scene.dispose();
+  }
+}
+
+/** Every point of `figure`'s mesh as drawn now, in the world (u). */
+function pointsOf(figure: SoldierFigure): Vector3[] {
+  const mesh = figure.root.getChildMeshes()[0] as Mesh;
+  mesh.skeleton?.prepare(true);
+  const data = mesh.getPositionData(true) ?? [];
+  const points: Vector3[] = [];
+  for (let i = 0; i < data.length; i += 3) {
+    points.push(
+      new Vector3(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0).add(figure.root.position),
+    );
+  }
+  return points;
+}
+
+const lowestOf = (figure: SoldierFigure): number =>
+  Math.min(...pointsOf(figure).map((point) => point.y));
+
+/** A crate beside him: its near face the line x = 0.5, 1.1 u tall (`PROP_HEIGHT`). */
+const CRATE = { face: 0.5, width: 1, depth: 3 } as const;
+const probe: CoverProbe = (from, to) =>
+  to.x <= CRATE.face ? undefined : from.lerp(to, (CRATE.face - from.x) / (to.x - from.x));
+
+/** The crate as the sim has it, for the physics to stand. */
+function crateWorld(): World {
+  const world = new World(new EventBus<SimEvents>());
+  const center = new Vec2(CRATE.face + CRATE.width / 2, 0);
+  world.add(
+    new Prop(
+      { position: center, heading: 0 },
+      'crate',
+      { width: CRATE.width, depth: CRATE.depth },
+      true,
+    ),
+  );
+  return world;
+}
+
+/** How a soldier at the origin dies `push`ed toward or away from the crate, as `GameSession.deathAt` sees it. */
+function byTheCrate(push: number, seed: number): Omit<Death, 'cause' | 'ragdoll'> {
+  const toward = Vec2.fromHeading(push).x;
+  const room = toward > 0.5 ? { room: CRATE.face / toward } : {};
+  return { push, seed, probe, ...room };
+}
+
+describe('corpses in the physics (ragdoll plan R1)', () => {
+  it.each(SOLDIER_KITS)(
+    'a soldier with a %s, shot dead every way, comes to rest on the floor and goes still',
+    async (kit) => {
+      const fallen = new Fallen(await RagdollWorld.load(arena));
+      for (const push of [0, Math.PI]) {
+        for (let seed = 0; seed < 6; seed++) {
+          fallen.fall({ push, seed }, { kit });
+        }
+      }
+      fallen.play(10);
+      expect(fallen.physics.awake).toBe(0);
+      fallen.figures.forEach((figure, i) => {
+        const lowest = lowestOf(figure);
+        expect(lowest, `soldier ${String(i)}`).toBeGreaterThan(0);
+        expect(lowest, `soldier ${String(i)}`).toBeLessThan(0.02);
+      });
+      fallen.dispose();
+    },
+  );
+
+  it('the soldier built in code (`?body=shapes`) falls as before, without the physics', async () => {
+    const fallen = new Fallen(await RagdollWorld.load(arena));
+    const figure = fallen.fall({ push: Math.PI, seed: 0 }, { inCode: true });
+    fallen.play(0.1);
+    expect(fallen.physics.awake).toBe(0);
+    fallen.play(3);
+    expect(lowestOf(figure)).toBeLessThan(0.02);
+    fallen.dispose();
+  });
+
+  it.each(PUSHES)(
+    'shot beside a crate (pushed %f rad), no part of him ends up in it',
+    async (push) => {
+      const fallen = new Fallen(await RagdollWorld.load(arena));
+      fallen.physics.syncProps(crateWorld().all());
+      for (let seed = 0; seed < 6; seed++) {
+        fallen.fall(byTheCrate(push, seed));
+      }
+      fallen.play(10);
+      fallen.figures.forEach((figure, seed) => {
+        const furthest = Math.max(...pointsOf(figure).map((point) => point.x));
+        expect(furthest, `seed ${String(seed)}`).toBeLessThan(CRATE.face + 0.035);
+        expect(lowestOf(figure), `seed ${String(seed)}`).toBeLessThan(0.02);
+      });
+      fallen.dispose();
+    },
+  );
+
+  it('cover taken away wakes the corpses by it to settle again; one lying elsewhere sleeps on', async () => {
+    const fallen = new Fallen(await RagdollWorld.load(arena));
+    fallen.physics.syncProps(crateWorld().all());
+    const by = [0, 1, 2].map((seed) => fallen.fall(byTheCrate((3 * Math.PI) / 4, seed)));
+    const away = fallen.fall({ push: Math.PI, seed: 0 }, { at: new Vec2(-4, 0) });
+    fallen.play(10);
+    expect(fallen.physics.awake).toBe(0);
+    fallen.physics.syncProps([]);
+    fallen.play(1 / 30);
+    expect(fallen.physics.awake).toBeGreaterThan(0);
+    expect(fallen.physics.awake).toBeLessThanOrEqual(by.length);
+    fallen.play(10);
+    expect(fallen.physics.awake).toBe(0);
+    for (const figure of [...by, away]) {
+      expect(lowestOf(figure)).toBeGreaterThan(0);
+      expect(lowestOf(figure)).toBeLessThan(0.02);
+    }
+    fallen.dispose();
+  });
+
+  it('lies the same however fast frames come (30, 60 and 144 a second)', async () => {
+    const lain = await Promise.all(
+      [30, 60, 144].map(async (fps) => {
+        const fallen = new Fallen(await RagdollWorld.load(arena));
+        const figure = fallen.fall({ push: Math.PI, seed: 2 });
+        fallen.play(9, fps);
+        const points = pointsOf(figure);
+        fallen.dispose();
+        return points;
+      }),
+    );
+    const [first, ...others] = lain;
+    for (const points of others) {
+      const apart = Math.max(
+        ...points.map((point, i) => Vector3.Distance(point, first?.[i] ?? point)),
+      );
+      expect(apart).toBeLessThan(0.001);
+    }
+  });
+
+  it('fifteen falling at once step well within a frame', async () => {
+    const fallen = new Fallen(await RagdollWorld.load(arena));
+    for (let seed = 0; seed < 15; seed++) {
+      fallen.fall({ push: PUSHES[seed % 4] ?? 0, seed }, { kit: SOLDIER_KITS[seed % 5] });
+    }
+    // Warm the physics up, then time a second of it with every one of them moving.
+    fallen.physics.step(1 / 60);
+    const start = performance.now();
+    for (let frame = 0; frame < 60; frame++) {
+      fallen.physics.step(1 / 60);
+    }
+    const perFrame = (performance.now() - start) / 60;
+    expect(fallen.physics.awake).toBe(15);
+    // About a millisecond on a laptop; generous, for slower CI machines.
+    expect(perFrame).toBeLessThan(4);
+    fallen.dispose();
+  });
+
+  it('a new run clears every corpse, and the world goes on working', async () => {
+    const fallen = new Fallen(await RagdollWorld.load(arena));
+    fallen.fall({ push: 0, seed: 1 });
+    fallen.play(0.5);
+    expect(fallen.physics.awake).toBe(1);
+    fallen.physics.clear();
+    expect(fallen.physics.awake).toBe(0);
+    fallen.physics.step(1 / 30);
+    const again = fallen.fall({ push: Math.PI, seed: 3 });
+    fallen.play(10);
+    expect(lowestOf(again)).toBeLessThan(0.02);
+    fallen.dispose();
+  });
+});

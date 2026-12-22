@@ -22,7 +22,7 @@ Solo hobby project by Brendan (software engineer). He wants Claude to do most of
 Read `gdd.md` and the relevant milestone before starting a task. When a decision changes, update the docs in the same change. Never edit an accepted ADR's decision; write a new ADR that supersedes it.
 
 ## Stack
-TypeScript (strict) · Vite · Babylon.js (rendering, VFX, audio) · Rapier 2D (physics, simulation only; ADR-0005) · Vitest · ESLint + Prettier · npm · GitHub Actions.
+TypeScript (strict) · Vite · Babylon.js (rendering, VFX, audio) · Rapier 2D (physics, simulation only; ADR-0005) · Rapier 3D (corpses only, render layer; `?ragdoll=on`) · Vitest · ESLint + Prettier · npm · GitHub Actions.
 
 ## Commands
 _(Update this list if they change; README.md has the same table.)_
