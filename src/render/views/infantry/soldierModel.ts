@@ -2,6 +2,7 @@ import { type Color3, Mesh, Texture, VertexData } from '@babylonjs/core';
 import type { Scene } from '@babylonjs/core';
 import type { Faction } from '../../../sim/vehicles/Faction';
 import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
+import { buildModelGun, gripOf, loadGunModels, type GunModels } from './gunModels';
 import { BLANK_UV, JOINTS, modelMark, withKit } from './soldierBody';
 
 /**
@@ -13,11 +14,16 @@ export type SoldierBodies = (typeof SOLDIER_BODIES)[number];
 
 /**
  * Where the game's soldier models are served from (`tools/models` makes them):
- * one mesh per grip, both on the same texture sheets. Every kit holds his gun
- * as a rifleman does except the rocket man, whose hands are up under the tube
- * on his shoulder (soldier models M3b).
+ * one mesh per grip, all on the same texture sheets. Most hold their gun as a
+ * rifleman does; the rocket man's hands are up under the tube on his shoulder
+ * (soldier models M3b), and a soldier with a pistol holds it out in both
+ * hands (M4).
  */
-const MODEL_URLS = { rifle: 'models/soldier.json', rocket: 'models/soldier_rocket.json' } as const;
+const MODEL_URLS = {
+  rifle: 'models/soldier.json',
+  rocket: 'models/soldier_rocket.json',
+  pistol: 'models/soldier_pistol.json',
+} as const;
 /**
  * His texture sheet for each side, on the same mesh: the player's soldier in
  * the Russian's own green camo, insurgents in the Ukrainian's tan digital camo
@@ -118,24 +124,34 @@ export function parseSoldierModel(data: unknown): SoldierModel {
   };
 }
 
-/** The model soldier for each grip (M3b): the rifleman's, which every kit but one uses, and the rocket man's. */
+/**
+ * The model soldier for each grip: the rifleman's, which most use, the rocket
+ * man's (M3b) and the pistol's (M4); and the guns they carry (M4).
+ */
 export interface SoldierModels {
   readonly rifle: SoldierModel;
   readonly rocket: SoldierModel;
+  readonly pistol: SoldierModel;
+  readonly guns: GunModels;
 }
 
-/** The mesh this kit's soldier is drawn with: his hands where his gun is held. */
-export function modelFor(models: SoldierModels, kit: SoldierKit): SoldierModel {
-  return kit === 'rocket' ? models.rocket : models.rifle;
+/** The mesh this soldier is drawn with: his hands where his gun is held. */
+export function modelFor(models: SoldierModels, faction: Faction, kit: SoldierKit): SoldierModel {
+  if (kit === 'rocket') {
+    return models.rocket;
+  }
+  return gripOf(faction, kit) === 'pistol' ? models.pistol : models.rifle;
 }
 
 /** Fetches the models; their textures load with the first soldier drawn (`soldierTexture`). */
 export async function loadSoldierModels(): Promise<SoldierModels> {
-  const [rifle, rocket] = await Promise.all([
+  const [rifle, rocket, pistol, guns] = await Promise.all([
     fetchModel(MODEL_URLS.rifle),
     fetchModel(MODEL_URLS.rocket),
+    fetchModel(MODEL_URLS.pistol),
+    loadGunModels(),
   ]);
-  return { rifle, rocket };
+  return { rifle, rocket, pistol, guns };
 }
 
 async function fetchModel(url: string): Promise<SoldierModel> {
@@ -172,7 +188,8 @@ export function soldierTexture(scene: Scene, faction: Faction): Texture {
 
 /**
  * The model soldier in one mesh, standing straight, tied to our joints, with
- * his gun and kit marks built in code merged in (`soldierBody`'s, pointing at
+ * his gun (from the weapon pack, or built in code for the rocket and flamer)
+ * and kit marks built in code merged in (`soldierBody`'s, pointing at
  * the sheet's blank corner and colored by vertex): one draw call, as the
  * soldier built in code is.
  */
@@ -182,7 +199,8 @@ export function buildModelSoldier(
   faction: Faction,
   kit: SoldierKit,
 ): Mesh {
-  return withKit(scene, modelBody(scene, modelFor(models, kit), modelMark(kit)), faction, kit);
+  const body = modelBody(scene, modelFor(models, faction, kit), modelMark(kit));
+  return withKit(scene, body, faction, kit, buildModelGun(scene, models.guns, faction, kit));
 }
 
 /**

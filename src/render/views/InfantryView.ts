@@ -17,6 +17,7 @@ import type { EntityView, FrameTiming } from './EntityView';
 import type { Death } from './infantry/deaths';
 import type { BurningSoldier, FallenSoldiers } from './infantry/FallenSoldiers';
 import { SoldierFigure } from './infantry/SoldierFigure';
+import { buildModelGun } from './infantry/gunModels';
 import { buildHeldGun, TUBE_BACK } from './infantry/soldierBody';
 import { soldierTexture, type SoldierModels } from './infantry/soldierModel';
 import { standingAt, stepSoldier, type SoldierPose } from './infantry/soldierMotion';
@@ -64,7 +65,7 @@ export class InfantryView implements EntityView {
     private readonly infantry: Infantry,
     silhouette: SilhouetteStyle,
     private readonly fallen: FallenSoldiers,
-    models?: SoldierModels,
+    private readonly models?: SoldierModels,
   ) {
     const { faction, transform, turret } = vehicle;
     this.root = new TransformNode(name, scene);
@@ -104,7 +105,12 @@ export class InfantryView implements EntityView {
     this.figure.root.setEnabled(!on);
     this.silhouette?.setVisible(false, 0);
     if (on && this.held === undefined) {
-      this.held = buildHeldGun(this.scene, this.vehicle.faction, this.kit);
+      const { faction } = this.vehicle;
+      const model =
+        this.models === undefined
+          ? undefined
+          : buildModelGun(this.scene, this.models.guns, faction, this.kit);
+      this.held = buildHeldGun(this.scene, faction, this.kit, model);
       this.held.name = `${this.name}-held`;
       this.held.parent = this.root;
       this.held.material = this.material;
@@ -163,7 +169,7 @@ export class InfantryView implements EntityView {
     const backblast = this.kit === 'rocket' ? reach + TUBE_BACK : undefined;
     const pose = this.throughHisEyes
       ? tiltedMuzzle(height + HELD_LIFT[this.kit], reach, this.heldPitch)
-      : { height: height - this.figure.gunDrop, setback: 0, pitch: 0 };
+      : { height: height + this.figure.gunLift - this.figure.gunDrop, setback: 0, pitch: 0 };
     return backblast === undefined ? pose : { ...pose, backblast };
   }
 

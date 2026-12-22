@@ -28,6 +28,7 @@ Debt taken on deliberately, each with the condition that clears it.
 | Barricade destroyed effect: fine for now, Brendan wants to revisit it | — | A cosmetics pass on deployables | Walker spike |
 | The model soldier's plate carrier looks a little wonky in spots up close (Brendan, 2026-12-21): it is the Ukrainian's carrier painted onto the Russian's jacket (`tools/models/add_carrier.py`), recolored (dark olive then, coyote since M3a), so its edges follow the paint, not the harness | — | A pass on the soldier's textures (M3, or repainting the carrier by hand in Blender) | Soldier models M2 |
 | Kit marks on the model are a tinted helmet, not the band Brendan picked (the band couldn't be seen from the game's camera): confirm in play | T-207 | Brendan approves the tint, or picks another mark | Soldier models M3b |
+| Hands on the pack's guns and the rigged fingers: confirm up close and in play (left hand on the handguard, pistol in both hands) | T-209, T-210 | Brendan approves, or says what still looks off | Soldier models M4 |
 
 ## Known environment issues
 Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't rediscovered.
@@ -50,6 +51,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+### Soldier models M4: the soldiers' guns from the weapon pack (2026-12-21)
+[Plan](plans/soldier-models.md) M4, decisions D20–D24.
+- **Built:** soldiers carry guns from r2detta's low-poly weapon pack (CC BY, `art/LICENSES.md`): insurgents the AK47, M60 and a Glock 17 (sergeant), the player's side the M16A4, M249 and FN2000; the rocket tube and flamer stay built in code. `tools/models/extract_guns.py` paints them (a finish per part, the pack's shade kept as a tone), dissolves flat faces (384–1,456 triangles) and writes `public/models/guns.json` (535 KB, 104 KB gzipped). `gunModels` fits each to his hands: true size, grip in his right fist, barrel stretched or shortened to the sim's muzzle (`placeGun`); on the body, in first person and dropped when he dies. The sergeant's pistol has its own body (`soldier_pistol.json`, `GRIP=pistol`), held out in both hands just under his shoulders and drawn there (`gunLiftOf`, shots too). His hands are rigged afresh (five fingers of three bones, weighted by script) and wrap the grip; the rifle body stands bladed so the left hand reaches the handguard. `soldier-look.html` takes `z` to aim the camera at his hands.
+- **Issues:** the guns first read flat: near-black finishes show no light, so the pack's shades are kept as tones. Sized so the stock reached his shoulder, the guns came out 1.5× too big and the left hand could not reach the handguard (Brendan): true size plus a bladed stance fixed it. "Curled" fingers stayed straight, pointing elsewhere (Brendan): the download's "Index1" bone is the palm and "Index2–3" carry all four fingers, so the curl bent the hand at the wrist; the hand is now rigged by script, and the first curl, a fist, went through the grips (Brendan) until it became a wrap. The pistol held at belly height looked wrong (Brendan): a pistol's height is now its own. The guns were drawn inside out at first (Blender winds the other way; a test now checks Babylon's normals agree), which also made them look flat. Blender crashed on vertices held across edit mode: kept by index. Decimating to 1,200 tore the M16's handguard (T-208).
+- **Trade-offs:** T-208 (triangle budget), T-209 (a baked body per grip, bladed), T-210 (fingers rigged by script), T-211 (holds moved to the guns; the pistol drawn above its hold).
+- **For Brendan:** `/tools/soldier-look.html?kit=rifle&r=0.5&y=0.58&x=0.35&z=0.2&cam=three` (and `side=player`, `kit=machine-gun|sergeant`), the dummy range (`?mode=sandbox&dummies=soldiers&enemies=0`), `?chassis=soldier` in first person (V), a wave run. P78 in the playtest plan.
 
 ### Soldier models M3b: every soldier wears the model (2026-12-21)
 [Plan](plans/soldier-models.md) M3b, decisions D17–D19.

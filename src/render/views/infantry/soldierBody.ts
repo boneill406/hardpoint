@@ -135,11 +135,18 @@ export function modelMark(kit: SoldierKit): Color3 | undefined {
 
 /**
  * A body made elsewhere (the model soldier, `soldierModel`) with this kit's gun
- * merged in, and for a kit with a mark (`modelMark`) his pack or fuel bottles
- * in it: the body keeps its own uvs, the parts point at the sheet's blank corner.
+ * merged in (`model`, from the weapon pack, or else the one built here), and
+ * for a kit with a mark (`modelMark`) his pack or fuel bottles in it: the body
+ * keeps its own uvs, the parts point at the sheet's blank corner.
  */
-export function withKit(scene: Scene, body: Mesh, faction: Faction, kit: SoldierKit): Mesh {
-  const parts = tie(gun(scene, kit), 'gun');
+export function withKit(
+  scene: Scene,
+  body: Mesh,
+  faction: Faction,
+  kit: SoldierKit,
+  model?: Mesh,
+): Mesh {
+  const parts = tie(gunParts(scene, kit, model), 'gun');
   const mark = modelMark(kit);
   if (mark !== undefined) {
     const packed = shiftBack(pack(scene, UNIFORMS[faction], kit, mark), MODEL_PACK_BACK);
@@ -157,20 +164,25 @@ function shiftBack(parts: Mesh[], by: number): Mesh[] {
   return parts;
 }
 
-/** Just the gun and the arms holding it, where he'd hold them: what he sees of himself. */
-export function buildHeldGun(scene: Scene, faction: Faction, kit: SoldierKit): Mesh {
+/** Just the gun (`model`, or the one built here) and the arms holding it, where he'd hold them: what he sees of himself. */
+export function buildHeldGun(scene: Scene, faction: Faction, kit: SoldierKit, model?: Mesh): Mesh {
   const uniform = UNIFORMS[faction];
   const grip = kit === 'rocket' ? ROCKET_GRIP : RIFLE_GRIP;
   return merge([
     ...arm(scene, uniform, grip.left, -1),
     ...arm(scene, uniform, grip.right, 1),
-    ...gun(scene, kit),
+    ...gunParts(scene, kit, model),
   ]);
 }
 
-/** His gun alone, for when he has dropped it. */
-export function buildGun(scene: Scene, kit: SoldierKit): Mesh {
-  return merge(gun(scene, kit));
+/** His gun alone (`model`, or the one built here), for when he has dropped it. */
+export function buildGun(scene: Scene, kit: SoldierKit, model?: Mesh): Mesh {
+  return merge(gunParts(scene, kit, model));
+}
+
+/** The gun from the weapon pack when he has one (M4), or the one built here. */
+function gunParts(scene: Scene, kit: SoldierKit, model: Mesh | undefined): Mesh[] {
+  return model === undefined ? gun(scene, kit) : [model];
 }
 
 /** Thigh, shin with its knee pad, and boot, straight down from the hip. */

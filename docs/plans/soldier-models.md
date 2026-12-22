@@ -8,8 +8,8 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 | M2 | Spike: the pick as one mesh, its bones mapped to ours, one kit on the dummy range beside today's | Done 2026-12-21: riflemen, `?body=model` or `both`; D8 and D9 reversed (D11–D14) |
 | M3a | A sheet per side: insurgents in the Ukrainian's tan digital camo with dark gray gear, the player's soldier in the Russian's green; carrier coyote on insurgents, dark olive on the player | Done 2026-12-21 (D15, D16) |
 | M3b | Every kit wears the model, by default: a second mesh for the rocket grip; the machine gunner, rocket man and flamer marked by a tinted helmet and the code body's pack or fuel bottles | Done 2026-12-21 (D17–D19) |
-| M3 | The rest: elbows and a grip per gun; the sergeant's cap or mark; first person | Next |
-| M4 | Guns rebuilt in code, more detail, real proportions | Not started |
+| M3 | The rest: elbows; the sergeant's cap or mark; first person's arms | Next |
+| M4 | The soldiers' guns from r2detta's low-poly weapon pack (Brendan's download, not built in code as first planned), each at its true size in his hands; a pistol grip; every finger rigged and wrapped round the grip | Done 2026-12-21 (D20–D24) |
 | R1 | Ragdoll spike: Rapier 3D, one kind of death, beside today's | Not started |
 | R2 | Ragdolls for every death; blasts throw bodies | Not started |
 
@@ -51,6 +51,13 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 - **D17, the model for everyone:** every soldier, both sides and every kit, wears the model by default; `?body=shapes` brings back the body built in code, `both` shows the two side by side.
 - **D18, kit marks:** Brendan picked packs and a helmet band in the kit's color. The packs and fuel bottles are the code body's, set 3 cm further back to clear the plate carrier. The band was built (a strip round the helmet under the goggle strap) but could not be seen from the game's camera: from above and in front the helmet's crown and lip hide it. So the helmet itself is tinted in the kit's color, over the camo, which reads as the code body's colored helmet does (T-207). Brendan to confirm in play.
 - **D19, the sergeant:** no mark for now: on the model he looks like a rifleman but for his submachine gun.
+
+## Decisions (Brendan, 2026-12-21, M4)
+- **D20, which guns:** insurgents carry the AK47 (riflemen), the M60 (machine gunners) and a Glock 17 (the sergeant); the player's side the M16A4, the M249 and the FN2000. The rocket tube and flamer stay built in code: the pack has neither. The sergeant's shots are unchanged (a submachine gun's bursts from a pistol: a machine pistol).
+- **D21, real finishes:** black steel, wood stock and handguard on the AK, black and flat dark earth polymer; the pack's own shade of each part is kept as a tone on its finish so parts read apart (Brendan found them flat).
+- **D22, about 1,200 triangles a gun, measured:** a lossless cleanup brings them to 384–1,456 (T-208).
+- **D23, hands on the gun:** the right hand on the pistol grip, the left on the handguard (Brendan), which D14's square stance could not reach: he stands bladed, his chest turned 30° and his left shoulder forward. The guns are their true size against him (0.5 u a meter); the machine guns' and sergeant's holds come in to where those guns end (T-211). Supersedes D14's left hand on the magazine well.
+- **D24, fingers:** the download's hand is rigged as a mitten; every finger gets its own three bones (Brendan) and wraps the grip instead of closing into a fist (T-210).
 
 ## Models (M1–M4)
 - **Budget:** about 8k triangles a soldier (D7), one mesh and one material (D11), so three squads and 40 bodies hold 60 fps.

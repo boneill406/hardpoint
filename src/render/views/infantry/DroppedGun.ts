@@ -7,12 +7,10 @@ import {
 } from '@babylonjs/core';
 import { clamp } from '../../../sim/core/scalar';
 import { Vec2 } from '../../../sim/core/Vec2';
-import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
 import { toBabylonPosition } from '../../coords';
 import { RENDER_GROUP } from '../../renderGroups';
 import { castShadow } from '../../shadows';
 import type { Death, DeathCause } from './deaths';
-import { buildGun } from './soldierBody';
 
 /** How far (u) from his feet his gun lands, along the push and to one side. */
 const LANDS: Readonly<Record<DeathCause, readonly [along: number, aside: number]>> = {
@@ -36,16 +34,17 @@ export class DroppedGun {
   private readonly to: Vector3;
   private readonly spin: number;
 
+  /** `gun`: his gun alone (`soldierBody.buildGun`), which this takes over. */
   constructor(
     scene: Scene,
-    kit: SoldierKit,
+    gun: Mesh,
     material: StandardMaterial,
     feet: Vector3,
     private readonly facing: number,
     death: Death,
   ) {
     this.root = new TransformNode('dropped-gun', scene);
-    this.mesh = buildGun(scene, kit);
+    this.mesh = gun;
     this.mesh.parent = this.root;
     this.mesh.material = material;
     this.mesh.isPickable = false;

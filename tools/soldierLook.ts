@@ -121,7 +121,11 @@ async function start(): Promise<void> {
   const [heading, height] = VIEWS[param('cam', CAMS, 'three')];
   const query = new URLSearchParams(location.search);
   const distance = Number(query.get('r') ?? 2.6);
-  const at = new Vector3(Number(query.get('x') ?? 0), Number(query.get('y') ?? 0.5), 0);
+  const at = new Vector3(
+    Number(query.get('x') ?? 0),
+    Number(query.get('y') ?? 0.5),
+    Number(query.get('z') ?? 0),
+  );
   const camera = new ArcRotateCamera('camera', heading, height, distance, at, scene);
   camera.minZ = 0.05;
   camera.wheelPrecision = 80;

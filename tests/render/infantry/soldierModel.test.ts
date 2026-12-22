@@ -20,6 +20,7 @@ import {
   type SoldierModels,
 } from '../../../src/render/views/infantry/soldierModel';
 import { buildGun } from '../../../src/render/views/infantry/soldierBody';
+import { buildModelGun, parseGunModels } from '../../../src/render/views/infantry/gunModels';
 import { SOLDIER_KITS } from '../../../src/sim/defs/playerSoldier';
 import type { SoldierKit } from '../../../src/sim/vehicles/InfantryDef';
 import { standingAt } from '../../../src/render/views/infantry/soldierMotion';
@@ -30,7 +31,9 @@ const raw = (file = 'soldier.json'): Record<string, unknown> =>
   JSON.parse(readFileSync(join(MODELS, file), 'utf8')) as Record<string, unknown>;
 const model = parseSoldierModel(raw());
 const rocket = parseSoldierModel(raw('soldier_rocket.json'));
-const models: SoldierModels = { rifle: model, rocket };
+const pistol = parseSoldierModel(raw('soldier_pistol.json'));
+const guns = parseGunModels(raw('guns.json'));
+const models: SoldierModels = { rifle: model, rocket, pistol, guns };
 const count = model.positions.length / 3;
 
 function heights(m: SoldierModel): number[] {
@@ -70,20 +73,31 @@ describe('the model soldier file (soldier models plan M2)', () => {
     expect(() => parseSoldierModel(stale)).toThrow(/joints/);
   });
 
-  it('has a second mesh for the rocket grip, on the same sheets and budget (M3b)', () => {
+  it.each([
+    ['rocket', rocket],
+    ['pistol', pistol],
+  ] as const)('has a mesh for the %s grip, on the same sheets and budget (M3b, M4)', (_, grip) => {
     // Reduced in its own pose, so its triangles are its own; its uvs point into the same sheet.
-    expect(rocket.indices.length / 3).toBeLessThanOrEqual(8500);
-    expect(rocket.roles).toEqual(model.roles);
-    expect(Math.min(...rocket.uvs)).toBeGreaterThanOrEqual(0);
-    expect(Math.max(...rocket.uvs)).toBeLessThanOrEqual(1);
-    const ys = heights(rocket);
+    expect(grip.indices.length / 3).toBeLessThanOrEqual(8500);
+    expect(grip.roles).toEqual(model.roles);
+    expect(Math.min(...grip.uvs)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...grip.uvs)).toBeLessThanOrEqual(1);
+    const ys = heights(grip);
     expect(Math.min(...ys)).toBeCloseTo(0, 2);
     expect(Math.max(...ys)).toBeCloseTo(Math.max(...heights(model)), 2);
   });
 
-  it('gives the rocket man the rocket grip and every other kit the rifle grip', () => {
-    for (const kit of SOLDIER_KITS) {
-      expect(modelFor(models, kit)).toBe(kit === 'rocket' ? rocket : model);
+  it('gives the rocket man the rocket grip, the insurgent sergeant the pistol grip, and every other soldier the rifle grip', () => {
+    for (const faction of ['insurgent', 'player'] as const) {
+      for (const kit of SOLDIER_KITS) {
+        const expected =
+          kit === 'rocket'
+            ? rocket
+            : kit === 'sergeant' && faction === 'insurgent'
+              ? pistol
+              : model;
+        expect(modelFor(models, faction, kit), `${faction} ${kit}`).toBe(expected);
+      }
     }
   });
 
@@ -119,10 +133,10 @@ function soldier(scene: Scene, kit: SoldierKit = 'rifle'): SoldierFigure {
   );
 }
 
-/** How many vertices built in code (gun, pack, band) were merged into his body. */
+/** How many vertices not of his body (gun, pack) were merged into it. */
 function partsOf(figure: SoldierFigure, kit: SoldierKit): number {
   const mesh = figure.root.getChildMeshes()[0] as Mesh;
-  return mesh.getTotalVertices() - modelFor(models, kit).positions.length / 3;
+  return mesh.getTotalVertices() - modelFor(models, 'insurgent', kit).positions.length / 3;
 }
 
 describe('the model soldier in the game (soldier models plan M2)', () => {
@@ -147,10 +161,11 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
     const helmet = model.roles.indexOf('helmet');
     for (const kit of SOLDIER_KITS) {
       const figure = soldier(scene, kit);
-      const packs = partsOf(figure, kit) - buildGun(scene, kit).getTotalVertices();
+      const gun = buildGun(scene, kit, buildModelGun(scene, guns, 'insurgent', kit));
+      const packs = partsOf(figure, kit) - gun.getTotalVertices();
       const colors =
         (figure.root.getChildMeshes()[0] as Mesh).getVerticesData(VertexBuffer.ColorKind) ?? [];
-      const body = modelFor(models, kit);
+      const body = modelFor(models, 'insurgent', kit);
       let tinted = 0;
       let elsewhere = 0;
       for (let v = 0; v < body.positions.length / 3; v++) {
@@ -200,7 +215,7 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
 
   it('walks and crouches without going into the floor', () => {
     const scene = new Scene(new NullEngine());
-    for (const kit of ['rifle', 'rocket'] as const) {
+    for (const kit of ['rifle', 'rocket', 'sergeant'] as const) {
       const figure = soldier(scene, kit);
       for (const pose of [{}, { speed: 1.4, stride: 0.5, ready: 0.3 }, { crouch: 1 }]) {
         figure.pose({ ...standingAt(Vec2.ZERO, 0), ...pose });

@@ -1,6 +1,6 @@
 """Pose a Mixamo-rigged soldier for the game and export him as one textured, skinned mesh.
 
-[GRIP=rifle|rocket] blender -b --python fit_soldier.py -- <trimmed.glb> <posed.glb> [preview dir]
+[GRIP=rifle|rocket|pistol] blender -b --python fit_soldier.py -- <trimmed.glb> <posed.glb> [preview dir]
 
 Input: a soldier after fixMaterials.mjs and trim_hidden_skin.py (T-pose, Mixamo bones, parts named
 Body, Tops, Bottoms, Gloves, Shoes, Hats, Masks, Eyes, default as in doctortex's soldiers).
@@ -31,24 +31,39 @@ HIP = 0.46              # u, the game's hip joints (`soldierBody` HIP.height)
 SHEET = 2048            # px, the texture sheet; each of his textures gets a quarter, at half its size
 ROLES = ['cloth', 'vest', 'helmet', 'goggles', 'mask', 'gloves', 'boots', 'skin', 'eyes']
 # Where his wrists go and his elbows point, in the game's space (u), for each way of holding a gun
-# (`GRIP=rifle|rocket`; one model file each). The rifle's right hand is today's `RIFLE_GRIP`; his
+# (`GRIP=rifle|rocket|pistol`; one model file each). The rifle's right hand is today's `RIFLE_GRIP`; his
 # arms are a real man's length (today's are long), so the left hand holds the magazine well
 # instead of the handguard. Every kit but the rocket holds its gun so. The rocket tube rides his
 # right shoulder (`HOLDS`): the right hand on its grip, the left under it, as far forward as his
 # arm reaches.
 GRIPS = {
+    # M4: the right hand on the pistol grip (a little lower than M2's, which held the receiver) and
+    # the left on the handguard, reached by turning his chest (`TWISTS`).
     'rifle': {
-        'Right': {'wrist': (0.085, 0.605, 0.1), 'elbow': (0.2, 0.6, 0.0)},
-        'Left': {'wrist': (0.01, 0.6, 0.165), 'elbow': (-0.12, 0.58, 0.08)},
+        'Right': {'wrist': (0.105, 0.58, 0.1), 'elbow': (0.21, 0.58, 0.0)},
+        'Left': {'wrist': (0.05, 0.588, 0.25), 'elbow': (-0.1, 0.55, 0.12)},
     },
     'rocket': {
         'Right': {'wrist': (0.125, 0.745, 0.13), 'elbow': (0.21, 0.6, 0.05)},
         'Left': {'wrist': (0.055, 0.765, 0.19), 'elbow': (-0.06, 0.6, 0.12)},
     },
+    # Held out in both hands just under his shoulders (soldier models M4): the right on its grip
+    # (`gunModels.HANDS`, measured on the result), the left wrapped round it from the left, palm in.
+    'pistol': {
+        'Right': {'wrist': (0.08, 0.68, 0.22), 'elbow': (0.18, 0.64, 0.06), 'palm': (-1, -0.1, 0)},
+        'Left': {'wrist': (0.025, 0.67, 0.205), 'elbow': (-0.1, 0.62, 0.05), 'palm': (1, 0.3, 0)},
+    },
 }
-GRIP = GRIPS[os.environ.get('GRIP', 'rifle')]
+GRIP_NAME = os.environ.get('GRIP', 'rifle')
+GRIP = GRIPS[GRIP_NAME]
+# How far (degrees) his chest turns to his right for a grip, left shoulder forward, his head turned
+# back to the front: a man shouldering a rifle stands bladed, which is how his left hand reaches
+# the handguard on arms of a real man's length (M4).
+TWISTS = {'rifle': 30}
+# And how far (degrees) his left shoulder rolls forward on top of that, as a shooter's support
+# shoulder does: the last few centimeters to the handguard.
+REACHES = {'rifle': 25}
 STRETCH = 1.0
-CURL = {'Thumb': (0.35, 0.25, 0.2), 'Index': (0.9, 1.0, 0.6), 'Middle': (1.0, 1.1, 0.7)}
 DROP = ('default',)     # eyelashes: cut-out cards that would show as solid squares
 GOGGLES_DOWN = os.environ.get('GOGGLES', 'up') == 'down'  # Brendan, 2026-12-21: up, as the model has them
 GOGGLES_FORWARD = 0.012  # m (model units): lowered, the goggles sit on the balaclava, not in it
@@ -240,12 +255,171 @@ def direction(pb):
 
 
 PALM = Vector((0, 0, -1))  # T-pose palms face the floor
+# --- fingers: a bone chain for each ---------------------------------------------------------------
+# The download's hand is rigged as a mitten: "Index1" runs from the wrist to the knuckles (it is the
+# palm), "Index2" and "Index3" carry all four fingers at once, and "Middle" is a stub at the tips with
+# hardly any weight. Curling it bent the whole hand at the wrist and left the fingers straight
+# (Brendan, M4). So each hand gets a chain of three bones per finger, laid along the glove's own
+# fingers, and the glove is weighted to them by how far along each finger a vertex lies.
+FINGERS = ('Index', 'Middle', 'Ring', 'Pinky')   # from the thumb's side
+SEGMENTS = (0.45, 0.3, 0.25)   # each segment's share of a finger, knuckle to tip
+BLEND = 0.006                  # m: weights fade from one segment to the next over this either side of a joint
+KNUCKLE = 0.142                # m from the wrist joint: the knuckle line (the right hand's old "Index2"
+                               # joint, a little back; the left's is out of step with it)
+OLD_FINGER = re.compile(r'^(Left|Right)Hand(Index|Middle)\d$')
+
+
+def bone_name(name):
+    return re.sub(r'^mixamorig:|_\d+$', '', name)
+
+
+def smooth(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def rig_fingers(side):
+    W = arm.matrix_world
+    wrist = W @ pose(f'{side}Hand').head
+    knuckle = W @ pose(f'{side}HandIndex2').head
+    along = (knuckle - wrist).normalized()
+    normal = (PALM - along * PALM.dot(along)).normalized()
+    across = along.cross(normal)
+    print('KNUCKLE', side, 'old joint at', round((knuckle - wrist).length, 4), 'm from the wrist', flush=True)
+    knuckle = wrist + along * KNUCKLE
+    hand_group = next(b.name for b in arm.data.bones if bone_name(b.name) == f'{side}Hand')
+
+    def side_groups(o):
+        return {vg.index: bone_name(vg.name) for vg in o.vertex_groups if bone_name(vg.name).startswith(side + 'Hand')}
+
+    glove = parts['Gloves']
+    groups = side_groups(glove)
+    olds = {i for i, n in groups.items() if OLD_FINGER.match(n)}
+    thumbs = {i for i, n in groups.items() if 'Thumb' in n}
+    # The glove's vertices on this hand, in the hand's frame: t along it from the knuckles, u across.
+    verts = []
+    for v in glove.data.vertices:
+        mine = sum(g.weight for g in v.groups if g.group in groups)
+        thumb = sum(g.weight for g in v.groups if g.group in thumbs)
+        if mine < 0.5 or thumb > 0.5:
+            continue
+        p = glove.matrix_world @ v.co
+        # By index: the mesh's vertex objects go stale once the armature has been in edit mode.
+        verts.append((v.index, (p - knuckle).dot(along), (p - knuckle).dot(across), (p - knuckle).dot(normal)))
+    fingers = [x for x in verts if x[1] > 0.015]
+    # Four lanes across the hand: 1-D k-means from evenly spread starts.
+    us = sorted(x[2] for x in fingers)
+    centers = [us[int((i + 0.5) * len(us) / 4)] for i in range(4)]
+    for _ in range(20):
+        lanes = [[] for _ in centers]
+        for x in fingers:
+            lanes[min(range(4), key=lambda i: abs(x[2] - centers[i]))].append(x)
+        centers = [sum(x[2] for x in lane) / len(lane) for lane in lanes]
+    order = sorted(range(4), key=lambda i: centers[i])
+    # The thumb's side first: its knuckles are nearer the thumb tip.
+    thumb_tip = W @ pose(f'{side}HandThumb4').head
+    if abs((thumb_tip - knuckle).dot(across) - centers[order[0]]) > abs((thumb_tip - knuckle).dot(across) - centers[order[-1]]):
+        order.reverse()
+    chains = []
+    for finger, i in zip(FINGERS, order):
+        lane = lanes[i]
+        tip = max(x[1] for x in lane)
+        depth = sum(x[3] for x in lane) / len(lane)
+        cuts = [0.0]
+        for share in SEGMENTS:
+            cuts.append(cuts[-1] + share * tip)
+        chains.append((finger, centers[i], depth, cuts))
+        print('FINGER', side, finger, 'length', round(tip, 4), 'm,', len(lane), 'vertices', flush=True)
+    # The bones, in the armature's own space, each segment parented to the one before.
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    inv = W.inverted()
+    names = {}
+    for finger, u, depth, cuts in chains:
+        parent = arm.data.edit_bones[hand_group]
+        for seg in range(3):
+            name = f'mixamorig:{side}HandGrip{finger}{seg + 1}'
+            eb = arm.data.edit_bones.new(name)
+            eb.head = inv @ (knuckle + along * cuts[seg] + across * u + normal * depth)
+            eb.tail = inv @ (knuckle + along * cuts[seg + 1] + across * u + normal * depth)
+            eb.parent = parent
+            parent = eb
+            names[(finger, seg)] = name
+    bpy.ops.object.mode_set(mode='OBJECT')
+    # Weights: every mesh's old finger weights go to the hand (they were the palm's, or a cuff's)...
+    for o in parts.values():
+        og = side_groups(o)
+        old = {i for i, n in og.items() if OLD_FINGER.match(n)}
+        if not old:
+            continue
+        hand = o.vertex_groups.get(hand_group) or o.vertex_groups.new(name=hand_group)
+        for v in o.data.vertices:
+            moved = sum(g.weight for g in v.groups if g.group in old)
+            if moved > 0:
+                for i in old:
+                    o.vertex_groups[i].remove([v.index])
+                hand.add([v.index], moved, 'ADD')
+    # ...and the glove's fingers go to their own chain, by how far along a vertex is.
+    for o in [glove]:
+        bones = {key: o.vertex_groups.new(name=name) for key, name in names.items()}
+        hand = o.vertex_groups[hand_group]
+        for index, t, u, _ in verts:
+            if t < -BLEND:
+                continue
+            v = o.data.vertices[index]
+            finger, _, _, cuts = min(chains, key=lambda c: abs(u - c[1]))
+            # Weights over [hand, seg1, seg2, seg3]: each joint fades one into the next.
+            w = [1.0, 0.0, 0.0, 0.0]
+            for j in range(3):
+                k = smooth((t - cuts[j] + BLEND) / (2 * BLEND))
+                w[j + 1] = w[j] * k
+                w[j] *= 1 - k
+            total = sum(g.weight for g in v.groups if g.group in groups)
+            for g in list(v.groups):
+                if g.group in groups:
+                    o.vertex_groups[g.group].remove([v.index])
+            hand.add([v.index], w[0] * total, 'REPLACE')
+            for j in range(3):
+                if w[j + 1] > 0:
+                    bones[(finger, j)].add([v.index], w[j + 1] * total, 'REPLACE')
+    bpy.context.view_layer.update()
+
+
+# How far each finger's three joints close (rad): wrapped round a grip about 3 cm thick, not a
+# fist (a fist left no room for the gun, Brendan); the trigger finger a little less.
+CURL = {'Index': (0.85, 0.85, 0.45), 'Middle': (1.0, 1.05, 0.55), 'Ring': (1.05, 1.1, 0.55),
+        'Pinky': (1.1, 1.1, 0.55)}
+THUMB = (0.35, 0.25, 0.2)
+
 for side in ('Left', 'Right'):
+    rig_fingers(side)
     for finger, angles in CURL.items():
         for seg, angle in enumerate(angles, start=1):
-            pb = pose(f'{side}Hand{finger}{seg}')
-            bend = PALM if finger != 'Thumb' else Vector((0, -1, 0))
-            rotate_world(pb, Matrix.Rotation(angle, 3, direction(pb).cross(bend).normalized()))
+            pb = pose(f'{side}HandGrip{finger}{seg}')
+            rotate_world(pb, Matrix.Rotation(angle, 3, direction(pb).cross(PALM).normalized()))
+    for seg, angle in enumerate(THUMB, start=1):
+        pb = pose(f'{side}HandThumb{seg}')
+        rotate_world(pb, Matrix.Rotation(angle, 3, direction(pb).cross(Vector((0, -1, 0))).normalized()))
+
+
+def game_point(w):
+    """Blender's world back to game space (u): `to_world`'s inverse."""
+    return tuple(round(c, 3) for c in (-w.x * S, w.z * S + DY, -w.y * S))
+
+
+twist = math.radians(TWISTS.get(GRIP_NAME, 0))
+if twist:
+    before = [game_point(arm.matrix_world @ pose(f'{side}Arm').head) for side in ('Left', 'Right')]
+    # Game +z is Blender's -Y and game x is Blender's -X: turning to his right (clockwise from
+    # above) is turning clockwise about Blender's Z too, a negative angle.
+    for name in ('Spine1', 'Spine2'):
+        rotate_world(pose(name), Matrix.Rotation(-twist / 2, 3, 'Z'))
+    rotate_world(pose('Neck'), Matrix.Rotation(twist, 3, 'Z'))
+    roll = math.radians(REACHES.get(GRIP_NAME, 0))
+    # The left collarbone's tip goes forward (game +z, Blender -Y) from his left (Blender +X).
+    rotate_world(pose('LeftShoulder'), Matrix.Rotation(-roll, 3, 'Z'))
+    after = [game_point(arm.matrix_world @ pose(f'{side}Arm').head) for side in ('Left', 'Right')]
+    print('TWIST', round(math.degrees(twist)), 'shoulders', before, '→', after)
 
 for side, grip in GRIP.items():
     upper, fore, hand = pose(f'{side}Arm'), pose(f'{side}ForeArm'), pose(f'{side}Hand')
@@ -270,7 +444,7 @@ for side, grip in GRIP.items():
     rotate_world(upper, direction(upper).rotation_difference((elbow - shoulder).normalized()).to_matrix())
     rotate_world(fore, direction(fore).rotation_difference((wrist - (arm.matrix_world @ fore.head)).normalized()).to_matrix())
     # Twist the forearm so the palm faces the gun: the right one inward, the left one up and in.
-    want = (-1, 0.3, 0) if side == 'Right' else (0.4, 1, 0)
+    want = grip.get('palm', (-1, 0.3, 0) if side == 'Right' else (0.4, 1, 0))
     want = to_world(want) - to_world((0, 0, 0))
     axis = direction(fore)
     palm_local = (A @ hand.bone.matrix_local.to_3x3()).inverted() @ PALM
@@ -334,7 +508,7 @@ if preview:
     cam.data.type = 'ORTHO'
     scene.render.resolution_x, scene.render.resolution_y = 800, 1000
     mid = Vector((0, 0, 0.92))
-    grip = to_world((0.05, 0.6, 0.13))
+    grip = to_world(GRIP['Right']['wrist'])
     for nme, at, scale, aim in (('front', (0, -10, 0.92), 2.05, mid), ('side', (10, 0, 0.92), 2.05, mid), ('back', (0, 10, 0.92), 2.05, mid),
                                 ('three_quarter', (6, -8, 5), 2.05, mid),
                                 ('hands_top', grip + Vector((0, 0, 4)), 0.6, grip),

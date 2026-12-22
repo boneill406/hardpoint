@@ -23,10 +23,11 @@ import { BodyFire } from './BodyFire';
 import { clearOfCover } from './clearOfCover';
 import { bodyOpacity, chooseFall, type Death, flight, limpPose, momentsOf } from './deaths';
 import { DroppedGun } from './DroppedGun';
+import { buildModelGun, gunLiftOf } from './gunModels';
 import { layOut, limpArms } from './layOut';
 import { LooseBody } from './LooseBody';
 import { type Angles, type Outline, outlineOf, placeJoints, RIG } from './rig';
-import { buildSoldier, type Joint, JOINTS } from './soldierBody';
+import { buildGun, buildSoldier, type Joint, JOINTS } from './soldierBody';
 import { buildModelSoldier, MODEL_INFLUENCES, type SoldierModels } from './soldierModel';
 import type { SoldierPose } from './soldierMotion';
 
@@ -73,11 +74,11 @@ export class SoldierFigure {
   constructor(
     private readonly scene: Scene,
     name: string,
-    faction: Faction,
+    private readonly faction: Faction,
     private readonly kit: SoldierKit,
     private readonly material: StandardMaterial,
     parent: TransformNode,
-    models?: SoldierModels,
+    private readonly models?: SoldierModels,
   ) {
     this.root = new TransformNode(name, scene);
     this.root.parent = parent;
@@ -105,6 +106,11 @@ export class SoldierFigure {
   /** How far (u) his gun is below where he'd hold it standing: shots are drawn from there. */
   get gunDrop(): number {
     return this.joints?.gunDrop ?? 0;
+  }
+
+  /** How far (u) his gun from the weapon pack is above the sim's hold height (M4); 0 for one built in code. */
+  get gunLift(): number {
+    return this.models === undefined ? 0 : gunLiftOf(this.models.guns, this.faction, this.kit);
   }
 
   /** Stands him as `pose` says, his gun turned `swing` rad (right) off his facing, as the sim turns it. */
@@ -154,7 +160,12 @@ export class SoldierFigure {
             death.probe,
           ),
     );
-    const gun = new DroppedGun(this.scene, this.kit, look, start, facing, death);
+    const model =
+      this.models === undefined
+        ? undefined
+        : buildModelGun(this.scene, this.models.guns, this.faction, this.kit);
+    const dropped = buildGun(this.scene, this.kit, model);
+    const gun = new DroppedGun(this.scene, dropped, look, start, facing, death);
     this.bones.get('gun')?.setScale(new Vector3(0, 0, 0));
     const settled = moments.at(-1)?.at ?? 0;
     let resting = false;
