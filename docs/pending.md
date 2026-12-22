@@ -40,6 +40,11 @@ Props (below): ask him before working on them. **Playing as a soldier** was buil
 ## Chase view: merged without its extras (2026-12-17)
 V switches. Still missing (T-182): fights eased for it, a radar, controller support, a sky, and closer-up detail on walls and models. First person only by `?view=first`.
 
+## To discuss soon (Brendan, 2026-12-22)
+"Sometime soon I want to develop the game more in terms of the upgrade system, modes/match/room types, better maps, and refining the enemies. As it stands, the soldiers is quite difficult - not that it's a bad thing, but we have to talk about balance."
+- **Soldier balance:** a talk first (what feels too hard: damage, accuracy, grenades, numbers, how hard they are to see), then a tuning pass and a refit of the squads' `threat` (`FIGHT_TRIES=40`).
+- **Upgrade system, modes and match or room types, better maps, refining enemies:** start from [`design/expedition.md`](design/expedition.md) (his decisions) and [`design/expansion.md`](design/expansion.md) sections 7 on.
+
 ## To discuss: where the game goes next (2026-12-16)
 [`design/expansion.md`](design/expansion.md) has options and trade-offs for the end game, modes, enemies, art and the rest, with five questions at its end. Brendan answered sections 1–6 the same day ([`design/expedition.md`](design/expedition.md)); still to come: sections 7 on, and his view of the proposals there (cards, rooms, infantry). Retries are free at first; **the setting is open**, keep brainstorming it with him.
 

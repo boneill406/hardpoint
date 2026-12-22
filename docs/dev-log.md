@@ -52,6 +52,9 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### P11b answers, and what Brendan wants to discuss next (2026-12-22)
+Docs only. P11b: tank wrecks are cover (sim props), and how tanks die is built with them in the render-only Rapier 3D world ([`plans/soldiers.md`](plans/soldiers.md)). Brendan's next topics, soldier balance first, are in [`pending.md`](pending.md). Soldier models M3 is being planned.
+
 ### Soldier models M4: the soldiers' guns from the weapon pack (2026-12-21)
 [Plan](plans/soldier-models.md) M4, decisions D20–D24.
 - **Built:** soldiers carry guns from r2detta's low-poly weapon pack (CC BY, `art/LICENSES.md`): insurgents the AK47, M60 and a Glock 17 (sergeant), the player's side the M16A4, M249 and FN2000; the rocket tube and flamer stay built in code. `tools/models/extract_guns.py` paints them (a finish per part, the pack's shade kept as a tone), dissolves flat faces (384–1,456 triangles) and writes `public/models/guns.json` (535 KB, 104 KB gzipped). `gunModels` fits each to his hands: true size, grip in his right fist, barrel stretched or shortened to the sim's muzzle (`placeGun`); on the body, in first person and dropped when he dies. The sergeant's pistol has its own body (`soldier_pistol.json`, `GRIP=pistol`), held out in both hands just under his shoulders and drawn there (`gunLiftOf`, shots too). His hands are rigged afresh (five fingers of three bones, weighted by script) and wrap the grip; the rifle body stands bladed so the left hand reaches the handguard. `soldier-look.html` takes `z` to aim the camera at his hands.

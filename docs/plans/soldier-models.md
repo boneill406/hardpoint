@@ -8,7 +8,7 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 | M2 | Spike: the pick as one mesh, its bones mapped to ours, one kit on the dummy range beside today's | Done 2026-12-21: riflemen, `?body=model` or `both`; D8 and D9 reversed (D11–D14) |
 | M3a | A sheet per side: insurgents in the Ukrainian's tan digital camo with dark gray gear, the player's soldier in the Russian's green; carrier coyote on insurgents, dark olive on the player | Done 2026-12-21 (D15, D16) |
 | M3b | Every kit wears the model, by default: a second mesh for the rocket grip; the machine gunner, rocket man and flamer marked by a tinted helmet and the code body's pack or fuel bottles | Done 2026-12-21 (D17–D19) |
-| M3 | The rest: elbows; the sergeant's cap or mark; first person's arms | Next |
+| M3 | The rest: elbows; the sergeant's cap or mark; first person's arms | Next: being planned (2026-12-22) |
 | M4 | The soldiers' guns from r2detta's low-poly weapon pack (Brendan's download, not built in code as first planned), each at its true size in his hands; a pistol grip; every finger rigged and wrapped round the grip | Done 2026-12-21 (D20–D24) |
 | R1 | Ragdoll spike: Rapier 3D, one kind of death, beside today's | Not started |
 | R2 | Ragdolls for every death; blasts throw bodies | Not started |

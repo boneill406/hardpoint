@@ -12,7 +12,7 @@ _The work in [`design/soldiers.md`](../design/soldiers.md), step by step: decisi
 | P2c | Bounding: one team moves while the other fires | Done 2026-12-18 (as built, below) |
 | P3 | The sergeant | **Done** 2026-12-18 ([`infantry-sergeant.md`](infantry-sergeant.md), as built there) |
 | P11a | Lasting remains: bodies, casings, crate debris and scorch marks stay on the field | **Done** 2026-12-18 (plan below) |
-| P11b | Tank wrecks and how tanks die | Waiting on Brendan's answers (plan below) |
+| P11b | Tank wrecks and how tanks die | Decided 2026-12-22 (below); to plan after the soldier models |
 | P2d | Roles: rifles, gun team, rockets, flamers as data | Approved 2026-12-18; pushed down by Brendan after P3 and P11 |
 | P4 | Hits with height | ADR first |
 | P9, then P7 | Soldier models (a free rigged model), guns in code, then ragdolls | Approved 2026-12-18: [`soldier-models.md`](soldier-models.md) |
@@ -125,3 +125,5 @@ Brendan moved this ahead of P2d: "bodies and remains that stay on the field ... 
 From the brief (§3 P11): a destroyed tank leaves a burnt hull. Two questions before planning it:
 1. **Is a wreck cover?** A sim `Prop` with a body: it blocks shots and movement, and the nav grid routes round it, so a field of wrecks changes the fight. Or a decal: a charred hull drawn on the floor, nothing in the sim.
 2. **How tanks die:** the brief agreed in principle on the render-only Rapier 3D world the corpses use: turret blown off and tumbling, hull jolting and settling, chunks bouncing off crates. Build that with the wrecks, or the wrecks first?
+
+**Brendan's answers (2026-12-22):** wrecks are **cover**: a sim `Prop` that blocks shots and movement, with the nav grid routing round it. How tanks die is built **with the wrecks**, in one pass, in the render-only Rapier 3D world the corpses will use. Planned after soldier models M3 (and so after the ragdoll's Rapier 3D world exists, or with it).
