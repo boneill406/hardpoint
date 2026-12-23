@@ -108,12 +108,18 @@ export class JoltRagdoll implements Corpse {
     this.ragdoll = settings.CreateRagdoll(0, 0, world.system);
     this.ragdoll.AddToPhysicsSystem(jolt.EActivation_Activate);
     const kick = start.kick ?? Vector3.Zero();
+    const before =
+      start.carried === true ? placedIn(start.fall(-RAGDOLL_STEP), start.rig) : undefined;
     start.parts.forEach((part, i) => {
       // Jolt returns a shared temporary: keep a copy of each id.
       const body = new jolt.BodyID(this.ragdoll.GetBodyID(i).GetIndexAndSequenceNumber());
       const now = decompose(placed.get(part.joint) ?? Matrix.Identity());
       this.entries.push({ part, body, previous: now, now });
-      const push = kick.scale(clamp(now.at.y / KICK_TOP, 0, 1));
+      const was = before?.get(part.joint);
+      const push =
+        was === undefined
+          ? kick.scale(clamp(now.at.y / KICK_TOP, 0, 1))
+          : now.at.subtract(decompose(was).at).scale(1 / RAGDOLL_STEP);
       world.bodies.SetLinearVelocity(body, new jolt.Vec3(push.x, push.y, push.z));
       if (part.on !== undefined) {
         const spin = start.jerk(part.joint);

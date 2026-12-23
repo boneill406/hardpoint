@@ -7,6 +7,7 @@ import type { Entity, EntityId } from '../../sim/core/Entity';
 import { PROP_HEIGHT } from '../../sim/defs/arenas';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { Corpse, CorpseWorld } from './CorpseWorld';
+import type { DeathCause } from '../views/infantry/deaths';
 import { JoltRagdoll } from './JoltRagdoll';
 import { RAGDOLL_STEP, type RagdollStart } from './Ragdoll';
 
@@ -32,6 +33,8 @@ const LEANING = 0.35;
  */
 export class JoltWorld implements CorpseWorld {
   readonly pure = true;
+  /** Shot, and burning: he runs or flails alight first, then goes limp (`Fall.limpAt`). */
+  readonly causes: readonly DeathCause[] = ['shot', 'burned'];
   private readonly physics: JoltModule.JoltInterface;
   readonly system: JoltModule.PhysicsSystem;
   readonly bodies: JoltModule.BodyInterface;

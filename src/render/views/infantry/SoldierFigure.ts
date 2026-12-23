@@ -202,20 +202,24 @@ export class SoldierFigure {
     // The body built in code (`?body=shapes`) falls as before: the corpse's shapes are the model's.
     const physics = this.models === undefined ? undefined : death.ragdoll;
     const arms = this.models?.soldier.arms;
-    const ragdoll =
+    const frames = fallFrames({ fall, moments, outline, start, facing, turn, way, slide });
+    // Spike (`?ragdoll=jolt`): a burning man runs or flails first, then goes limp mid-fall.
+    const limpAt = physics?.pure === true ? (fall.limpAt ?? 0) : 0;
+    const goLimp = (age: number): Corpse | undefined =>
       arms &&
       physics?.add({
         rig: this.rig,
         parts: ragdollParts(this.rig, arms, this.kit),
-        fall: fallFrames({ fall, moments, outline, start, facing, turn, way, slide }),
+        fall: (after) => frames(after + age),
         hold: physics.pure ? 0 : holdFor(settled, seed),
         settles: physics.pure ? 0 : settled,
-        ...(physics.pure ? { kick: way.scale(KICK) } : {}),
+        ...(age > 0 ? { carried: true } : physics.pure ? { kick: way.scale(KICK) } : {}),
         jerk: (joint) =>
           new Vector3(wobble(seed, joint, 0), wobble(seed, joint, 1), wobble(seed, joint, 2)).scale(
             JERK[cause],
           ),
       });
+    let ragdoll = limpAt > 0 ? undefined : goLimp(0);
     let resting = false;
     const observer = this.scene.onBeforeRenderObservable.add(() => {
       const seconds = this.scene.getEngine().getDeltaTime() / 1000;
@@ -236,6 +240,9 @@ export class SoldierFigure {
       gun.update(age);
       if (this.fire !== undefined) {
         this.fire.burn(seconds, look);
+      }
+      if (ragdoll === undefined && limpAt > 0 && age >= limpAt) {
+        ragdoll = goLimp(age);
       }
       if (ragdoll !== undefined && physics !== undefined) {
         resting = this.limp(ragdoll, physics.alpha, resting);

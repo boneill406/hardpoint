@@ -37,6 +37,7 @@ const LEANING = 0.35;
  * reaches the sim: corpses block nothing.
  */
 export class RagdollWorld implements CorpseWorld {
+  readonly causes = RAGDOLL_CAUSES;
   private readonly world: Rapier3d.World;
   private arena: Rapier3d.Collider[] = [];
   private readonly props = new Map<EntityId, { collider: Rapier3d.Collider; prop: Prop }>();

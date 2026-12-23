@@ -45,6 +45,12 @@ export interface RagdollStart {
    * so he topples rather than slides.
    */
   readonly kick?: Vector3;
+  /**
+   * Spike (`?ragdoll=jolt`): he goes limp partway through `fall` (a burning
+   * man's run), so each part starts with the fall's motion at that moment:
+   * from `fall(-RAGDOLL_STEP)` to `fall(0)`.
+   */
+  readonly carried?: boolean;
 }
 
 /** How he is drawn: where his figure's root goes, and every joint's turn against its parent. */
