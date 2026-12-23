@@ -72,7 +72,7 @@ import { Projectile } from '../sim/combat/Projectile';
 import { warmUpShots } from './warmUpShots';
 import { warmUpSoldier } from './warmUpSoldier';
 import type { Death } from './views/infantry/deaths';
-import { RAGDOLL_CAUSES, RagdollWorld } from './ragdoll/RagdollWorld';
+import { RagdollWorld } from './ragdoll/RagdollWorld';
 import type { MuzzlePose } from './views/muzzlePose';
 import { VehicleProfiles, type VehicleProfile } from './VehicleProfiles';
 import { FLIGHT_HEIGHT, ProjectileView } from './views/ProjectileView';
@@ -130,7 +130,7 @@ export interface RendererOptions extends RenderBridgeOptions {
   readonly renderScale: number;
   /** Bloom on (`?bloom=off` turns it off, M6-5). */
   readonly bloom: boolean;
-  /** Soldiers shot dead fall as ragdolls (`?ragdoll=on`, ragdoll plan R1): Rapier 3D loads in `warmUp`. */
+  /** Soldiers shot or burned dead fall as ragdolls (`?ragdoll=on`, ragdoll plan R1b): Jolt loads in `warmUp`. */
   readonly ragdolls: boolean;
 }
 
@@ -1042,7 +1042,7 @@ export class Renderer {
     const view = this.bridge.viewOf(id);
     if (death !== undefined && view instanceof InfantryView) {
       const { ragdolls } = this;
-      const limp = ragdolls !== undefined && RAGDOLL_CAUSES.includes(death.cause);
+      const limp = ragdolls?.causes.includes(death.cause) === true;
       view.slain(limp ? { ...death, ragdoll: ragdolls } : death);
     }
     const point = this.bridge.drawnTransform(id)?.position ?? fallback;

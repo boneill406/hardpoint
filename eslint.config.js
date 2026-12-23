@@ -68,9 +68,9 @@ export default tseslint.config(
               message: 'src/sim must not import Babylon (ADR-0003).',
             },
             {
-              group: ['@dimforge/rapier3d*'],
+              group: ['jolt-physics*'],
               message:
-                "Rapier 3D is the render layer's, for corpses only (ragdoll plan R1); the sim moves on Rapier 2D.",
+                "Jolt is the render layer's, for corpses only (ADR-0008); the sim moves on Rapier 2D.",
             },
             {
               regex: '(^|/)(render|input|ui|app)(/|$)',

@@ -41,7 +41,7 @@ export interface Death {
   readonly room?: number;
   /** Asks where cover stops a line, so no part of him ends up inside it; left out, nothing does. */
   readonly probe?: CoverProbe;
-  /** The physics corpses fall in (`?ragdoll=on`, ragdoll plan R1): he goes limp into it; left out, his fall is all keyframed. */
+  /** The physics corpses fall in (`?ragdoll=on`, ragdoll plan R1b): he goes limp into it; left out, his fall is all keyframed. */
   readonly ragdoll?: RagdollWorld;
 }
 
@@ -59,6 +59,11 @@ export interface Fall {
   readonly facing?: number;
   /** Thrown this far along the push, this high (u), landing after `seconds`. */
   readonly thrown?: { readonly far: number; readonly high: number; readonly seconds: number };
+  /**
+   * With ragdolls (`?ragdoll=on`): seconds of this fall played before he goes limp
+   * into the physics, its motion carried on; left out, limp at once.
+   */
+  readonly limpAt?: number;
 }
 
 const BACKWARD: Fall = {
@@ -136,6 +141,7 @@ const BLOWN_OVER: Fall = {
 const FLATTENED: Fall = { name: 'flattened', facing: 0, frames: [{ at: 0.12, pose: SPRAWLED }] };
 const BURNED: Fall = {
   name: 'burned',
+  limpAt: 0.85,
   frames: [
     { at: 0.2, pose: flailing(1) },
     { at: 0.45, pose: flailing(-1) },
@@ -258,6 +264,7 @@ const KNOCKED_FLAT: Fall = {
 const RAN_ALIGHT: Fall = {
   name: 'ran alight',
   facing: 0,
+  limpAt: 1.1,
   thrown: { far: 2.3, high: 0, seconds: 1.5 },
   frames: [
     { at: 0.16, pose: runningAlight(1) },
@@ -271,6 +278,7 @@ const RAN_ALIGHT: Fall = {
 };
 const SANK_ALIGHT: Fall = {
   name: 'sank down alight',
+  limpAt: 0.95,
   frames: [
     { at: 0.2, pose: flailing(-1) },
     { at: 0.45, pose: flailing(1) },

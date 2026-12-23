@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from '@babylonjs/core';
-import type * as Rapier3d from '@dimforge/rapier3d-compat';
+import type JoltModule from 'jolt-physics';
 import type { Arena } from '../../sim/arena/Arena';
 import type { BoxDef } from '../../sim/arena/ArenaDef';
 import { Prop } from '../../sim/arena/Prop';
@@ -7,86 +7,107 @@ import type { Entity, EntityId } from '../../sim/core/Entity';
 import { PROP_HEIGHT } from '../../sim/defs/arenas';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { DeathCause } from '../views/infantry/deaths';
-import { RAGDOLL_GROUPS, RAGDOLL_STEP, Ragdoll, type Rapier, type RagdollStart } from './Ragdoll';
+import { RAGDOLL_STEP, Ragdoll, type RagdollStart } from './Ragdoll';
 
-/** Which deaths fall into the physics: R1 is a spike on one kind (shots); R2 brings the rest. */
-export const RAGDOLL_CAUSES: readonly DeathCause[] = ['shot'];
+/** The Jolt module, once loaded. */
+export type Jolt = typeof JoltModule;
+
+/** Object layers: arena shapes, and the parts of the dead (which touch the arena, never each other). */
+export const JOLT_LAYERS = { scenery: 0, corpse: 1 } as const;
 
 /** Gravity (u/s²): about twice a real man's, at his size, so he drops with weight. */
 const GRAVITY = 9.8;
-/** The most steps one frame takes; a longer frame (a hidden tab) drops the rest of its time. */
+/** Most steps in one frame: after a long stall the dead catch up only this far. */
 const MOST_STEPS = 4;
-/** At most this many corpses move at once; past it, the longest-fallen that has landed goes still. */
+/** Most corpses moving at once; past it, those down longest that have landed go still. */
 const MOST_AWAKE = 12;
-/** Seconds after which a corpse has landed, so stilling it doesn't freeze him mid-fall. */
+/** Seconds down before a corpse counts as landed (and may be made still). */
 const LANDED = 1.5;
-/** How far (u) the floor runs on past the walls. */
+/** How far (u) the floor reaches past the walls, for bodies thrown over them. */
 const FLOOR_MARGIN = 4;
-/** How a corpse grips cover and the floor. */
 const SCENERY_FRICTION = 0.8;
+/** How far (u) a body may rest inside another before Jolt pushes it out (its default is 0.02). */
+const PENETRATION_SLOP = 0.004;
 /** A part this near (u) cover that goes may have lain on it: he is woken to fall on. */
 const LEANING = 0.35;
 
 /**
- * The physics the dead fall in (ragdoll plan R1; Rapier 3D, render layer only,
- * approved 2026-12-17): the floor, the arena's walls and the cover standing
- * now, as fixed shapes, and every corpse still on the field. It steps at a
- * fixed 60 Hz, however fast frames come, and is drawn between steps. One per
- * game: a new run clears it, a new arena rebuilds its walls. Nothing here
- * reaches the sim: corpses block nothing.
+ * The physics the dead fall in (ragdoll R1b, `?ragdoll=on`): Jolt Physics in
+ * the render layer, its own fixed 60 Hz steps drawn between. Corpses touch the
+ * floor, the arena's walls and the cover standing now, never each other, the
+ * living or tanks. The sim never sees it (ADR-0008).
  */
 export class RagdollWorld {
-  private readonly world: Rapier3d.World;
-  private arena: Rapier3d.Collider[] = [];
-  private readonly props = new Map<EntityId, { collider: Rapier3d.Collider; prop: Prop }>();
+  /** Which deaths fall into it: shot, and burning (he runs or flails alight first, `Fall.limpAt`). */
+  readonly causes: readonly DeathCause[] = ['shot', 'burned'];
+  private readonly physics: JoltModule.JoltInterface;
+  readonly system: JoltModule.PhysicsSystem;
+  readonly bodies: JoltModule.BodyInterface;
+  private arena: JoltModule.BodyID[] = [];
+  private readonly props = new Map<EntityId, { body: JoltModule.BodyID; prop: Prop }>();
   private ragdolls: Ragdoll[] = [];
-  /** Time owed to the physics (s): under a step, it is how far between steps to draw. */
   private owed = 0;
+  /** Values handed to Jolt, which copies them: one each, reused, so nothing is left on its heap. */
+  private readonly scratch: { vec: JoltModule.Vec3; rvec: JoltModule.RVec3; quat: JoltModule.Quat };
 
-  /** Loads Rapier 3D (its own chunk, fetched only when corpses need physics) and builds the world. */
+  /** Loads Jolt (its own chunk, fetched only with `?ragdoll=on`) and builds the world. */
   static async load(arena: Arena): Promise<RagdollWorld> {
-    const rapier = await import('@dimforge/rapier3d-compat');
-    await rapier.init();
-    return new RagdollWorld(rapier, arena);
+    const { default: init } = await import('jolt-physics');
+    const jolt = await init();
+    return new RagdollWorld(jolt, arena);
   }
 
   constructor(
-    private readonly rapier: Rapier,
+    readonly jolt: Jolt,
     arena: Arena,
   ) {
-    this.world = new rapier.World({ x: 0, y: -GRAVITY, z: 0 });
-    this.world.timestep = RAGDOLL_STEP;
+    const settings = new jolt.JoltSettings();
+    const pairs = new jolt.ObjectLayerPairFilterTable(2);
+    pairs.EnableCollision(JOLT_LAYERS.scenery, JOLT_LAYERS.corpse);
+    const broad = new jolt.BroadPhaseLayerInterfaceTable(2, 2);
+    broad.MapObjectToBroadPhaseLayer(JOLT_LAYERS.scenery, new jolt.BroadPhaseLayer(0));
+    broad.MapObjectToBroadPhaseLayer(JOLT_LAYERS.corpse, new jolt.BroadPhaseLayer(1));
+    settings.mObjectLayerPairFilter = pairs;
+    settings.mBroadPhaseLayerInterface = broad;
+    settings.mObjectVsBroadPhaseLayerFilter = new jolt.ObjectVsBroadPhaseLayerFilterTable(
+      broad,
+      2,
+      pairs,
+      2,
+    );
+    this.scratch = { vec: new jolt.Vec3(), rvec: new jolt.RVec3(), quat: new jolt.Quat() };
+    this.physics = new jolt.JoltInterface(settings);
+    jolt.destroy(settings);
+    this.system = this.physics.GetPhysicsSystem();
+    this.bodies = this.system.GetBodyInterface();
+    // Jolt lets bodies rest up to 2 cm into what they lie on; a corpse's mesh then dips into the floor.
+    const tuning = this.system.GetPhysicsSettings();
+    tuning.mPenetrationSlop = PENETRATION_SLOP;
+    this.system.SetPhysicsSettings(tuning);
+    this.system.SetGravity(this.vec(new Vector3(0, -GRAVITY, 0)));
     this.setArena(arena);
   }
 
-  /** How far (0 … 1) from the last step to the next to draw them this frame. */
   get alpha(): number {
     return Math.min(1, this.owed / RAGDOLL_STEP);
   }
 
-  /** How many corpses are moving (for tests and the frame budget). */
   get awake(): number {
     return this.ragdolls.filter((ragdoll) => !ragdoll.asleep).length;
   }
 
-  /** The floor and walls of `arena`, replacing any before. */
   setArena(arena: Arena): void {
-    for (const collider of this.arena) {
-      this.world.removeCollider(collider, true);
+    for (const body of this.arena) {
+      this.destroy(body);
     }
     const { halfWidth, halfDepth, def } = arena;
-    const floor = this.rapier.ColliderDesc.cuboid(
-      halfWidth + def.wall.thickness + FLOOR_MARGIN,
-      1,
-      halfDepth + def.wall.thickness + FLOOR_MARGIN,
-    ).setTranslation(0, -1, 0);
+    const reach = def.wall.thickness + FLOOR_MARGIN;
     this.arena = [
-      this.fixed(floor),
-      ...arena.walls.map((wall) => this.fixed(this.boxOf(wall, 0, def.wall.height))),
+      this.fixed(new Vector3(0, -1, 0), new Vector3(halfWidth + reach, 1, halfDepth + reach), 0),
+      ...arena.walls.map((wall) => this.standing(wall, 0, def.wall.height)),
     ];
   }
 
-  /** Cover that came or went since last frame (a crate broken, a door opened, a barricade placed). */
   syncProps(entities: readonly Entity[]): void {
     const standing = new Set<EntityId>();
     for (const entity of entities) {
@@ -95,21 +116,18 @@ export class RagdollWorld {
       }
       standing.add(entity.id);
       if (!this.props.has(entity.id)) {
-        const desc = this.boxOf(boxOf(entity), entity.transform.heading, PROP_HEIGHT[entity.kind]);
-        this.props.set(entity.id, { collider: this.fixed(desc), prop: entity });
+        const height = PROP_HEIGHT[entity.kind];
+        const body = this.standing(boxOf(entity), entity.transform.heading, height);
+        this.props.set(entity.id, { body, prop: entity });
       }
     }
-    for (const [id, { collider, prop }] of this.props) {
+    for (const [id, { body, prop }] of this.props) {
       if (!standing.has(id)) {
-        this.world.removeCollider(collider, false);
+        this.destroy(body);
         this.props.delete(id);
-        // Whoever lay against it falls on.
         const height = PROP_HEIGHT[prop.kind];
         for (const ragdoll of this.ragdolls) {
-          if (
-            ragdoll.asleep &&
-            ragdoll.near(boxOf(prop), prop.transform.heading, height, LEANING)
-          ) {
+          if (ragdoll.near(boxOf(prop), prop.transform.heading, height, LEANING)) {
             ragdoll.wake();
           }
         }
@@ -117,33 +135,31 @@ export class RagdollWorld {
     }
   }
 
-  /** A soldier fell: his corpse joins the world. */
+  /** A soldier goes limp into the physics, as `start` says. */
   add(start: RagdollStart): Ragdoll {
-    const ragdoll = new Ragdoll(this.rapier, this.world, start);
+    const ragdoll = new Ragdoll(this, start);
     this.ragdolls.push(ragdoll);
     return ragdoll;
   }
 
-  /** His body is gone (faded): out of the world. */
+  /** His body faded out: gone from the physics. */
   remove(ragdoll: Ragdoll): void {
     ragdoll.remove();
     this.ragdolls = this.ragdolls.filter((other) => other !== ragdoll);
   }
 
-  /** A new run: no corpses, no cover (the next run's props arrive with its first frame). */
   clear(): void {
     for (const ragdoll of this.ragdolls) {
       ragdoll.remove();
     }
     this.ragdolls = [];
-    for (const { collider } of this.props.values()) {
-      this.world.removeCollider(collider, false);
+    for (const { body } of this.props.values()) {
+      this.destroy(body);
     }
     this.props.clear();
     this.owed = 0;
   }
 
-  /** `seconds` of frame time: as many fixed steps as it holds, the rest owed to the next frame. */
   step(seconds: number): void {
     this.owed += seconds;
     let steps = Math.floor(this.owed / RAGDOLL_STEP);
@@ -152,26 +168,35 @@ export class RagdollWorld {
       steps = MOST_STEPS;
     }
     for (let i = 0; i < steps; i++) {
-      this.stepOnce();
+      this.capAwake();
+      const moving = this.ragdolls.filter((ragdoll) => !ragdoll.asleep);
+      if (moving.length === 0) {
+        continue;
+      }
+      this.physics.Step(RAGDOLL_STEP, 1);
+      for (const ragdoll of moving) {
+        ragdoll.afterStep();
+      }
     }
     this.owed -= steps * RAGDOLL_STEP;
-    if (steps > 0) {
-      this.capAwake();
-    }
   }
 
-  private stepOnce(): void {
-    const moving = this.ragdolls.filter((ragdoll) => !ragdoll.asleep);
-    if (moving.length === 0) {
-      return;
-    }
-    for (const ragdoll of moving) {
-      ragdoll.beforeStep();
-    }
-    this.world.step();
-    for (const ragdoll of moving) {
-      ragdoll.afterStep();
-    }
+  /** `v` as Jolt's vector, valid until the next call. */
+  vec(v: Vector3): JoltModule.Vec3 {
+    this.scratch.vec.Set(v.x, v.y, v.z);
+    return this.scratch.vec;
+  }
+
+  /** `v` as Jolt's position, valid until the next call. */
+  rvec(v: Vector3): JoltModule.RVec3 {
+    this.scratch.rvec.Set(v.x, v.y, v.z);
+    return this.scratch.rvec;
+  }
+
+  /** `q` as Jolt's quaternion, valid until the next call. */
+  quat(q: Quaternion): JoltModule.Quat {
+    this.scratch.quat.Set(q.x, q.y, q.z, q.w);
+    return this.scratch.quat;
   }
 
   /** Past `MOST_AWAKE` moving, those down longest that have landed go still. */
@@ -189,23 +214,43 @@ export class RagdollWorld {
     }
   }
 
-  private fixed(desc: Rapier3d.ColliderDesc): Rapier3d.Collider {
-    return this.world.createCollider(
-      desc.setFriction(SCENERY_FRICTION).setCollisionGroups(RAGDOLL_GROUPS.scenery),
+  /** A box standing on the floor: `box` its footprint, `heading` its turn, `height` how tall. */
+  private standing(box: BoxDef, heading: number, height: number): JoltModule.BodyID {
+    const at = toBabylonPosition(box.center);
+    return this.fixed(
+      new Vector3(at.x, height / 2, at.z),
+      new Vector3(box.width / 2, height / 2, box.depth / 2),
+      toBabylonRotationY(heading),
     );
   }
 
-  /** A box standing on the floor: `box` its footprint, `heading` its turn, `height` how tall. */
-  private boxOf(box: BoxDef, heading: number, height: number): Rapier3d.ColliderDesc {
-    const at = toBabylonPosition(box.center);
-    const turn = Quaternion.RotationAxis(Vector3.Up(), toBabylonRotationY(heading));
-    return this.rapier.ColliderDesc.cuboid(box.width / 2, height / 2, box.depth / 2)
-      .setTranslation(at.x, height / 2, at.z)
-      .setRotation(turn);
+  private fixed(center: Vector3, half: Vector3, turn: number): JoltModule.BodyID {
+    const { jolt } = this;
+    const shape = new jolt.BoxShapeSettings(this.vec(half), 0.02);
+    const result = shape.Create();
+    const settings = new jolt.BodyCreationSettings(
+      result.Get(),
+      this.rvec(center),
+      this.quat(Quaternion.RotationAxis(Vector3.Up(), turn)),
+      jolt.EMotionType_Static,
+      JOLT_LAYERS.scenery,
+    );
+    jolt.destroy(result);
+    jolt.destroy(shape);
+    settings.mFriction = SCENERY_FRICTION;
+    const made = this.bodies.CreateAndAddBody(settings, jolt.EActivation_DontActivate);
+    jolt.destroy(settings);
+    // Jolt returns a shared temporary: keep a copy.
+    return new jolt.BodyID(made.GetIndexAndSequenceNumber());
+  }
+
+  private destroy(body: JoltModule.BodyID): void {
+    this.bodies.RemoveBody(body);
+    this.bodies.DestroyBody(body);
+    this.jolt.destroy(body);
   }
 }
 
-/** A prop's footprint, where it stands now. */
 function boxOf(prop: Prop): BoxDef {
   return { center: prop.transform.position, ...prop.size };
 }

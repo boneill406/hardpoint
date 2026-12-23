@@ -4,9 +4,10 @@
  * Drag to turn the camera, scroll to zoom. Dev only: `npm run dev`, then /tools/soldier-look.html.
  * Query: pose (stand, walk, run, crouch, fall), cam (front, back, side, three, top), side (insurgent, player),
  * kit (rifle, sergeant, machine-gun, rocket, flamer), r (camera distance), x and y (what it looks at).
- * Falling (pose=fall): seed (which fall), push (the way the shot pushes him, rad), ragdoll=on (the
- * physics fall, ragdoll plan R1), count (that many model soldiers in a row, seeds counting up),
- * cover=crate|pillar (a block behind them to fall against), at (seconds: the physics stops there).
+ * Falling (pose=fall): seed (which fall), push (the way the shot pushes him, rad), ragdoll=on (limp
+ * into the physics, ragdoll plan R1b), count (that many model soldiers in a row, seeds counting up),
+ * cover=crate|pillar (a block behind them to fall against), at (seconds: the falls and physics stop there),
+ * cause (shot, burned: how they die; default shot).
  */
 import {
   ArcRotateCamera,
@@ -190,16 +191,28 @@ async function start(): Promise<void> {
   if (pose === 'fall') {
     const seed = Number(query.get('seed') ?? 0);
     const push = Number(query.get('push') ?? Math.PI);
+    const cause = query.get('cause') === 'burned' ? 'burned' : 'shot';
     stands.forEach((stand, i) =>
-      stand.figure.fall({ cause: 'shot', push, seed: seed + i, ragdoll }),
+      stand.figure.fall({
+        cause,
+        push,
+        seed: seed + i,
+        ...(ragdoll?.causes.includes(cause) === true ? { ragdoll } : {}),
+      }),
     );
   }
   // `at`: the physics runs that long up front, then stops, so a still picture catches the fall.
   const stopAt = query.get('at');
-  if (ragdoll !== undefined && stopAt !== null) {
+  if (stopAt !== null) {
+    // The falls advance on the frame's time: run them at 60 fps up front, undrawn.
+    let frame = 1000 / 60;
+    engine.getDeltaTime = (): number => frame;
     for (let t = 0; t < Number(stopAt); t += 1 / 60) {
-      ragdoll.step(1 / 60);
+      scene.onBeforeRenderObservable.notifyObservers(scene);
+      ragdoll?.step(1 / 60);
     }
+    // Then held there: no time passes for them.
+    frame = 0;
   }
   let frames = 0;
   engine.runRenderLoop(() => {
@@ -225,7 +238,8 @@ async function start(): Promise<void> {
  * (drawn as a gray block): a crate or a pillar `width` wide.
  */
 async function ragdollWorld(scene: Scene, width: number): Promise<RagdollWorld> {
-  const physics = await RagdollWorld.load(new Arena(SLICE_ARENA));
+  const arena = new Arena(SLICE_ARENA);
+  const physics = await RagdollWorld.load(arena);
   const kind = param('cover', COVERS, 'crate');
   if (new URLSearchParams(location.search).get('cover') === null) {
     return physics;

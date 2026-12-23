@@ -11,16 +11,13 @@ import {
   VertexBuffer,
 } from '@babylonjs/core';
 import { describe, expect, it } from 'vitest';
-import { holdFor } from '../../../src/render/ragdoll/Ragdoll';
 import {
   hingeAngle,
   jointAngles,
-  type Link,
   type Part,
   type PieceShape,
   ragdollParts,
 } from '../../../src/render/ragdoll/ragdollParts';
-import { FALLS, limpPose, momentsOf } from '../../../src/render/views/infantry/deaths';
 import { parseGunModels } from '../../../src/render/views/infantry/gunModels';
 import { ARM_SIDES } from '../../../src/render/views/infantry/heldArms';
 import {
@@ -56,23 +53,6 @@ const STANDING = Object.fromEntries(
   JOINTS.map((joint): [Joint, Angles] => [joint, [0, 0, 0]]),
 ) as FullPose;
 const DEGREE = Math.PI / 180;
-
-const turnOf = ([pitch, yaw, roll]: Angles): Quaternion =>
-  Quaternion.RotationYawPitchRoll(yaw, pitch, roll);
-
-/** How far (rad) past its limits `link` would have to turn to take `turn`: 0 inside them. */
-function overshoot(link: Link, turn: Quaternion): number {
-  if (link.kind === 'hinge') {
-    const angle = hingeAngle(turn, link.axis);
-    return Math.max(0, link.limits[0] - angle, angle - link.limits[1]);
-  }
-  return Math.max(
-    ...jointAngles(turn).map((angle, i) => {
-      const [least, most] = link.limits[i] ?? [0, 0];
-      return Math.max(0, least - angle, angle - most);
-    }),
-  );
-}
 
 /** How far (u) `point`, in its bone's own frame, lies outside `shape`: 0 or less inside. */
 function outside(point: Vector3, shape: PieceShape): number {
@@ -165,34 +145,6 @@ describe("a corpse's parts (ragdoll plan R1)", () => {
     },
   );
 
-  it.each(BODIES)(
-    '%s: every pose a fall holds him in, until it lets go, is within his joints, so none snaps',
-    (_, parts) => {
-      for (const fall of FALLS) {
-        for (const mirrored of [false, true]) {
-          const moments = momentsOf(fall, STANDING, mirrored);
-          const settles = moments.at(-1)?.at ?? 0;
-          for (let seed = 0; seed < 11; seed++) {
-            const hold = holdFor(settles, seed);
-            // Over before it lets go, he is let go lying, and his limits widen to take it.
-            if (hold >= settles) {
-              continue;
-            }
-            const held = moments.filter(({ at }) => at <= hold).map(({ pose }) => pose);
-            for (const pose of [...held, limpPose(moments, hold)]) {
-              for (const part of parts) {
-                if (part.link !== undefined) {
-                  const past = overshoot(part.link, turnOf(pose[part.joint]));
-                  expect(past / DEGREE, `${fall.name}, ${part.joint}`).toBeLessThan(0.5);
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-  );
-
   it.each(SOLDIER_KITS)(
     "the %s's mesh, gear and all, lies within his shapes, so he touches the floor where it does",
     (kit) => {
@@ -233,21 +185,5 @@ describe("a corpse's parts (ragdoll plan R1)", () => {
     const turn = Quaternion.RotationAxis(axis, angle);
     expect(hingeAngle(turn, [axis.x, axis.y, axis.z])).toBeCloseTo(angle, 6);
     expect(hingeAngle(turn.scale(-1), [axis.x, axis.y, axis.z])).toBeCloseTo(angle, 6);
-  });
-});
-
-describe('how long a fall holds him', () => {
-  it('until about a quarter second before it ends, a little different for each man', () => {
-    const holds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((seed) => holdFor(1, seed));
-    for (const hold of holds) {
-      expect(hold).toBeGreaterThan(0.7);
-      expect(hold).toBeLessThan(0.8);
-    }
-    expect(new Set(holds).size).toBeGreaterThan(5);
-  });
-
-  it('a fall over in a moment holds him to its end, and no longer', () => {
-    expect(holdFor(0.12, 3)).toBeCloseTo(0.12, 6);
-    expect(holdFor(0.3, 3)).toBeCloseTo(0.15, 6);
   });
 });

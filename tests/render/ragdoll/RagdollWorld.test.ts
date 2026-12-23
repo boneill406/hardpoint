@@ -59,7 +59,7 @@ class Fallen {
    * soldier carrying `kit`, or with `inCode`, the body built in code.
    */
   fall(
-    death: Omit<Death, 'cause' | 'ragdoll'>,
+    death: Omit<Death, 'cause' | 'ragdoll'> & { readonly cause?: Death['cause'] },
     { kit = 'rifle', at = Vec2.ZERO, inCode = false }: Partial<Standing> = {},
   ): SoldierFigure {
     const name = `man-${String(this.figures.length)}`;
@@ -137,7 +137,7 @@ function byTheCrate(push: number, seed: number): Omit<Death, 'cause' | 'ragdoll'
   return { push, seed, probe, ...room };
 }
 
-describe('corpses in the physics (ragdoll plan R1)', () => {
+describe('corpses in the physics (ragdoll plan R1b, Jolt)', () => {
   it.each(SOLDIER_KITS)(
     'a soldier with a %s, shot dead every way, comes to rest on the floor and goes still',
     async (kit) => {
@@ -255,6 +255,52 @@ describe('corpses in the physics (ragdoll plan R1)', () => {
     const again = fallen.fall({ push: Math.PI, seed: 3 });
     fallen.play(10);
     expect(lowestOf(again)).toBeLessThan(0.02);
+    fallen.dispose();
+  });
+
+  it('a burning man runs or flails first, then goes limp into the physics and comes to rest', async () => {
+    const fallen = new Fallen(await RagdollWorld.load(arena));
+    // Seeds 0, 1 and 2: flailing on the spot, running alight, sinking down alight.
+    const burned = [0, 1, 2].map((seed) =>
+      fallen.fall({ cause: 'burned', push: Math.PI, seed }, { at: new Vec2(seed * 3 - 3, 0) }),
+    );
+    fallen.play(0.5);
+    expect(fallen.physics.awake).toBe(0);
+    fallen.play(0.8);
+    expect(fallen.physics.awake).toBe(3);
+    fallen.play(10);
+    expect(fallen.physics.awake).toBe(0);
+    for (const figure of burned) {
+      expect(lowestOf(figure)).toBeGreaterThan(0);
+      expect(lowestOf(figure)).toBeLessThan(0.02);
+    }
+    fallen.dispose();
+  });
+
+  it('a body faded out leaves nothing of him in the physics', async () => {
+    const fallen = new Fallen(await RagdollWorld.load(arena));
+    const empty = fallen.physics.system.GetNumBodies();
+    for (let seed = 0; seed < 4; seed++) {
+      fallen.fall({ push: 0, seed });
+    }
+    fallen.play(0.2);
+    expect(fallen.physics.system.GetNumBodies()).toBe(empty + 4 * 11);
+    fallen.physics.clear();
+    expect(fallen.physics.system.GetNumBodies()).toBe(empty);
+    fallen.dispose();
+  });
+
+  it('twenty shot at once: once they have landed, never more than twelve move', async () => {
+    const fallen = new Fallen(await RagdollWorld.load(arena));
+    for (let seed = 0; seed < 20; seed++) {
+      const at = new Vec2((seed % 5) * 3 - 6, Math.floor(seed / 5) * 3 - 6);
+      fallen.fall({ push: PUSHES[seed % 4] ?? 0, seed }, { at, kit: SOLDIER_KITS[seed % 5] });
+    }
+    fallen.play(1.5);
+    for (let frame = 0; frame < 10; frame++) {
+      fallen.play(0.1);
+      expect(fallen.physics.awake).toBeLessThanOrEqual(12);
+    }
     fallen.dispose();
   });
 });

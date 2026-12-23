@@ -92,7 +92,7 @@ export interface DebugParams {
   readonly silhouette: SilhouetteStyle;
   /** `?body=`: the downloaded model (the default since soldier models M3b), soldiers built in code (`shapes`), or both side by side (M2). */
   readonly body: SoldierBodies;
-  /** `?ragdoll=on`: soldiers shot dead fall as ragdolls (Rapier 3D, ragdoll plan R1); off, every death as keyframed. */
+  /** `?ragdoll=on`: soldiers shot or burned dead fall as ragdolls (Jolt Physics, ragdoll plan R1b); off, every death as keyframed. */
   readonly ragdoll: boolean;
   /** Controller aim assist (M5-8); `?assist=off` to compare. */
   readonly assist: boolean;
@@ -316,11 +316,11 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
   },
   {
     name: 'ragdoll',
-    label: 'Ragdoll deaths (R1)',
+    label: 'Ragdoll deaths',
     group: 'Feel',
     kind: 'toggle',
     default: 'off',
-    help: 'Soldiers shot dead fall with physics (Rapier 3D); other deaths as before',
+    help: 'Soldiers shot dead go limp into physics (Jolt); burning ones run alight first; other deaths as before',
   },
   {
     name: 'hp',

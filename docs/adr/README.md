@@ -9,6 +9,7 @@
 | [0005](0005-rapier-2d-physics.md) | Rapier 2D for simulation physics | Accepted |
 | [0006](0006-hazard-entity.md) | `Hazard`, a fourth kind of entity | Accepted |
 | [0007](0007-playground-on-main.md) | Post-slice content on `main`, behind a playground switch | Accepted |
+| [0008](0008-jolt-for-corpses.md) | Jolt Physics for corpses, in the render layer | Accepted |
 
 **Format:** Context → Decision → Alternatives considered → Consequences → Revisit when. Never edit an accepted ADR's decision; supersede it with a new ADR.
 

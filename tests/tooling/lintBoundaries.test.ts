@@ -38,8 +38,8 @@ const violations: ReadonlyArray<{ name: string; code: string; rule: string }> = 
     rule: 'no-restricted-imports',
   },
   {
-    name: 'importing Rapier 3D (corpses, render only)',
-    code: "import RAPIER from '@dimforge/rapier3d-compat';\nexport const r = RAPIER;",
+    name: 'importing Jolt (corpses, render only)',
+    code: "import Jolt from 'jolt-physics';\nexport const j = Jolt;",
     rule: 'no-restricted-imports',
   },
   {

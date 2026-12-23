@@ -16,7 +16,7 @@ import { Vec2 } from '../../../sim/core/Vec2';
 import type { Faction } from '../../../sim/vehicles/Faction';
 import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
 import { toBabylonPosition, toBabylonRotationY } from '../../coords';
-import { holdFor, type Ragdoll } from '../../ragdoll/Ragdoll';
+import type { Ragdoll } from '../../ragdoll/Ragdoll';
 import { ragdollParts } from '../../ragdoll/ragdollParts';
 import { RENDER_GROUP } from '../../renderGroups';
 import { castShadow } from '../../shadows';
@@ -35,6 +35,8 @@ import { buildGun, buildSoldier, type Joint, JOINTS } from './soldierBody';
 import { buildModelSoldier, MODEL_INFLUENCES, type SoldierModels } from './soldierModel';
 import type { SoldierPose } from './soldierMotion';
 
+/** With ragdolls: how fast (u/s) a shot pushes the top of him, along the hit. */
+const KICK = 1.4;
 /** Once his fall is over he goes on settling for this long (s). */
 const SETTLING = 0.9;
 /** A corpse at rest this near the floor (u) is lowered or raised onto it: his mesh, not his shapes, touches it. */
@@ -199,19 +201,22 @@ export class SoldierFigure {
     // The body built in code (`?body=shapes`) falls as before: the corpse's shapes are the model's.
     const physics = this.models === undefined ? undefined : death.ragdoll;
     const arms = this.models?.soldier.arms;
-    const ragdoll =
+    const frames = fallFrames({ fall, moments, outline, start, facing, turn, way, slide });
+    // Limp at the hit, or a burning man runs or flails first and goes limp mid-fall.
+    const limpAt = fall.limpAt ?? 0;
+    const goLimp = (age: number): Ragdoll | undefined =>
       arms &&
       physics?.add({
         rig: this.rig,
         parts: ragdollParts(this.rig, arms, this.kit),
-        fall: fallFrames({ fall, moments, outline, start, facing, turn, way, slide }),
-        hold: holdFor(settled, seed),
-        settles: settled,
+        fall: (after) => frames(after + age),
+        ...(age > 0 ? { carried: true } : { kick: way.scale(KICK) }),
         jerk: (joint) =>
           new Vector3(wobble(seed, joint, 0), wobble(seed, joint, 1), wobble(seed, joint, 2)).scale(
             JERK[cause],
           ),
       });
+    let ragdoll = limpAt > 0 ? undefined : goLimp(0);
     let resting = false;
     const observer = this.scene.onBeforeRenderObservable.add(() => {
       const seconds = this.scene.getEngine().getDeltaTime() / 1000;
@@ -233,6 +238,9 @@ export class SoldierFigure {
       if (this.fire !== undefined) {
         this.fire.burn(seconds, look);
       }
+      if (ragdoll === undefined && physics !== undefined && age >= limpAt) {
+        ragdoll = goLimp(age);
+      }
       if (ragdoll !== undefined && physics !== undefined) {
         resting = this.limp(ragdoll, physics.alpha, resting);
       } else if (!resting) {
@@ -249,7 +257,7 @@ export class SoldierFigure {
   }
 
   /**
-   * Drawn as his corpse lies this frame (ragdoll plan R1). Once it is still,
+   * Drawn as his corpse lies this frame (ragdoll plan R1b). Once it is still,
    * he is lowered or raised so his mesh, not the shapes he fell as, just
    * clears the floor; he is left be until something wakes it (cover breaking
    * under him). True while he lies still.
