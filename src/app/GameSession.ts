@@ -231,6 +231,7 @@ export class GameSession {
           }
         : { mode: run }),
       ...(debug.armor === undefined ? {} : { armorRule: debug.armor }),
+      wrecks: debug.wrecks,
     });
     this.tank = findPlayerTank(this.simulation, playerId);
     this.stats = new RunStats(this.playerTank.id, this.carriedWeapons(), isDeployableName);
@@ -392,6 +393,11 @@ export class GameSession {
       this.stats.onVehicleSeen(id, entity.def.name);
     } else if (entity instanceof Prop && entity.kind === 'barricade') {
       this.surfaces.set(id, 'metal');
+    } else if (entity instanceof Prop && entity.kind === 'wreck') {
+      // Until W4 a wreck shot apart goes like a barricade: sparks and smoke along it.
+      this.surfaces.set(id, 'metal');
+      const { position, heading } = entity.transform;
+      this.barricades.set(id, { point: position, heading, width: entity.size.width });
     } else if (entity instanceof Prop && entity.kind === 'door') {
       this.surfaces.set(id, 'metal');
       this.noteDoor(id, entity);
@@ -650,6 +656,7 @@ export class GameSession {
       renderer.barricadeDeployed(point, heading, width);
     });
     events.on('BarricadeHit', (hit) => this.barricadeHit(hit));
+    events.on('WreckBurntOut', ({ wreck }) => this.barricades.delete(wreck));
     events.on('BarricadeLowered', ({ barricade }) => {
       const place = this.barricades.get(barricade);
       if (place !== undefined) {

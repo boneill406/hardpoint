@@ -7,7 +7,7 @@ import type { PlayerId } from '../vehicles/VehicleCommand';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { VehicleDef } from '../vehicles/VehicleDef';
 import { createVehicle } from '../vehicles/VehicleFactory';
-import { spotIsClear } from './spotIsClear';
+import { clearWrecksAt, spotIsClear } from './spotIsClear';
 
 /**
  * The sandbox's player respawn (`?respawn=`, Brendan): when the player's tank
@@ -49,7 +49,11 @@ export class PlayerRespawn implements GameMode {
       this.dueTick = context.tick + this.respawnTicks;
       return;
     }
-    if (context.tick >= this.dueTick && spotIsClear(context.world, this.def.hull, this.spawnAt)) {
+    if (
+      context.tick >= this.dueTick &&
+      clearWrecksAt(context, this.def.hull, this.spawnAt) &&
+      spotIsClear(context.world, this.def.hull, this.spawnAt)
+    ) {
       context.world.add(this.rebuiltTank());
       this.dueTick = undefined;
     }

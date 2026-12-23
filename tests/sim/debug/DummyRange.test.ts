@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ArenaDef } from '../../../src/sim/arena/ArenaDef';
+import { Prop } from '../../../src/sim/arena/Prop';
 import { Simulation } from '../../../src/sim/core/Simulation';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { DummyRange } from '../../../src/sim/debug/DummyRange';
@@ -51,6 +52,25 @@ function destroy(simulation: Simulation, dummy: Vehicle | undefined): void {
 }
 
 describe('DummyRange', () => {
+  it('a dummy shot dead leaves a wreck; when it is due back the wreck burns out and it returns there (wrecks plan W1)', async () => {
+    const simulation = await range();
+    const burnt: number[] = [];
+    simulation.events.on('WreckBurntOut', ({ wreck }) => burnt.push(wreck));
+    const dummy = dummies(simulation)[0];
+    dummy?.health.damage(dummy.health.max);
+    destroy(simulation, dummy);
+    run(simulation, 0.1);
+    const wrecks = (): Prop[] =>
+      simulation.world.ofType(Prop).filter((prop) => prop.kind === 'wreck');
+    expect(wrecks()).toHaveLength(1);
+    run(simulation, 2);
+    expect(burnt).toHaveLength(1);
+    expect(wrecks()).toEqual([]);
+    const [back] = dummies(simulation);
+    expect(back?.transform.position.distanceTo(new Vec2(0, 8))).toBeLessThan(0.01);
+    simulation.dispose();
+  });
+
   it('spawns its dummies at the start', async () => {
     const simulation = await range();
     expect(dummies(simulation).map((dummy) => dummy.transform.position)).toEqual([new Vec2(0, 8)]);

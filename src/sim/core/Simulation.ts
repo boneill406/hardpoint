@@ -2,6 +2,8 @@ import { meet } from '../vehicles/runOver';
 import { NavGrid } from '../ai/NavGrid';
 import { Arena } from '../arena/Arena';
 import { Prop } from '../arena/Prop';
+import { burnOutWreck, standingWrecks } from '../arena/burnOutWreck';
+import { WRECKS } from '../defs/wrecks';
 import type { FaceRule } from '../combat/ArmorDef';
 import { DamageResolver } from '../combat/DamageResolver';
 import { Projectile, type ArcLaunch } from '../combat/Projectile';
@@ -94,6 +96,8 @@ export interface SimulationOptions {
   readonly mode?: GameMode;
   /** Overrides every vehicle's armor face rule (`?armor=`, M3 plan D5); omitted = each def's own. */
   readonly armorRule?: FaceRule;
+  /** Destroyed tanks and Humvees leave wrecks (wrecks plan W1); `false` = they vanish (`?wrecks=off`). Default true. */
+  readonly wrecks?: boolean;
 }
 
 /** The whole simulation state as plain numbers: equal snapshots mean equal games. */
@@ -140,6 +144,7 @@ export class Simulation {
   private readonly blockedPresses = new Set<string>();
   private ticks = 0;
   private readonly mode: GameMode | undefined;
+  private readonly wrecks: boolean;
 
   constructor(options: SimulationOptions) {
     this.rng = new Rng(options.seed);
@@ -147,6 +152,7 @@ export class Simulation {
     this.world = new World(this.events);
     this.bodies = new PhysicsBridge(this.physics);
     this.damage = new DamageResolver(options.armorRule);
+    this.wrecks = options.wrecks ?? true;
     this.worldQueries = new WorldQueries(
       this.world,
       this.physics,
@@ -303,6 +309,9 @@ export class Simulation {
       this.events.emit('VehiclesCollided', impact);
     }
     this.burstFuelTanks();
+    if (this.wrecks) {
+      this.leaveWrecks();
+    }
     this.world.applyRemovals();
     // A game mode opens and shuts doors (props) after this point of the tick: seen here on the next.
     const standing = this.world.ofType(Prop).length;
@@ -1423,6 +1432,54 @@ export class Simulation {
           spared: [carrier.id],
         });
       }
+    }
+  }
+
+  /**
+   * Wrecks plan W1: each tank or Humvee destroyed this tick leaves a wreck on
+   * its footprint, after every blast of the tick (so the shot that killed it
+   * can't wear its wreck too). Cover like a crate, worn down like a barricade;
+   * past `WRECKS.most` the oldest burns out.
+   */
+  private leaveWrecks(): void {
+    for (const vehicle of this.world.ofType(Vehicle)) {
+      const { def } = vehicle;
+      if (
+        def.leavesWreck !== true ||
+        !vehicle.health.depleted ||
+        !this.world.isRemoving(vehicle.id)
+      ) {
+        continue;
+      }
+      const { position, heading } = vehicle.transform;
+      const wreck = this.world.add(
+        new Prop(
+          { position, heading },
+          'wreck',
+          { width: def.hull.width, depth: def.hull.length },
+          false,
+          {
+            health: new Health(Math.max(1, Math.round(def.health * WRECKS.healthShare))),
+            wreck: {
+              vehicle: vehicle.id,
+              def,
+              faction: vehicle.faction,
+              turret: vehicle.turret.heading,
+            },
+          },
+        ),
+      );
+      this.navStale = true;
+      this.events.emit('WreckLeft', {
+        wreck: wreck.id,
+        vehicle: vehicle.id,
+        point: position,
+        heading,
+      });
+    }
+    const standing = standingWrecks(this.world);
+    for (const oldest of standing.slice(0, Math.max(0, standing.length - WRECKS.most))) {
+      burnOutWreck(this.world, this.events, oldest);
     }
   }
 

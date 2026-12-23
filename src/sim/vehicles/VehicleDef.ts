@@ -45,6 +45,8 @@ export interface VehicleDef {
   readonly lifetime?: number;
   /** Set for a soldier on foot: vehicles drive through him, shells pass through him. */
   readonly infantry?: InfantryDef;
+  /** Destroyed, it leaves a wreck on its footprint (wrecks plan W1): tanks and the Humvee. */
+  readonly leavesWreck?: boolean;
 }
 
 /** The player's medium tank, the insurgents' light and heavy ones, or their Humvee scout. */

@@ -3,7 +3,7 @@ import { secondsToTicks } from '../core/time';
 import type { Transform } from '../core/Transform';
 import type { GameMode, ModeContext, RunOutcome } from '../modes/GameMode';
 import { ScriptedController } from './ScriptedController';
-import { spotIsClear } from './spotIsClear';
+import { clearWrecksAt, spotIsClear } from './spotIsClear';
 import { IDLE_COMMAND } from '../vehicles/VehicleCommand';
 import type { VehicleDef } from '../vehicles/VehicleDef';
 import { createVehicle } from '../vehicles/VehicleFactory';
@@ -23,7 +23,7 @@ interface SpotState {
 /**
  * The sandbox's target range (`?dummies=on`): idle dummies that come back
  * `respawnSeconds` after being destroyed, once nothing overlaps their spot
- * (the player or any other tank). A debug `GameMode`, so respawning happens
+ * (the player or any other tank; their own wreck burns out first). A debug `GameMode`, so respawning happens
  * inside the tick like any other spawn (rule 3). Never ends.
  */
 export class DummyRange implements GameMode {
@@ -74,6 +74,9 @@ export class DummyRange implements GameMode {
   }
 
   private isClear(context: ModeContext, spot: DummySpot): boolean {
-    return spotIsClear(context.world, spot.def.hull, spot.transform);
+    return (
+      clearWrecksAt(context, spot.def.hull, spot.transform) &&
+      spotIsClear(context.world, spot.def.hull, spot.transform)
+    );
   }
 }

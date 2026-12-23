@@ -1,10 +1,12 @@
 import type { GateDef } from '../arena/ArenaDef';
 import { Prop } from '../arena/Prop';
+import { burnOutWreck, standingWrecks } from '../arena/burnOutWreck';
 import { closestPointOnHull } from '../combat/splash';
 import type { EntityId } from '../core/Entity';
 import { secondsToTicks } from '../core/time';
 import type { Transform } from '../core/Transform';
 import { Vec2 } from '../core/Vec2';
+import { WRECKS } from '../defs/wrecks';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { ModeContext } from './GameMode';
 import { openGround } from './openGround';
@@ -41,6 +43,8 @@ export class GateSpawner {
   private readonly warningTicks: number;
   private gates: readonly GateDef[] | undefined;
   private player = Vec2.ZERO;
+  /** Wrecks in a gate's spawn spots, and the tick each was first seen there (wrecks plan W1). */
+  private readonly blockingSince = new Map<EntityId, number>();
 
   constructor(private readonly def: Pick<WaveSurvivalDef, 'timing' | 'slots'>) {
     this.warningTicks = secondsToTicks(def.timing.warning);
@@ -88,6 +92,7 @@ export class GateSpawner {
   /** Warns and spawns what is due at `waveTick`, away from `player`; returns the ids of tanks spawned. */
   update(context: ModeContext, waveTick: number, player: Vec2): EntityId[] {
     this.player = player;
+    this.burnOutBlockingWrecks(context);
     const spawned: EntityId[] = [];
     for (const unit of [...this.units]) {
       if (unit.state === 'scheduled' && waveTick >= unit.dueTick) {
@@ -151,22 +156,55 @@ export class GateSpawner {
 
   /**
    * True if nothing is in the way of the spots `count` tanks need: no tank
-   * (the player included), and no barricade stood up in the gate (a tank used
-   * to appear inside it, M7-4b). The arena's own cover is laid out clear of gates.
+   * (the player included), and no barricade stood up or wreck left in the gate
+   * (a tank used to appear inside it, M7-4b). The arena's own cover is laid out clear of gates.
    */
   private isClear(context: ModeContext, gate: GateDef, count: number): boolean {
-    const { clearance, barricadeClearance } = this.def.slots;
+    const { clearance } = this.def.slots;
     const vehicles = context.world.ofType(Vehicle);
-    const barricades = context.world.ofType(Prop).filter((prop) => prop.kind === 'barricade');
+    const placed = context.world
+      .ofType(Prop)
+      .filter((prop) => prop.kind === 'barricade' || prop.kind === 'wreck');
     return this.spots(gate, count).every(
       ({ position }) =>
         vehicles.every((vehicle) => vehicle.transform.position.distanceTo(position) >= clearance) &&
-        barricades.every(({ size, transform }) => {
-          const box = { length: size.depth, width: size.width };
-          const nearest = closestPointOnHull(box, transform, position);
-          return nearest.distanceTo(position) >= barricadeClearance;
-        }),
+        placed.every((prop) => !this.blocks(prop, position)),
     );
+  }
+
+  /** A placed prop (barricade or wreck) too near a spawn spot for a tank to come out there. */
+  private blocks({ size, transform }: Prop, spot: Vec2): boolean {
+    const box = { length: size.depth, width: size.width };
+    const nearest = closestPointOnHull(box, transform, spot);
+    return nearest.distanceTo(spot) < this.def.slots.barricadeClearance;
+  }
+
+  /**
+   * A wreck in any gate's spawn spots burns out after `WRECKS.gateBurnout`
+   * (wrecks plan W1), so no gate is shut for good. Barricades are their
+   * owner's to take down.
+   */
+  private burnOutBlockingWrecks(context: ModeContext): void {
+    const gates = this.gates ?? context.arena.def.gates;
+    const spots = gates.flatMap((gate) => [...this.spots(gate, 1), ...this.spots(gate, 2)]);
+    const due = secondsToTicks(WRECKS.gateBurnout);
+    const blocking = new Set<EntityId>();
+    for (const wreck of standingWrecks(context.world)) {
+      if (!spots.some(({ position }) => this.blocks(wreck, position))) {
+        continue;
+      }
+      blocking.add(wreck.id);
+      const since = this.blockingSince.get(wreck.id) ?? context.tick;
+      this.blockingSince.set(wreck.id, since);
+      if (context.tick - since >= due) {
+        burnOutWreck(context.world, context.events, wreck);
+      }
+    }
+    for (const id of [...this.blockingSince.keys()]) {
+      if (!blocking.has(id)) {
+        this.blockingSince.delete(id);
+      }
+    }
   }
 
   private spawn(context: ModeContext, gate: GateDef, enemies: readonly EnemyDef[]): EntityId[] {

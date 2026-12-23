@@ -45,6 +45,7 @@ const REAR: HardpointDef = {
 
 export const PLAYER_TANK: VehicleDef = {
   name: 'Player tank',
+  leavesWreck: true,
   look: 'medium',
   mass: 30,
   hull: { length: 2.4, width: 1.6 },
@@ -79,6 +80,7 @@ export const PLAYER_TANK: VehicleDef = {
  */
 export const INSURGENT_TANK: VehicleDef = {
   name: 'Light tank',
+  leavesWreck: true,
   look: 'light',
   mass: 20,
   hull: { length: 2, width: 1.35 },
@@ -117,6 +119,7 @@ export const INSURGENT_TANK: VehicleDef = {
  */
 export const HEAVY_TANK: VehicleDef = {
   name: 'Heavy tank',
+  leavesWreck: true,
   look: 'heavy',
   mass: 60,
   hull: { length: 2.9, width: 1.8 },
@@ -156,6 +159,7 @@ export const HEAVY_TANK: VehicleDef = {
  */
 export const SCOUT: VehicleDef = {
   name: 'Scout',
+  leavesWreck: true,
   look: 'scout',
   mass: 8,
   hull: { length: 2.15, width: 1.3 },

@@ -1,10 +1,10 @@
 # Plan: tank and Humvee wrecks, and how they die (P11b)
 
-_Proposed by Claude 2026-12-22, for Brendan's approval. From his answers in [`soldiers.md`](soldiers.md) P11b: wrecks are **cover**, and how tanks die is built **with them**, in the render-only physics world the corpses use (Jolt Physics since ragdoll R1b, ADR-0008). His brief: "the destruction to the tank when destroyed should be proportional to the weapon that destroyed them"; the turret and other parts come off in some deaths (explosions, for example), not always._
+_Proposed by Claude 2026-12-22; **approved by Brendan 2026-12-23** as written, with the answers below. From his answers in [`soldiers.md`](soldiers.md) P11b: wrecks are **cover**, and how tanks die is built **with them**, in the render-only physics world the corpses use (Jolt Physics since ragdoll R1b, ADR-0008). His brief: "the destruction to the tank when destroyed should be proportional to the weapon that destroyed them"; the turret and other parts come off in some deaths (explosions, for example), not always._
 
 | Step | What | Status |
 |---|---|---|
-| W1 | Wrecks as cover (sim): a destroyed tank or Humvee leaves a `wreck` prop on its footprint that blocks movement, shots and sight; the nav grids route round it; hits wear it down; at most 12 | Proposed |
+| W1 | Wrecks as cover (sim): a destroyed tank or Humvee leaves a `wreck` prop on its footprint that blocks movement, shots and sight; the nav grids route round it; hits wear it down; at most 12 | Done 2026-12-23 (drawn as a charred box until W2) |
 | W2 | The wreck's look: the vehicle's own model, charred (one material), smoking and burning for a while | Proposed |
 | W3 | Deaths by weapon: three degrees, picked from the killing hit; turret, hatches, tracks, wheels and chunks in the Jolt world; the hull settles where the sim's wreck is | Proposed |
 | W4 | A wreck shot apart: chunks and a scorch, the cover gone | Proposed |
@@ -38,10 +38,10 @@ For example: a machine gun round on a light tank scores 2/60 = 0.03 (knocked out
 - A wreck is two meshes (hull, turret) of one charred material: 12 wrecks are about 24 draw calls and their shadows.
 - ADR-0008 (Jolt for corpses) covers the engine; W3 extends it to wrecks' deaths, so it needs a note there, not a new ADR.
 
-## Questions for Brendan
-1. How long wrecks stay: 12 at once for the whole run (the oldest burning out), or only until the wave ends?
-2. Can wrecks be shot apart, and by what: any weapon (several hits), only cannons and explosives, or never?
-3. A turret blown off: decoration where it lands (tanks drive through it, or push it aside), small cover too (the sim picks where it lands), or always on or against the hull?
-4. A Humvee blown apart: thrown onto its side or roof, or burnt out on its wheels?
+## Decisions (Brendan, 2026-12-23)
+- **D1, how long wrecks stay:** the whole run, at most 12; a 13th takes the oldest away (it burns out and sinks).
+- **D2, shot apart:** by any weapon, over several hits (health half the vehicle's, worn as a barricade's is).
+- **D3, a turret blown off** (left to Claude): decoration where it lands; tanks drive through it. Only the hull is cover.
+- **D4, a Humvee blown apart** (left to Claude): thrown onto its side or roof.
 
 **Not in this plan:** tanks pushing corpses aside in the render world (R2, or with question 3); crews climbing out of wrecks (an expedition idea); wrecks placed by the map generator (the props pass).

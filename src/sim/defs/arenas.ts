@@ -30,6 +30,8 @@ export const PROP_HEIGHT: Readonly<Record<PropKind, number>> = {
   barricade: 1.1,
   // As tall as the walls it stands between.
   door: 2,
+  // Wrecks plan W1: a burnt-out hull is crate height, so lobs fly over it.
+  wreck: 1.1,
 };
 
 export const SLICE_ARENA: ArenaDef = {

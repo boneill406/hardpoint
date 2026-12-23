@@ -10,7 +10,9 @@ import { SLICE_ARENA } from '../../../src/sim/defs/arenas';
 import { GUN_SQUAD, LIGHT, RIFLE_SQUAD, ROCKET_TEAM } from '../../../src/sim/defs/enemies';
 import { closestPointOnHull } from '../../../src/sim/combat/splash';
 import type { EnemyDef } from '../../../src/sim/modes/WaveDef';
-import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
+import { WRECKS } from '../../../src/sim/defs/wrecks';
+import { Health } from '../../../src/sim/combat/Health';
 import { SLICE_WAVES } from '../../../src/sim/defs/waves';
 import type { WaveSurvivalDef } from '../../../src/sim/modes/WaveDef';
 import { WaveSurvivalMode } from '../../../src/sim/modes/WaveSurvivalMode';
@@ -469,6 +471,28 @@ describe('WaveSurvivalMode: gate warnings and blocked gates (M5-2)', () => {
     run.step(WARNING);
     expect(run.spawns).toEqual([]);
     expect(run.warnings[1]?.gate).not.toBe(warned);
+    run.simulation.dispose();
+  });
+
+  it('a wreck in a gate blocks it as a barricade does, and burns out after 10 s, so the gate opens (wrecks plan W1)', async () => {
+    const run = await startRun();
+    const size = { width: INSURGENT_TANK.hull.width, depth: INSURGENT_TANK.hull.length };
+    const wreck = run.simulation.world.add(
+      new Prop({ position: gateSpot('top'), heading: 0 }, 'wreck', size, false, {
+        health: new Health(30),
+      }),
+    );
+    ['left', 'right'].forEach((name) => block(run, name));
+    const burnt: number[] = [];
+    run.simulation.events.on('WreckBurntOut', () => burnt.push(run.tick));
+    run.step(BANNER + seconds(3));
+    expect(run.spawns).toEqual([]);
+    run.step(seconds(WRECKS.gateBurnout));
+    expect(burnt).toHaveLength(1);
+    expect(burnt[0]).toBeGreaterThanOrEqual(seconds(WRECKS.gateBurnout));
+    expect(run.simulation.world.get(wreck.id)).toBeUndefined();
+    run.step(WARNING + 2);
+    expect(run.spawns.map(gateOf)).toEqual(['top']);
     run.simulation.dispose();
   });
 

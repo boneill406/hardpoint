@@ -47,6 +47,8 @@ interface Setup {
   readonly shooterX?: number;
   readonly command?: VehicleCommand;
   readonly armorRule?: FaceRule;
+  /** Wrecks plan W1; off by default here, so a destroyed tank leaves nothing in the way. */
+  readonly wrecks?: boolean;
 }
 
 interface Result {
@@ -63,6 +65,7 @@ async function shootAt(setup: Setup, duration: number): Promise<Result> {
     physics: await RapierPhysicsWorld.create(),
     arena: ROOM,
     ...(setup.armorRule === undefined ? {} : { armorRule: setup.armorRule }),
+    wrecks: setup.wrecks ?? false,
     populate: (sim) => {
       sim.world.add(
         createVehicle(CANNON_TANK, {
@@ -141,6 +144,17 @@ describe('damage (real Rapier)', () => {
     expect(impacts).toHaveLength(2);
     expect(impacts[1]?.target).toBeUndefined();
     expect(impacts[1]?.point.z).toBeCloseTo(30, 1);
+    simulation.dispose();
+  });
+
+  it('with wrecks on, the next shell stops on the wreck the tank left, at its rear face', async () => {
+    const { simulation, impacts } = await shootAt({ targetHeading: 0, wrecks: true }, 3);
+    expect(impacts).toHaveLength(2);
+    const wreck = impacts[1]?.target;
+    expect(wreck).not.toBe(2);
+    expect(wreck).toBeDefined();
+    // The hull's rear face: 8 − half the length.
+    expect(impacts[1]?.point.z).toBeCloseTo(8 - TARGET.hull.length / 2, 1);
     simulation.dispose();
   });
 

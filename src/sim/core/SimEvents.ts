@@ -135,8 +135,9 @@ export interface SimEvents {
     readonly heading: number;
   };
   /**
-   * A shot struck a barricade (walker spike): `damage` came off its health
-   * (no armor faces). `destroyed`: it is removed at the end of the tick.
+   * A shot struck a barricade (walker spike) or a wreck (wrecks plan W1):
+   * `damage` came off its health (no armor faces). `destroyed`: it is removed
+   * at the end of the tick.
    */
   BarricadeHit: {
     readonly barricade: EntityId;
@@ -149,6 +150,18 @@ export interface SimEvents {
     /** A beam's tick, not a single shot. */
     readonly continuous?: boolean;
   };
+  /**
+   * A destroyed tank or Humvee left a wreck (wrecks plan W1), the same tick
+   * its `EntityDestroyed` comes: the `wreck` prop stands on its footprint.
+   */
+  WreckLeft: {
+    readonly wreck: EntityId;
+    readonly vehicle: EntityId;
+    readonly point: Vec2;
+    readonly heading: number;
+  };
+  /** A wreck was taken away (too many, a gate's way, a respawn spot). `EntityDestroyed` follows. */
+  WreckBurntOut: { readonly wreck: EntityId; readonly point: Vec2 };
   /** A barricade was taken down because its owner stood up another (walker spike). `EntityDestroyed` follows. */
   BarricadeLowered: { readonly barricade: EntityId; readonly point: Vec2 };
   /**

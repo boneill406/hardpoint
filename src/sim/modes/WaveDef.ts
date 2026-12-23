@@ -80,7 +80,7 @@ export interface SpawnSlotsDef {
   readonly spacing: number;
   /** A gate is blocked while anything (a tank, the player included) is within this of a spot it needs. */
   readonly clearance: number;
-  /** …or while a barricade is within this of one: more than half the longest hull's diagonal. */
+  /** …or while a barricade or wreck is within this of one: more than half the longest hull's diagonal. */
   readonly barricadeClearance: number;
   /**
    * Enemies only come out of gates at least this far from the player (P65), so

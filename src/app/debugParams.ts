@@ -76,6 +76,8 @@ export interface DebugParams {
   readonly dummies: DummyKind;
   /** `?respawn=off` stops the sandbox bringing your tank back 2 s after it's destroyed (walker spike; on by default). */
   readonly respawn: boolean;
+  /** `?wrecks=off`: destroyed tanks and Humvees vanish, as before wrecks plan W1; on by default. */
+  readonly wrecks: boolean;
   /** `?ai=on` draws each enemy's path, firing spot and state. */
   readonly ai: boolean;
   /** `?nav=on` tints the cells enemies may not drive on. */
@@ -237,6 +239,14 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     kind: 'toggle',
     default: 'on',
     help: 'Sandbox only: your tank comes back 2 s after it is destroyed, same weapons',
+  },
+  {
+    name: 'wrecks',
+    label: 'Wrecks',
+    group: 'Game',
+    kind: 'toggle',
+    default: 'on',
+    help: 'Destroyed tanks and Humvees leave wrecks: cover that shots wear down (12 at most); off, they vanish',
   },
   {
     name: 'armor',
@@ -555,6 +565,7 @@ export function readDebugParams(search: string): DebugParams {
     'grid',
     'hp',
     'respawn',
+    'wrecks',
     'ai',
     'nav',
     'perf',
@@ -590,6 +601,7 @@ export function readDebugParams(search: string): DebugParams {
     squad: squadValid ? squad : 'rifles',
     dummies: dummiesValid ? dummies : 'off',
     respawn: params.get('respawn') !== 'off',
+    wrecks: params.get('wrecks') !== 'off',
     ai: params.get('ai') === 'on',
     nav: params.get('nav') === 'on',
     perf: params.get('perf') !== 'off',
