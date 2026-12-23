@@ -8,6 +8,14 @@ export interface NavGridOptions {
   readonly clearance: number;
 }
 
+/** The four cells sharing an edge with one. */
+const EDGES: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+
 /** Lines pass this far (u) from cover, as a sight line's thin circle does (`SIGHT`). */
 const SIGHT_MARGIN = 0.1;
 
@@ -37,6 +45,9 @@ export class NavGrid {
   readonly cols: number;
   readonly rows: number;
   private readonly blocked: Uint8Array;
+  /** Each open cell's region (open cells joined side to side), worked out when first asked; 0 = blocked. */
+  private regions: Int32Array | undefined;
+  private regionSizes: number[] = [];
 
   constructor(
     readonly bounds: FloorBounds,
@@ -148,11 +159,61 @@ export class NavGrid {
   }
 
   /**
+   * Which region an open cell is in: open cells joined edge to edge share one,
+   * so a path joins two cells only if their regions match (the search never
+   * cuts a corner, so diagonal steps join nothing edges don't). 0 for a blocked cell.
+   */
+  regionOf(cell: Cell): number {
+    return this.labels()[this.index(cell.col, cell.row)] ?? 0;
+  }
+
+  /** How many cells a region has (0 for none). */
+  regionSize(region: number): number {
+    return this.regionSizes[region] ?? 0;
+  }
+
+  private labels(): Int32Array {
+    if (this.regions !== undefined) {
+      return this.regions;
+    }
+    const labels = new Int32Array(this.cols * this.rows);
+    const sizes = [0];
+    const queue: number[] = [];
+    for (let first = 0; first < labels.length; first++) {
+      if (this.blocked[first] !== 0 || labels[first] !== 0) {
+        continue;
+      }
+      const region = sizes.length;
+      let size = 0;
+      labels[first] = region;
+      queue.push(first);
+      while (queue.length > 0) {
+        const index = queue.pop() ?? 0;
+        size++;
+        const col = index % this.cols;
+        const row = (index - col) / this.cols;
+        for (const [dc, dr] of EDGES) {
+          const next = this.index(col + dc, row + dr);
+          if (this.isOpen(col + dc, row + dr) && labels[next] === 0) {
+            labels[next] = region;
+            queue.push(next);
+          }
+        }
+      }
+      sizes.push(size);
+    }
+    this.regions = labels;
+    this.regionSizes = sizes;
+    return labels;
+  }
+
+  /**
    * The open cell nearest to `point` (searching outward ring by ring, nearest
    * center within the first ring that has one), or undefined if none is open.
    * Lets a tank spawned against a wall, or a goal inside cover, still get a path.
+   * With `accept`, the nearest open cell that passes it.
    */
-  nearestOpen(point: Vec2): Cell | undefined {
+  nearestOpen(point: Vec2, accept?: (cell: Cell) => boolean): Cell | undefined {
     const start = this.clampedCell(point);
     const maxRing = Math.max(this.cols, this.rows);
     for (let ring = 0; ring <= maxRing; ring++) {
@@ -161,7 +222,7 @@ export class NavGrid {
       for (let row = start.row - ring; row <= start.row + ring; row++) {
         for (let col = start.col - ring; col <= start.col + ring; col++) {
           const onRing = Math.max(Math.abs(col - start.col), Math.abs(row - start.row)) === ring;
-          if (!onRing || !this.isOpen(col, row)) {
+          if (!onRing || !this.isOpen(col, row) || accept?.({ col, row }) === false) {
             continue;
           }
           const distance = this.centerOf({ col, row }).distanceTo(point);

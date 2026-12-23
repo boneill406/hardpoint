@@ -60,18 +60,52 @@ describe('Pathfinder', () => {
   });
 
   it('never squeezes diagonally between two blocked cells', () => {
-    // 1 u cells, tiny clearance: small blockers in two diagonal cells, so only a
-    // diagonal step between them could join the other two cells.
-    const grid = new NavGrid(
-      { minX: 0, maxX: 2, minZ: 0, maxZ: 2 },
-      [
-        { center: new Vec2(1.5, 0.5), width: 0.2, depth: 0.2 },
-        { center: new Vec2(0.5, 1.5), width: 0.2, depth: 0.2 },
-      ],
-      { cellSize: 1, clearance: 0.1 },
-    );
-    expect(grid.isOpen(0, 0) && grid.isOpen(1, 1)).toBe(true);
-    expect(pathfinder.findPath(grid, new Vec2(0.5, 0.5), new Vec2(1.5, 1.5))).toBeUndefined();
+    // 1 u cells, tiny clearance: a small blocker in every cell of the diagonal
+    // col + row = 9, so the two halves (45 cells each, no pocket) touch only at corners.
+    const blockers = Array.from({ length: 10 }, (_, i) => ({
+      center: new Vec2(i + 0.5, 9 - i + 0.5),
+      width: 0.2,
+      depth: 0.2,
+    }));
+    const grid = new NavGrid({ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }, blockers, {
+      cellSize: 1,
+      clearance: 0.1,
+    });
+    expect(grid.isOpen(0, 8) && grid.isOpen(1, 9) && !grid.isOpen(0, 9)).toBe(true);
+    expect(grid.regionOf({ col: 0, row: 0 })).not.toBe(grid.regionOf({ col: 9, row: 9 }));
+    expect(pathfinder.findPath(grid, new Vec2(0.5, 0.5), new Vec2(9.5, 9.5))).toBeUndefined();
+  });
+
+  it('a tank shut in a small pocket (a wreck left beside it, W1) sets off from the nearest open cell that reaches the goal', () => {
+    // Crates north, south and west, and a wreck east, their corners 1.2 u apart:
+    // a pocket of four open cells, every way out under the grid's clearance.
+    const pocket: BoxDef[] = [
+      { center: new Vec2(0, 2.35), width: 2, depth: 1 },
+      { center: new Vec2(0, -2.35), width: 2, depth: 1 },
+      { center: new Vec2(-2.35, 0), width: 1, depth: 2 },
+      { center: new Vec2(2.35, 0), width: 1, depth: 2 },
+    ];
+    const grid = gridWith(pocket);
+    const from = Vec2.ZERO;
+    const own = grid.cellAt(from);
+    if (own === undefined) throw new Error('off the grid');
+    const area = grid.regionSize(grid.regionOf(own)) * NAV_GRID.cellSize ** 2;
+    expect(area).toBeGreaterThan(0);
+    expect(area).toBeLessThan(16);
+    const path = pathfinder.findPath(grid, from, new Vec2(8, 8));
+    const exit = path?.[0];
+    if (exit === undefined) throw new Error('no path');
+    expect(exit.distanceTo(from)).toBeLessThanOrEqual(4);
+    const goalRegion = grid.regionOf({ col: 36, row: 36 });
+    const exitCell = grid.cellAt(exit);
+    expect(exitCell === undefined ? 0 : grid.regionOf(exitCell)).toBe(goalRegion);
+    expect(path?.at(-1)).toEqual(new Vec2(8, 8));
+  });
+
+  it('a large region shut off (a room behind a shut door) still gets no path', () => {
+    const wall: BoxDef[] = [{ center: new Vec2(0, 0), width: 0.5, depth: 20 }];
+    const grid = gridWith(wall);
+    expect(pathfinder.findPath(grid, new Vec2(-2, 0), new Vec2(2, 0))).toBeUndefined();
   });
 
   it('from a start inside cover, it first drives to the nearest open cell', () => {

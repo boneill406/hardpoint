@@ -74,6 +74,26 @@ describe('NavGrid', () => {
     expect(grid.centerOf(near).length()).toBeLessThan(3);
   });
 
+  it('open cells joined edge to edge share a region; a wall across the floor makes two', () => {
+    const grid = new NavGrid(
+      { minX: 0, maxX: 10, minZ: 0, maxZ: 4 },
+      [{ center: new Vec2(5, 2), width: 0.5, depth: 4 }],
+      { cellSize: 1, clearance: 0.3 },
+    );
+    const left = grid.regionOf({ col: 0, row: 0 });
+    const right = grid.regionOf({ col: 9, row: 3 });
+    expect(left).toBeGreaterThan(0);
+    expect(right).toBeGreaterThan(0);
+    expect(left).not.toBe(right);
+    expect(grid.regionOf({ col: 3, row: 3 })).toBe(left);
+    expect(grid.regionOf({ col: 5, row: 0 })).toBe(0);
+    expect(grid.regionSize(left)).toBe(16);
+    expect(grid.nearestOpen(new Vec2(4.5, 2.25), (cell) => grid.regionOf(cell) === right)).toEqual({
+      col: 6,
+      row: 2,
+    });
+  });
+
   it('nearestOpen returns undefined when nothing is open', () => {
     const wall = { center: Vec2.ZERO, width: 30, depth: 30 };
     expect(new NavGrid(BOUNDS, [wall], OPTIONS).nearestOpen(Vec2.ZERO)).toBeUndefined();
