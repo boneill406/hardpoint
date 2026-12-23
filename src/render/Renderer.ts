@@ -68,9 +68,11 @@ import { Prop } from '../sim/arena/Prop';
 import { BARRICADE_WEAR, wearStage } from './views/barricadeMotion';
 import { damageEffects, damageVent, steadyPuffs } from './views/tank/damageLook';
 import { WalkerView } from './views/WalkerView';
+import { WreckView } from './views/WreckView';
 import { Projectile } from '../sim/combat/Projectile';
 import { warmUpShots } from './warmUpShots';
 import { warmUpSoldier } from './warmUpSoldier';
+import { warmUpWreck } from './warmUpWreck';
 import type { Death } from './views/infantry/deaths';
 import { RagdollWorld } from './ragdoll/RagdollWorld';
 import type { MuzzlePose } from './views/muzzlePose';
@@ -89,6 +91,8 @@ const SENTRY_EFFECTS = {
 /** How far (u) below a damaged tank's smoke its embers start, and how high the sparks off its hull do. */
 const EMBERS_BELOW_SMOKE = 0.07;
 const HULL_SPARK_HEIGHT = 0.82;
+/** Embers a second off a wreck burning fully (wrecks plan W2). */
+const WRECK_EMBERS = 6;
 
 /** Barricade effects: how high its sparks and smoke start (u) and their sizes. */
 const BARRICADE_EFFECTS = {
@@ -239,6 +243,8 @@ export class Renderer {
   private readonly coverStages = new Map<EntityId, number>();
   /** Each damaged tank's fraction of a smoke puff owed (`steadyPuffs`); dropped when it's gone. */
   private readonly smokeOwed = new Map<EntityId, number>();
+  /** The same for each wreck's smoke (wrecks plan W2). */
+  private readonly wreckSmokeOwed = new Map<WreckView, number>();
   /** Which of a vehicle's twin vents smokes next: 1 or -1. */
   private readonly smokeSide = new Map<EntityId, 1 | -1>();
   /** Each laser now charging, and the seed its sparks are scattered by (`chargeMotes`). */
@@ -323,7 +329,7 @@ export class Renderer {
       ]);
     }
     const canvas = this.engine.getRenderingCanvas();
-    const extras = [...warmUpShots(), warmUpSoldier()];
+    const extras = [...warmUpShots(), warmUpSoldier(), warmUpWreck()];
     canvas?.style.setProperty('visibility', 'hidden');
     this.vfx.explode(Vec2.ZERO);
     this.vfx.breakCrate(Vec2.ZERO, 1, 1, CRATE_HEIGHT);
@@ -372,6 +378,7 @@ export class Renderer {
     this.drawDisabled(entities, frameSeconds);
     this.drawWornCover(entities, frameSeconds);
     this.drawDamagedTanks(entities, frameSeconds);
+    this.drawWrecks(frameSeconds);
     this.drawSmoke(entities, frameSeconds);
     this.drawnTankIds = new Set(
       entities.filter((entity) => entity instanceof Vehicle).map((entity) => entity.id),
@@ -487,6 +494,11 @@ export class Renderer {
 
   /** Every other vehicle on fire (`Vehicle.burning`), where it is drawn. */
   private burningTanks(entities: readonly Entity[]): BurningTank[] {
+    const wrecks = this.bridge.wrecks().flatMap((wreck) => wreck.fire() ?? []);
+    return [...wrecks, ...this.burningVehicles(entities)];
+  }
+
+  private burningVehicles(entities: readonly Entity[]): BurningTank[] {
     return entities.flatMap((entity): BurningTank[] => {
       const drawn =
         entity instanceof Vehicle && entity.burning.active && entity.infantry === undefined
@@ -573,6 +585,62 @@ export class Renderer {
         );
       }
     }
+  }
+
+  /**
+   * Wrecks smoke from their engines (wrecks plan W2, `wreckSmoke`): thick and
+   * black at first, then thin, a little for as long as they stand; embers
+   * drift up while they burn. Cosmetic randomness, so `Math.random`.
+   */
+  private drawWrecks(frameSeconds: number): void {
+    const wrecks = this.bridge.wrecks();
+    for (const view of this.wreckSmokeOwed.keys()) {
+      if (!wrecks.includes(view)) {
+        this.wreckSmokeOwed.delete(view);
+      }
+    }
+    for (const view of wrecks) {
+      const smoke = view.smoke();
+      const { position, heading } = view.transform;
+      const { length, width } = view.hull;
+      const vent = damageVent(view.wreck.def.look);
+      const forward = Vec2.fromHeading(heading);
+      const right = Vec2.fromHeading(heading + Math.PI / 2);
+      const deck = position.add(forward.scale(length * vent.forward));
+      const onDeck = (): Vec2 =>
+        deck
+          .add(forward.scale((Math.random() * 2 - 1) * vent.along))
+          .add(right.scale((Math.random() * 2 - 1) * Math.max(vent.across, width * 0.25)));
+      const puffs = steadyPuffs(this.wreckSmokeOwed.get(view) ?? 0, smoke.perSecond, frameSeconds);
+      this.wreckSmokeOwed.set(view, puffs.carry);
+      const effect = smoke.heavy ? 'damageSmokeHeavy' : 'damageSmoke';
+      for (let i = 0; i < puffs.count; i++) {
+        this.vfx.burst(effect, onDeck(), vent.height, Vec2.ZERO);
+      }
+      const fire = view.fire();
+      if (fire !== undefined && Math.random() < WRECK_EMBERS * fire.strength * frameSeconds) {
+        this.vfx.burst('damageEmbers', onDeck(), vent.height - EMBERS_BELOW_SMOKE, Vec2.ZERO);
+      }
+    }
+  }
+
+  /**
+   * A wreck burnt out (`WreckBurntOut`: too many, in a gate's way, on a
+   * respawn spot): a last puff of smoke and dust along it, and it sinks into
+   * the floor (W2).
+   */
+  wreckBurntOut(id: EntityId): void {
+    const view = this.bridge.viewOf(id);
+    if (view instanceof WreckView) {
+      const { position, heading } = view.transform;
+      const forward = Vec2.fromHeading(heading);
+      for (const along of [-0.35, 0, 0.35]) {
+        const spot = position.add(forward.scale(along * view.hull.length));
+        this.vfx.burst('muzzleSmoke', spot, 0.5, Vec2.ZERO);
+        this.vfx.burst('dustSmall', spot, 0.05, Vec2.ZERO);
+      }
+    }
+    this.bridge.burnOut(id);
   }
 
   /**
@@ -1065,7 +1133,8 @@ export class Renderer {
       view instanceof WalkerView ||
       view instanceof SentryView ||
       view instanceof InfantryView ||
-      view instanceof BarricadeView
+      view instanceof BarricadeView ||
+      view instanceof WreckView
     ) {
       view.hitFlash();
     }

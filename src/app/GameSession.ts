@@ -656,7 +656,10 @@ export class GameSession {
       renderer.barricadeDeployed(point, heading, width);
     });
     events.on('BarricadeHit', (hit) => this.barricadeHit(hit));
-    events.on('WreckBurntOut', ({ wreck }) => this.barricades.delete(wreck));
+    events.on('WreckBurntOut', ({ wreck }) => {
+      this.barricades.delete(wreck);
+      renderer.wreckBurntOut(wreck);
+    });
     events.on('BarricadeLowered', ({ barricade }) => {
       const place = this.barricades.get(barricade);
       if (place !== undefined) {

@@ -5,7 +5,7 @@ _Proposed by Claude 2026-12-22; **approved by Brendan 2026-12-23** as written, w
 | Step | What | Status |
 |---|---|---|
 | W1 | Wrecks as cover (sim): a destroyed tank or Humvee leaves a `wreck` prop on its footprint that blocks movement, shots and sight; the nav grids route round it; hits wear it down; at most 12 | Done 2026-12-23 (drawn as a charred box until W2) |
-| W2 | The wreck's look: the vehicle's own model, charred (one material), smoking and burning for a while | Proposed |
+| W2 | The wreck's look: the vehicle's own model, charred (one material), smoking and burning for a while | Done 2026-12-23 (baked into one mesh, its parts' colors in the vertices; sinks when it burns out) |
 | W3 | Deaths by weapon: three degrees, picked from the killing hit; turret, hatches, tracks, wheels and chunks in the Jolt world; the hull settles where the sim's wreck is | Proposed |
 | W4 | A wreck shot apart: chunks and a scorch, the cover gone | Proposed |
 
@@ -35,7 +35,7 @@ For example: a machine gun round on a light tank scores 2/60 = 0.03 (knocked out
 
 ## Cost
 - Jolt loads at every start (955 KB gzipped; today only with `?ragdoll=on`), in the background: until it is loaded, a vehicle dies with today's explosion and its wreck just appears.
-- A wreck is two meshes (hull, turret) of one charred material: 12 wrecks are about 24 draw calls and their shadows.
+- A wreck is one mesh (W2: the model baked, its parts' colors in the vertices): 12 wrecks are 12 draw calls and their shadows. Until W3 the turret is baked in too.
 - ADR-0008 (Jolt for corpses) covers the engine; W3 extends it to wrecks' deaths, so it needs a note there, not a new ADR.
 
 ## Decisions (Brendan, 2026-12-23)

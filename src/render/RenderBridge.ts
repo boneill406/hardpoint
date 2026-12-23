@@ -19,6 +19,7 @@ import { BarricadeView } from './views/BarricadeView';
 import { SentryView } from './views/SentryView';
 import { TankView } from './views/TankView';
 import { WalkerView } from './views/WalkerView';
+import { WreckView } from './views/WreckView';
 import type { SilhouetteStyle } from './views/tank/TankSilhouette';
 
 export interface RenderBridgeOptions {
@@ -52,6 +53,10 @@ export class RenderBridge {
   private readonly drawn = new Map<EntityId, Transform>();
   /** This frame's tanks, for views that react to them (a mine's blink). */
   private vehicles: readonly Vehicle[] = [];
+  /** Wrecks burnt out, sinking into the floor after their prop has gone (wrecks plan W2). */
+  private readonly sinking: WreckView[] = [];
+  /** Their ids, so a prop still in the world until the next tick gets no new view. */
+  private readonly burntOut = new Set<EntityId>();
 
   constructor(
     private readonly scene: Scene,
@@ -65,6 +70,9 @@ export class RenderBridge {
     this.vehicles = entities.filter((entity): entity is Vehicle => entity instanceof Vehicle);
     for (const entity of entities) {
       live.add(entity.id);
+      if (this.burntOut.has(entity.id)) {
+        continue;
+      }
       const transform = this.transformToDraw(entity, alpha);
       this.drawn.set(entity.id, transform);
       this.viewFor(entity).update(transform, frame);
@@ -74,6 +82,42 @@ export class RenderBridge {
         view.dispose();
         this.views.delete(id);
         this.drawn.delete(id);
+      }
+    }
+    for (const id of this.burntOut) {
+      if (!live.has(id)) {
+        this.burntOut.delete(id);
+      }
+    }
+    this.sinkWrecks(frameSeconds);
+  }
+
+  /** Every wreck standing and drawn this frame (not those sinking). */
+  wrecks(): WreckView[] {
+    return [...this.views.values()].filter((view): view is WreckView => view instanceof WreckView);
+  }
+
+  /**
+   * A wreck burnt out (`WreckBurntOut`): its view leaves the bridge and sinks
+   * into the floor, disposed once under it, though its prop is gone at once.
+   */
+  burnOut(id: EntityId): void {
+    const view = this.views.get(id);
+    this.burntOut.add(id);
+    if (!(view instanceof WreckView)) {
+      return;
+    }
+    this.views.delete(id);
+    this.drawn.delete(id);
+    this.sinking.push(view);
+  }
+
+  private sinkWrecks(seconds: number): void {
+    for (let i = this.sinking.length - 1; i >= 0; i--) {
+      const view = this.sinking[i];
+      if (view !== undefined && !view.sink(seconds)) {
+        view.dispose();
+        this.sinking.splice(i, 1);
       }
     }
   }
@@ -106,6 +150,9 @@ export class RenderBridge {
     }
     this.views.clear();
     this.drawn.clear();
+    this.sinking.forEach((view) => view.dispose());
+    this.sinking.length = 0;
+    this.burntOut.clear();
     // After the views: one whose soldier was killed this frame has just fallen.
     this.fallen.clear();
   }
@@ -137,6 +184,9 @@ export class RenderBridge {
     }
     if (entity instanceof Prop && entity.kind === 'barricade') {
       return new BarricadeView(this.scene, `barricade-${entity.id}`, entity);
+    }
+    if (entity instanceof Prop && entity.wreck !== undefined) {
+      return new WreckView(this.scene, `wreck-${entity.id}`, entity, entity.wreck);
     }
     if (entity instanceof Prop) {
       return new PropView(this.scene, `${entity.kind}-${entity.id}`, entity);

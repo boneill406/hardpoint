@@ -18,7 +18,7 @@ const LOOK: Readonly<Record<PropKind, { readonly height: number; readonly color:
   door: { height: PROP_HEIGHT.door, color: new Color3(0.5, 0.2, 0.14) },
   // Drawn by `BarricadeView`; here only so every kind has a look.
   barricade: { height: PROP_HEIGHT.barricade, color: new Color3(0.29, 0.32, 0.3) },
-  // Wrecks plan W1: a charred block on the hull's footprint until W2 draws the vehicle itself.
+  // Drawn by `WreckView` (wrecks plan W2); here only so every kind has a look.
   wreck: { height: PROP_HEIGHT.wreck, color: new Color3(0.13, 0.12, 0.11) },
 };
 

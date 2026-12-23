@@ -1,0 +1,80 @@
+import { TANK_FIRE } from '../../vfx/effects';
+import { burnStrength } from '../../vfx/tankFire';
+
+/**
+ * How a wreck looks over its life (wrecks plan W2): it burns, then smokes
+ * thick and black, then thin, and goes on smoking a little for as long as it
+ * stands (the whole run, D1). Ages in seconds since it was left.
+ */
+export const WRECK_LOOK = {
+  /** Seconds it burns, the last `TANK_FIRE.dieDown` of them dying down. */
+  burns: 9,
+  /** Its hull's ember glow at full fire (0 … 1; a burning live tank's is 1). */
+  embers: 0.15,
+  /** Smoke from its engine, stage by stage: puffs a second, and thick (black) or not. */
+  smoke: [
+    { until: 25, perSecond: 11, heavy: true },
+    { until: 70, perSecond: 5, heavy: false },
+    { until: Number.POSITIVE_INFINITY, perSecond: 1.2, heavy: false },
+  ],
+  /** Burnt paint: every color is mostly this, keeping `keep` of its own. */
+  char: { color: [0.075, 0.068, 0.062], keep: 0.1 },
+  /** Its tracks' color, plain (their tread pattern burnt off). */
+  treads: 0.07,
+  /** Dead on its suspension: the hull sits this much lower (u) and leans up to `lean` rad. */
+  settle: 0.05,
+  lean: 0.035,
+  /** Its guns droop this far (rad), and its turret rests up to `turretSlew` off where it pointed. */
+  gunDroop: 0.07,
+  turretSlew: 0.12,
+  /** Burnt out (`WreckBurntOut`): it sinks `depth` u into the floor over `seconds`, easing in. */
+  sink: { seconds: 2.4, depth: 1.5 },
+} as const;
+
+/** How strongly it burns at `age` (0 … 1): full, then dying down, then out. */
+export function wreckFire(age: number): number {
+  return age < 0 ? 0 : burnStrength(WRECK_LOOK.burns - age);
+}
+
+export interface WreckSmoke {
+  readonly perSecond: number;
+  readonly heavy: boolean;
+}
+
+/** Its smoke at `age`: the stage it is in. */
+export function wreckSmoke(age: number): WreckSmoke {
+  const stages = WRECK_LOOK.smoke;
+  const stage = stages.find(({ until }) => age < until) ?? stages[stages.length - 1];
+  return stage === undefined
+    ? { perSecond: 0, heavy: false }
+    : { perSecond: stage.perSecond, heavy: stage.heavy };
+}
+
+/** How far (u) it has sunk `age` seconds after burning out: easing in, all the way by the end. */
+export function wreckSink(age: number): number {
+  const { seconds, depth } = WRECK_LOOK.sink;
+  const t = Math.min(1, Math.max(0, age / seconds));
+  return depth * t * t;
+}
+
+/** A burnt color: `rgb` (0 … 1 each) mostly charred, keeping a hint of its own. */
+export function charred(rgb: readonly [number, number, number]): [number, number, number] {
+  const { color, keep } = WRECK_LOOK.char;
+  return [
+    color[0] + (rgb[0] - color[0]) * keep,
+    color[1] + (rgb[1] - color[1]) * keep,
+    color[2] + (rgb[2] - color[2]) * keep,
+  ];
+}
+
+/**
+ * A wreck's own small differences, from the vehicle's id (render only, so
+ * no sim `Rng`): -1 … 1 each, the same every time it is drawn.
+ */
+export function wreckJitter(vehicle: number, which: number): number {
+  const x = Math.sin(vehicle * 12.9898 + which * 78.233) * 43758.5453;
+  return (x - Math.floor(x)) * 2 - 1;
+}
+
+/** Seconds a fire takes to die down (re-exported for the tests' arithmetic). */
+export const DIE_DOWN = TANK_FIRE.dieDown;
