@@ -227,20 +227,35 @@ export const FLYING: LimpPose = {
   'thigh-right': deg(-30, 0, 20),
   'shin-right': deg(64),
 };
-/** Alight: arms up and beating, half doubled over. */
+/**
+ * A burning man's arms, by step: one hand over his face, the other beating
+ * up beside his head, elbows bent (straight arms swung like semaphore read as
+ * odd, Brendan 2026-12-23). The two forearms' bends differ in axis: each is
+ * the one that folds that hand toward his face.
+ */
+const burningArms = (side: 1 | -1): LimpPose => {
+  const left = side === 1;
+  return {
+    'arm-left': left ? deg(-60, -10) : deg(-105, -35),
+    'forearm-left': left ? deg(-85) : deg(-40),
+    'arm-right': left ? deg(-105, 35) : deg(-60, 10),
+    'forearm-right': left ? deg(0, -40) : deg(0, -85),
+  };
+};
+
+/** Alight: hands at his face and beating, half doubled over. */
 export const flailing = (side: 1 | -1): LimpPose => ({
   body: deg(6, 0, 7 * side),
-  chest: deg(20, 24 * side),
-  head: deg(-18, -20 * side),
-  'arm-left': deg(side === 1 ? -120 : -30, -50),
-  'arm-right': deg(side === 1 ? -30 : -120, 50),
+  chest: deg(22, 14 * side),
+  head: deg(-10, -12 * side),
+  ...burningArms(side),
   'thigh-left': deg(side === 1 ? -30 : 6, 0, -5),
   'shin-left': deg(side === 1 ? 52 : 24),
   'thigh-right': deg(side === 1 ? 6 : -30, 0, 5),
   'shin-right': deg(side === 1 ? 24 : 52),
 });
 
-/** Alight and running from it, arms beating. */
+/** Alight and running from it, hands at his face and beating. */
 export const runningAlight = (side: 1 | -1): LimpPose => ({
   ...flailing(side),
   body: deg(14, 0, 5 * side),
