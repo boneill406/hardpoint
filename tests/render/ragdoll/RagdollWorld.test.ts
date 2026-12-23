@@ -303,4 +303,29 @@ describe('corpses in the physics (ragdoll plan R1b, Jolt)', () => {
     }
     fallen.dispose();
   });
+
+  it('crates broken one after another each take their own body away (the spike froze on the second)', async () => {
+    const physics = await RagdollWorld.load(arena);
+    const world = new World(new EventBus<SimEvents>());
+    const crates = [0, 1, 2, 3, 4].map((i) => {
+      const crate = new Prop(
+        { position: new Vec2(i * 3, 5), heading: 0 },
+        'crate',
+        { width: 1.5, depth: 1.5 },
+        true,
+      );
+      world.add(crate);
+      return crate;
+    });
+    physics.syncProps(world.all());
+    const standing = physics.system.GetNumBodies();
+    crates.forEach((crate, i) => {
+      world.remove(crate.id);
+      world.applyRemovals();
+      physics.syncProps(world.all());
+      physics.step(1 / 60);
+      expect(physics.system.GetNumBodies()).toBe(standing - i - 1);
+    });
+    physics.clear();
+  });
 });
