@@ -19,6 +19,8 @@ export function generateFight(
   def: EncounterDef,
   target: number,
   seen: ReadonlySet<string> = new Set(),
+  /** How a lineup is scored: as its groups arrive, or (rooms whose enemies stand in them) all at once. */
+  scoreOf: (lineup: LineupDef) => number = fightScore,
 ): Fight {
   const near = Math.max(def.leeway, def.tolerance * target);
   let best: { readonly fight: Fight; readonly off: number } | undefined;
@@ -27,7 +29,7 @@ export function generateFight(
     if (!followsRules(lineup, def)) {
       continue;
     }
-    const score = fightScore(lineup);
+    const score = scoreOf(lineup);
     const miss = Math.abs(score - target);
     const repeated = seen.has(mixOf(lineup));
     if (miss <= near && !repeated) {

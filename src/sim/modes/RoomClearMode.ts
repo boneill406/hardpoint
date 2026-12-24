@@ -10,9 +10,10 @@ import type { VehicleDef } from '../vehicles/VehicleDef';
 import type { PlayerId } from '../vehicles/VehicleCommand';
 import { createVehicle } from '../vehicles/VehicleFactory';
 import type { EncounterDef } from './EncounterDef';
-import { fightScore, floorDifficulty } from './fightScore';
+import { allAtOnce, fightScore, floorDifficulty } from './fightScore';
 import { generateFight, mixOf, type Fight } from './generateFight';
 import { GateSpawner } from './GateSpawner';
+import { roomPlaces } from './roomPlaces';
 import type { GameMode, ModeContext, RunOutcome } from './GameMode';
 import type { LineupDef, SpawnSlotsDef, WaveTimingDef } from './WaveDef';
 
@@ -28,6 +29,12 @@ export interface RoomClearDef {
   readonly repair: number;
   /** How far (u) inside a room the player must be before its doors shut behind it. */
   readonly enterDepth: number;
+  /**
+   * How a room's enemies arrive (room arrivals plan): `inRoom`, all of them
+   * standing in it the moment its doors shut, as in Robokill; `gates`, from its
+   * gates over time, by their groups' `at`.
+   */
+  readonly arrival: 'inRoom' | 'gates';
 }
 
 /** `exploring`: no fight on, doors open. `locked`: the doors just shut. `fighting`: enemies are coming. */
@@ -165,12 +172,19 @@ export class RoomClearMode implements GameMode {
         const { fight: fixed } = this.options;
         const fight =
           fixed === undefined
-            ? generateFight(context.rng, this.def.encounters, room.difficulty, seen)
-            : { lineup: fixed, score: fightScore(fixed) };
+            ? generateFight(context.rng, this.def.encounters, room.difficulty, seen, (lineup) =>
+                this.scoreOf(lineup),
+              )
+            : { lineup: fixed, score: this.scoreOf(fixed) };
         seen.add(mixOf(fight.lineup));
         this.planned.set(room.id, fight);
       }
     }
+  }
+
+  /** A fight's score as it will arrive: all at once when its enemies stand in the room. */
+  private scoreOf(lineup: LineupDef): number {
+    return fightScore(this.def.arrival === 'inRoom' ? allAtOnce(lineup) : lineup);
   }
 
   private get clearedFights(): number {
@@ -216,16 +230,45 @@ export class RoomClearMode implements GameMode {
       throw new Error(`No fight planned for room ${this.room.id}`);
     }
     this.enemies.clear();
+    const lineup =
+      this.def.arrival === 'inRoom' ? this.putDownAll(context, player, fight.lineup) : fight.lineup;
     this.spawner.beginWave(
-      fight.lineup,
+      lineup,
       secondsToTicks(this.def.timing.banner),
       this.gatesAhead(context, player.transform.position),
     );
     context.events.emit('WaveStarted', {
       wave: this.clearedFights + 1,
       waves: this.fights,
-      enemies: this.spawner.remaining,
+      enemies: this.spawner.remaining + this.spawner.enemiesAmong(this.enemies),
     });
+  }
+
+  /**
+   * Puts the whole fight down in the room at once (room arrivals plan D1–D2),
+   * away from the player and facing them. Returns what found no room, to come
+   * in from a gate instead, so a crowded room loses no one (D3).
+   */
+  private putDownAll(context: ModeContext, player: Vehicle, lineup: LineupDef): LineupDef {
+    const enemies = lineup.flatMap((group) => group.enemies);
+    const standing = {
+      arena: context.arena,
+      props: context.world.ofType(Prop),
+      vehicles: context.world.ofType(Vehicle),
+    };
+    const at = player.transform.position;
+    const places = roomPlaces(context.rng, this.room, enemies, at, standing, this.def.slots);
+    const left = enemies.filter((enemy, i) => {
+      const place = places[i];
+      if (place === undefined) {
+        return true;
+      }
+      for (const id of this.spawner.putDown(context, enemy, place)) {
+        this.enemies.add(id);
+      }
+      return false;
+    });
+    return left.length === 0 ? [] : [{ at: 0, from: 'spread', enemies: left }];
   }
 
   /**

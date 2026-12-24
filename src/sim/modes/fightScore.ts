@@ -24,6 +24,15 @@ export function fightScore(lineup: LineupDef): number {
   return score;
 }
 
+/**
+ * The lineup with every group there from the start: how a room's fight
+ * arrives when its enemies stand in it as its doors shut (room arrivals
+ * plan), so it is scored, and generated, for that.
+ */
+export function allAtOnce(lineup: LineupDef): LineupDef {
+  return lineup.map((group) => ({ ...group, at: 0 }));
+}
+
 /** How hard a whole floor is: its rooms' difficulties added up. */
 export function floorDifficulty(floor: Pick<FloorDef, 'rooms'>): number {
   return floor.rooms.reduce((sum, room) => sum + room.difficulty, 0);

@@ -86,4 +86,5 @@ export const ROOM_RUN: RoomClearDef = {
   encounters: ROOM_ENCOUNTERS,
   repair: 0.25,
   enterDepth: 3.5,
+  arrival: 'inRoom',
 };

@@ -9,7 +9,7 @@ import { NAV_GRID } from '../../../src/sim/defs/ai';
 import { ROOM_FLOOR, ROOM_RUN } from '../../../src/sim/defs/rooms';
 import { floorDifficulty } from '../../../src/sim/modes/fightScore';
 import { mixOf } from '../../../src/sim/modes/generateFight';
-import { RoomClearMode } from '../../../src/sim/modes/RoomClearMode';
+import { RoomClearMode, type RoomClearDef } from '../../../src/sim/modes/RoomClearMode';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/VehicleCommand';
@@ -20,9 +20,9 @@ interface Run {
   readonly floor: FloorDef;
 }
 
-async function setUp(seed = 3): Promise<Run> {
+async function setUp(seed = 3, run: RoomClearDef = ROOM_RUN): Promise<Run> {
   const floor = generateFloor(new Rng(seed), ROOM_FLOOR, NAV_GRID);
-  const mode = new RoomClearMode(ROOM_RUN, floor, { playerId: 1 });
+  const mode = new RoomClearMode(run, floor, { playerId: 1 });
   const physics = await RapierPhysicsWorld.create();
   return { sim: new Simulation({ seed, physics, arena: floor.arena, mode }), mode, floor };
 }
@@ -94,9 +94,35 @@ describe('RoomClearMode', () => {
     }
   });
 
-  it('never brings enemies in on the side you came from (P66)', async () => {
+  it('puts every enemy of the fight in the room the moment its doors shut, across it from you', async () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const run = await setUp(seed);
+      const warned: string[] = [];
+      run.sim.events.on('GateWarning', ({ gate }) => warned.push(gate));
+      driveTo(run, firstFight(run));
+      expect(run.mode.status.phase, `seed ${seed}`).toBe('locked');
+      const room = run.floor.rooms[run.mode.status.room];
+      if (room === undefined) throw new Error('no room');
+      const player = playerOf(run).transform.position;
+      const enemies = run.sim.world.ofType(Vehicle).filter((v) => v.faction !== 'player');
+      expect(enemies.length, `seed ${seed}`).toBeGreaterThan(0);
+      for (const enemy of enemies) {
+        const { x, z } = enemy.transform.position.sub(room.center);
+        expect(Math.abs(x)).toBeLessThan(room.width / 2);
+        expect(Math.abs(z)).toBeLessThan(room.depth / 2);
+        // Squads stand in ranks toward you from their spot.
+        const least = enemy.infantry === undefined ? ROOM_RUN.slots.playerDistance : 4;
+        expect(enemy.transform.position.distanceTo(player), `seed ${seed}`).toBeGreaterThan(least);
+      }
+      tick(run, 60 * 3);
+      run.sim.events.flush();
+      expect(warned, `seed ${seed}`).toEqual([]);
+    }
+  });
+
+  it('with gate arrivals, never brings enemies in on the side you came from (P66)', async () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const run = await setUp(seed, { ...ROOM_RUN, arrival: 'gates' });
       const used: string[] = [];
       run.sim.events.on('GateWarning', ({ gate }) => used.push(gate));
       driveTo(run, firstFight(run));

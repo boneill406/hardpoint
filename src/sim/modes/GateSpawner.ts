@@ -84,6 +84,19 @@ export class GateSpawner {
     return new Set([...ids].map((id) => this.enemyOf.get(id) ?? id)).size;
   }
 
+  /**
+   * Puts `enemy` down at `transform` now, not at a gate (a room's fight, room
+   * arrivals plan): a squad in ranks from there, as at a gate. Counted as one
+   * enemy by `enemiesAmong`, like those it brings in itself.
+   */
+  putDown(context: ModeContext, enemy: EnemyDef, transform: Transform): EntityId[] {
+    const { world, arena } = context;
+    const open = openGround(arena, world.ofType(Prop), world.ofType(Vehicle));
+    const ids = placeEnemy(enemy, transform, open).map((vehicle) => world.add(vehicle).id);
+    ids.forEach((id) => this.enemyOf.set(id, ids[0] ?? id));
+    return ids;
+  }
+
   /** Stops all pending spawns (the run ended). */
   cancel(): void {
     this.units = [];

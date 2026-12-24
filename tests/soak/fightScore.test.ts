@@ -13,7 +13,7 @@ import {
   SCOUT_CAR,
 } from '../../src/sim/defs/enemies';
 import { ROOM_FLOOR, ROOM_RUN } from '../../src/sim/defs/rooms';
-import { fightScore } from '../../src/sim/modes/fightScore';
+import { allAtOnce, fightScore } from '../../src/sim/modes/fightScore';
 import { RoomClearMode } from '../../src/sim/modes/RoomClearMode';
 import type { EnemyDef, LineupDef, SpawnGroupDef } from '../../src/sim/modes/WaveDef';
 import { RapierPhysicsWorld } from '../../src/sim/physics/RapierPhysicsWorld';
@@ -89,7 +89,8 @@ async function compare(
     total += await damageTaken(lineup, seed, pilot);
   }
   const measured = total / TRIES / cost;
-  const score = fightScore(lineup);
+  // Rooms whose enemies stand in them as the doors shut fight them all at once.
+  const score = fightScore(ROOM_RUN.arrival === 'inRoom' ? allAtOnce(lineup) : lineup);
   if (env.FIGHT_TRIES !== undefined) {
     console.log(`${name}: score ${score.toFixed(0)}, measured ${measured.toFixed(0)}`);
   }
