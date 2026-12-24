@@ -17,7 +17,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "soak": "SOAK_SEEDS=${SOAK_SEEDS:-40} vitest run tests/soak",
+    "soak": "SOAK_SEEDS=${SOAK_SEEDS:-40} MAP_SOAK=all vitest run tests/soak",
     "soak:arsenal": "ARSENAL=all vitest run tests/soak/arsenal.test.ts"
   },
   "devDependencies": {

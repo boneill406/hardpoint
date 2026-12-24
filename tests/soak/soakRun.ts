@@ -5,6 +5,7 @@ import { capsuleAxis, segmentDistance } from '../../src/sim/core/segments';
 import { Simulation } from '../../src/sim/core/Simulation';
 import type { SimEvents } from '../../src/sim/core/SimEvents';
 import { Vec2 } from '../../src/sim/core/Vec2';
+import type { ArenaDef } from '../../src/sim/arena/ArenaDef';
 import { generateArena } from '../../src/sim/arena/generateArena';
 import { Rng } from '../../src/sim/core/Rng';
 import { canSee } from '../../src/sim/ai/gunnery';
@@ -49,6 +50,8 @@ export interface SoakOptions {
   /** What the pilot drives (default: the slice's tank), and the weapons picked for it (M7-4b). */
   readonly chassis?: ChassisName;
   readonly weapons?: WeaponChoice;
+  /** The arena, if not one generated from the seed (a wave map, `WAVE_MAPS`). */
+  readonly arena?: ArenaDef;
   /** Can't be destroyed, but shoots as usual: the run lasts long enough to use everything. */
   readonly tough?: boolean;
   /** The run's waves, if not the slice's (squads on foot). */
@@ -145,7 +148,7 @@ export async function soakRun(
   const simulation = new Simulation({
     seed: options.seed,
     physics: await RapierPhysicsWorld.create(),
-    arena: generateArena(new Rng(options.seed), WAVE_ARENA, NAV_GRID),
+    arena: options.arena ?? generateArena(new Rng(options.seed), WAVE_ARENA, NAV_GRID),
     mode,
   });
   try {

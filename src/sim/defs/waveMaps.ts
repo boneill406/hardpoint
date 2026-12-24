@@ -1,0 +1,155 @@
+import type { ArenaDef, BoxDef, GateDef } from '../arena/ArenaDef';
+import { Vec2 } from '../core/Vec2';
+
+/**
+ * Hand-made arenas for wave runs (`?map=`), from the room sketcher: rooms of
+ * rooms mode's size (`ROOM_FLOOR.room`, 40 × 34), each enemy gate where the
+ * sketcher marks one, and you starting where it puts "You". The first six are
+ * the sketcher's own rooms as it starts them; the last three Brendan drew on
+ * its blank room (2026-12-24). Without `?map=`, each run's cover is generated
+ * (`WAVE_ARENA`).
+ */
+export const WAVE_MAP_NAMES = [
+  'courtyard',
+  'two-lanes',
+  'staggered-walls',
+  'big-block',
+  'pillar-forest',
+  'three-halls',
+  'center-block',
+  'twin-blocks',
+  'corridors',
+] as const;
+export type WaveMapName = (typeof WAVE_MAP_NAMES)[number];
+
+/** The sketcher's room: its floor, walls and where you start. */
+const ROOM = { width: 40, depth: 34, start: new Vec2(0, -13) } as const;
+/** The sketcher's enemy gates: 13.2 u either side of the middle of the long walls, 11.22 u of the short ones. */
+const GATE_ALONG = { long: 13.2, short: 11.22 } as const;
+/** Crates are the sketcher's 1.5 u, as everywhere (`CRATE` in `arenas`). */
+const CRATE = 1.5;
+
+const pillar = (x: number, z: number, width: number, depth: number): BoxDef => ({
+  center: new Vec2(x, z),
+  width,
+  depth,
+});
+const crate = (x: number, z: number): BoxDef => pillar(x, z, CRATE, CRATE);
+/** `make` at each corner: (1, 1), (−1, 1), (1, −1), (−1, −1). */
+const four = (make: (a: number, b: number) => BoxDef): BoxDef[] => [
+  make(1, 1),
+  make(-1, 1),
+  make(1, -1),
+  make(-1, -1),
+];
+/** `make` on the right and on the left. */
+const twoSides = (make: (a: number) => BoxDef): BoxDef[] => [make(1), make(-1)];
+
+/** The sketcher's eight gates, each facing into the room. */
+function gates(): GateDef[] {
+  const top = ROOM.depth / 2;
+  const right = ROOM.width / 2;
+  const made: GateDef[] = [];
+  for (const side of [-1, 1] as const) {
+    const name = side < 0 ? 'left' : 'right';
+    const lower = side < 0 ? 'lower' : 'upper';
+    made.push(
+      { name: `top ${name}`, position: new Vec2(side * GATE_ALONG.long, top), heading: Math.PI },
+      { name: `bottom ${name}`, position: new Vec2(side * GATE_ALONG.long, -top), heading: 0 },
+      {
+        name: `right ${lower}`,
+        position: new Vec2(right, side * GATE_ALONG.short),
+        heading: -Math.PI / 2,
+      },
+      {
+        name: `left ${lower}`,
+        position: new Vec2(-right, side * GATE_ALONG.short),
+        heading: Math.PI / 2,
+      },
+    );
+  }
+  return made;
+}
+
+function room(name: string, pillars: BoxDef[], crates: BoxDef[]): ArenaDef {
+  return {
+    name,
+    width: ROOM.width,
+    depth: ROOM.depth,
+    wall: { thickness: 1, height: 2 },
+    playerStart: { position: ROOM.start, heading: 0 },
+    gates: gates(),
+    pillars,
+    crates,
+  };
+}
+
+export const WAVE_MAPS: Readonly<Record<WaveMapName, ArenaDef>> = {
+  courtyard: room(
+    'Courtyard',
+    [
+      ...four((a, b) => pillar(6.5 * a, 7 * b, 5, 1.5)),
+      ...four((a, b) => pillar(8.25 * a, 4.25 * b, 1.5, 4)),
+    ],
+    [crate(0, 0), ...four((a, b) => crate(14.5 * a, 5 * b))],
+  ),
+  'two-lanes': room(
+    'Two lanes',
+    [
+      pillar(0, 0, 1.5, 14),
+      ...four((a, b) => pillar(7 * a, 8 * b, 3, 3)),
+      ...twoSides((a) => pillar(9 * a, 0, 2, 5)),
+    ],
+    four((a, b) => crate(14 * a, 5 * b)),
+  ),
+  'staggered-walls': room(
+    'Staggered walls',
+    [pillar(-7, 9, 7, 1.5), pillar(7, -9, 7, 1.5), pillar(7, 3, 7, 1.5), pillar(-7, -3, 7, 1.5)],
+    [crate(-14, 3), crate(14, -3), crate(14, 9), crate(-14, -9)],
+  ),
+  'big-block': room(
+    'Big block',
+    [pillar(0, 0, 8, 6), ...four((a, b) => pillar(11 * a, 9 * b, 2, 2))],
+    [...twoSides((a) => crate(11 * a, 0)), ...twoSides((a) => crate(0, 9 * a))],
+  ),
+  'pillar-forest': room(
+    'Pillar forest',
+    [
+      ...four((a, b) => pillar(5.5 * a, 4 * b, 2, 2)),
+      ...four((a, b) => pillar(13 * a, 8 * b, 2, 2)),
+      ...twoSides((a) => pillar(0, 10 * a, 2, 2)),
+      ...twoSides((a) => pillar(11.5 * a, 0, 2, 2)),
+    ],
+    [],
+  ),
+  'three-halls': room(
+    'Three halls',
+    [
+      ...four((a, b) => pillar(9.5 * a, 6 * b, 9, 1.5)),
+      ...twoSides((a) => pillar(0, 10 * a, 3, 2)),
+    ],
+    [...twoSides((a) => crate(5 * a, 0)), ...twoSides((a) => crate(12 * a, 0))],
+  ),
+  // Brendan's, drawn on the sketcher's blank room.
+  'center-block': room('Center block', [pillar(0, 0, 15, 15)], []),
+  'twin-blocks': room('Twin blocks', [pillar(9, 0, 11, 15), pillar(-9, 0, 11, 15)], []),
+  corridors: room(
+    'Corridors',
+    [
+      pillar(8.25, 0, 1, 25),
+      pillar(-8.25, 0, 1, 25),
+      pillar(13.75, 12, 3, 1),
+      pillar(-13.75, 12, 3, 1),
+      pillar(14, -11.75, 3, 1),
+      pillar(-14, -11.75, 3, 1),
+    ],
+    [
+      crate(-0.75, 0),
+      crate(0.75, 0),
+      crate(3.5, -5),
+      crate(-3.5, -5),
+      crate(3.5, 5),
+      crate(-3.5, 5),
+    ],
+  ),
+};

@@ -1,3 +1,4 @@
+import { WAVE_MAP_NAMES, type WaveMapName } from '../sim/defs/waveMaps';
 import { isSquadKind, SQUADS, type SquadKind } from './squads';
 import { PAD_SCHEMES, type PadSchemeName } from '../input/bindings';
 import { CAMERA_PRESETS, type CameraPresetName } from '../render/camera/SliceCamera';
@@ -66,6 +67,11 @@ export interface DebugParams {
    * each run gets a new random seed (shown on the summary).
    */
   readonly seed: number | undefined;
+  /**
+   * The wave run's arena (`?map=`): a room from the room sketcher
+   * (`WAVE_MAPS`), or, left out, cover generated for each run (P65).
+   */
+  readonly map: WaveMapName | undefined;
   /** Hunting insurgents in the debug scene (`?enemies=0..3`, default 1), from the top, left, right gates. */
   readonly enemies: number;
   /** Squads on foot in the debug scene (`?infantry=0..3`, default 0; infantry plan), from the left, right, top gates. */
@@ -168,6 +174,15 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     options: ['1', '2', '3', '4', '5'],
     default: '1',
     help: 'Waves only',
+  },
+  {
+    name: 'map',
+    label: 'Wave map',
+    group: 'Game',
+    kind: 'choice',
+    options: ['generated', ...WAVE_MAP_NAMES],
+    default: 'generated',
+    help: 'Waves only: a room from the room sketcher, or cover generated each run',
   },
   {
     name: 'arsenal',
@@ -505,6 +520,12 @@ export function readDebugParams(search: string): DebugParams {
     warn('infantry', infantryText, `a whole number 0–${MAX_ENEMIES}`);
   }
 
+  const map = params.get('map');
+  const mapName = WAVE_MAP_NAMES.find((name) => name === map);
+  if (map !== null && map !== 'generated' && mapName === undefined) {
+    warn('map', map, ['generated', ...WAVE_MAP_NAMES].join(' | '));
+  }
+
   const squad = params.get('squad');
   const squadValid = squad !== null && isSquadKind(squad);
   if (squad !== null && !squadValid) {
@@ -599,6 +620,7 @@ export function readDebugParams(search: string): DebugParams {
     enemies: enemiesValid ? enemies : DEFAULT_ENEMIES,
     infantry: infantryValid ? infantry : 0,
     squad: squadValid ? squad : 'rifles',
+    map: mapName,
     dummies: dummiesValid ? dummies : 'off',
     respawn: params.get('respawn') !== 'off',
     wrecks: params.get('wrecks') !== 'off',

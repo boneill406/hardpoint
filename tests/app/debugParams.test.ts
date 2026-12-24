@@ -123,6 +123,15 @@ describe('readDebugParams', () => {
       'Ignoring ?grid=yes: expected on | off',
     ]);
   });
+
+  it('a wave map is one of the sketcher rooms by name; "generated", nothing or a bad name gives cover generated per run', () => {
+    expect(readDebugParams('?map=corridors')).toMatchObject({ map: 'corridors', warnings: [] });
+    expect(readDebugParams('?map=generated')).toMatchObject({ map: undefined, warnings: [] });
+    expect(readDebugParams('').map).toBeUndefined();
+    const bad = readDebugParams('?map=Corridors');
+    expect(bad.map).toBeUndefined();
+    expect(bad.warnings[0]).toMatch(/^Ignoring \?map=Corridors: expected generated \| courtyard/);
+  });
 });
 
 describe("DEBUG_PARAM_SPECS (the dev panel's list)", () => {

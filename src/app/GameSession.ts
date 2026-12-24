@@ -25,6 +25,7 @@ import { Hazard } from '../sim/hazards/Hazard';
 import { Simulation } from '../sim/core/Simulation';
 import { Vec2 } from '../sim/core/Vec2';
 import { SLICE_ARENA, WAVE_ARENA } from '../sim/defs/arenas';
+import { WAVE_MAPS, type WaveMapName } from '../sim/defs/waveMaps';
 import type { ArenaDef } from '../sim/arena/ArenaDef';
 import { generateArena } from '../sim/arena/generateArena';
 import type { FloorDef } from '../sim/arena/FloorDef';
@@ -214,7 +215,7 @@ export class GameSession {
     this.simulation = new Simulation({
       seed,
       physics,
-      arena: this.rooms?.floor.arena ?? (this.waves ? waveArena(seed) : SLICE_ARENA),
+      arena: this.rooms?.floor.arena ?? (this.waves ? waveArena(seed, debug.map) : SLICE_ARENA),
       ...(run === undefined
         ? {
             populate: (sim: Simulation) =>
@@ -807,9 +808,9 @@ function findPlayerTankIn(simulation: Simulation, playerId: PlayerId): Vehicle |
     );
 }
 
-/** Each wave run gets its own arena; the sandbox keeps the hand-made one. */
-function waveArena(seed: number): ArenaDef {
-  return generateArena(new Rng(seed), WAVE_ARENA, NAV_GRID);
+/** Each wave run gets its own arena, or the room picked with `?map=`; the sandbox keeps the hand-made one. */
+function waveArena(seed: number, map: WaveMapName | undefined): ArenaDef {
+  return map === undefined ? generateArena(new Rng(seed), WAVE_ARENA, NAV_GRID) : WAVE_MAPS[map];
 }
 
 /** A room-clearing run on the floor `seed` makes: the same seed is the same floor and fights. */
