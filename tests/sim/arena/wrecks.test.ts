@@ -250,4 +250,18 @@ describe('wrecks (wrecks plan W1)', () => {
     expect(at.left[0]?.death).toMatchObject({ force: 0, blast: false });
     at.simulation.dispose();
   });
+
+  it('remembers how fast it was going when it died (W3): a thrown track lies by a tank killed in place', async () => {
+    const at = await yard();
+    const standing = place(at, INSURGENT_TANK, new Vec2(-6, 0));
+    const driving = place(at, INSURGENT_TANK, new Vec2(6, -10), 0, drive(1));
+    run(at, 2);
+    kill(at, standing);
+    kill(at, driving);
+    run(at, 0);
+    const [still, moving] = wrecks(at);
+    expect(still?.wreck?.speed).toBeCloseTo(0, 6);
+    expect(moving?.wreck?.speed).toBeGreaterThan(1);
+    at.simulation.dispose();
+  });
 });

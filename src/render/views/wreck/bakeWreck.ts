@@ -18,7 +18,7 @@ import { PrimitiveTankModel } from '../tank/PrimitiveTankModel';
 import { deathDegree } from './deathDegree';
 import { bendOffset, bumps, burntColor, dentOffset } from './mangle';
 import { at, subdivide, without, type Soup } from './subdivide';
-import { roadWheels, THROWN_TRACK, trackLinks, type TrackRun } from './thrownTrack';
+import { roadWheels, rollOnAfter, THROWN_TRACK, trackLinks, type TrackRun } from './thrownTrack';
 import { append, chunkShape, foldedPlate, linkShapes, wheelShape } from './wreckPieces';
 import { turretLanding, type OpenGround } from './turretLanding';
 import {
@@ -103,7 +103,7 @@ export function bakeWreck(
   const free = (x: number, z: number): boolean =>
     clear(x, z) &&
     (landing === undefined || Math.hypot(x - landing.x, z - landing.z) > def.hull.width * 0.45);
-  soup = throwTracks(soup, damage, wreck.vehicle, free);
+  soup = throwTracks(soup, damage, wreck.vehicle, free, rollOnAfter(wreck.speed));
   const thrown =
     landing === undefined ? undefined : throwTurret(soup, guns, pivot, landing, wreck.vehicle);
   if (damage.rolled !== 0) {
@@ -404,14 +404,16 @@ function sagTracks(soup: Soup, damage: WreckDamage, id: number): void {
 
 /**
  * A track thrown (Brendan: the treads coming off): gone from where it ran,
- * leaving its road wheels, sprocket and idler bare, and lying unrolled on the
- * floor beside the hull, link after link (`trackLinks`).
+ * leaving its road wheels, sprocket and idler bare, lying on the floor link
+ * after link (`trackLinks`): beside its wheels if it died in place, laid out
+ * behind it as far as it rolled on (`roll`, u) if it died on the move.
  */
 function throwTracks(
   soup: Soup,
   damage: WreckDamage,
   id: number,
   open: (x: number, z: number) => boolean,
+  roll: number,
 ): Soup {
   const runs = damage.tracks.map((fate, index) => {
     const group = index === 0 ? WRECK_GROUP.trackLeft : WRECK_GROUP.trackRight;
@@ -459,7 +461,7 @@ function throwTracks(
       const z = end * (run.length / 2 - run.height / 2);
       append(out, shape, Matrix.Translation(run.x, run.height / 2, z), steel, WRECK_GROUP.gear);
     }
-    for (const link of trackLinks(run, side, id, open)) {
+    for (const link of trackLinks(run, side, id, open, roll)) {
       const place = Matrix.RotationX(link.tilt)
         .multiply(Matrix.RotationY(link.heading))
         .multiply(Matrix.Translation(link.x, 0, link.z));

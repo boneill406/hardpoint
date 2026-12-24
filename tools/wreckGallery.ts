@@ -3,7 +3,8 @@
  * three degrees of death (knocked out, brewed up, blown apart), in rows under the game's light.
  * Drag to turn the camera, scroll to zoom. Dev only: `npm run dev`, then /tools/wreck-gallery.html.
  * Query: id (the first vehicle id: each id gives other dents, fates and patches), hit (front, side,
- * rear: where the killing shot struck), cam (three, top, side), r (camera distance), row (0 … 3:
+ * rear: where the killing shot struck), speed (u/s it was going when it died: a thrown track lies
+ * by its wheels when still, laid out behind it when moving), cam (three, top, side), r (camera distance), row (0 … 3:
  * that vehicle alone, close up: player's, light, heavy, Humvee), col (0 … 3: the camera on that
  * column, closer: as it was, knocked out, brewed up, blown apart).
  */
@@ -37,6 +38,8 @@ const BLOWS: Readonly<Record<DeathDegree, { readonly share: number; readonly bla
   blownApart: { share: 0.7, blast: true },
 };
 const HITS = ['front', 'side', 'rear'] as const;
+/** u/s along its heading when it died: still, driving, flat out, reversing. */
+const SPEEDS = ['0', '3', '6', '-2'] as const;
 const CAMS = ['three', 'top', 'side'] as const;
 const VIEWS: Readonly<Record<(typeof CAMS)[number], readonly [number, number]>> = {
   three: [-Math.PI / 2 - 0.3, 0.85],
@@ -71,6 +74,7 @@ function links(): string {
   return [
     `hit: ${row('hit', HITS, param('hit', HITS, 'side'))}`,
     `camera: ${row('cam', CAMS, param('cam', CAMS, 'three'))}`,
+    `speed at death: ${row('speed', SPEEDS, new URLSearchParams(location.search).get('speed') ?? '0')}`,
     `ids from ${id}: <a href="${step(-4)}">◀</a><a href="${step(4)}">▶</a>`,
     'columns: as it was · knocked out · brewed up · blown apart',
   ].join('<br>');
@@ -115,6 +119,7 @@ function start(): void {
 
   const query = new URLSearchParams(location.search);
   const hit = param('hit', HITS, 'side');
+  const speed = Number(query.get('speed') ?? 0);
   const firstId = Math.max(1, Number(query.get('id') ?? 1));
   const wreckLook = new StandardMaterial('wreck', scene);
   wreckLook.specularColor = Color3.Black();
@@ -149,6 +154,7 @@ function start(): void {
             blast: blow.blast,
             point: hitPoint(def, at, hit),
           },
+          speed,
         },
         { position: at, heading: 0 },
         open,

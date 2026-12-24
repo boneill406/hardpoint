@@ -6,7 +6,7 @@ _Proposed by Claude 2026-12-22; **approved by Brendan 2026-12-23** as written, w
 |---|---|---|
 | W1 | Wrecks as cover (sim): a destroyed tank or Humvee leaves a `wreck` prop on its footprint that blocks movement, shots and sight; the nav grids route round it; hits wear it down; at most 12 | Done 2026-12-23 (drawn as a charred box until W2) |
 | W2 | The wreck's look: the vehicle's own model, charred (one material), smoking and burning for a while | Done 2026-12-23 (baked into one mesh, its parts' colors in the vertices; sinks when it burns out) |
-| W3a | Deaths by weapon, as the wreck lies: three degrees, picked from the killing hit; dents, buckled plates and patchy burns; turret askew, off its ring or thrown beside the hull; tracks slipped or thrown (lying unrolled, road wheels bare); debris; a Humvee on its side or roof; explosions and fires sized by degree | Done 2026-12-23 (baked at death into the wreck's one mesh; no motion yet) |
+| W3a | Deaths by weapon, as the wreck lies: three degrees, picked from the killing hit; dents, buckled plates and patchy burns; turret askew, off its ring or thrown beside the hull; tracks slipped or thrown (road wheels bare; the track by them if it died in place, laid out behind as far as it rolled on if moving); debris; a Humvee on its side or roof; explosions and fires sized by degree | Done 2026-12-23 (baked at death into the wreck's one mesh; no motion yet) |
 | W3b | The same deaths in motion, in the Jolt world: the turret thrown tumbling, the hull jolting and settling, chunks bouncing off crates and walls, ending where W3a lays them | Proposed |
 | W4 | A wreck shot apart: chunks and a scorch, the cover gone | Proposed |
 

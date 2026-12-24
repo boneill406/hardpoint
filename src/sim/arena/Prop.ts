@@ -18,6 +18,12 @@ export interface WreckOf {
   readonly turret: number;
   /** The hit that destroyed it: how hard its death is drawn (wrecks plan W3). */
   readonly death: WreckDeath;
+  /**
+   * How fast it was going when it died (u/s along its heading; negative in
+   * reverse): a track thrown on the move is laid out behind it, one thrown
+   * standing still stays by its wheels (Brendan, W3).
+   */
+  readonly speed: number;
 }
 
 /** The killing hit, as the render needs it to pick how hard the vehicle died (`deathDegree`). */

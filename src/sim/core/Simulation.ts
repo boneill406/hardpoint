@@ -1492,6 +1492,7 @@ export class Simulation {
               faction: vehicle.faction,
               turret: vehicle.turret.heading,
               death,
+              speed: vehicle.linearVelocity.dot(Vec2.fromHeading(heading)),
             },
           },
         ),

@@ -26,6 +26,7 @@ export function warmUpWreck(): Prop {
         faction: 'insurgent',
         turret: 0,
         death: { force: 0, blast: false, point: new Vec2(3, 0) },
+        speed: 0,
       },
     },
   );

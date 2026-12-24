@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { deathDegree, deathScore } from '../../src/render/views/wreck/deathDegree';
 import { bendOffset, dentOffset } from '../../src/render/views/wreck/mangle';
 import { at, subdivide, without, type Soup } from '../../src/render/views/wreck/subdivide';
-import { roadWheels, THROWN_TRACK, trackLinks } from '../../src/render/views/wreck/thrownTrack';
+import {
+  roadWheels,
+  rollOnAfter,
+  THROWN_TRACK,
+  trackLinks,
+} from '../../src/render/views/wreck/thrownTrack';
 import { turretLanding } from '../../src/render/views/wreck/turretLanding';
 import { wreckDamage, type WreckFrame } from '../../src/render/views/wreck/wreckDamage';
 import { Vec2 } from '../../src/sim/core/Vec2';
@@ -206,31 +211,49 @@ describe('subdivide (W3)', () => {
 
 describe('thrownTrack (W3)', () => {
   const run = { x: 0.9, length: 3.4, width: 0.5 };
+  const reach = (links: readonly { x: number; z: number }[]): number =>
+    Math.max(...links.map((link) => Math.abs(link.z)));
 
-  it('lies unrolled beside where it ran, link by link, about as long as the track', () => {
-    const links = trackLinks(run, 1, 5, () => true);
-    const expected = Math.floor(
-      (run.length * THROWN_TRACK.unrolled + THROWN_TRACK.wrap) / THROWN_TRACK.pitch,
-    );
-    expect(links).toHaveLength(expected);
+  it('killed in place, the track slumps off right by its wheels, no further than its run and a loose end', () => {
+    const links = trackLinks(run, 1, 5, () => true, 0);
+    expect(links.every((link) => link.x > run.x && link.x < run.x + run.width)).toBe(true);
+    expect(reach(links)).toBeLessThan(run.length / 2 + THROWN_TRACK.loose + 0.01);
     const [first, second] = links;
-    expect(first?.x).toBeGreaterThan(run.x);
-    expect(Math.abs(first?.z ?? 0)).toBeLessThan(run.length / 2);
     const gap = Math.hypot((second?.x ?? 0) - (first?.x ?? 0), (second?.z ?? 0) - (first?.z ?? 0));
     expect(gap).toBeCloseTo(THROWN_TRACK.pitch, 3);
   });
 
-  it('the left track lies out to the left, and curls out (not under the hull) as it trails off', () => {
-    const left = trackLinks({ ...run, x: -0.9 }, -1, 5, () => true);
+  it('killed on the move, it lies laid out behind the tank as far as the tank rolled on, curling out', () => {
+    const roll = rollOnAfter(5);
+    expect(roll).toBeCloseTo(5 * THROWN_TRACK.rollOn, 9);
+    const links = trackLinks(run, 1, 5, () => true, roll);
+    const last = links.at(-1);
+    // Forward: it starts at the front and ends behind the hull's rear.
+    expect(links[0]?.z ?? 0).toBeGreaterThan(run.length / 2 - 0.2);
+    expect(last?.z ?? 0).toBeLessThan(-run.length / 2 - roll * 0.5);
+    expect(last?.x ?? 0).toBeGreaterThan(links[0]?.x ?? 0);
+    // Reversing, it lies ahead of the hull instead.
+    const backward = trackLinks(run, 1, 5, () => true, rollOnAfter(-4));
+    expect(backward.at(-1)?.z ?? 0).toBeGreaterThan(run.length / 2);
+  });
+
+  it('rolls on no further than its cap, and a crawl counts as standing still', () => {
+    expect(rollOnAfter(40)).toBe(THROWN_TRACK.rollMost);
+    const crawl = trackLinks(run, 1, 5, () => true, rollOnAfter(0.2));
+    expect(reach(crawl)).toBeLessThan(run.length / 2 + THROWN_TRACK.loose + 0.01);
+  });
+
+  it('the left track lies to the left, the right to the right', () => {
+    const left = trackLinks({ ...run, x: -0.9 }, -1, 5, () => true, 3);
     expect(left.every((link) => link.x < -0.9)).toBe(true);
-    const right = trackLinks(run, 1, 5, () => true);
+    const right = trackLinks(run, 1, 5, () => true, 3);
     expect(right.every((link) => link.x > 0.9)).toBe(true);
   });
 
   it('stops where the floor is taken', () => {
-    const links = trackLinks(run, 1, 5, (_, z) => Math.abs(z) < 1.7);
+    const links = trackLinks(run, 1, 5, (_, z) => z > -1, 3);
     expect(links.length).toBeGreaterThan(0);
-    expect(links.every((link) => Math.abs(link.z) < 1.7)).toBe(true);
+    expect(links.every((link) => link.z > -1)).toBe(true);
   });
 
   it('leaves its road wheels bare, evenly along the run, inside it', () => {
