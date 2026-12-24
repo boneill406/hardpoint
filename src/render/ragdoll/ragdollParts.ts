@@ -2,7 +2,7 @@ import { type Quaternion, Vector3 } from '@babylonjs/core';
 import type { ArmRest } from '../views/infantry/armReach';
 import { ARM_SIDES, type ArmSide } from '../views/infantry/heldArms';
 import type { Rig } from '../views/infantry/rig';
-import type { Joint } from '../views/infantry/soldierBody';
+import { HIP as HIPS, type Joint, MODEL_PACK_BACK, RADIO } from '../views/infantry/soldierBody';
 import type { SoldierKit } from '../../sim/vehicles/InfantryDef';
 
 type Point = readonly [number, number, number];
@@ -97,6 +97,9 @@ const RADIUS = { arm: 0.044, forearm: 0.036, hand: 0.058, thigh: 0.063, shin: 0.
 /** His calves and boots sit behind the line of his shin bones (u). */
 const CALF: Point = [0, 0, -0.024];
 
+/** How far (u) the radio's knobs stand above it. */
+const RADIO_KNOBS = 0.025;
+
 /**
  * What a kit carries on his back, in his chest's frame (u, kg): the pack or
  * fuel bottles `soldierBody.withKit` gives the model soldier, measured from
@@ -106,6 +109,8 @@ const GEAR: Partial<Record<SoldierKit, readonly Piece[]>> = {
   'machine-gun': [pack([0, 0.1375, -0.155], [0.097, 0.1225, 0.052], 0.02, 3)],
   // Worn lower, under the tube on his shoulder.
   rocket: [pack([0, 0.1125, -0.155], [0.097, 0.1475, 0.052], 0.02, 3)],
+  // The radio (M3e), and its whip as a thin tube: lying on his back, it rests on the floor.
+  sergeant: radioGear(),
   flamer: [
     pack([0, 0.195, -0.175], [0.113, 0.155, 0.055], 0.05, 5),
     // The valve on top, and the hose round his right hip to where his gun was.
@@ -217,6 +222,24 @@ export function hingeAngle(turn: Quaternion, axis: Point): number {
   const sign = turn.w < 0 ? -1 : 1;
   const along = (turn.x * axis[0] + turn.y * axis[1] + turn.z * axis[2]) * sign;
   return 2 * Math.asin(Math.min(1, Math.max(-1, along)));
+}
+
+/** The sergeant's radio and whip (`soldierBody` `RADIO`), set back as on the model, in his chest's frame. */
+function radioGear(): Piece[] {
+  const inChest = ([x, y, z]: readonly number[]): Point => [
+    x ?? 0,
+    (y ?? 0) - HIPS.height,
+    (z ?? 0) - MODEL_PACK_BACK,
+  ];
+  const [width, height, depth] = RADIO.half;
+  const [x, y, z] = RADIO.whipTip;
+  // Its knobs stand a little above its top.
+  const [cx, cy, cz] = inChest(RADIO.center);
+  const knobs = RADIO_KNOBS / 2;
+  return [
+    pack([cx, cy + knobs, cz], [width, height + knobs, depth], 0.02, 3),
+    tube(inChest(RADIO.whipFoot), inChest([x, y + 0.012, z]), RADIO.knob),
+  ];
 }
 
 /** A capsule from the bone's pivot to `to`, both ends moved by `offset`. */

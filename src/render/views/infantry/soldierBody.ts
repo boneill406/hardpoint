@@ -128,12 +128,13 @@ export function buildSoldier(scene: Scene, faction: Faction, kit: SoldierKit): M
  * How much further back (u) a pack sits on the model soldier than on the body
  * built in code: his plate carrier stands out further from his back (M3b).
  */
-const MODEL_PACK_BACK = 0.03;
+export const MODEL_PACK_BACK = 0.03;
 
 /**
- * The kit's mark on the model soldier (M3b): the machine gunner's, rocket
- * man's and flamer's; riflemen and the sergeant wear none. His helmet is tinted
- * with it (`soldierModel`) and his pack or fuel bottles are painted it.
+ * The kit's mark on the model soldier's helmet (M3b): the machine gunner's,
+ * rocket man's and flamer's, tinted over its camo (`soldierModel`), as are his
+ * pack or fuel bottles. Riflemen wear none; the sergeant is told by his radio
+ * and its antenna instead (M3e), his helmet left as it is.
  */
 export function modelMark(kit: SoldierKit): Color3 | undefined {
   return kit === 'sergeant' ? undefined : MARKS[kit];
@@ -142,7 +143,7 @@ export function modelMark(kit: SoldierKit): Color3 | undefined {
 /**
  * A body made elsewhere (the model soldier, `soldierModel`) with this kit's gun
  * merged in (`model`, from the weapon pack, or else the one built here), and
- * for a kit with a mark (`modelMark`) his pack or fuel bottles in it: the body
+ * for a kit with a mark his pack, fuel bottles or radio (the sergeant's) in it: the body
  * keeps its own uvs, the parts point at the sheet's blank corner.
  */
 export function withKit(
@@ -153,7 +154,7 @@ export function withKit(
   model?: Mesh,
 ): Mesh {
   const parts = tie(gunParts(scene, kit, model), 'gun');
-  const mark = modelMark(kit);
+  const mark = MARKS[kit];
   if (mark !== undefined) {
     const packed = shiftBack(pack(scene, UNIFORMS[faction], kit, mark), MODEL_PACK_BACK);
     parts.push(...tie(packed, 'chest'));
@@ -399,6 +400,9 @@ function arm(scene: Scene, { cloth, vest }: Uniform, grip: Grip['left'], side: 1
 }
 
 function pack(scene: Scene, { vest }: Uniform, kit: SoldierKit, mark: Color3): Mesh[] {
+  if (kit === 'sergeant') {
+    return radio(scene, mark);
+  }
   if (kit === 'flamer') {
     // Two fuel bottles and the hose to the gun.
     return [
@@ -424,6 +428,60 @@ function pack(scene: Scene, { vest }: Uniform, kit: SoldierKit, mark: Color3): M
     ),
     // A rolled mat under it.
     limb(scene, [-0.07, 0.505 - tall, -0.12], [0.07, 0.505 - tall, -0.12], [0.03, 0.03], vest, 0.6),
+  ];
+}
+
+/**
+ * The sergeant's radio (M3e): a squared-off pack, its dials on top, and a whip
+ * antenna from its left corner, a knob at its tip. The whip stands along his
+ * spine, flush with the pack's back, leaning out a little to his left: lying
+ * on his back, it lies on the floor, neither through it nor propping him up. The whip is
+ * drawn about three and a half times as thick as a real one and reaches a head above his
+ * helmet, so the squad's leader can be picked out from the game's camera
+ * (T-253): thinner, it broke up into a dotted hairline there.
+ */
+export const RADIO = {
+  /** The pack's middle and half its size (u), on the body built in code. */
+  center: [0, 0.6375, -0.124],
+  half: [0.082, 0.0975, 0.045],
+  /** Where the whip leaves the pack, and where its tip is (u). */
+  whipFoot: [-0.06, 0.745, -0.155],
+  whipTip: [-0.085, 1.17, -0.16],
+  /** Its radius at the foot and at the tip. */
+  whip: [0.011, 0.008],
+  /** The knob's radius. */
+  knob: 0.014,
+} as const;
+
+function radio(scene: Scene, mark: Color3): Mesh[] {
+  const dials = shade(mark, 0.55);
+  const [x, y, z] = RADIO.whipFoot;
+  const [tipX, tipY, tipZ] = RADIO.whipTip;
+  const [, middle, back] = RADIO.center;
+  const [halfWidth, halfHeight, halfDepth] = RADIO.half;
+  const bottom = middle - halfHeight;
+  const top = middle + halfHeight;
+  // Its edges rounded off: a little smaller at the bottom and top.
+  const edge = { halfWidth: halfWidth - 0.012, halfDepth: halfDepth - 0.01, z: back + 0.004 };
+  return [
+    rounded(
+      scene,
+      [
+        { y: bottom, ...edge },
+        { y: bottom + 0.015, halfWidth, halfDepth, z: back },
+        { y: top - 0.02, halfWidth, halfDepth, z: back },
+        { y: top, ...edge },
+      ],
+      mark,
+      0.5,
+    ),
+    // Two knobs and the handset's socket on top, and the whip's base.
+    limb(scene, [0.03, 0.73, -0.12], [0.03, 0.755, -0.12], [0.012, 0.012], dials),
+    limb(scene, [0.0, 0.73, -0.112], [0.0, 0.75, -0.112], [0.01, 0.01], dials),
+    box(scene, [0.03, 0.02, 0.02], [0.05, 0.735, -0.145], dials),
+    limb(scene, [x, 0.72, z], [x, y + 0.02, z], [0.013, 0.011], STEEL),
+    limb(scene, RADIO.whipFoot, RADIO.whipTip, RADIO.whip, STEEL),
+    limb(scene, RADIO.whipTip, [tipX, tipY + 0.012, tipZ], [RADIO.knob, RADIO.knob], STEEL),
   ];
 }
 

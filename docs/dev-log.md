@@ -56,6 +56,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Soldier models M3e: the sergeant's radio (2026-12-24)
+Brendan approved the plan and picked "tall whip" ([plan](plans/soldier-models.md) D40).
+- **Built:** `soldierBody` `radio()`, the sergeant's pack in both bodies (`pack` for the body built in code; `withKit` for the model, which now marks every kit in `MARKS` with its gear, the sergeant included, while his helmet stays untinted, `modelMark`): a rounded box in his olive, two knobs and a socket on top, a whip antenna from its left corner (`RADIO`: the pack's size, the whip's foot, tip, radii and knob) along his spine, its tip a head above his helmet. The ragdoll carries the radio and the whip as gear (`ragdollParts` `GEAR.sergeant`: a box, and a thin tube like the flamer's hose).
+- **Checked:** the soldier page (`/tools/soldier-look.html?kit=sergeant`, back, three-quarter, both sides) and the sandbox's soldier dummies from the slice camera at 1 and 2 × pixel density. The first whip (0.014 u across) broke into dots from the slice camera; at 0.022 u with a knob it reads as a line above his helmet (T-253). Lint, typecheck, tests, build.
+- **Issues:** the whip first leaned back from the pack; lying on his back it went 0.18 u through the floor (`RagdollWorld` and `ragdollParts` tests). Stood along his spine, flush with the pack's back, it lies on the floor. A handset on his chest strap was tried and dropped: shifted back with the pack to clear the model's plate carrier (`MODEL_PACK_BACK`), anything on his front would sink into it.
+
 ### Ragdolls on by default (2026-12-24)
 Brendan: "ragdoll default too". Soldiers shot or burned dead now fall into Jolt without `?ragdoll=on`; `?ragdoll=off` brings back the keyframed deaths ([plan](plans/soldier-models.md) D39).
 - **Built:** the option's default (`debugParams`, the dev panel's toggle), the docs and comments that named `?ragdoll=on`. Jolt already loaded at every start for the wrecks (W3b), and `warmUp` now waits for it unless `?ragdoll=off`.

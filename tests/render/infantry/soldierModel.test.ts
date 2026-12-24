@@ -148,7 +148,7 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
     },
   );
 
-  it('marks the machine gunner, rocket man and flamer with a pack and a tinted helmet; riflemen and the sergeant wear neither', () => {
+  it('marks the machine gunner, rocket man and flamer with a pack and a tinted helmet; the sergeant a radio and no tint; riflemen neither', () => {
     const scene = new Scene(new NullEngine());
     const helmet = model.roles.indexOf('helmet');
     for (const kit of SOLDIER_KITS) {
@@ -170,8 +170,12 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
       }
       // The rest of him is white by vertex whatever his kit, so his sheet shows as it is.
       expect(elsewhere, kit).toBe(0);
-      if (kit === 'rifle' || kit === 'sergeant') {
+      if (kit === 'rifle') {
         expect([packs, tinted], kit).toEqual([0, 0]);
+      } else if (kit === 'sergeant') {
+        // His radio (M3e), and his helmet as it is.
+        expect(packs, kit).toBeGreaterThan(0);
+        expect(tinted, kit).toBe(0);
       } else {
         expect(packs, kit).toBeGreaterThan(0);
         expect(tinted, kit).toBe(body.vertexRoles.filter((role) => role === helmet).length);
