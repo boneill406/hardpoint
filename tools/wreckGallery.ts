@@ -27,6 +27,7 @@ import { PrimitiveTankModel } from '../src/render/views/tank/PrimitiveTankModel'
 import { bakeWreck } from '../src/render/views/wreck/bakeWreck';
 import { Vfx } from '../src/render/vfx/Vfx';
 import { RagdollWorld } from '../src/render/ragdoll/RagdollWorld';
+import { WRECKS } from '../src/sim/defs/wrecks';
 import { WreckView } from '../src/render/views/WreckView';
 import { Arena } from '../src/sim/arena/Arena';
 import { Prop, type WreckOf } from '../src/sim/arena/Prop';
@@ -54,6 +55,14 @@ const VIEWS: Readonly<Record<(typeof CAMS)[number], readonly [number, number]>> 
   top: [-Math.PI / 2, 0.05],
   side: [-Math.PI / 2, 1.3],
 };
+/** Seconds between strikes on each wreck with `apart` and `motion` (W7). */
+const STRIKE_GAP = 1.2;
+
+/** A wreck's health in the game. */
+function fullHealth(def: VehicleDef): number {
+  return Math.max(1, Math.round(def.health * WRECKS.healthShare));
+}
+
 /** Columns and rows apart (u). */
 const APART = 7;
 
@@ -140,7 +149,7 @@ function start(): void {
     Math.abs(point.x) < size / 2 - radius && Math.abs(point.z) < size / 2 - radius;
   const only = query.get('row');
   const shown = only === null ? ROWS : ROWS.filter((_, row) => row === Number(only));
-  // `apart=s`: s seconds after it is ready, every wreck is shot apart (W4).
+  // `apart=s`: s seconds after it is ready, every wreck is shot apart (W4); with `motion`, bit by bit (W7).
   const apart = query.get('apart');
   const baked: { mesh: Mesh; at: Vec2; def: VehicleDef; wreck: WreckOf }[] = [];
   shown.forEach((def, row) => {
@@ -222,7 +231,7 @@ function start(): void {
         { width: def.hull.width, depth: def.hull.length },
         false,
         {
-          health: new Health(1),
+          health: new Health(fullHealth(def)),
           wreck,
         },
       );
@@ -256,10 +265,35 @@ function start(): void {
     }
   });
   const shootApart = (): void => {
-    for (const { mesh, at, def } of baked) {
-      mesh.dispose();
-      vfx.breakWreck(at, 0, def.hull.length, def.hull.width, 0.9);
+    if (views.length === 0) {
+      for (const { mesh, at, def } of baked) {
+        mesh.dispose();
+        vfx.breakWreck(at, 0, def.hull.length, def.hull.width, 0.9);
+      }
+      return;
     }
+    // With `motion`: a quarter of each wreck's health a strike, a chunk off each time (W7), then apart.
+    let strikes = 0;
+    const strike = (): void => {
+      strikes += 1;
+      baked.forEach(({ at, def, wreck }, i) => {
+        const view = views[i];
+        const left = fullHealth(def) * (1 - strikes / 4);
+        if (view === undefined) {
+          return;
+        }
+        if (strikes < 4) {
+          view.struck(wreck.death.point, left);
+          return;
+        }
+        vfx.breakWreck(at, 0, def.hull.length, def.hull.width, 0.9);
+        view.shatter(wreck.death.point);
+      });
+      if (strikes < 4) {
+        setTimeout(strike, STRIKE_GAP * 1000);
+      }
+    };
+    strike();
   };
   window.addEventListener('resize', () => engine.resize());
 }

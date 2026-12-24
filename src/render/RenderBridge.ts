@@ -9,7 +9,7 @@ import type { Transform } from '../sim/core/Transform';
 import type { Vec2 } from '../sim/core/Vec2';
 import { Vehicle } from '../sim/vehicles/Vehicle';
 import { Hazard } from '../sim/hazards/Hazard';
-import type { EntityView } from './views/EntityView';
+import type { EntityView, FrameTiming } from './views/EntityView';
 import { InfantryView } from './views/InfantryView';
 import { FallenSoldiers } from './views/infantry/FallenSoldiers';
 import type { SoldierModels } from './views/infantry/soldierModel';
@@ -23,6 +23,7 @@ import { SentryView } from './views/SentryView';
 import { TankView } from './views/TankView';
 import { WalkerView } from './views/WalkerView';
 import { WreckView } from './views/WreckView';
+import { WRECK_LOOK } from './views/wreck/wreckLook';
 import type { RagdollWorld } from './ragdoll/RagdollWorld';
 import type { SilhouetteStyle } from './views/tank/TankSilhouette';
 
@@ -59,6 +60,8 @@ export class RenderBridge {
   private vehicles: readonly Vehicle[] = [];
   /** Wrecks burnt out, sinking into the floor after their prop has gone (wrecks plan W2). */
   private readonly sinking: WreckView[] = [];
+  /** Wrecks shot apart (W7): their pieces lie about after the prop has gone, then sink. */
+  private readonly shattered: { view: WreckView; age: number }[] = [];
   /** Their ids, so a prop still in the world until the next tick gets no new view. */
   private readonly burntOut = new Set<EntityId>();
   /** The arena's walls and this frame's props: where a wreck's thrown turret may land (W3). */
@@ -99,6 +102,7 @@ export class RenderBridge {
         this.burntOut.delete(id);
       }
     }
+    this.layPieces(frame);
     this.sinkWrecks(frameSeconds);
   }
 
@@ -120,6 +124,36 @@ export class RenderBridge {
     this.views.delete(id);
     this.drawn.delete(id);
     this.sinking.push(view);
+  }
+
+  /**
+   * A wreck shot apart (W7, `WreckView.shatter`): its view leaves the bridge,
+   * its pieces lie `WRECK_LOOK.piecesLie` s where they fell, then sink.
+   */
+  shatter(id: EntityId): void {
+    const view = this.views.get(id);
+    this.burntOut.add(id);
+    if (!(view instanceof WreckView)) {
+      return;
+    }
+    this.views.delete(id);
+    this.drawn.delete(id);
+    this.shattered.push({ view, age: 0 });
+  }
+
+  private layPieces(frame: FrameTiming): void {
+    for (let i = this.shattered.length - 1; i >= 0; i--) {
+      const lying = this.shattered[i];
+      if (lying === undefined) {
+        continue;
+      }
+      lying.age += frame.seconds;
+      lying.view.update(lying.view.transform, frame);
+      if (lying.age >= WRECK_LOOK.piecesLie) {
+        this.shattered.splice(i, 1);
+        this.sinking.push(lying.view);
+      }
+    }
   }
 
   private sinkWrecks(seconds: number): void {
@@ -162,6 +196,8 @@ export class RenderBridge {
     this.drawn.clear();
     this.sinking.forEach((view) => view.dispose());
     this.sinking.length = 0;
+    this.shattered.forEach(({ view }) => view.dispose());
+    this.shattered.length = 0;
     this.burntOut.clear();
     // After the views: one whose soldier was killed this frame has just fallen.
     this.fallen.clear();

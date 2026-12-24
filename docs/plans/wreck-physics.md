@@ -5,7 +5,7 @@ _Written by Claude 2026-12-24; approved by Brendan the same day (W6 "lighter": m
 | Step | What | Status |
 |---|---|---|
 | W6 | Wrecks are heavy movable bodies: a ram nudges one, a tank pushing steadily slides it, soldiers still can't walk through | Done 2026-12-24 |
-| W7 | A wreck sheds pieces of itself as it is shot, then falls apart into the rest (render only) | Next |
+| W7 | A wreck sheds pieces of itself as it is shot, then falls apart into the rest (render only) | Done 2026-12-24 |
 
 ## W6: wrecks you can shove
 
@@ -53,4 +53,8 @@ Render only. No interface change, no new dependency.
 - **D3, the stock debris.** The stock charred pieces (`WRECK_CHUNKS`, T-235) shrink to a spray of small bits and dust that goes with the big chunks.
 - **D4, how long they stay.** The pieces lie in the Jolt world, at most 12 moving, as thrown parts do. Once the prop is gone they stay as the view's leftovers, like a burnt-out wreck, and sink after 20 s.
 - **D5, what you can't do.** They are render only, like a thrown turret today: tanks drive through them and shots pass them.
+- **D6, built (2026-12-24).**
+  - In Jolt, a wreck's box and its pieces share a collision group (`GroupFilterTable`, sub-groups 0 and 1), so a piece breaking off a standing wreck isn't pushed out of it.
+  - Wrecks with no physics yet keep their chunks and go at once, as before.
+  - `tools/wreck-gallery.html?motion=0.5&apart=5` strikes every wreck a quarter of its health at a time, 1.2 s apart.
 - **Checked:** `tools/wreck-gallery.html` with `apart=` for every vehicle; a wave run's frame rate with a few wrecks shot apart.

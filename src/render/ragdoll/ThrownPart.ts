@@ -11,6 +11,8 @@ export interface ThrowStart {
   readonly rotation: Quaternion;
   readonly velocity: Vector3;
   readonly spin: Vector3;
+  /** The wreck (its prop's id) it came off while it stands (W7): it passes through that wreck's box. */
+  readonly wreck?: number;
 }
 
 /** Steel on concrete: grips, barely bounces; a little drag so a spinning plate settles. */
@@ -98,6 +100,11 @@ export class ThrownPart {
     );
     jolt.destroy(made);
     jolt.destroy(shape);
+    if (start.wreck !== undefined) {
+      const group = this.world.wreckGroup(start.wreck, 'piece');
+      settings.mCollisionGroup = group;
+      jolt.destroy(group);
+    }
     settings.mFriction = SURFACE.friction;
     settings.mRestitution = SURFACE.restitution;
     settings.mLinearDamping = SURFACE.linear;

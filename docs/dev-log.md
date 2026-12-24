@@ -56,6 +56,22 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Wrecks W7: a wreck comes apart in pieces of itself, bit by bit (2026-12-24)
+[Plan](plans/wreck-physics.md), approved 2026-12-24. Brendan: "when you blow up a wreckage, the debris looks less/unrelated to the wreckage prior"; and, of the concrete, destruction should come apart bit by bit.
+- **Built** (render only):
+  - **The cut.** `bakeWreck` cuts what is still on a wreck into chunks of whole triangles, each on its own bone (`wreckChunks.cutChunks`): each gun, wheel or track, the turret, and the hull in a grid of cells. Vertices along a crack are copied.
+  - **Bit by bit.** Each `BarricadeHit` that takes it past another quarter of its health knocks off the next chunk, nearest the hit (`chunksKnockedOff`, `nextChunk`; `Renderer.wreckStruck` → `WreckView.struck` → `WreckRig.knockOff`). Guns go first, then wheels and tracks, then the turret, then the hull's cells. Each is thrown from where it is, up and away from the hit (`chunkThrow`), as a `ThrownPart` in Jolt.
+  - **The wreck's own box.** In Jolt the wreck's box and its pieces share a collision group (`GroupFilterTable`), so a piece breaking off a standing wreck isn't pushed out of it.
+  - **Shot apart.** The rest is flung off at once, harder. The view leaves the bridge (`RenderBridge.shatter`); its pieces lie 20 s (`WRECK_LOOK.piecesLie`), then sink. There is no fire or smoke after that.
+  - **The stock debris** (`WRECK_CHUNKS`) is now small bits and lumps only: 4 lumps and 26 bits, no plates.
+  - **The gallery.** With `?motion=0.5&apart=5`, `tools/wreck-gallery.html` strikes every wreck a quarter of its health at a time.
+- **Issues:** `Debris` parked its unused pieces on a box mesh, which the wreck's bits no longer have. They now start as the debris' first shape.
+- **Checked:**
+  - `tests/render/wreckChunks.test.ts`: hull cells, guns, track and turret; a long hull's four rows; triangles whole on one bone, with the floor left alone; nothing moved; the order they come off; none left; a chunk per quarter; the throw.
+  - In the gallery: the guns and then the tracks come off as each wreck is struck, then it falls apart into its own pieces.
+  - Tests, lint, typecheck, format, build. No soak: the sim is unchanged.
+- **Trade-offs:** T-251 (a chunk a quarter, render only), T-252 (hull cut in a grid, hollow pieces); T-235 reversed (the stock pieces are only the spray).
+
 ### Wrecks W6: wrecks you can shove (2026-12-24)
 [Plan](plans/wreck-physics.md), approved 2026-12-24 with "lighter" (1.5 × the vehicle's mass, not 3). Brendan: "you can move vehicles around before they die but they become immovable after they die".
 - **Built:**

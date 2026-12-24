@@ -454,8 +454,11 @@ export class GameSession {
       renderer.hitFlash(hit.barricade);
     }
     if (hit.destroyed && this.wrecks.delete(hit.barricade)) {
-      renderer.wreckShotApart(hit.barricade);
+      renderer.wreckShotApart(hit.barricade, hit.point);
       return;
+    }
+    if (this.wrecks.has(hit.barricade)) {
+      renderer.wreckStruck(hit.barricade, hit.point, hit.healthLeft);
     }
     const place = this.barricades.get(hit.barricade);
     if (hit.destroyed && place !== undefined) {

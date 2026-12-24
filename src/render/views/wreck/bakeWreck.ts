@@ -23,6 +23,7 @@ import { roadWheels, rollOnAfter, THROWN_TRACK, trackLinks, type TrackRun } from
 import { append, chunkShape, foldedPlate, linkShapes, wheelShape } from './wreckPieces';
 import { launch, partFrame, type LoosePart } from './looseParts';
 import { turretLanding, type OpenGround } from './turretLanding';
+import { cutChunks, type WreckChunk } from './wreckChunks';
 import { WRECK_MOTION } from './wreckMotion';
 import {
   offRing,
@@ -82,6 +83,8 @@ export interface BakedWreck {
   readonly mesh: Mesh;
   readonly damage: WreckDamage;
   readonly parts: readonly LoosePart[];
+  /** What is still on it, cut to come off bit by bit as it is shot apart (W7), each on its own bone after the parts'. */
+  readonly chunks: readonly WreckChunk[];
   readonly bones: number;
   readonly away: readonly [number, number];
   /**
@@ -153,11 +156,25 @@ export function bakeWreck(
   const thrown = turret === undefined ? pieces : [turret, ...pieces];
   const parts = looseParts(soup, thrown, wreck.vehicle);
   const away = hit.length() < 0.1 ? new Vec2(0, 1) : hit.scale(-1 / hit.length());
+  const firstChunk = WRECK_BONE.firstPart + parts.length;
+  const cut = cutChunks(
+    soup,
+    bonesOf(soup, parts, thrown, turretStart && turretGroups(guns)),
+    {
+      width: def.hull.width,
+      length: def.hull.length,
+      hullBone: WRECK_BONE.hull,
+      turretBone: WRECK_BONE.turret,
+      partOf,
+    },
+    firstChunk,
+  );
   return {
-    mesh: build(scene, name, soup, bonesOf(soup, parts, thrown, turretStart && turretGroups(guns))),
+    mesh: build(scene, name, cut.soup, cut.bones),
     damage,
     parts,
-    bones: WRECK_BONE.firstPart + parts.length,
+    chunks: cut.chunks,
+    bones: firstChunk + cut.chunks.length,
     away: [away.x, away.z],
     ...(turretStart === undefined ? {} : { turret: turretStart }),
   };
@@ -219,6 +236,23 @@ function topOf(
     }
   });
   return { top, x, z };
+}
+
+/** What a vertex still on the wreck is part of, for cutting it into chunks (W7): `x` sides a road wheel. */
+function partOf(group: number, x: number): string {
+  if (group >= WRECK_GROUP.gun && group < WRECK_GROUP.wheel) {
+    return `gun${group}`;
+  }
+  if (group >= WRECK_GROUP.wheel && group < WRECK_GROUP.debris) {
+    return `wheel${group}`;
+  }
+  if (group === WRECK_GROUP.trackLeft || (group === WRECK_GROUP.gear && x < 0)) {
+    return 'trackLeft';
+  }
+  if (group === WRECK_GROUP.trackRight || group === WRECK_GROUP.gear) {
+    return 'trackRight';
+  }
+  return group === WRECK_GROUP.turret ? 'turret' : 'hull';
 }
 
 /** Each vertex's bone: links on the floor, a thrown part's own, the turret's while it stays on, else the hull's. */

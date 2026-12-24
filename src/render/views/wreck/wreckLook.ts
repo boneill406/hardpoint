@@ -36,6 +36,8 @@ export const WRECK_LOOK = {
   ring: { color: [0.018, 0.016, 0.015], bulge: 0.07 },
   /** Burnt out (`WreckBurntOut`): it sinks `depth` u into the floor over `seconds`, easing in. */
   sink: { seconds: 2.4, depth: 1.5 },
+  /** Shot apart (W7): its pieces lie this long (s), then sink like a burnt-out wreck. */
+  piecesLie: 20,
 } as const;
 
 /** How strongly it burns at `age` (0 … 1): its degree's strength, then dying down, then out. */

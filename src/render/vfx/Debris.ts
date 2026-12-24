@@ -105,9 +105,11 @@ export class Debris {
       mesh.setEnabled(false);
       this.layers.set(shape, layer);
     }
+    // Unused, a piece is parked on a mesh this debris has (W7: a wreck's bits have no boxes).
+    const first = def.pieces[0]?.shape ?? 'box';
     this.chunks = Array.from({ length: def.pool }, (): Chunk => ({
       active: false,
-      shape: 'box',
+      shape: first,
       state: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, bounces: 0, resting: true },
       size: Vector3.One(),
       color: [1, 1, 1],

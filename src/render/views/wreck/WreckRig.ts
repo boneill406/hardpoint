@@ -5,12 +5,21 @@ import type { ThrownPart } from '../../ragdoll/ThrownPart';
 import { WRECK_BONE, type BakedWreck } from './bakeWreck';
 import type { DeathDegree } from './deathDegree';
 import type { LoosePart } from './looseParts';
+import { chunkThrow, nextChunk, type WreckChunk } from './wreckChunks';
 import { hullPose, turretSettle, WRECK_MOTION } from './wreckMotion';
 
-/** A thrown part flying in the physics, and the bone it moves. */
+/** A thrown part (or a chunk knocked off, W7) flying in the physics, and the bone it moves. */
 interface Flying {
-  readonly part: LoosePart;
+  /** Baked vertex → its body's frame (`LoosePart.unplace`). */
+  readonly unplace: Matrix;
   readonly body: ThrownPart;
+  readonly bone: Bone;
+}
+
+/** A chunk still on the wreck (W7): it rides the hull, or the turret. */
+interface Attached {
+  readonly index: number;
+  readonly chunk: WreckChunk;
   readonly bone: Bone;
 }
 
@@ -27,6 +36,13 @@ export class WreckRig {
   /** A turret left on, coming round from where the live one pointed: its bone and first pose. */
   private readonly turret: { bone: Bone; at: Vector3; turn: Quaternion } | undefined;
   private readonly flying: Flying[] = [];
+  /** What is still on it (W7), and what has come off. */
+  private readonly chunks: readonly WreckChunk[];
+  private attached: Attached[] = [];
+  private readonly gone = new Set<number>();
+  /** The hull's and the turret's poses as last drawn (mesh frame; the turret's on the hull's). */
+  private hullNow = Matrix.Identity();
+  private turretNow = Matrix.Identity();
   /** Bones of what lies on the floor as baked (a thrown track's links; parts, with no physics): they stay put when the wreck is shoved. */
   private readonly lying: Bone[] = [];
   /** The mesh's pose as first placed, what it was baked in. */
@@ -48,6 +64,9 @@ export class WreckRig {
     private readonly reach: number,
     world: Matrix,
     private readonly physics: RagdollWorld | undefined,
+    /** Its prop's id: its chunks and its box in the physics ignore each other (W7). */
+    private readonly group: number,
+    private readonly id: number,
   ) {
     this.skeleton = new Skeleton(`${name}-skeleton`, name, scene);
     this.skeleton.useTextureToStoreBoneMatrices = false;
@@ -71,9 +90,16 @@ export class WreckRig {
       baked.turret.decompose(new Vector3(), turn, at);
       this.turret = { bone: turretBone, at, turn };
       pose(turretBone, baked.turret);
+      this.turretNow = baked.turret.clone();
     } else {
       this.turret = undefined;
     }
+    this.chunks = baked.chunks;
+    this.attached = baked.chunks.flatMap((chunk, index) => {
+      const bone = bones[chunk.bone];
+      return bone === undefined ? [] : [{ index, chunk, bone }];
+    });
+    this.poseAttached();
     this.first = world.clone();
     this.at = world.clone();
     this.unworld = world.clone().invert();
@@ -89,7 +115,8 @@ export class WreckRig {
       if (physics === undefined) {
         this.lying.push(bone);
       } else {
-        this.flying.push({ part, bone, body: physics.throwPart(throwOf(part, world)) });
+        const body = physics.throwPart(throwOf(part, world));
+        this.flying.push({ unplace: part.unplace, bone, body });
         pose(bone, part.unplace.multiply(part.start));
       }
     }
@@ -110,16 +137,81 @@ export class WreckRig {
     this.age += seconds;
     const hull = hullPose(this.degree, this.age, this.away, this.reach);
     pose(this.hull, hull);
+    this.hullNow = hull;
     if (this.turret !== undefined) {
       const { bone, at, turn } = this.turret;
       const come = turretSettle(this.degree, this.age);
       bone.position = Vector3.Lerp(at, Vector3.Zero(), come);
       bone.rotationQuaternion = Quaternion.Slerp(turn, Quaternion.Identity(), come);
+      this.turretNow = Matrix.Compose(Vector3.One(), bone.rotationQuaternion, bone.position);
     }
+    this.poseAttached();
     this.poseFlying(this.physics?.alpha ?? 1);
     const turned = this.age > WRECK_MOTION.turretSettle[this.degree];
     const resting = hull.getTranslation().y === 0 && this.age > 0.1 && turned;
     this.settled = resting && this.flying.every(({ body }) => body.asleep);
+  }
+
+  /** How many chunks are still on it (W7). */
+  get chunksLeft(): number {
+    return this.attached.length;
+  }
+
+  /**
+   * Knocks `count` chunks off (W7), the next to go each time (`nextChunk`),
+   * thrown away from `hit` (mesh frame); `apart`: the wreck is falling apart,
+   * so harder. False with no physics to throw them in (they stay on).
+   */
+  knockOff(count: number, hit: Vector3, apart: boolean): boolean {
+    if (this.physics === undefined) {
+      return false;
+    }
+    for (let i = 0; i < count; i++) {
+      const index = nextChunk(this.chunks, this.gone, hit);
+      if (index === undefined) {
+        break;
+      }
+      this.throwChunk(index, hit, apart, this.physics);
+    }
+    return true;
+  }
+
+  private throwChunk(index: number, hit: Vector3, apart: boolean, physics: RagdollWorld): void {
+    const attached = this.attached.find((each) => each.index === index);
+    this.gone.add(index);
+    if (attached === undefined) {
+      return;
+    }
+    this.attached = this.attached.filter((each) => each !== attached);
+    const { chunk, bone } = attached;
+    const onWreck = chunk.baked.multiply(this.carrierOf(chunk));
+    const { velocity, spin } = chunkThrow(onWreck.getTranslation(), hit, apart, this.id, index);
+    const start = onWreck.multiply(this.at);
+    const scale = new Vector3();
+    const rotation = new Quaternion();
+    const position = new Vector3();
+    start.decompose(scale, rotation, position);
+    const body = physics.throwPart({
+      half: chunk.half,
+      position,
+      rotation,
+      velocity: Vector3.TransformNormal(velocity, this.at),
+      spin: Vector3.TransformNormal(spin, this.at),
+      wreck: this.group,
+    });
+    this.flying.push({ unplace: chunk.unplace, bone, body });
+    this.settled = false;
+  }
+
+  /** What a chunk rides: the hull, or the turret on it (mesh frame). */
+  private carrierOf(chunk: WreckChunk): Matrix {
+    return chunk.onTurret ? this.turretNow.multiply(this.hullNow) : this.hullNow;
+  }
+
+  private poseAttached(): void {
+    for (const { chunk, bone } of this.attached) {
+      pose(bone, this.carrierOf(chunk));
+    }
   }
 
   /** The wreck shoved (W6): everything off it re-read against where it is now. */
@@ -136,9 +228,9 @@ export class WreckRig {
   }
 
   private poseFlying(alpha: number): void {
-    for (const { part, body, bone } of this.flying) {
+    for (const { unplace, body, bone } of this.flying) {
       const local = body.pose(alpha).multiply(this.unworld);
-      pose(bone, part.unplace.multiply(local));
+      pose(bone, unplace.multiply(local));
     }
   }
 

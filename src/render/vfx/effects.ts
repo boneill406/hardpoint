@@ -1561,34 +1561,15 @@ export const CRATE_CHUNKS: DebrisDef = {
 };
 
 /**
- * A wreck shot apart (wrecks plan W4): bent plates off its hull and turret,
- * heavy chunks, and small bits, all charred. Heavier than a crate's boards:
- * they fly less far, bounce less and spin slower. Thrown from the wreck's
- * own footprint (`Vfx.breakWreck`).
+ * A wreck shot apart (wrecks plan W4): small charred bits and lumps, the spray
+ * that goes with the big pieces, which are now pieces of the wreck itself
+ * (W7, `WreckRig.knockOff`). Thrown from the wreck's own footprint
+ * (`Vfx.breakWreck`).
  */
 const WRECK_PIECES: readonly ChunkDef[] = [
-  // Plates: armor and skirts, the pieces that read as a tank; most bent.
-  {
-    count: 8,
-    shape: 'bent',
-    length: [0.45, 0.95],
-    width: [0.25, 0.5],
-    // Its whole height, fold and all; the plate itself is about a quarter of it.
-    thickness: [0.18, 0.3],
-    out: [1, 3],
-    up: [2, 4.5],
-  },
+  // Lumps: road wheels' hubs, bits of the turret ring.
   {
     count: 4,
-    length: [0.45, 0.95],
-    width: [0.25, 0.5],
-    thickness: [0.05, 0.08],
-    out: [1, 3],
-    up: [2, 4.5],
-  },
-  // Chunks: road wheels' hubs, the engine, bits of the turret ring.
-  {
-    count: 10,
     shape: 'lump',
     length: [0.2, 0.4],
     width: [0.15, 0.3],

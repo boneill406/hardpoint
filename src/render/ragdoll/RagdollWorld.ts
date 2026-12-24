@@ -33,6 +33,8 @@ const SCENERY_FRICTION = 0.8;
 const PENETRATION_SLOP = 0.004;
 /** A part this near (u) cover that goes may have lain on it: he is woken to fall on. */
 const LEANING = 0.35;
+/** A wreck's box, and the pieces knocked off it, in the wreck's own collision group (W7). */
+const WRECK_SUBGROUP = { box: 0, piece: 1 } as const;
 /**
  * A wreck's box here is as high as its slumped deck (W3b), not the sim's
  * 1.1 u (a lob's cover): corpses and thrown parts lie on what is drawn.
@@ -60,6 +62,8 @@ export class RagdollWorld {
   >();
   private ragdolls: Ragdoll[] = [];
   private thrown: ThrownPart[] = [];
+  /** A wreck's box and the pieces coming off it never meet (W7): sub-groups 0 and 1 of its own group. */
+  private readonly pieces: JoltModule.GroupFilterTable;
   private owed = 0;
   /** Values handed to Jolt, which copies them: one each, reused, so nothing is left on its heap. */
   private readonly scratch: { vec: JoltModule.Vec3; rvec: JoltModule.RVec3; quat: JoltModule.Quat };
@@ -90,6 +94,10 @@ export class RagdollWorld {
       2,
     );
     this.scratch = { vec: new jolt.Vec3(), rvec: new jolt.RVec3(), quat: new jolt.Quat() };
+    this.pieces = new jolt.GroupFilterTable(2);
+    this.pieces.DisableCollision(WRECK_SUBGROUP.box, WRECK_SUBGROUP.piece);
+    // Jolt frees a filter when the last group holding it goes; this keeps it for the world's life.
+    this.pieces.AddRef();
     this.physics = new jolt.JoltInterface(settings);
     jolt.destroy(settings);
     this.system = this.physics.GetPhysicsSystem();
@@ -132,7 +140,8 @@ export class RagdollWorld {
       const known = this.props.get(entity.id);
       if (known === undefined) {
         const height = heightOf(entity);
-        const body = this.standing(boxOf(entity), entity.transform.heading, height);
+        const group = entity.kind === 'wreck' ? entity.id : undefined;
+        const body = this.standing(boxOf(entity), entity.transform.heading, height, group);
         this.props.set(entity.id, { body, prop: entity, placed: entity.transform });
       } else if (moved(known.placed, entity.transform)) {
         this.move(known.body, entity, known.placed);
@@ -179,6 +188,14 @@ export class RagdollWorld {
   }
 
   /** A part thrown off a wreck flies, as `start` says (W3b). */
+  /**
+   * A collision group for wreck `id`'s box or for a piece off it (W7), so the
+   * two pass through each other; Jolt copies it, so the caller destroys it.
+   */
+  wreckGroup(id: number, what: keyof typeof WRECK_SUBGROUP): JoltModule.CollisionGroup {
+    return new this.jolt.CollisionGroup(this.pieces, id, WRECK_SUBGROUP[what]);
+  }
+
   throwPart(start: ThrowStart): ThrownPart {
     const part = new ThrownPart(this, start);
     this.thrown.push(part);
@@ -266,16 +283,22 @@ export class RagdollWorld {
   }
 
   /** A box standing on the floor: `box` its footprint, `heading` its turn, `height` how tall. */
-  private standing(box: BoxDef, heading: number, height: number): JoltModule.BodyID {
+  private standing(
+    box: BoxDef,
+    heading: number,
+    height: number,
+    wreck?: number,
+  ): JoltModule.BodyID {
     const at = toBabylonPosition(box.center);
     return this.fixed(
       new Vector3(at.x, height / 2, at.z),
       new Vector3(box.width / 2, height / 2, box.depth / 2),
       toBabylonRotationY(heading),
+      wreck,
     );
   }
 
-  private fixed(center: Vector3, half: Vector3, turn: number): JoltModule.BodyID {
+  private fixed(center: Vector3, half: Vector3, turn: number, wreck?: number): JoltModule.BodyID {
     const { jolt } = this;
     const shape = new jolt.BoxShapeSettings(this.vec(half), 0.02);
     const result = shape.Create();
@@ -289,6 +312,11 @@ export class RagdollWorld {
     jolt.destroy(result);
     jolt.destroy(shape);
     settings.mFriction = SCENERY_FRICTION;
+    if (wreck !== undefined) {
+      const group = this.wreckGroup(wreck, 'box');
+      settings.mCollisionGroup = group;
+      jolt.destroy(group);
+    }
     const made = this.bodies.CreateAndAddBody(settings, jolt.EActivation_DontActivate);
     jolt.destroy(settings);
     // Jolt returns a shared temporary: keep a copy.

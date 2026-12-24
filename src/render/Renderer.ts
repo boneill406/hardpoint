@@ -651,17 +651,29 @@ export class Renderer {
     this.bridge.burnOut(id);
   }
 
+  /** A shot struck a wreck, leaving it `healthLeft` (W7): a chunk of it may come off. */
+  wreckStruck(id: EntityId, point: Vec2, healthLeft: number): void {
+    const view = this.bridge.viewOf(id);
+    if (view instanceof WreckView) {
+      view.struck(point, healthLeft);
+    }
+  }
+
   /**
-   * A wreck was shot apart (`BarricadeHit` destroying it, wrecks plan W4): a
-   * small bang, a scorch and its charred pieces thrown about. Its view goes
-   * with its prop on the next sync, all at once: nothing is left to sink.
+   * A wreck was shot apart (`BarricadeHit` destroying it, W4, W7): a small
+   * bang, a scorch and small bits, and what was still on it flung off in
+   * pieces of itself, which lie a while and sink (`RenderBridge.shatter`).
+   * With no physics yet its view just goes with its prop.
    */
-  wreckShotApart(id: EntityId): void {
+  wreckShotApart(id: EntityId, point: Vec2): void {
     const view = this.bridge.viewOf(id);
     if (view instanceof WreckView) {
       const { position, heading } = view.transform;
       const { length, width } = view.hull;
       this.vfx.breakWreck(position, heading, length, width, WRECK_DEBRIS_HEIGHT);
+      if (view.shatter(point)) {
+        this.bridge.shatter(id);
+      }
     }
   }
 
