@@ -14,6 +14,12 @@ const DIAGONAL = Math.SQRT2;
 const POCKET_AREA = 16;
 /** It sets off from the nearest open cell that reaches the goal, if one is this near (u). */
 const POCKET_ESCAPE = 4;
+/**
+ * A goal shut in such a pocket (a tank parked in a corner wrecks closed) is
+ * reached as near as the start's region goes, if that is this near it (u):
+ * without it an AI had no path and stood still for good (soak, seed 4).
+ */
+const POCKET_REACH = 8;
 const NEIGHBORS: readonly (readonly [number, number])[] = [
   [1, 0],
   [-1, 0],
@@ -38,16 +44,19 @@ export class Pathfinder {
    * Waypoints from `from` to `to` (world units), excluding the start, ending at
    * the goal. A start or goal inside blocked cells is moved to the nearest open
    * cell. A start shut in a small pocket (`POCKET_AREA`) sets off from the
-   * nearest open cell that reaches the goal, within `POCKET_ESCAPE`.
-   * Undefined if no path exists.
+   * nearest open cell that reaches the goal, within `POCKET_ESCAPE`; a goal
+   * shut in one ends at the nearest cell the start reaches, within
+   * `POCKET_REACH`. Undefined if no path exists.
    */
   findPath(grid: NavGrid, from: Vec2, to: Vec2, cost?: CellCost): Vec2[] | undefined {
     const extraCost = cost && remembered(grid, cost);
-    const goalOpen = grid.isOpenAt(to);
-    const goal = goalOpen ? grid.cellAt(to) : grid.nearestOpen(to);
+    const asked = grid.isOpenAt(to) ? grid.cellAt(to) : grid.nearestOpen(to);
     const own = grid.isOpenAt(from) ? grid.cellAt(from) : grid.nearestOpen(from);
     const start =
-      goal === undefined || own === undefined ? own : outOfPocket(grid, from, own, goal);
+      asked === undefined || own === undefined ? own : outOfPocket(grid, from, own, asked);
+    const goal =
+      asked === undefined || start === undefined ? asked : toPocket(grid, to, asked, start);
+    const goalOpen = grid.isOpenAt(to) && goal === asked;
     const startOpen = start !== undefined && own === start && grid.isOpenAt(from);
     if (start === undefined || goal === undefined) {
       return undefined;
@@ -82,6 +91,22 @@ function outOfPocket(grid: NavGrid, from: Vec2, own: Cell, goal: Cell): Cell | u
   }
   const exit = grid.nearestOpen(from, (cell) => grid.regionOf(cell) === goalRegion);
   return exit !== undefined && grid.centerOf(exit).distanceTo(from) <= POCKET_ESCAPE ? exit : own;
+}
+
+/**
+ * `goal`, or, when it lies in a small region `start` isn't in, the nearest
+ * open cell to `to` in `start`'s region, if one is within reach: as near as
+ * the tank can get.
+ */
+function toPocket(grid: NavGrid, to: Vec2, goal: Cell, start: Cell): Cell {
+  const region = grid.regionOf(goal);
+  const startRegion = grid.regionOf(start);
+  const area = grid.regionSize(region) * grid.options.cellSize ** 2;
+  if (region === startRegion || area > POCKET_AREA) {
+    return goal;
+  }
+  const near = grid.nearestOpen(to, (cell) => grid.regionOf(cell) === startRegion);
+  return near !== undefined && grid.centerOf(near).distanceTo(to) <= POCKET_REACH ? near : goal;
 }
 
 /**

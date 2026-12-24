@@ -47,16 +47,17 @@ describe('Pathfinder', () => {
   });
 
   it('returns no path into a sealed area, rather than hanging', () => {
-    // A ring of walls around (5, 5); the goal inside is open but unreachable.
+    // A ring of walls around (4, 4), too big to count as a pocket; the goal
+    // inside is open but unreachable.
     const ring: BoxDef[] = [
-      { center: new Vec2(5, 8), width: 8, depth: 0.5 },
-      { center: new Vec2(5, 2), width: 8, depth: 0.5 },
-      { center: new Vec2(2, 5), width: 0.5, depth: 6 },
-      { center: new Vec2(8, 5), width: 0.5, depth: 6 },
+      { center: new Vec2(4, 9), width: 10, depth: 0.5 },
+      { center: new Vec2(4, -1), width: 10, depth: 0.5 },
+      { center: new Vec2(-1, 4), width: 0.5, depth: 10 },
+      { center: new Vec2(9, 4), width: 0.5, depth: 10 },
     ];
     const grid = gridWith(ring);
-    expect(grid.isOpenAt(new Vec2(5, 5))).toBe(true);
-    expect(pathfinder.findPath(grid, new Vec2(-6, -6), new Vec2(5, 5))).toBeUndefined();
+    expect(grid.isOpenAt(new Vec2(4, 4))).toBe(true);
+    expect(pathfinder.findPath(grid, new Vec2(-6, -6), new Vec2(4, 4))).toBeUndefined();
   });
 
   it('never squeezes diagonally between two blocked cells', () => {
@@ -100,6 +101,26 @@ describe('Pathfinder', () => {
     const exitCell = grid.cellAt(exit);
     expect(exitCell === undefined ? 0 : grid.regionOf(exitCell)).toBe(goalRegion);
     expect(path?.at(-1)).toEqual(new Vec2(8, 8));
+  });
+
+  it('a goal shut in a small pocket (a target tucked behind a wreck) gets a path to the nearest open cell that reaches it', () => {
+    const pocket: BoxDef[] = [
+      { center: new Vec2(0, 2.35), width: 2, depth: 1 },
+      { center: new Vec2(0, -2.35), width: 2, depth: 1 },
+      { center: new Vec2(-2.35, 0), width: 1, depth: 2 },
+      { center: new Vec2(2.35, 0), width: 1, depth: 2 },
+    ];
+    const grid = gridWith(pocket);
+    const from = new Vec2(8, 8);
+    const to = Vec2.ZERO;
+    const path = pathfinder.findPath(grid, from, to);
+    const end = path?.at(-1);
+    if (end === undefined) throw new Error('no path');
+    expect(end.distanceTo(to)).toBeLessThanOrEqual(4);
+    const endCell = grid.cellAt(end);
+    const fromCell = grid.cellAt(from);
+    if (endCell === undefined || fromCell === undefined) throw new Error('off the grid');
+    expect(grid.regionOf(endCell)).toBe(grid.regionOf(fromCell));
   });
 
   it('a large region shut off (a room behind a shut door) still gets no path', () => {
