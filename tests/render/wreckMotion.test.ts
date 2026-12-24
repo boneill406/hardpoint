@@ -1,7 +1,12 @@
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core';
 import { describe, expect, it } from 'vitest';
 import { launch, partFrame } from '../../src/render/views/wreck/looseParts';
-import { hullJolt, hullPose, WRECK_MOTION } from '../../src/render/views/wreck/wreckMotion';
+import {
+  hullJolt,
+  hullPose,
+  turretSettle,
+  WRECK_MOTION,
+} from '../../src/render/views/wreck/wreckMotion';
 
 const g = WRECK_MOTION.gravity;
 
@@ -96,5 +101,18 @@ describe('loose parts', () => {
     const spun = Quaternion.RotationAxis(spin.normalizeToNew(), angle);
     const landed = spun.multiply(Quaternion.Identity());
     expect(Math.abs(Quaternion.Dot(landed, turn))).toBeCloseTo(1);
+  });
+
+  it('a turret left on comes round from where it pointed, easing out, and stops', () => {
+    for (const degree of ['knockedOut', 'brewedUp', 'blownApart'] as const) {
+      const done = WRECK_MOTION.turretSettle[degree];
+      expect(turretSettle(degree, 0)).toBe(0);
+      expect(turretSettle(degree, done / 2)).toBeGreaterThan(0.5);
+      expect(turretSettle(degree, done)).toBe(1);
+      expect(turretSettle(degree, done * 3)).toBe(1);
+    }
+    expect(WRECK_MOTION.turretSettle.knockedOut).toBeGreaterThan(
+      WRECK_MOTION.turretSettle.brewedUp,
+    );
   });
 });

@@ -89,14 +89,28 @@ describe('wreckDamage (W3)', () => {
     expect(thrown).toBeLessThan(130);
   });
 
-  it('a Humvee blown apart lies on its side or roof and loses two wheels; tanks never roll', () => {
+  it('a Humvee blown apart loses two wheels, and may lie on its side or roof; tanks never roll', () => {
     for (let id = 1; id <= 30; id++) {
-      const humvee = wreckDamage('blownApart', id, HUMVEE, [1, 0]);
-      expect([Math.PI, Math.PI / 2, -Math.PI / 2]).toContain(humvee.rolled);
+      const humvee = wreckDamage('blownApart', id, HUMVEE, [1, 0], 2);
+      expect([0, Math.PI, Math.PI / 2, -Math.PI / 2]).toContain(humvee.rolled);
       expect(humvee.wheels.filter((wheel) => wheel.gone)).toHaveLength(2);
       expect(humvee.tracks).toEqual(['on', 'on']);
-      expect(wreckDamage('blownApart', id, TANK, [1, 0]).rolled).toBe(0);
+      expect(wreckDamage('blownApart', id, TANK, [1, 0], 2).rolled).toBe(0);
     }
+  });
+
+  it('a Humvee rolls over only sometimes, and more often the harder it was hit', () => {
+    const rolled = (score: number): number =>
+      Array.from({ length: 200 }, (_, i) => i + 1).filter(
+        (id) => wreckDamage('blownApart', id, HUMVEE, [1, 0], score).rolled !== 0,
+      ).length;
+    // The light cannon's 25 on its 30 health, and the heavy cannon's 55.
+    const light = rolled(25 / 30);
+    const heavy = rolled(55 / 30);
+    expect(light).toBeGreaterThan(20);
+    expect(light).toBeLessThan(90);
+    expect(heavy).toBeGreaterThan(light + 40);
+    expect(heavy).toBeLessThan(170);
   });
 
   it('its first dent is where it was struck, pushed in square to that face', () => {

@@ -16,7 +16,7 @@ import { Vec2 } from '../../../sim/core/Vec2';
 import { toBabylonRotationY } from '../../coords';
 import { HULL } from '../tank/bodies/hullHeights';
 import { PrimitiveTankModel } from '../tank/PrimitiveTankModel';
-import { deathDegree } from './deathDegree';
+import { deathDegree, deathScore } from './deathDegree';
 import { bendOffset, bumps, burntColor, dentOffset } from './mangle';
 import { at, subdivide, without, type Soup } from './subdivide';
 import { roadWheels, rollOnAfter, THROWN_TRACK, trackLinks, type TrackRun } from './thrownTrack';
@@ -48,8 +48,12 @@ export const WRECK_GROUP = {
   links: 92,
 };
 
-/** The wreck's skeleton (W3b): what lies on the floor, the hull, then a bone for each part thrown off. */
-export const WRECK_BONE = { floor: 0, hull: 1, firstPart: 2 } as const;
+/**
+ * The wreck's skeleton (W3b): what lies on the floor, the hull, the turret
+ * while it stays on (on the hull's bone, so it hops with it), then a bone for
+ * each part thrown off.
+ */
+export const WRECK_BONE = { floor: 0, hull: 1, turret: 2, firstPart: 3 } as const;
 
 /** Edges longer than this (u) are split, so a plate has vertices to dent and buckle. */
 const MAX_EDGE = 0.2;
@@ -80,6 +84,12 @@ export interface BakedWreck {
   readonly parts: readonly LoosePart[];
   readonly bones: number;
   readonly away: readonly [number, number];
+  /**
+   * The turret bone's first pose, on the hull's: where the live turret was,
+   * so it comes round to the wreck's from there and doesn't jump. None when
+   * it is thrown off or the wreck rolled over.
+   */
+  readonly turret?: Matrix;
 }
 
 /** A part as baked: its vertices, how it is turned, and where it flies from. */
@@ -111,12 +121,17 @@ export function bakeWreck(
   const frame = frameOf(wreck, model);
   const hit = toLocal(wreck.death.point.sub(placed.position), placed.heading);
   const degree = deathDegree(wreck.death, def.health);
-  let damage = wreckDamage(degree, wreck.vehicle, frame, [hit.x, hit.z]);
+  const score = deathScore(wreck.death, def.health);
+  let damage = wreckDamage(degree, wreck.vehicle, frame, [hit.x, hit.z], score);
   const landing = damage.turret.off ? landingOf(wreck, placed, open) : undefined;
   if (damage.turret.off && landing === undefined) {
     damage = { ...damage, turret: offRing(wreck.vehicle, 0) };
   }
   pose(model, wreck, placed.heading, damage);
+  const turretStart =
+    landing !== undefined || damage.rolled !== 0
+      ? undefined
+      : liveTurret(model, wreck, placed.heading, damage.turret);
   const guns = gunLines(model, wreck);
   const pivot = model.turret.getAbsolutePosition();
   let soup = subdivide(gather(model, guns), MAX_EDGE);
@@ -139,11 +154,12 @@ export function bakeWreck(
   const parts = looseParts(soup, thrown, wreck.vehicle);
   const away = hit.length() < 0.1 ? new Vec2(0, 1) : hit.scale(-1 / hit.length());
   return {
-    mesh: build(scene, name, soup, bonesOf(soup, parts, thrown)),
+    mesh: build(scene, name, soup, bonesOf(soup, parts, thrown, turretStart && turretGroups(guns))),
     damage,
     parts,
     bones: WRECK_BONE.firstPart + parts.length,
     away: [away.x, away.z],
+    ...(turretStart === undefined ? {} : { turret: turretStart }),
   };
 }
 
@@ -205,11 +221,19 @@ function topOf(
   return { top, x, z };
 }
 
-/** Each vertex's bone: links on the floor, a thrown part's own, else the hull's. */
-function bonesOf(soup: Soup, parts: readonly LoosePart[], thrown: readonly Thrown[]): number[] {
-  const bones = soup.groups.map((group): number =>
-    group === WRECK_GROUP.links ? WRECK_BONE.floor : WRECK_BONE.hull,
-  );
+/** Each vertex's bone: links on the floor, a thrown part's own, the turret's while it stays on, else the hull's. */
+function bonesOf(
+  soup: Soup,
+  parts: readonly LoosePart[],
+  thrown: readonly Thrown[],
+  turret: ReadonlySet<number> | undefined,
+): number[] {
+  const bones = soup.groups.map((group): number => {
+    if (group === WRECK_GROUP.links) {
+      return WRECK_BONE.floor;
+    }
+    return turret?.has(group) === true ? WRECK_BONE.turret : WRECK_BONE.hull;
+  });
   thrown.forEach((part, index) => {
     const bone = parts[index]?.bone ?? WRECK_BONE.hull;
     for (const v of part.members) {
@@ -614,10 +638,7 @@ function throwTurret(
   landing: Vec2,
   id: number,
 ): Thrown {
-  const carried = new Set([
-    WRECK_GROUP.turret,
-    ...guns.filter((gun) => gun.onTurret).map((gun) => gun.group),
-  ]);
+  const carried = turretGroups(guns);
   const members = membersOf(soup, (group) => carried.has(group));
   const over = wreckJitter(id, 31) < -0.2 ? Math.PI : (wreckJitter(id, 32) < 0 ? -1 : 1) * 1.8;
   const matrix = Matrix.Translation(-pivot.x, -pivot.y, -pivot.z)
@@ -633,6 +654,42 @@ function throwTurret(
   // On its ring: the body as baked, carried back by the throw undone.
   const from = frame.baked.multiply(thrown.clone().invert());
   return { members, rotation, from, rise: WRECK_MOTION.turretRise };
+}
+
+/** The turret and the guns it carries, by group. */
+function turretGroups(guns: readonly GunLine[]): Set<number> {
+  return new Set([
+    WRECK_GROUP.turret,
+    ...guns.filter((gun) => gun.onTurret).map((gun) => gun.group),
+  ]);
+}
+
+/**
+ * Where the live turret was, as a move from the posed one (both on the
+ * posed hull): its fate's slew, tilt, slide and lift undone. The model is
+ * left as posed.
+ */
+function liveTurret(
+  model: PrimitiveTankModel,
+  wreck: WreckOf,
+  heading: number,
+  fate: WreckDamage['turret'],
+): Matrix {
+  const { turret } = model;
+  const baked = turret.computeWorldMatrix(true).clone();
+  const rotation = turret.rotation.clone();
+  const position = turret.position.clone();
+  turret.rotation.set(0, toBabylonRotationY(wrapAngle(wreck.turret - heading)), 0);
+  turret.position.subtractInPlace(new Vector3(fate.slide[0], fate.lift, fate.slide[1]));
+  const live = turret.computeWorldMatrix(true).clone();
+  turret.rotation.copyFrom(rotation);
+  turret.position.copyFrom(position);
+  for (const node of [turret, ...turret.getDescendants(false)]) {
+    if (node instanceof TransformNode) {
+      node.computeWorldMatrix(true);
+    }
+  }
+  return baked.invert().multiply(live);
 }
 
 /** Torn-off plates, chunks and wheels on the floor about it, burnt like the rest; none inside a wall or prop. */

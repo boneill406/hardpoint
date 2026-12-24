@@ -21,7 +21,22 @@ export const WRECK_MOTION = {
   clearance: 0.04,
   /** Seconds at most a part moves; still moving then, it stops where it is. */
   most: 8,
+  /**
+   * Seconds a turret left on takes to come round from where the live one
+   * pointed to where the wreck's lies (Brendan: it "jerks to a new position"):
+   * a dying traverse, slow; jumped by a blast, quick.
+   */
+  turretSettle: { knockedOut: 0.6, brewedUp: 0.3, blownApart: 0.3 } satisfies Record<
+    DeathDegree,
+    number
+  >,
 } as const;
+
+/** How far (0 … 1, easing out) a turret left on has come round `seconds` after it died. */
+export function turretSettle(degree: DeathDegree, seconds: number): number {
+  const t = Math.min(1, Math.max(0, seconds / WRECK_MOTION.turretSettle[degree]));
+  return 1 - (1 - t) ** 3;
+}
 
 /** The hull's hop at `seconds` after it died: how high (u) and how far it tips (rad). */
 export function hullJolt(degree: DeathDegree, seconds: number): { lift: number; tip: number } {

@@ -1,4 +1,4 @@
-import type { DeathDegree } from './deathDegree';
+import { DEATH_DEGREES, type DeathDegree } from './deathDegree';
 import { wreckJitter } from './wreckLook';
 
 /** What became of one track. */
@@ -137,7 +137,14 @@ export const WRECK_DAMAGE = {
   offRingChance: 0.2,
   /** Brewed up: the chance one track is thrown (otherwise it sags). */
   trackThrownChance: 0.5,
-  /** Blown apart: a Humvee lands on its roof this often (otherwise its side). */
+  /**
+   * Blown apart, a Humvee rolls over only sometimes (Brendan: "every time you
+   * destroy a humvee it ends up on its side"): `least` of the time at the
+   * degree's threshold, rising to `most` at a score of `fullAt` (the heavy
+   * cannon's 55 on its 30 health is 1.8). Otherwise it stays on its wheels.
+   */
+  rollOver: { least: 0.15, most: 0.7, fullAt: 2 },
+  /** Rolled over, it lands on its roof this often (otherwise its side). */
   roofChance: 0.4,
 } as const;
 
@@ -159,6 +166,8 @@ export function wreckDamage(
   id: number,
   frame: WreckFrame,
   hit: readonly [number, number],
+  /** The killing hit's `deathScore`: how likely a Humvee blown apart is to roll. */
+  score: number = DEATH_DEGREES.blownApart,
 ): WreckDamage {
   const tune = WRECK_DAMAGE[degree];
   const tracks = trackFates(degree, id);
@@ -179,7 +188,7 @@ export function wreckDamage(
     bend: tune.bend * (0.6 + 0.4 * unit(id, 6)),
     tracks: frame.wheeled ? ['on', 'on'] : tracks,
     wheels: wheelFates(degree, id, frame.wheelCount),
-    rolled: frame.wheeled && degree === 'blownApart' ? rolledOver(id) : 0,
+    rolled: frame.wheeled && degree === 'blownApart' ? rolledOver(id, score) : 0,
     dents: dents(degree, id, frame, hit),
     debris: debris(degree, id, frame, hit),
     crumple: tune.crumple,
@@ -255,7 +264,14 @@ function wheelFates(
   }));
 }
 
-function rolledOver(id: number): number {
+/** How far a Humvee blown apart rolls (0: still on its wheels), likelier the harder it was hit. */
+function rolledOver(id: number, score: number): number {
+  const { least, most, fullAt } = WRECK_DAMAGE.rollOver;
+  const past = (score - DEATH_DEGREES.blownApart) / (fullAt - DEATH_DEGREES.blownApart);
+  const chance = least + (most - least) * Math.min(1, Math.max(0, past));
+  if (unit(id, 23) >= chance) {
+    return 0;
+  }
   if (unit(id, 21) < WRECK_DAMAGE.roofChance) {
     return Math.PI;
   }

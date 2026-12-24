@@ -5,7 +5,7 @@ import type { ThrownPart } from '../../ragdoll/ThrownPart';
 import { WRECK_BONE, type BakedWreck } from './bakeWreck';
 import type { DeathDegree } from './deathDegree';
 import type { LoosePart } from './looseParts';
-import { hullPose } from './wreckMotion';
+import { hullPose, turretSettle, WRECK_MOTION } from './wreckMotion';
 
 /** A thrown part flying in the physics, and the bone it moves. */
 interface Flying {
@@ -24,6 +24,8 @@ interface Flying {
 export class WreckRig {
   private readonly skeleton: Skeleton;
   private readonly hull: Bone;
+  /** A turret left on, coming round from where the live one pointed: its bone and first pose. */
+  private readonly turret: { bone: Bone; at: Vector3; turn: Quaternion } | undefined;
   private readonly flying: Flying[] = [];
   private readonly unworld: Matrix;
   private age = 0;
@@ -43,10 +45,12 @@ export class WreckRig {
   ) {
     this.skeleton = new Skeleton(`${name}-skeleton`, name, scene);
     this.skeleton.useTextureToStoreBoneMatrices = false;
-    const bones = Array.from(
-      { length: baked.bones },
-      (_, i) => new Bone(`${name}-bone-${i}`, this.skeleton, null, Matrix.Identity()),
-    );
+    const bones: Bone[] = [];
+    for (let i = 0; i < baked.bones; i++) {
+      // The turret rides on the hull, so it hops with it.
+      const parent = i === WRECK_BONE.turret ? (bones[WRECK_BONE.hull] ?? null) : null;
+      bones.push(new Bone(`${name}-bone-${i}`, this.skeleton, parent, Matrix.Identity()));
+    }
     mesh.numBoneInfluencers = 1;
     mesh.skeleton = this.skeleton;
     const hull = bones[WRECK_BONE.hull];
@@ -54,6 +58,16 @@ export class WreckRig {
       throw new Error('A wreck has a hull bone');
     }
     this.hull = hull;
+    const turretBone = bones[WRECK_BONE.turret];
+    if (baked.turret !== undefined && turretBone !== undefined) {
+      const at = new Vector3();
+      const turn = new Quaternion();
+      baked.turret.decompose(new Vector3(), turn, at);
+      this.turret = { bone: turretBone, at, turn };
+      pose(turretBone, baked.turret);
+    } else {
+      this.turret = undefined;
+    }
     this.unworld = world.clone().invert();
     if (physics === undefined) {
       return;
@@ -75,12 +89,19 @@ export class WreckRig {
     this.age += seconds;
     const hull = hullPose(this.degree, this.age, this.away, this.reach);
     pose(this.hull, hull);
+    if (this.turret !== undefined) {
+      const { bone, at, turn } = this.turret;
+      const come = turretSettle(this.degree, this.age);
+      bone.position = Vector3.Lerp(at, Vector3.Zero(), come);
+      bone.rotationQuaternion = Quaternion.Slerp(turn, Quaternion.Identity(), come);
+    }
     const alpha = this.physics?.alpha ?? 1;
     for (const { part, body, bone } of this.flying) {
       const local = body.pose(alpha).multiply(this.unworld);
       pose(bone, part.unplace.multiply(local));
     }
-    const resting = hull.getTranslation().y === 0 && this.age > 0.1;
+    const turned = this.age > WRECK_MOTION.turretSettle[this.degree];
+    const resting = hull.getTranslation().y === 0 && this.age > 0.1 && turned;
     this.settled = resting && this.flying.every(({ body }) => body.asleep);
   }
 
