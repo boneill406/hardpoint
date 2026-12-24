@@ -186,6 +186,8 @@ export class GameSession {
    * they explode on `WreckLeft`, as big as their death was hard (wrecks plan W3).
    */
   private readonly wreckers = new Map<EntityId, number>();
+  /** Wrecks standing: one shot apart breaks into pieces (wrecks plan W4), unlike a barricade. */
+  private readonly wrecks = new Set<EntityId>();
 
   /** Physics (Rapier's WASM) loads asynchronously, so sessions are built with this. */
   static async create(seed: number, deps: SessionDeps): Promise<GameSession> {
@@ -403,10 +405,8 @@ export class GameSession {
     } else if (entity instanceof Prop && entity.kind === 'barricade') {
       this.surfaces.set(id, 'metal');
     } else if (entity instanceof Prop && entity.kind === 'wreck') {
-      // Until W4 a wreck shot apart goes like a barricade: sparks and smoke along it.
       this.surfaces.set(id, 'metal');
-      const { position, heading } = entity.transform;
-      this.barricades.set(id, { point: position, heading, width: entity.size.width });
+      this.wrecks.add(id);
     } else if (entity instanceof Prop && entity.kind === 'door') {
       this.surfaces.set(id, 'metal');
       this.noteDoor(id, entity);
@@ -441,7 +441,10 @@ export class GameSession {
     }
   }
 
-  /** A barricade hit: a damage number and a flash, like a tank's; sparks and smoke when it goes. */
+  /**
+   * A barricade or wreck hit: a damage number and a flash, like a tank's; when
+   * it goes, a barricade's sparks and smoke, or a wreck's pieces (W4).
+   */
   private barricadeHit(hit: SimEvents['BarricadeHit']): void {
     const { renderer } = this.deps;
     if (hit.continuous === true) {
@@ -449,6 +452,10 @@ export class GameSession {
     } else {
       this.overlay?.recordHit(hit.point, hit.damage);
       renderer.hitFlash(hit.barricade);
+    }
+    if (hit.destroyed && this.wrecks.delete(hit.barricade)) {
+      renderer.wreckShotApart(hit.barricade);
+      return;
     }
     const place = this.barricades.get(hit.barricade);
     if (hit.destroyed && place !== undefined) {
@@ -674,7 +681,7 @@ export class GameSession {
       renderer.explode(vehicle, point, deathDegree(death, health ?? 1));
     });
     events.on('WreckBurntOut', ({ wreck }) => {
-      this.barricades.delete(wreck);
+      this.wrecks.delete(wreck);
       renderer.wreckBurntOut(wreck);
     });
     events.on('BarricadeLowered', ({ barricade }) => {

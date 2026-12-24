@@ -95,6 +95,8 @@ const EMBERS_BELOW_SMOKE = 0.07;
 const HULL_SPARK_HEIGHT = 0.82;
 /** Embers a second off a wreck burning fully (wrecks plan W2). */
 const WRECK_EMBERS = 6;
+/** How high a wreck's pieces start from when it is shot apart (u): its hull and turret. */
+const WRECK_DEBRIS_HEIGHT = 0.9;
 
 /** Barricade effects: how high its sparks and smoke start (u) and their sizes. */
 const BARRICADE_EFFECTS = {
@@ -336,6 +338,7 @@ export class Renderer {
     canvas?.style.setProperty('visibility', 'hidden');
     this.vfx.explode(Vec2.ZERO);
     this.vfx.breakCrate(Vec2.ZERO, 1, 1, CRATE_HEIGHT);
+    this.vfx.breakWreck(Vec2.ZERO, 0, 3, 1.8, WRECK_DEBRIS_HEIGHT);
     this.vfx.eject('cannon', Vec2.ZERO, 1, 0);
     // Shaders compile in the background, so a mesh may need a few frames before it is first drawn.
     for (let frame = 0; frame < WARM_UP_FRAMES; frame++) {
@@ -644,6 +647,20 @@ export class Renderer {
       }
     }
     this.bridge.burnOut(id);
+  }
+
+  /**
+   * A wreck was shot apart (`BarricadeHit` destroying it, wrecks plan W4): a
+   * small bang, a scorch and its charred pieces thrown about. Its view goes
+   * with its prop on the next sync, all at once: nothing is left to sink.
+   */
+  wreckShotApart(id: EntityId): void {
+    const view = this.bridge.viewOf(id);
+    if (view instanceof WreckView) {
+      const { position, heading } = view.transform;
+      const { length, width } = view.hull;
+      this.vfx.breakWreck(position, heading, length, width, WRECK_DEBRIS_HEIGHT);
+    }
   }
 
   /**

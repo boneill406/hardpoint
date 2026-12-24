@@ -1475,6 +1475,8 @@ export const CASINGS = {
 /** One kind of piece a broken crate throws: how many, size ranges (u), and how hard it is thrown out and up (u/s). */
 export interface ChunkDef {
   readonly count: number;
+  /** A plain box (default), a plate bent across its length, or a lump (wrecks plan W4). */
+  readonly shape?: 'box' | 'bent' | 'lump';
   readonly length: readonly [number, number];
   readonly width: readonly [number, number];
   readonly thickness: readonly [number, number];
@@ -1512,12 +1514,34 @@ const CRATE_PIECES: readonly ChunkDef[] = [
   },
 ];
 
+/** What something breaks into (`Debris`): its pieces, their tones, and how they fly and lie. */
+export interface DebrisDef {
+  readonly pieces: readonly ChunkDef[];
+  /** Tumble, rad/s, at most 1.5× this. */
+  readonly spin: number;
+  /** Tones, picked at random per piece. */
+  readonly colors: readonly (readonly [number, number, number])[];
+  /** Pieces out at once; then the oldest are reused. */
+  readonly pool: number;
+  readonly physics: {
+    readonly gravity: number;
+    readonly restitution: number;
+    readonly friction: number;
+    readonly maxBounces: number;
+  };
+  /** Seconds to ease from tumbling into lying flat once it stops (like casings). */
+  readonly settle: number;
+  /** Seconds a piece lasts before it fades. */
+  readonly lie: number;
+  readonly fade: number;
+}
+
 /**
  * A broken crate (M6-4, plan D14): pieces that tumble, bounce, settle flat,
  * lie and fade. Not collidable. Brendan asked for more twice: 13 pieces, then
  * 26, now 80 (P37).
  */
-export const CRATE_CHUNKS = {
+export const CRATE_CHUNKS: DebrisDef = {
   pieces: CRATE_PIECES,
   spin: 10,
   /** Wood tones, picked at random per piece: the crate's color, a lighter fresh-cut one and a darker one. */
@@ -1534,7 +1558,85 @@ export const CRATE_CHUNKS = {
   /** Seconds a piece lasts before it fades: for good (P11, Brendan), until its place in the pool is needed. */
   lie: Number.POSITIVE_INFINITY,
   fade: 1.5,
-} as const;
+};
+
+/**
+ * A wreck shot apart (wrecks plan W4): bent plates off its hull and turret,
+ * heavy chunks, and small bits, all charred. Heavier than a crate's boards:
+ * they fly less far, bounce less and spin slower. Thrown from the wreck's
+ * own footprint (`Vfx.breakWreck`).
+ */
+const WRECK_PIECES: readonly ChunkDef[] = [
+  // Plates: armor and skirts, the pieces that read as a tank; most bent.
+  {
+    count: 8,
+    shape: 'bent',
+    length: [0.45, 0.95],
+    width: [0.25, 0.5],
+    // Its whole height, fold and all; the plate itself is about a quarter of it.
+    thickness: [0.18, 0.3],
+    out: [1, 3],
+    up: [2, 4.5],
+  },
+  {
+    count: 4,
+    length: [0.45, 0.95],
+    width: [0.25, 0.5],
+    thickness: [0.05, 0.08],
+    out: [1, 3],
+    up: [2, 4.5],
+  },
+  // Chunks: road wheels' hubs, the engine, bits of the turret ring.
+  {
+    count: 10,
+    shape: 'lump',
+    length: [0.2, 0.4],
+    width: [0.15, 0.3],
+    thickness: [0.12, 0.22],
+    out: [0.8, 2.5],
+    up: [1.5, 3.5],
+  },
+  // Bits: bolts, links, fragments; light, so they go farthest.
+  {
+    count: 26,
+    shape: 'lump',
+    length: [0.06, 0.16],
+    width: [0.04, 0.1],
+    thickness: [0.03, 0.06],
+    out: [2, 6],
+    up: [2, 6],
+  },
+];
+
+export const WRECK_CHUNKS: DebrisDef = {
+  pieces: WRECK_PIECES,
+  spin: 7,
+  /** Charred metal: soot black, burnt gray, rust, and a little scorched paint left. */
+  colors: [
+    [0.08, 0.075, 0.07],
+    [0.16, 0.15, 0.14],
+    [0.22, 0.13, 0.08],
+    [0.27, 0.26, 0.2],
+  ],
+  /** All twelve wrecks' worth (`WRECKS.most`); then the oldest pieces are reused. */
+  pool: 600,
+  physics: { gravity: 14, restitution: 0.22, friction: 0.6, maxBounces: 1 },
+  settle: 0.25,
+  /** For good, like the crates' (P11). */
+  lie: Number.POSITIVE_INFINITY,
+  fade: 1.5,
+};
+
+/**
+ * The bang of a wreck shot apart (W4): smaller than a death, no column (it
+ * has burnt already), with a scorch.
+ */
+export const WRECK_SHOT_APART: ExplosionSize = {
+  scale: 0.6,
+  speed: 0.8,
+  light: 0.45,
+  column: false,
+};
 
 /** Tread marks (M6-4, plan D14): faint dark prints left every `spacing` u under each track. */
 export const TREAD_MARKS = {

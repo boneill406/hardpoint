@@ -21,9 +21,11 @@ import {
   StandardMaterial,
   Vector3,
 } from '@babylonjs/core';
+import type { Mesh } from '@babylonjs/core';
 import { toBabylonPosition } from '../src/render/coords';
 import { PrimitiveTankModel } from '../src/render/views/tank/PrimitiveTankModel';
 import { bakeWreck } from '../src/render/views/wreck/bakeWreck';
+import { Vfx } from '../src/render/vfx/Vfx';
 import { DEATH_DEGREES, type DeathDegree } from '../src/render/views/wreck/deathDegree';
 import { Vec2 } from '../src/sim/core/Vec2';
 import { HEAVY_TANK, INSURGENT_TANK, PLAYER_TANK, SCOUT } from '../src/sim/defs/vehicles';
@@ -132,6 +134,9 @@ function start(): void {
     Math.abs(point.x) < size / 2 - radius && Math.abs(point.z) < size / 2 - radius;
   const only = query.get('row');
   const shown = only === null ? ROWS : ROWS.filter((_, row) => row === Number(only));
+  // `apart=s`: s seconds after it is ready, every wreck is shot apart (W4).
+  const apart = query.get('apart');
+  const baked: { mesh: Mesh; at: Vec2; def: VehicleDef }[] = [];
   shown.forEach((def, row) => {
     const live = new PrimitiveTankModel(scene, `live-${row}`, def, 'insurgent');
     live.root.position = toBabylonPosition(new Vec2(columnX(0), rowZ(row)));
@@ -165,6 +170,7 @@ function start(): void {
       mesh.material = wreckLook;
       mesh.receiveShadows = true;
       shadows.addShadowCaster(mesh);
+      baked.push({ mesh, at, def });
     });
   });
 
@@ -182,10 +188,23 @@ function start(): void {
   camera.minZ = 0.1;
   camera.wheelPrecision = 20;
   camera.attachControl(canvas, true);
-  engine.runRenderLoop(() => scene.render());
+  const vfx = new Vfx(scene, 0.3);
+  engine.runRenderLoop(() => {
+    vfx.update([], [], [], [], engine.getDeltaTime() / 1000);
+    scene.render();
+  });
   scene.executeWhenReady(() => {
     document.body.dataset.ready = 'yes';
+    if (apart !== null) {
+      setTimeout(() => shootApart(), Number(apart) * 1000);
+    }
   });
+  const shootApart = (): void => {
+    for (const { mesh, at, def } of baked) {
+      mesh.dispose();
+      vfx.breakWreck(at, 0, def.hull.length, def.hull.width, 0.9);
+    }
+  };
   window.addEventListener('resize', () => engine.resize());
 }
 

@@ -8,6 +8,9 @@ import {
   EXPLOSION_BURSTS,
   EXPLOSION_LIGHT,
   EXPLOSION_SIZES,
+  CRATE_CHUNKS,
+  WRECK_CHUNKS,
+  WRECK_SHOT_APART,
   type ExplosionSize,
   SHELL_TRAIL,
   MISSILE_TRAIL,
@@ -35,7 +38,7 @@ import {
 } from './effects';
 import { addFade } from './particleFade';
 import { Casings } from './Casings';
-import { CrateChunks } from './CrateChunks';
+import { Debris } from './Debris';
 import { MuzzleLights } from './MuzzleLights';
 import { TreadMarks, type TrackedTank } from './TreadMarks';
 import { Scorches } from './Scorches';
@@ -91,7 +94,8 @@ export class Vfx {
   private readonly canisters: SmokeCanisters;
   private readonly electric: ElectricArcs;
   private readonly casings: Casings;
-  private readonly chunks: CrateChunks;
+  private readonly chunks: Debris;
+  private readonly wreckChunks: Debris;
   private readonly treads: TreadMarks;
   private readonly slugTrails: SlugTrails;
   private readonly beams: SlugTrails;
@@ -116,7 +120,8 @@ export class Vfx {
     });
     this.electric = new ElectricArcs(scene);
     this.casings = new Casings(scene);
-    this.chunks = new CrateChunks(scene);
+    this.chunks = new Debris(scene, CRATE_CHUNKS, 'crate-chunks');
+    this.wreckChunks = new Debris(scene, WRECK_CHUNKS, 'wreck-chunks');
     this.treads = new TreadMarks(scene);
     this.slugTrails = new SlugTrails(scene, 'slug-trails', slugTrailHeight, SLUG_TRAIL);
     this.beams = new SlugTrails(scene, 'rail-beams', slugTrailHeight, RAIL_BEAM);
@@ -320,6 +325,18 @@ export class Vfx {
     this.chunks.burst(at.x, at.z, width, depth, height);
   }
 
+  /**
+   * A wreck was shot apart (wrecks plan W4): a small bang and a scorch, and
+   * charred plates, chunks and bits thrown from its `length` × `width`
+   * footprint, lying along `heading`, from up to `height`.
+   */
+  breakWreck(point: Vec2, heading: number, length: number, width: number, height: number): void {
+    this.explode(point, WRECK_SHOT_APART);
+    this.burst('dustSmall', point, 0.05, Vec2.ZERO);
+    const at = toBabylonPosition(point);
+    this.wreckChunks.burst(at.x, at.z, width, length, height, heading);
+  }
+
   /** A gun fired: throw its spent casing out of the breech (M6-2b). */
   eject(kind: CasingKind, breech: Vec2, height: number, heading: number, scale = 1): void {
     this.casings.eject(kind, breech, height, heading, scale);
@@ -439,6 +456,7 @@ export class Vfx {
     this.beams.update([], frameSeconds);
     this.treads.update(tanks, frameSeconds);
     this.chunks.update(frameSeconds);
+    this.wreckChunks.update(frameSeconds);
     this.lights.update(frameSeconds);
     this.columns.update(frameSeconds);
     this.scorches.update(frameSeconds);
@@ -461,6 +479,7 @@ export class Vfx {
     this.electric.clear();
     this.casings.clear();
     this.chunks.clear();
+    this.wreckChunks.clear();
     this.treads.clear();
     for (const scatter of this.scatters.values()) {
       scatter.clear();
@@ -487,6 +506,7 @@ export class Vfx {
     this.electric.dispose();
     this.casings.dispose();
     this.chunks.dispose();
+    this.wreckChunks.dispose();
     this.treads.dispose();
     for (const scatter of this.scatters.values()) {
       scatter.dispose();
