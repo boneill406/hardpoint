@@ -9,7 +9,28 @@ import { SLICE_ARENA, WAVE_ARENA } from '../../../src/sim/defs/arenas';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 const arenaOf = (seed: number): ArenaDef => generateArena(new Rng(seed), WAVE_ARENA, NAV_GRID);
-const coverOf = (arena: ArenaDef): readonly BoxDef[] => [...arena.pillars, ...arena.crates];
+const coverOf = (arena: ArenaDef): readonly BoxDef[] => [
+  ...arena.pillars,
+  ...arena.crates,
+  ...(arena.concrete ?? []).map((piece) => piece.box),
+];
+/** Barriers, and walls counted once each (their blocks touch end to end). */
+const concreteSpots = (arena: ArenaDef): number => {
+  const pieces = arena.concrete ?? [];
+  const barriers = pieces.filter((piece) => piece.kind === 'concreteBarrier').length;
+  const blocks = pieces.filter((piece) => piece.kind === 'concreteWall').map((piece) => piece.box);
+  const ends = blocks.filter(
+    (a) =>
+      blocks.filter(
+        (b) =>
+          b !== a &&
+          Math.abs(Math.abs(a.center.x - b.center.x) - (a.width + b.width) / 2) < 1e-6 !==
+            Math.abs(Math.abs(a.center.z - b.center.z) - (a.depth + b.depth) / 2) < 1e-6 &&
+          (Math.abs(a.center.x - b.center.x) < 1e-6 || Math.abs(a.center.z - b.center.z) < 1e-6),
+      ).length === 1,
+  ).length;
+  return barriers + ends / 2;
+};
 
 describe('generateArena (P65)', () => {
   it('the same seed gives the same arena, and other seeds others', () => {
@@ -19,12 +40,13 @@ describe('generateArena (P65)', () => {
     );
   });
 
-  it('always finds a layout, with the GDD’s 6–8 pillars and 12–16 crates', () => {
+  it('always finds a layout, with the GDD’s 6–8 pillars (concrete counted as pillars) and 12–16 crates', () => {
     for (const seed of SEEDS) {
       const arena = arenaOf(seed);
       expect(arena.name, `seed ${seed}`).toBe('Generated arena');
-      expect(arena.pillars.length).toBeGreaterThanOrEqual(6);
-      expect(arena.pillars.length).toBeLessThanOrEqual(8);
+      const solid = arena.pillars.length + concreteSpots(arena);
+      expect(solid, `seed ${seed}`).toBeGreaterThanOrEqual(6);
+      expect(solid, `seed ${seed}`).toBeLessThanOrEqual(8);
       expect(arena.crates.length).toBeGreaterThanOrEqual(12);
       expect(arena.crates.length).toBeLessThanOrEqual(16);
     }
@@ -74,6 +96,22 @@ describe('generateArena (P65)', () => {
           expect(nearest, `seed ${seed} at ${x}, ${z}`).toBeLessThanOrEqual(11.5);
         }
       }
+    }
+  });
+
+  it('lays concrete in most arenas, barriers and walls of 3–5 blocks both', () => {
+    const arenas = SEEDS.map(arenaOf);
+    const withConcrete = arenas.filter((arena) => (arena.concrete ?? []).length > 0);
+    expect(withConcrete.length).toBeGreaterThan(SEEDS.length * 0.8);
+    const kinds = new Set(arenas.flatMap((arena) => (arena.concrete ?? []).map((p) => p.kind)));
+    expect(kinds).toEqual(new Set(['concreteBarrier', 'concreteWall']));
+    for (const arena of arenas) {
+      const blocks = (arena.concrete ?? []).filter((p) => p.kind === 'concreteWall').length;
+      const walls =
+        concreteSpots(arena) -
+        (arena.concrete ?? []).filter((p) => p.kind === 'concreteBarrier').length;
+      expect(blocks).toBeGreaterThanOrEqual(walls * 3);
+      expect(blocks).toBeLessThanOrEqual(walls * 5);
     }
   });
 

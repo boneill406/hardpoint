@@ -19,12 +19,12 @@ import { TICK_RATE } from '../sim/core/time';
 import { TickQueue } from './TickQueue';
 import type { WeaponDef } from '../sim/combat/WeaponDef';
 import type { SimEvents } from '../sim/core/SimEvents';
-import { Prop } from '../sim/arena/Prop';
+import { isConcrete, Prop } from '../sim/arena/Prop';
 import type { EntityId } from '../sim/core/Entity';
 import { Hazard } from '../sim/hazards/Hazard';
 import { Simulation } from '../sim/core/Simulation';
 import { Vec2 } from '../sim/core/Vec2';
-import { SLICE_ARENA, WAVE_ARENA } from '../sim/defs/arenas';
+import { SANDBOX_ARENA, SLICE_ARENA, WAVE_ARENA } from '../sim/defs/arenas';
 import type { ArenaDef } from '../sim/arena/ArenaDef';
 import { generateArena } from '../sim/arena/generateArena';
 import type { FloorDef } from '../sim/arena/FloorDef';
@@ -188,6 +188,8 @@ export class GameSession {
   private readonly wreckers = new Map<EntityId, number>();
   /** Wrecks standing: one shot apart breaks into pieces (wrecks plan W4), unlike a barricade. */
   private readonly wrecks = new Set<EntityId>();
+  /** Concrete standing (concrete plan): chipped when hit, broken up when it goes. */
+  private readonly concrete = new Set<EntityId>();
 
   /** Physics (Rapier's WASM) loads asynchronously, so sessions are built with this. */
   static async create(seed: number, deps: SessionDeps): Promise<GameSession> {
@@ -210,7 +212,7 @@ export class GameSession {
     this.simulation = new Simulation({
       seed,
       physics,
-      arena: this.rooms?.floor.arena ?? (this.waves ? waveArena(seed) : SLICE_ARENA),
+      arena: this.rooms?.floor.arena ?? (this.waves ? waveArena(seed) : SANDBOX_ARENA),
       ...(run === undefined
         ? {
             populate: (sim: Simulation) =>
@@ -410,6 +412,9 @@ export class GameSession {
     } else if (entity instanceof Prop && entity.kind === 'door') {
       this.surfaces.set(id, 'metal');
       this.noteDoor(id, entity);
+    } else if (entity instanceof Prop && isConcrete(entity.kind)) {
+      this.surfaces.set(id, 'stone');
+      this.concrete.add(id);
     } else if (entity instanceof Prop) {
       this.surfaces.set(id, entity.destructible ? 'wood' : 'stone');
       if (entity.destructible) {
@@ -447,11 +452,21 @@ export class GameSession {
    */
   private barricadeHit(hit: SimEvents['BarricadeHit']): void {
     const { renderer } = this.deps;
+    const concrete = this.concrete.has(hit.barricade);
     if (hit.continuous === true) {
       this.tally.add(hit.barricade, hit.point, hit.damage);
     } else {
       this.overlay?.recordHit(hit.point, hit.damage);
-      renderer.hitFlash(hit.barricade);
+      if (concrete) {
+        renderer.concreteHit(hit.barricade, hit.point, hit.damage);
+      } else {
+        renderer.hitFlash(hit.barricade);
+      }
+    }
+    if (hit.destroyed && concrete) {
+      this.concrete.delete(hit.barricade);
+      renderer.breakConcrete(hit.barricade);
+      return;
     }
     if (hit.destroyed && this.wrecks.delete(hit.barricade)) {
       renderer.wreckShotApart(hit.barricade);

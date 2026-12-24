@@ -1,9 +1,10 @@
 import { meet } from '../vehicles/runOver';
 import { NavGrid } from '../ai/NavGrid';
 import { Arena } from '../arena/Arena';
-import { Prop } from '../arena/Prop';
+import { isConcrete, Prop } from '../arena/Prop';
 import type { WreckDeath } from '../arena/Prop';
 import { burnOutWreck, standingWrecks } from '../arena/burnOutWreck';
+import { CONCRETE } from '../defs/concrete';
 import { WRECKS } from '../defs/wrecks';
 import type { FaceRule } from '../combat/ArmorDef';
 import { DamageResolver } from '../combat/DamageResolver';
@@ -1713,6 +1714,8 @@ export class Simulation {
    * barricade's health, whatever the weapon (no armor faces; Brendan: any shot
    * wears it down). At 0 it goes at the end of the tick and the nav grid
    * reopens. Blasts reach it too (Brendan); flames and napalm don't (T-155).
+   * Wrecks and concrete are worn the same way; concrete keeps `hardness` of
+   * every hit (concrete plan D2).
    */
   private damageBarricade(
     prop: Prop,
@@ -1726,7 +1729,12 @@ export class Simulation {
     if (health === undefined || health.depleted || this.world.isRemoving(prop.id)) {
       return;
     }
-    const damage = health.damage(amount);
+    // Concrete takes only what is harder than it (concrete plan D2): small arms, nothing.
+    const dealt = isConcrete(prop.kind) ? amount - CONCRETE.hardness : amount;
+    if (dealt <= 0) {
+      return;
+    }
+    const damage = health.damage(dealt);
     this.events.emit('BarricadeHit', {
       barricade: prop.id,
       attacker,

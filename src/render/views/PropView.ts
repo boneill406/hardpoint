@@ -20,6 +20,9 @@ const LOOK: Readonly<Record<PropKind, { readonly height: number; readonly color:
   barricade: { height: PROP_HEIGHT.barricade, color: new Color3(0.29, 0.32, 0.3) },
   // Drawn by `WreckView` (wrecks plan W2); here only so every kind has a look.
   wreck: { height: PROP_HEIGHT.wreck, color: new Color3(0.13, 0.12, 0.11) },
+  // Drawn by `ConcreteView` (concrete plan); here only so every kind has a look.
+  concreteBarrier: { height: PROP_HEIGHT.concreteBarrier, color: new Color3(0.6, 0.59, 0.56) },
+  concreteWall: { height: PROP_HEIGHT.concreteWall, color: new Color3(0.6, 0.59, 0.56) },
 };
 
 /**

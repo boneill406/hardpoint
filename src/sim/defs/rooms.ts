@@ -38,6 +38,8 @@ export const ROOM_FLOOR: FloorPlanDef = {
     // Tanks need `NAV_GRID.clearance` each side, and the grid rounds up.
     gap: 3.5,
     entryClear: 4.5,
+    // Concrete plan D3: half the solid cover is concrete, half of that walls.
+    concrete: { share: 0.5, walls: 0.5 },
   },
   // Armor each fight should cost a player who has 100 and gets 25 back per room
   // (P63): 190 over six fights. 210 (about what the slice's waves came to) left

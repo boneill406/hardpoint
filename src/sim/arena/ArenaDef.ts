@@ -1,5 +1,6 @@
 import type { Transform } from '../core/Transform';
 import type { Vec2 } from '../core/Vec2';
+import type { ConcreteKind } from './Prop';
 
 /**
  * An arena layout as plain data (GDD §6, M2 plan D5). The slice has one, in
@@ -23,6 +24,14 @@ export interface ArenaDef {
   readonly crates: readonly BoxDef[];
   /** Walls inside the floor, between rooms (room-clearing mode). As solid and as tall as the outer ones. */
   readonly innerWalls?: readonly BoxDef[];
+  /** Destructible concrete (concrete plan): barriers, and walls a block at a time. */
+  readonly concrete?: readonly ConcretePiece[];
+}
+
+/** One piece of concrete: a barrier or a wall block, its footprint as `box` (lying along x or z). */
+export interface ConcretePiece {
+  readonly kind: ConcreteKind;
+  readonly box: BoxDef;
 }
 
 /**

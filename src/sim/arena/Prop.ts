@@ -6,7 +6,15 @@ import type { Health } from '../combat/Health';
 import type { Faction } from '../vehicles/Faction';
 import type { VehicleDef } from '../vehicles/VehicleDef';
 
-export type PropKind = 'pillar' | 'crate' | 'barricade' | 'door' | 'wreck';
+/** Destructible concrete (concrete plan): a low barrier, or one block of a wall. */
+export type ConcreteKind = 'concreteBarrier' | 'concreteWall';
+
+export type PropKind = 'pillar' | 'crate' | 'barricade' | 'door' | 'wreck' | ConcreteKind;
+
+/** Whether `kind` is concrete: worn by hits, but only those harder than it (`CONCRETE.hardness`). */
+export function isConcrete(kind: PropKind): kind is ConcreteKind {
+  return kind === 'concreteBarrier' || kind === 'concreteWall';
+}
 
 /** What a wreck (wrecks plan W1) was: the render draws it as that vehicle, burnt. */
 export interface WreckOf {
@@ -53,7 +61,8 @@ export interface PropExtras {
  * A door (room-clearing mode) stands in its doorway while shut and is removed to open it.
  * A barricade (walker spike) is cover a tank places, with `health`.
  * A wreck (wrecks plan W1) is what a destroyed tank or Humvee leaves: cover
- * with `health`, worn down like a barricade.
+ * with `health`, worn down like a barricade. Concrete (concrete plan) is
+ * arena cover with `health`: a barrier, or a block of a wall.
  */
 export class Prop extends Entity {
   readonly health: Health | undefined;

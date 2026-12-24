@@ -66,7 +66,8 @@ import { soldierTexture } from './views/infantry/soldierModel';
 import { TankView } from './views/TankView';
 import { SentryView } from './views/SentryView';
 import { BarricadeView } from './views/BarricadeView';
-import { Prop } from '../sim/arena/Prop';
+import { isConcrete, Prop } from '../sim/arena/Prop';
+import { ConcreteView } from './views/ConcreteView';
 import { BARRICADE_WEAR, wearStage } from './views/barricadeMotion';
 import { damageEffects, damageVent, steadyPuffs } from './views/tank/damageLook';
 import { WalkerView } from './views/WalkerView';
@@ -341,6 +342,7 @@ export class Renderer {
     this.vfx.explode(Vec2.ZERO);
     this.vfx.breakCrate(Vec2.ZERO, 1, 1, CRATE_HEIGHT);
     this.vfx.breakWreck(Vec2.ZERO, 0, 3, 1.8, WRECK_DEBRIS_HEIGHT);
+    this.vfx.breakConcrete(Vec2.ZERO, 0, 2.4, 0.6, 0.9);
     this.vfx.eject('cannon', Vec2.ZERO, 1, 0);
     // Shaders compile in the background, so a mesh may need a few frames before it is first drawn.
     for (let frame = 0; frame < WARM_UP_FRAMES; frame++) {
@@ -665,6 +667,26 @@ export class Renderer {
     }
   }
 
+  /** Concrete hit (concrete plan D4): a chip where the shot struck, bigger the harder it was. */
+  concreteHit(id: EntityId, point: Vec2, damage: number): void {
+    const view = this.bridge.viewOf(id);
+    if (view instanceof ConcreteView) {
+      view.hit(point, damage);
+    }
+  }
+
+  /**
+   * Concrete broken: dust, grit and its chunks thrown from where it stood.
+   * Called as its prop goes, before the next sync disposes the view.
+   */
+  breakConcrete(id: EntityId): void {
+    const view = this.bridge.viewOf(id);
+    if (view instanceof ConcreteView) {
+      const { position, heading, length, thickness, height } = view.footprint;
+      this.vfx.breakConcrete(position, heading, length, thickness, height);
+    }
+  }
+
   /**
    * Barricades show their wear (walker spike; Brendan: a gradual darkening
    * didn't read): each drop to a worse stage (`wearStage`) bursts sparks and
@@ -674,7 +696,8 @@ export class Renderer {
   private drawWornCover(entities: readonly Entity[], frameSeconds: number): void {
     const seen = new Set<EntityId>();
     for (const entity of entities) {
-      if (!(entity instanceof Prop) || entity.health === undefined) {
+      // Concrete shows its wear in its own chips (`concreteHit`).
+      if (!(entity instanceof Prop) || entity.health === undefined || isConcrete(entity.kind)) {
         continue;
       }
       seen.add(entity.id);
