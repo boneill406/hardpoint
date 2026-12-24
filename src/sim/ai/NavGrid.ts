@@ -68,7 +68,8 @@ export class NavGrid {
 
   /** Blocks the cells whose centers are within `reach` of `box`, looking only at those near it: floors can be big. */
   private block(box: BoxDef, reach: number): void {
-    const across = new Vec2(box.width / 2 + reach, box.depth / 2 + reach);
+    const { x, z } = halfExtents(box);
+    const across = new Vec2(x + reach, z + reach);
     const from = this.clampedCell(box.center.sub(across));
     const to = this.clampedCell(box.center.add(across));
     for (let row = from.row; row <= to.row; row++) {
@@ -255,14 +256,16 @@ export class NavGrid {
   }
 }
 
-/** Whether the segment passes within `SIGHT_MARGIN` of an axis-aligned box (slab test). */
+/** Whether the segment passes within `SIGHT_MARGIN` of a box (slab test, in the box's own frame). */
 function crossesBox(from: Vec2, to: Vec2, box: BoxDef): boolean {
   const halfX = box.width / 2 + SIGHT_MARGIN;
   const halfZ = box.depth / 2 + SIGHT_MARGIN;
-  const startX = from.x - box.center.x;
-  const endX = to.x - box.center.x;
-  const startZ = from.z - box.center.z;
-  const endZ = to.z - box.center.z;
+  const start = inBoxFrame(from, box);
+  const end = inBoxFrame(to, box);
+  const startX = start.x;
+  const endX = end.x;
+  const startZ = start.z;
+  const endZ = end.z;
   // Most boxes lie wholly to one side: asked tens of thousands of times for one route.
   if (
     Math.max(startX, endX) <= -halfX ||
@@ -291,9 +294,32 @@ function within(
   return { enter: Math.min(a, b), leave: Math.max(a, b) };
 }
 
-/** Distance from `point` to an axis-aligned box (0 inside it). */
+/** Distance from `point` to a box (0 inside it). */
 function distanceToBox(point: Vec2, box: BoxDef): number {
-  const dx = Math.max(Math.abs(point.x - box.center.x) - box.width / 2, 0);
-  const dz = Math.max(Math.abs(point.z - box.center.z) - box.depth / 2, 0);
+  const local = inBoxFrame(point, box);
+  const dx = Math.max(Math.abs(local.x) - box.width / 2, 0);
+  const dz = Math.max(Math.abs(local.z) - box.depth / 2, 0);
   return Math.hypot(dx, dz);
+}
+
+/**
+ * `point` from the box's center in its own frame: x across (`width`), z
+ * along its heading (`depth`), as `closestPointOnHull` reads a prop.
+ */
+function inBoxFrame(point: Vec2, box: BoxDef): Vec2 {
+  const offset = point.sub(box.center);
+  const heading = box.heading ?? 0;
+  if (heading === 0) {
+    return offset;
+  }
+  const forward = Vec2.fromHeading(heading);
+  const right = Vec2.fromHeading(heading + Math.PI / 2);
+  return new Vec2(offset.dot(right), offset.dot(forward));
+}
+
+/** Half the box's extent along the world's x and z, turned as it stands. */
+function halfExtents({ width, depth, heading = 0 }: BoxDef): { x: number; z: number } {
+  const cos = Math.abs(Math.cos(heading));
+  const sin = Math.abs(Math.sin(heading));
+  return { x: (cos * width + sin * depth) / 2, z: (sin * width + cos * depth) / 2 };
 }

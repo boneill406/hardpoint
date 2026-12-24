@@ -51,6 +51,18 @@ describe('NavGrid', () => {
     expect(grid.isOpenAt(new Vec2(2.75, 0))).toBe(true);
   });
 
+  it('a box turned at an angle blocks its own footprint, not the one it would have square', () => {
+    // A wreck turned a quarter: 4 u long across x, 1 u wide along z.
+    const wreck = { center: new Vec2(0, 0), width: 1, depth: 4, heading: Math.PI / 2 };
+    const grid = new NavGrid(BOUNDS, [wreck], OPTIONS);
+    expect(grid.isOpenAt(new Vec2(2.75, 0))).toBe(false);
+    expect(grid.isOpenAt(new Vec2(0, 2.25))).toBe(true);
+    expect(grid.hasRoom(new Vec2(1.5, 0), 0.2)).toBe(false);
+    expect(grid.hasRoom(new Vec2(0, 1.5), 0.2)).toBe(true);
+    expect(grid.clearLine(new Vec2(1.5, -3), new Vec2(1.5, 3))).toBe(false);
+    expect(grid.clearLine(new Vec2(-3, 1.5), new Vec2(3, 1.5))).toBe(true);
+  });
+
   it('cells off the grid count as blocked', () => {
     const grid = new NavGrid(BOUNDS, [], OPTIONS);
     expect(grid.isOpen(-1, 0)).toBe(false);

@@ -44,6 +44,11 @@ export interface BoxDef {
   readonly width: number;
   /** Size along z. */
   readonly depth: number;
+  /**
+   * Turned this far (radians, as a prop's heading: `depth` along it), for the
+   * grids: a wreck or barricade stands at an angle. 0 when left out.
+   */
+  readonly heading?: number;
 }
 
 /**

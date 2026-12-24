@@ -1938,6 +1938,7 @@ export class Simulation {
       center: prop.transform.position,
       width: prop.size.width,
       depth: prop.size.depth,
+      heading: prop.transform.heading,
     }));
     this.navProps = cover.length;
     const bounds = {

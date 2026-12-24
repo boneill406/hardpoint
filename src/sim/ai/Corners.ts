@@ -163,13 +163,15 @@ export function cornerAt(
   return sees(past) ? { edge, hide: place(-back), peek: place(past) } : undefined;
 }
 
-/** Both ends of all four sides. */
-function edgesOf({ center, width, depth }: BoxDef): CoverEdge[] {
+/** Both ends of all four sides, turned as the box stands. */
+function edgesOf({ center, width, depth, heading = 0 }: BoxDef): CoverEdge[] {
+  const forward = Vec2.fromHeading(heading);
+  const right = Vec2.fromHeading(heading + Math.PI / 2);
   const sides = [
-    { out: new Vec2(0, 1), along: new Vec2(1, 0), half: width / 2, far: depth / 2 },
-    { out: new Vec2(0, -1), along: new Vec2(1, 0), half: width / 2, far: depth / 2 },
-    { out: new Vec2(1, 0), along: new Vec2(0, 1), half: depth / 2, far: width / 2 },
-    { out: new Vec2(-1, 0), along: new Vec2(0, 1), half: depth / 2, far: width / 2 },
+    { out: forward, along: right, half: width / 2, far: depth / 2 },
+    { out: forward.scale(-1), along: right, half: width / 2, far: depth / 2 },
+    { out: right, along: forward, half: depth / 2, far: width / 2 },
+    { out: right.scale(-1), along: forward, half: depth / 2, far: width / 2 },
   ];
   return sides.flatMap(({ out, along, half, far }) =>
     [1, -1].map((way) => ({
