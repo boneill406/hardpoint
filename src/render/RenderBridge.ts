@@ -23,6 +23,7 @@ import { SentryView } from './views/SentryView';
 import { TankView } from './views/TankView';
 import { WalkerView } from './views/WalkerView';
 import { WreckView } from './views/WreckView';
+import type { RagdollWorld } from './ragdoll/RagdollWorld';
 import type { SilhouetteStyle } from './views/tank/TankSilhouette';
 
 export interface RenderBridgeOptions {
@@ -63,6 +64,8 @@ export class RenderBridge {
   /** The arena's walls and this frame's props: where a wreck's thrown turret may land (W3). */
   private arena: Arena | undefined;
   private props: readonly Prop[] = [];
+  /** Where wrecks throw their parts (W3b), once Jolt has loaded. */
+  private physics: RagdollWorld | undefined;
 
   constructor(
     private readonly scene: Scene,
@@ -173,6 +176,11 @@ export class RenderBridge {
     this.arena = arena;
   }
 
+  /** Jolt has loaded: wrecks left from now on throw their parts in it (W3b). */
+  setPhysics(physics: RagdollWorld): void {
+    this.physics = physics;
+  }
+
   /** A circle of `radius` at `point` is on the floor, inside no wall or prop. */
   private isOpen(point: Vec2, radius: number): boolean {
     const { arena } = this;
@@ -223,7 +231,8 @@ export class RenderBridge {
     }
     if (entity instanceof Prop && entity.wreck !== undefined) {
       const open = (point: Vec2, radius: number): boolean => this.isOpen(point, radius);
-      return new WreckView(this.scene, `wreck-${entity.id}`, entity, entity.wreck, open);
+      const name = `wreck-${entity.id}`;
+      return new WreckView(this.scene, name, entity, entity.wreck, open, this.physics);
     }
     if (entity instanceof Prop) {
       return new PropView(this.scene, `${entity.kind}-${entity.id}`, entity);

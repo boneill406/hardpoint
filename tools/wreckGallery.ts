@@ -26,6 +26,12 @@ import { toBabylonPosition } from '../src/render/coords';
 import { PrimitiveTankModel } from '../src/render/views/tank/PrimitiveTankModel';
 import { bakeWreck } from '../src/render/views/wreck/bakeWreck';
 import { Vfx } from '../src/render/vfx/Vfx';
+import { RagdollWorld } from '../src/render/ragdoll/RagdollWorld';
+import { WreckView } from '../src/render/views/WreckView';
+import { Arena } from '../src/sim/arena/Arena';
+import { Prop, type WreckOf } from '../src/sim/arena/Prop';
+import { Health } from '../src/sim/combat/Health';
+import { SLICE_ARENA } from '../src/sim/defs/arenas';
 import { DEATH_DEGREES, type DeathDegree } from '../src/render/views/wreck/deathDegree';
 import { Vec2 } from '../src/sim/core/Vec2';
 import { HEAVY_TANK, INSURGENT_TANK, PLAYER_TANK, SCOUT } from '../src/sim/defs/vehicles';
@@ -136,7 +142,7 @@ function start(): void {
   const shown = only === null ? ROWS : ROWS.filter((_, row) => row === Number(only));
   // `apart=s`: s seconds after it is ready, every wreck is shot apart (W4).
   const apart = query.get('apart');
-  const baked: { mesh: Mesh; at: Vec2; def: VehicleDef }[] = [];
+  const baked: { mesh: Mesh; at: Vec2; def: VehicleDef; wreck: WreckOf }[] = [];
   shown.forEach((def, row) => {
     const live = new PrimitiveTankModel(scene, `live-${row}`, def, 'insurgent');
     live.root.position = toBabylonPosition(new Vec2(columnX(0), rowZ(row)));
@@ -146,21 +152,22 @@ function start(): void {
       const blow = BLOWS[degree];
       const vehicle = firstId + row * DEGREES.length + index;
       const started = performance.now();
+      const wreck: WreckOf = {
+        vehicle,
+        def,
+        faction: 'insurgent',
+        turret: 0,
+        death: {
+          force: blow.share * def.health,
+          blast: blow.blast,
+          point: hitPoint(def, at, hit),
+        },
+        speed,
+      };
       const { mesh } = bakeWreck(
         scene,
         `wreck-${row}-${degree}`,
-        {
-          vehicle,
-          def,
-          faction: 'insurgent',
-          turret: 0,
-          death: {
-            force: blow.share * def.health,
-            blast: blow.blast,
-            point: hitPoint(def, at, hit),
-          },
-          speed,
-        },
+        wreck,
         { position: at, heading: 0 },
         open,
       );
@@ -170,7 +177,7 @@ function start(): void {
       mesh.material = wreckLook;
       mesh.receiveShadows = true;
       shadows.addShadowCaster(mesh);
-      baked.push({ mesh, at, def });
+      baked.push({ mesh, at, def, wreck });
     });
   });
 
@@ -189,14 +196,63 @@ function start(): void {
   camera.wheelPrecision = 20;
   camera.attachControl(canvas, true);
   const vfx = new Vfx(scene, 0.3);
+  // `motion=s`: s seconds after it is ready, every wreck dies again, its hull hopping and its parts thrown (W3b).
+  const motion = query.get('motion');
+  let physics: RagdollWorld | undefined;
+  let props: Prop[] = [];
+  let views: WreckView[] = [];
   engine.runRenderLoop(() => {
-    vfx.update([], [], [], [], engine.getDeltaTime() / 1000);
+    const seconds = engine.getDeltaTime() / 1000;
+    vfx.update([], [], [], [], seconds);
+    physics?.syncProps(props);
+    physics?.step(seconds);
+    for (const [i, view] of views.entries()) {
+      const prop = props[i];
+      if (prop !== undefined) {
+        view.update(prop.transform, { seconds, alpha: 1 });
+      }
+    }
     scene.render();
   });
-  scene.executeWhenReady(() => {
+  const dieAgain = (): void => {
+    props = baked.map(({ at, def, wreck }, i) => {
+      const prop = new Prop(
+        { position: at, heading: 0 },
+        'wreck',
+        { width: def.hull.width, depth: def.hull.length },
+        false,
+        {
+          health: new Health(1),
+          wreck,
+        },
+      );
+      prop.assignId(1000 + i);
+      return prop;
+    });
+    physics?.syncProps(props);
+    views = baked.map(({ mesh, wreck }, i) => {
+      mesh.dispose();
+      const prop = props[i];
+      if (prop === undefined) {
+        throw new Error('a prop for each wreck');
+      }
+      return new WreckView(scene, `moving-${i}`, prop, wreck, open, physics);
+    });
     document.body.dataset.ready = 'yes';
+  };
+  scene.executeWhenReady(() => {
+    // With `motion`, ready (for screenshots) once they have died again.
+    if (motion === null) {
+      document.body.dataset.ready = 'yes';
+    }
     if (apart !== null) {
       setTimeout(() => shootApart(), Number(apart) * 1000);
+    }
+    if (motion !== null) {
+      void RagdollWorld.load(new Arena(SLICE_ARENA)).then((world) => {
+        physics = world;
+        setTimeout(() => dieAgain(), Number(motion) * 1000);
+      });
     }
   });
   const shootApart = (): void => {

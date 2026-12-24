@@ -1,7 +1,8 @@
-import { Color3, StandardMaterial } from '@babylonjs/core';
+import { Color3, Matrix, StandardMaterial } from '@babylonjs/core';
 import type { Mesh, Scene } from '@babylonjs/core';
 import type { Prop, WreckOf } from '../../sim/arena/Prop';
 import type { Transform } from '../../sim/core/Transform';
+import type { RagdollWorld } from '../ragdoll/RagdollWorld';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import { RENDER_GROUP } from '../renderGroups';
 import { castShadow } from '../shadows';
@@ -13,6 +14,7 @@ import type { EntityView, FrameTiming } from './EntityView';
 import { bakeWreck } from './wreck/bakeWreck';
 import type { DeathDegree } from './wreck/deathDegree';
 import type { OpenGround } from './wreck/turretLanding';
+import { WreckRig } from './wreck/WreckRig';
 import { WRECK_LOOK, wreckFire, wreckSink, wreckSmoke, type WreckSmoke } from './wreck/wreckLook';
 
 /**
@@ -21,8 +23,10 @@ import { WRECK_LOOK, wreckFire, wreckSink, wreckSmoke, type WreckSmoke } from '.
  * apart, from the killing hit): dented and buckled, burnt in patches, its
  * turret askew or thrown off, tracks slipped or thrown, a Humvee rolled over.
  * It burns a while, as long and as hard as its death says, and then smokes
- * (`wreckLook`). Nothing on it moves, so it is baked into one mesh, one draw
- * call, its parts' colors in the vertices. Drawn with the arena, so a tank
+ * (`wreckLook`). It is baked into one mesh, one draw call, its parts' colors
+ * in the vertices, on a skeleton (`WreckRig`, W3b): the hull hops on the
+ * blast, and what it throws off flies there in the corpses' physics, from
+ * where it was. Drawn with the arena, so a tank
  * behind it shows its silhouette as behind a crate. Burnt out, it sinks into
  * the floor after its prop has gone (`sink`, kept by `RenderBridge`).
  */
@@ -30,6 +34,7 @@ export class WreckView implements EntityView {
   private readonly mesh: Mesh;
   private readonly material: StandardMaterial;
   private readonly glow = new BurnGlow();
+  private readonly rig: WreckRig;
   private age = 0;
   private flashAge = Number.POSITIVE_INFINITY;
   private sunk = 0;
@@ -38,13 +43,17 @@ export class WreckView implements EntityView {
   /** How hard it died: how it burns. */
   readonly degree: DeathDegree;
 
-  /** `open`: where its turret may land if blown off (the arena and props as they stand). */
+  /**
+   * `open`: where its turret may land if blown off (the arena and props as
+   * they stand); `physics`: where its parts fly (none yet: they lie as laid).
+   */
   constructor(
     scene: Scene,
     name: string,
     prop: Prop,
     readonly wreck: WreckOf,
     open?: OpenGround,
+    physics?: RagdollWorld,
   ) {
     this.placed = prop.transform;
     this.material = new StandardMaterial(`${name}-mat`, scene);
@@ -55,6 +64,29 @@ export class WreckView implements EntityView {
     this.mesh.material = this.material;
     this.mesh.renderingGroupId = RENDER_GROUP.arena;
     castShadow(this.mesh);
+    const { position, heading } = prop.transform;
+    const at = toBabylonPosition(position);
+    const world = Matrix.RotationY(toBabylonRotationY(heading)).multiply(
+      Matrix.Translation(at.x, at.y, at.z),
+    );
+    const [x, z] = baked.away;
+    const { width, length } = wreck.def.hull;
+    // From its middle to its edge on the blast's side: what it tips about.
+    const reach = Math.min(
+      width / 2 / Math.max(Math.abs(x), 1e-3),
+      length / 2 / Math.max(Math.abs(z), 1e-3),
+    );
+    this.rig = new WreckRig(
+      scene,
+      name,
+      this.mesh,
+      baked,
+      this.degree,
+      baked.away,
+      reach,
+      world,
+      physics,
+    );
   }
 
   /** Its hull's size: for its fire and smoke. */
@@ -97,6 +129,7 @@ export class WreckView implements EntityView {
     this.age += frame.seconds;
     this.mesh.position = toBabylonPosition(transform.position, -this.sunk);
     this.mesh.rotation.y = toBabylonRotationY(transform.heading);
+    this.rig.update(frame.seconds);
     this.flashAge += frame.seconds;
     const flash =
       this.flashAge <= HIT_FLASH.duration
@@ -124,6 +157,7 @@ export class WreckView implements EntityView {
   }
 
   dispose(): void {
+    this.rig.dispose();
     this.mesh.dispose();
     this.material.dispose();
   }

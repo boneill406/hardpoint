@@ -1,6 +1,6 @@
 # ADR-0008: Jolt Physics for corpses, in the render layer
 
-- **Status:** Accepted
+- **Status:** Accepted; its loading bullet superseded by [ADR-0009](0009-jolt-for-wrecks.md) (Jolt loads at every start, for wrecks too)
 - **Date:** 2026-12-23
 - **Relates to:** ADR-0003 (simulation decoupled from rendering), ADR-0005 (Rapier 2D for simulation physics), [`plans/soldier-models.md`](../plans/soldier-models.md) R1 and R1b
 

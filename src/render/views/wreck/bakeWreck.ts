@@ -2,6 +2,7 @@ import {
   DynamicTexture,
   Matrix,
   Mesh,
+  Quaternion,
   StandardMaterial,
   TransformNode,
   Vector3,
@@ -20,7 +21,9 @@ import { bendOffset, bumps, burntColor, dentOffset } from './mangle';
 import { at, subdivide, without, type Soup } from './subdivide';
 import { roadWheels, rollOnAfter, THROWN_TRACK, trackLinks, type TrackRun } from './thrownTrack';
 import { append, chunkShape, foldedPlate, linkShapes, wheelShape } from './wreckPieces';
+import { launch, partFrame, type LoosePart } from './looseParts';
 import { turretLanding, type OpenGround } from './turretLanding';
+import { WRECK_MOTION } from './wreckMotion';
 import {
   offRing,
   wreckDamage,
@@ -39,9 +42,14 @@ export const WRECK_GROUP = {
   gun: 10,
   wheel: 50,
   debris: 90,
-  /** Bare road wheels and a thrown track's links: not dented, not rolled with a turret. */
+  /** Bare road wheels: not dented, not rolled with a turret. */
   gear: 91,
+  /** A thrown track's links, on the floor: they stay put while the hull hops (W3b). */
+  links: 92,
 };
+
+/** The wreck's skeleton (W3b): what lies on the floor, the hull, then a bone for each part thrown off. */
+export const WRECK_BONE = { floor: 0, hull: 1, firstPart: 2 } as const;
 
 /** Edges longer than this (u) are split, so a plate has vertices to dent and buckle. */
 const MAX_EDGE = 0.2;
@@ -60,10 +68,27 @@ interface GunLine {
   readonly side: number;
 }
 
-/** A baked wreck, and how hard it died (its fire depends on it). */
+/**
+ * A baked wreck, and how hard it died (its fire depends on it). Its mesh is
+ * skinned (W3b): each vertex on one bone of `WRECK_BONE`, so the hull can hop
+ * and each of `parts` fly; with every bone at rest it is W3a's wreck as laid
+ * out. `away` is the way the blast pushed it (mesh frame: x, z, unit).
+ */
 export interface BakedWreck {
   readonly mesh: Mesh;
   readonly damage: WreckDamage;
+  readonly parts: readonly LoosePart[];
+  readonly bones: number;
+  readonly away: readonly [number, number];
+}
+
+/** A part as baked: its vertices, how it is turned, and where it flies from. */
+interface Thrown {
+  readonly members: readonly number[];
+  readonly rotation: Quaternion;
+  /** Its pose before it was thrown, as `partFrame`'s `baked` → this (the turret on its ring), if it had one. */
+  readonly from?: Matrix;
+  readonly rise: number;
 }
 
 /**
@@ -104,13 +129,94 @@ export function bakeWreck(
     clear(x, z) &&
     (landing === undefined || Math.hypot(x - landing.x, z - landing.z) > def.hull.width * 0.45);
   soup = throwTracks(soup, damage, wreck.vehicle, free, rollOnAfter(wreck.speed));
-  const thrown =
+  const turret =
     landing === undefined ? undefined : throwTurret(soup, guns, pivot, landing, wreck.vehicle);
   if (damage.rolled !== 0) {
-    rollOver(soup, damage.rolled, thrown);
+    rollOver(soup, damage.rolled, turret === undefined ? undefined : new Set(turret.members));
   }
-  scatter(soup, damage, wreck.vehicle, placed, open);
-  return { mesh: build(scene, name, soup), damage };
+  const pieces = scatter(soup, damage, wreck.vehicle, placed, open);
+  const thrown = turret === undefined ? pieces : [turret, ...pieces];
+  const parts = looseParts(soup, thrown, wreck.vehicle);
+  const away = hit.length() < 0.1 ? new Vec2(0, 1) : hit.scale(-1 / hit.length());
+  return {
+    mesh: build(scene, name, soup, bonesOf(soup, parts, thrown)),
+    damage,
+    parts,
+    bones: WRECK_BONE.firstPart + parts.length,
+    away: [away.x, away.z],
+  };
+}
+
+/**
+ * Each thrown part's body (W3b): its box as it lies, and the throw that brings
+ * it there: a turret from its ring, a torn-off piece from somewhere on the deck.
+ */
+function looseParts(soup: Soup, thrown: readonly Thrown[], id: number): LoosePart[] {
+  const deck = topOf(soup, (group) => group === WRECK_GROUP.hull);
+  return thrown.map((part, index): LoosePart => {
+    const frame = partFrame(soup.positions, part.members, part.rotation);
+    const start = part.from ?? deckStart(frame.half, deck, id, index);
+    const { velocity, spin } = launch(start, frame.baked, part.rise, WRECK_MOTION.gravity);
+    return {
+      bone: WRECK_BONE.firstPart + index,
+      unplace: frame.unplace,
+      half: frame.half,
+      start,
+      velocity,
+      spin,
+    };
+  });
+}
+
+/** Somewhere on the deck, clear of it, at a turn of its own: where a torn-off piece flies from. */
+function deckStart(
+  half: Vector3,
+  deck: { top: number; x: number; z: number },
+  id: number,
+  index: number,
+): Matrix {
+  const clear = Math.max(half.x, half.y, half.z) + WRECK_MOTION.clearance;
+  const seed = 60 + index * 4;
+  const turn = Quaternion.RotationYawPitchRoll(
+    Math.PI * wreckJitter(id, seed),
+    Math.PI * wreckJitter(id, seed + 1),
+    Math.PI * wreckJitter(id, seed + 2),
+  );
+  const x = deck.x * 0.6 * wreckJitter(id, seed + 3);
+  const z = deck.z * 0.6 * wreckJitter(id, seed + 5);
+  return Matrix.Compose(Vector3.One(), turn, new Vector3(x, deck.top + clear, z));
+}
+
+/** How high the hull's highest point is, and how far it reaches either way (x, z). */
+function topOf(
+  soup: Soup,
+  keep: (group: number) => boolean,
+): { top: number; x: number; z: number } {
+  let top = 0;
+  let x = 0;
+  let z = 0;
+  soup.groups.forEach((group, v) => {
+    if (keep(group)) {
+      top = Math.max(top, at(soup.positions, v * 3 + 1));
+      x = Math.max(x, Math.abs(at(soup.positions, v * 3)));
+      z = Math.max(z, Math.abs(at(soup.positions, v * 3 + 2)));
+    }
+  });
+  return { top, x, z };
+}
+
+/** Each vertex's bone: links on the floor, a thrown part's own, else the hull's. */
+function bonesOf(soup: Soup, parts: readonly LoosePart[], thrown: readonly Thrown[]): number[] {
+  const bones = soup.groups.map((group): number =>
+    group === WRECK_GROUP.links ? WRECK_BONE.floor : WRECK_BONE.hull,
+  );
+  thrown.forEach((part, index) => {
+    const bone = parts[index]?.bone ?? WRECK_BONE.hull;
+    for (const v of part.members) {
+      bones[v] = bone;
+    }
+  });
+  return bones;
 }
 
 function frameOf(wreck: WreckOf, model: PrimitiveTankModel): WreckFrame {
@@ -466,7 +572,7 @@ function throwTracks(
         .multiply(Matrix.RotationY(link.heading))
         .multiply(Matrix.Translation(link.x, 0, link.z));
       for (const [shape, offset] of linkShapes(run.width, THROWN_TRACK.pitch)) {
-        append(out, shape, offset.multiply(place), tread, WRECK_GROUP.gear);
+        append(out, shape, offset.multiply(place), tread, WRECK_GROUP.links);
       }
     }
   });
@@ -498,7 +604,8 @@ function runOf(soup: Soup, group: number): TrackRun & { readonly height: number 
 /**
  * The turret and its guns off the hull: turned over (upside down, or on its
  * side), turned about, and put down at `landing` on the floor. Returns the
- * vertices it moved, so a Humvee rolling over leaves them where they lie.
+ * vertices it moved (so a Humvee rolling over leaves them where they lie),
+ * and where it was before, for its throw (W3b).
  */
 function throwTurret(
   soup: Soup,
@@ -506,7 +613,7 @@ function throwTurret(
   pivot: Vector3,
   landing: Vec2,
   id: number,
-): Set<number> {
+): Thrown {
   const carried = new Set([
     WRECK_GROUP.turret,
     ...guns.filter((gun) => gun.onTurret).map((gun) => gun.group),
@@ -519,8 +626,13 @@ function throwTurret(
     .multiply(Matrix.RotationY(Math.PI * wreckJitter(id, 35)))
     .multiply(Matrix.Translation(landing.x, 0, landing.z));
   transform(soup, members, matrix);
-  rest(soup, members);
-  return new Set(members);
+  const lift = rest(soup, members);
+  const thrown = matrix.multiply(Matrix.Translation(0, lift, 0));
+  const rotation = Quaternion.FromRotationMatrix(thrown.getRotationMatrix());
+  const frame = partFrame(soup.positions, members, rotation);
+  // On its ring: the body as baked, carried back by the throw undone.
+  const from = frame.baked.multiply(thrown.clone().invert());
+  return { members, rotation, from, rise: WRECK_MOTION.turretRise };
 }
 
 /** Torn-off plates, chunks and wheels on the floor about it, burnt like the rest; none inside a wall or prop. */
@@ -530,7 +642,8 @@ function scatter(
   id: number,
   placed: { readonly position: Vec2; readonly heading: number },
   open: OpenGround | undefined,
-): void {
+): Thrown[] {
+  const thrown: Thrown[] = [];
   damage.debris.forEach((piece, index) => {
     const [x, z] = piece.at;
     const world = placed.position.add(new Vec2(x, z).rotate(placed.heading));
@@ -555,7 +668,11 @@ function scatter(
       append(soup, shape, offset.multiply(place), color, WRECK_GROUP.debris),
     );
     rest(soup, members);
+    const rotation = Quaternion.FromRotationMatrix(place.getRotationMatrix());
+    const rise = WRECK_MOTION.debrisRise * (1 + 0.5 * wreckJitter(id, 80 + index));
+    thrown.push({ members, rotation, rise });
   });
+  return thrown;
 }
 
 function shapesOf(piece: Debris): readonly [VertexData, Matrix][] {
@@ -616,25 +733,26 @@ function transform(soup: Soup, members: readonly number[], matrix: Matrix): void
   }
 }
 
-/** Lowers or lifts `members` so their lowest point is on the floor. */
-function rest(soup: Soup, members: readonly number[]): void {
+/** Lowers or lifts `members` so their lowest point is on the floor; returns how far up it moved them. */
+function rest(soup: Soup, members: readonly number[]): number {
   let lowest = Number.POSITIVE_INFINITY;
   for (const v of members) {
     lowest = Math.min(lowest, at(soup.positions, v * 3 + 1));
   }
   if (!Number.isFinite(lowest)) {
-    return;
+    return 0;
   }
   for (const v of members) {
     soup.positions[v * 3 + 1] = at(soup.positions, v * 3 + 1) - lowest;
   }
+  return -lowest;
 }
 
 /**
  * The mesh, its normals worked out again from its bent faces (each turned to
  * face the way the part's own did, should a face's winding say otherwise).
  */
-function build(scene: Scene, name: string, soup: Soup): Mesh {
+function build(scene: Scene, name: string, soup: Soup, bones: readonly number[]): Mesh {
   const normals: number[] = [];
   VertexData.ComputeNormals(soup.positions, soup.indices, normals);
   for (let v = 0; v < soup.groups.length; v++) {
@@ -653,6 +771,8 @@ function build(scene: Scene, name: string, soup: Soup): Mesh {
   data.indices = soup.indices;
   data.normals = normals;
   data.colors = soup.colors;
+  data.matricesIndices = bones.flatMap((bone) => [bone, 0, 0, 0]);
+  data.matricesWeights = bones.flatMap(() => [1, 0, 0, 0]);
   const mesh = new Mesh(name, scene);
   data.applyToMesh(mesh, false);
   return mesh;

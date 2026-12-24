@@ -8,6 +8,8 @@ import { PROP_HEIGHT } from '../../sim/defs/arenas';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { DeathCause } from '../views/infantry/deaths';
 import { RAGDOLL_STEP, Ragdoll, type RagdollStart } from './Ragdoll';
+import { ThrownPart, type ThrowStart } from './ThrownPart';
+import { HULL } from '../views/tank/bodies/hullHeights';
 
 /** The Jolt module, once loaded. */
 export type Jolt = typeof JoltModule;
@@ -30,12 +32,18 @@ const SCENERY_FRICTION = 0.8;
 const PENETRATION_SLOP = 0.004;
 /** A part this near (u) cover that goes may have lain on it: he is woken to fall on. */
 const LEANING = 0.35;
+/**
+ * A wreck's box here is as high as its slumped deck (W3b), not the sim's
+ * 1.1 u (a lob's cover): corpses and thrown parts lie on what is drawn.
+ */
+const WRECK_DECK = HULL.bodyBottom + HULL.bodyHeight + HULL.deckThickness - 0.07;
 
 /**
- * The physics the dead fall in (ragdoll R1b, `?ragdoll=on`): Jolt Physics in
- * the render layer, its own fixed 60 Hz steps drawn between. Corpses touch the
- * floor, the arena's walls and the cover standing now, never each other, the
- * living or tanks. The sim never sees it (ADR-0008).
+ * The physics the dead fall in (ragdoll R1b, `?ragdoll=on`) and wrecks throw
+ * their parts in (W3b, always): Jolt Physics in the render layer, its own
+ * fixed 60 Hz steps drawn between. Corpses and parts touch the floor, the
+ * arena's walls and the cover standing now, never each other, the living or
+ * tanks. The sim never sees it (ADR-0008).
  */
 export class RagdollWorld {
   /** Which deaths fall into it: shot, and burning (he runs or flails alight first, `Fall.limpAt`). */
@@ -46,11 +54,12 @@ export class RagdollWorld {
   private arena: JoltModule.BodyID[] = [];
   private readonly props = new Map<EntityId, { body: JoltModule.BodyID; prop: Prop }>();
   private ragdolls: Ragdoll[] = [];
+  private thrown: ThrownPart[] = [];
   private owed = 0;
   /** Values handed to Jolt, which copies them: one each, reused, so nothing is left on its heap. */
   private readonly scratch: { vec: JoltModule.Vec3; rvec: JoltModule.RVec3; quat: JoltModule.Quat };
 
-  /** Loads Jolt (its own chunk, fetched only with `?ragdoll=on`) and builds the world. */
+  /** Loads Jolt (its own chunk, fetched in the background at every start since W3b) and builds the world. */
   static async load(arena: Arena): Promise<RagdollWorld> {
     const { default: init } = await import('jolt-physics');
     const jolt = await init();
@@ -116,7 +125,7 @@ export class RagdollWorld {
       }
       standing.add(entity.id);
       if (!this.props.has(entity.id)) {
-        const height = PROP_HEIGHT[entity.kind];
+        const height = heightOf(entity);
         const body = this.standing(boxOf(entity), entity.transform.heading, height);
         this.props.set(entity.id, { body, prop: entity });
       }
@@ -125,7 +134,7 @@ export class RagdollWorld {
       if (!standing.has(id)) {
         this.destroy(body);
         this.props.delete(id);
-        const height = PROP_HEIGHT[prop.kind];
+        const height = heightOf(prop);
         for (const ragdoll of this.ragdolls) {
           if (ragdoll.near(boxOf(prop), prop.transform.heading, height, LEANING)) {
             ragdoll.wake();
@@ -142,6 +151,13 @@ export class RagdollWorld {
     return ragdoll;
   }
 
+  /** A part thrown off a wreck flies, as `start` says (W3b). */
+  throwPart(start: ThrowStart): ThrownPart {
+    const part = new ThrownPart(this, start);
+    this.thrown.push(part);
+    return part;
+  }
+
   /** His body faded out: gone from the physics. */
   remove(ragdoll: Ragdoll): void {
     ragdoll.remove();
@@ -153,6 +169,10 @@ export class RagdollWorld {
       ragdoll.remove();
     }
     this.ragdolls = [];
+    for (const part of this.thrown) {
+      part.remove();
+    }
+    this.thrown = [];
     for (const { body } of this.props.values()) {
       this.destroy(body);
     }
@@ -170,12 +190,16 @@ export class RagdollWorld {
     for (let i = 0; i < steps; i++) {
       this.capAwake();
       const moving = this.ragdolls.filter((ragdoll) => !ragdoll.asleep);
-      if (moving.length === 0) {
+      this.thrown = this.thrown.filter((part) => !part.asleep);
+      if (moving.length === 0 && this.thrown.length === 0) {
         continue;
       }
       this.physics.Step(RAGDOLL_STEP, 1);
       for (const ragdoll of moving) {
         ragdoll.afterStep();
+      }
+      for (const part of this.thrown) {
+        part.afterStep();
       }
     }
     this.owed -= steps * RAGDOLL_STEP;
@@ -249,6 +273,10 @@ export class RagdollWorld {
     this.bodies.DestroyBody(body);
     this.jolt.destroy(body);
   }
+}
+
+function heightOf(prop: Prop): number {
+  return prop.kind === 'wreck' ? WRECK_DECK : PROP_HEIGHT[prop.kind];
 }
 
 function boxOf(prop: Prop): BoxDef {

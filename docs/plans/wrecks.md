@@ -7,7 +7,7 @@ _Proposed by Claude 2026-12-22; **approved by Brendan 2026-12-23** as written, w
 | W1 | Wrecks as cover (sim): a destroyed tank or Humvee leaves a `wreck` prop on its footprint that blocks movement, shots and sight; the nav grids route round it; hits wear it down; at most 12 | Done 2026-12-23 (drawn as a charred box until W2) |
 | W2 | The wreck's look: the vehicle's own model, charred (one material), smoking and burning for a while | Done 2026-12-23 (baked into one mesh, its parts' colors in the vertices; sinks when it burns out) |
 | W3a | Deaths by weapon, as the wreck lies: three degrees, picked from the killing hit; dents, buckled plates and patchy burns; turret askew, off its ring or thrown beside the hull; tracks slipped or thrown (road wheels bare; the track by them if it died in place, laid out behind as far as it rolled on if moving); debris; a Humvee on its side or roof; explosions and fires sized by degree | Done 2026-12-23 (baked at death into the wreck's one mesh; no motion yet) |
-| W3b | The same deaths in motion, in the Jolt world: the turret thrown tumbling, the hull jolting and settling, chunks bouncing off crates and walls, ending where W3a lays them | Proposed |
+| W3b | The same deaths in motion, in the Jolt world: the turret thrown tumbling, the hull jolting and settling, chunks bouncing off crates and walls, ending where W3a lays them | Done 2026-12-23 (the wreck's mesh skinned: the hull hops, each thrown part a box in Jolt thrown to come down where W3a lays it, resting where Jolt puts it; links stay on the floor; Jolt loads at every start, ADR-0009) |
 | W4 | A wreck shot apart: chunks and a scorch, the cover gone | Done 2026-12-23 (a small bang, a scorch, and 48 pieces of charred metal: bent plates, plates, lumps and bits, lying for good; nothing of the wreck is left standing) |
 
 ## How hard a vehicle dies (W3)
@@ -37,7 +37,7 @@ For example: a machine gun round on a light tank scores 2/60 = 0.03 (knocked out
 - **Render:** `deathDegree` puts each weapon against each vehicle in its degree; each degree's pieces come to rest on the floor or a wreck, inside nothing; the settled hull lines up with the sim's wreck within 1 cm.
 
 ## Cost
-- W3b: Jolt loads at every start (955 KB gzipped; today only with `?ragdoll=on`), in the background: until it is loaded, a vehicle dies as in W3a.
+- W3b: Jolt loads at every start (955 KB gzipped; until W3b only with `?ragdoll=on`; ADR-0009), in the background: until it is loaded, a vehicle dies as in W3a.
 - W3a: a wreck bakes in 10–30 ms when its vehicle dies (4–11k vertices, its plates split to 0.2 u so they can dent), once.
 - A wreck is one mesh (W2: the model baked, its parts' colors in the vertices): 12 wrecks are 12 draw calls and their shadows. A thrown turret, tracks and debris are baked into it too (W3a).
 - ADR-0008 (Jolt for corpses) covers the engine; W3 extends it to wrecks' deaths, so it needs a note there, not a new ADR.

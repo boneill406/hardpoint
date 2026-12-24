@@ -60,7 +60,7 @@ tests/      mirrors src/sim/; tests/tooling/ guards the lint config
 
 ## Tech stack
 
-TypeScript (strict) · Vite · [Babylon.js](https://www.babylonjs.com/) (rendering, effects, audio) · [Rapier 2D](https://rapier.rs/) (physics, simulation only) · [Jolt Physics](https://github.com/jrouwe/JoltPhysics.js) (falling corpses, render only, `?ragdoll=on`) · Vitest · ESLint + Prettier · GitHub Actions.
+TypeScript (strict) · Vite · [Babylon.js](https://www.babylonjs.com/) (rendering, effects, audio) · [Rapier 2D](https://rapier.rs/) (physics, simulation only) · [Jolt Physics](https://github.com/jrouwe/JoltPhysics.js) (render only: falling corpses with `?ragdoll=on`, and the parts wrecks throw) · Vitest · ESLint + Prettier · GitHub Actions.
 
 ## Documentation
 

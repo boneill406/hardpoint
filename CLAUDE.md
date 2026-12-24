@@ -9,7 +9,7 @@ Solo hobby project by Brendan (software engineer). He wants Claude to do most of
 - `docs/gdd.md`: slice design, tuning values, acceptance criteria
 - `docs/architecture.md`: layers, classes, folder layout, frame flow
 - `docs/milestones.md`: milestones and task IDs
-- `docs/adr/`: architecture decisions (ADR-0001 to 0008)
+- `docs/adr/`: architecture decisions (ADR-0001 to 0009)
 - `docs/lessons-learned.md`: why the prototype failed (don't repeat it)
 - `docs/dev-log.md`: per-task log of what was built, issues and resolutions; open follow-ups; known environment issues
 - `docs/tradeoffs.md`: register of every deliberate trade-off (`T-nn`), with what was given up and when to revisit
@@ -22,7 +22,7 @@ Solo hobby project by Brendan (software engineer). He wants Claude to do most of
 Read `gdd.md` and the relevant milestone before starting a task. When a decision changes, update the docs in the same change. Never edit an accepted ADR's decision; write a new ADR that supersedes it.
 
 ## Stack
-TypeScript (strict) · Vite · Babylon.js (rendering, VFX, audio) · Rapier 2D (physics, simulation only; ADR-0005) · Jolt Physics (corpses only, render layer; `?ragdoll=on`; ADR-0008) · Vitest · ESLint + Prettier · npm · GitHub Actions.
+TypeScript (strict) · Vite · Babylon.js (rendering, VFX, audio) · Rapier 2D (physics, simulation only; ADR-0005) · Jolt Physics (render layer only: corpses with `?ragdoll=on`, and wrecks' thrown parts; ADR-0008, ADR-0009) · Vitest · ESLint + Prettier · npm · GitHub Actions.
 
 ## Commands
 _(Update this list if they change; README.md has the same table.)_

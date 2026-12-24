@@ -256,7 +256,7 @@ export class Renderer {
   private arenaView: ArenaView;
   private arenaDef: ArenaDef;
   private arena: Arena;
-  /** Whether the dead fall into physics (`?ragdoll=on`), and the world they fall in once loaded. */
+  /** Whether the dead fall into physics (`?ragdoll=on`), and the world they and wrecks' parts fall in once loaded. */
   private readonly wantsRagdolls: boolean;
   private ragdolls: RagdollWorld | undefined;
   private readonly showGrid: boolean;
@@ -318,8 +318,10 @@ export class Renderer {
    * the game for up to 0.4 s at the first shot on a browser new to it.
    */
   async warmUp(): Promise<void> {
+    // Wrecks throw their parts in it (W3b): always loaded, but only waited for when the dead fall in it too.
+    const physics = this.loadPhysics();
     if (this.wantsRagdolls) {
-      this.ragdolls = await RagdollWorld.load(this.arena);
+      await physics;
     }
     if (this.wearsModels) {
       // A mesh is drawn only once its texture has loaded: left until the first soldier of a
@@ -1128,12 +1130,32 @@ export class Renderer {
     this.vfx.breakCrate(point, width, depth, CRATE_HEIGHT);
   }
 
+  /**
+   * Loads Jolt in the background (W3b, its own chunk). Until it has, wrecks
+   * lie as W3a laid them, and soldiers fall keyframed. Failing to load only
+   * leaves things so.
+   */
+  private async loadPhysics(): Promise<void> {
+    const loadingFor = this.arena;
+    try {
+      const world = await RagdollWorld.load(loadingFor);
+      // A run on another floor may have started meanwhile.
+      if (this.arena !== loadingFor) {
+        world.setArena(this.arena);
+      }
+      this.ragdolls = world;
+      this.bridge.setPhysics(world);
+    } catch (error) {
+      console.warn('Jolt Physics did not load: wrecks lie still, soldiers fall keyframed', error);
+    }
+  }
+
   /** A soldier went down, the way `death` says: a little dust, no explosion. */
   soldierDown(id: EntityId, fallback: Vec2, death: Death | undefined): void {
     const view = this.bridge.viewOf(id);
     if (death !== undefined && view instanceof InfantryView) {
       const { ragdolls } = this;
-      const limp = ragdolls?.causes.includes(death.cause) === true;
+      const limp = this.wantsRagdolls && ragdolls?.causes.includes(death.cause) === true;
       view.slain(limp ? { ...death, ragdoll: ragdolls } : death);
     }
     const point = this.bridge.drawnTransform(id)?.position ?? fallback;
