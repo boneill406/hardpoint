@@ -30,6 +30,10 @@ export interface RagdollStart {
    * and less lower down, so he topples rather than slides.
    */
   readonly kick?: Vector3;
+  /** Thrown (ragdoll plan R2): a push (u/s, world) given to all of him alike, so he leaves the ground. */
+  readonly throw?: Vector3;
+  /** All of him turning about his hips (rad/s, world), as one: each part moves and turns to match. */
+  readonly tumble?: Vector3;
   /**
    * Limp partway through his fall (a burning man's run, `Fall.limpAt`): each
    * part starts with the fall's motion then, from `fall(-RAGDOLL_STEP)` to `fall(0)`.
@@ -147,6 +151,9 @@ export class Ragdoll {
     this.ragdoll = settings.CreateRagdoll(0, 0, world.system);
     this.ragdoll.AddToPhysicsSystem(jolt.EActivation_Activate);
     const kick = start.kick ?? Vector3.Zero();
+    const thrown = start.throw ?? Vector3.Zero();
+    const tumble = start.tumble ?? Vector3.Zero();
+    const hips = decompose(placed.get('pelvis') ?? Matrix.Identity()).at;
     const before =
       start.carried === true ? placedIn(start.fall(-RAGDOLL_STEP), start.rig) : undefined;
     start.parts.forEach((part, i) => {
@@ -157,13 +164,14 @@ export class Ragdoll {
       const was = before?.get(part.joint);
       const push =
         was === undefined
-          ? kick.scale(clamp(now.at.y / KICK_TOP, 0, 1))
+          ? kick
+              .scale(clamp(now.at.y / KICK_TOP, 0, 1))
+              .add(thrown)
+              .add(Vector3.Cross(tumble, now.at.subtract(hips)))
           : now.at.subtract(decompose(was).at).scale(1 / RAGDOLL_STEP);
       world.bodies.SetLinearVelocity(body, world.vec(push));
-      if (part.on !== undefined) {
-        const spin = start.jerk(part.joint);
-        world.bodies.SetAngularVelocity(body, world.vec(spin));
-      }
+      const spin = part.on === undefined ? Vector3.Zero() : start.jerk(part.joint);
+      world.bodies.SetAngularVelocity(body, world.vec(spin.add(tumble)));
     });
   }
 
@@ -314,6 +322,8 @@ export class Ragdoll {
     settings.mRestitution = SURFACE.restitution;
     settings.mLinearDamping = SURFACE.linear;
     settings.mAngularDamping = SURFACE.angular;
+    // Thrown by a blast and tumbling (ragdoll plan R2), a hand moves 8 u/s: swept, so it stops at a wall's face.
+    settings.mMotionQuality = jolt.EMotionQuality_LinearCast;
     settings.mOverrideMassProperties = jolt.EOverrideMassProperties_CalculateInertia;
     settings.mMassPropertiesOverride.mMass = part.pieces.reduce(
       (sum, piece) => sum + piece.mass,

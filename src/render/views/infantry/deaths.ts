@@ -1,5 +1,6 @@
 import { angleDelta, degToRad } from '../../../sim/core/angles';
 import { clamp } from '../../../sim/core/scalar';
+import type { Vec2 } from '../../../sim/core/Vec2';
 import {
   ON_HIS_BACK,
   TWISTED,
@@ -29,7 +30,8 @@ import type { Angles, FullPose, LimpPose } from './rig';
 import type { Joint } from './soldierBody';
 
 /** What killed a soldier, as far as how he goes down. */
-export type DeathCause = 'shot' | 'shell' | 'blast' | 'run-over' | 'burned';
+export const DEATH_CAUSES = ['shot', 'shell', 'blast', 'run-over', 'burned'] as const;
+export type DeathCause = (typeof DEATH_CAUSES)[number];
 
 /** How a soldier died: `push` is the world heading the force drove him along. */
 export interface Death {
@@ -41,6 +43,10 @@ export interface Death {
   readonly room?: number;
   /** Asks where cover stops a line, so no part of him ends up inside it; left out, nothing does. */
   readonly probe?: CoverProbe;
+  /** The blast that killed him (ragdoll plan R2): where it went off and how far it reached, so it throws him by how near he was. */
+  readonly blast?: { readonly center: Vec2; readonly radius: number };
+  /** How fast (u/s, world) what ran him down was moving (ragdoll plan R2). */
+  readonly runBy?: Vec2;
   /** The physics corpses fall in (ragdolls, on by default, `?ragdoll=off`, ragdoll plan R1b): he goes limp into it; left out, his fall is all keyframed. */
   readonly ragdoll?: RagdollWorld;
 }

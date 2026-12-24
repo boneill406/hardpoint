@@ -7,7 +7,7 @@ import type { Entity, EntityId } from '../../sim/core/Entity';
 import type { Transform } from '../../sim/core/Transform';
 import { PROP_HEIGHT } from '../../sim/defs/arenas';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
-import type { DeathCause } from '../views/infantry/deaths';
+import { DEATH_CAUSES, type DeathCause } from '../views/infantry/deaths';
 import { RAGDOLL_STEP, Ragdoll, type RagdollStart } from './Ragdoll';
 import { ThrownPart, type ThrowStart } from './ThrownPart';
 import { HULL } from '../views/tank/bodies/hullHeights';
@@ -49,8 +49,8 @@ const WRECK_DECK = HULL.bodyBottom + HULL.bodyHeight + HULL.deckThickness - 0.07
  * tanks. The sim never sees it (ADR-0008).
  */
 export class RagdollWorld {
-  /** Which deaths fall into it: shot, and burning (he runs or flails alight first, `Fall.limpAt`). */
-  readonly causes: readonly DeathCause[] = ['shot', 'burned'];
+  /** Which deaths fall into it: every one since ragdoll plan R2, thrown as `launch` says; burning, he runs or flails alight first (`Fall.limpAt`). */
+  readonly causes: readonly DeathCause[] = DEATH_CAUSES;
   private readonly physics: JoltModule.JoltInterface;
   readonly system: JoltModule.PhysicsSystem;
   readonly bodies: JoltModule.BodyInterface;

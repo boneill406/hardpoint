@@ -7,7 +7,8 @@
  * Falling (pose=fall): seed (which fall), push (the way the shot pushes him, rad), ragdoll=on (limp
  * into the physics, ragdoll plan R1b), count (that many model soldiers in a row, seeds counting up),
  * cover=crate|pillar (a block behind them to fall against), at (seconds: the falls and physics stop there),
- * cause (shot, burned: how they die; default shot).
+ * cause (shot, shell, blast, run-over, burned: how they die; default shot), near (a blast's center this far
+ * behind him, u, of its 2.5 u reach; ragdoll plan R2), speed (u/s of what ran him down).
  */
 import {
   ArcRotateCamera,
@@ -24,6 +25,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import { RagdollWorld } from '../src/render/ragdoll/RagdollWorld';
+import { DEATH_CAUSES } from '../src/render/views/infantry/deaths';
 import { SoldierFigure } from '../src/render/views/infantry/SoldierFigure';
 import { stepSoldier, standingAt } from '../src/render/views/infantry/soldierMotion';
 import { loadSoldierModels, soldierTexture } from '../src/render/views/infantry/soldierModel';
@@ -191,15 +193,22 @@ async function start(): Promise<void> {
   if (pose === 'fall') {
     const seed = Number(query.get('seed') ?? 0);
     const push = Number(query.get('push') ?? Math.PI);
-    const cause = query.get('cause') === 'burned' ? 'burned' : 'shot';
-    stands.forEach((stand, i) =>
+    const cause = DEATH_CAUSES.find((name) => name === query.get('cause')) ?? 'shot';
+    const away = Vec2.fromHeading(push);
+    const near = Number(query.get('near') ?? 0.3);
+    const speed = Number(query.get('speed') ?? 5);
+    stands.forEach((stand, i) => {
+      const { x, z } = stand.figure.root.getAbsolutePosition();
+      const at = new Vec2(x, z);
       stand.figure.fall({
         cause,
         push,
         seed: seed + i,
+        blast: { center: at.sub(away.scale(near)), radius: 2.5 },
+        runBy: away.scale(speed),
         ...(ragdoll?.causes.includes(cause) === true ? { ragdoll } : {}),
-      }),
-    );
+      });
+    });
   }
   // `at`: the physics runs that long up front, then stops, so a still picture catches the fall.
   const stopAt = query.get('at');

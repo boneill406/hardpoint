@@ -158,6 +158,89 @@ describe('corpses in the physics (ragdoll plan R1b, Jolt)', () => {
     },
   );
 
+  it.each(['shell', 'blast', 'run-over'] as const)(
+    'thrown by a %s every way (ragdoll plan R2), he lands, comes to rest on the floor and goes still',
+    async (cause) => {
+      const fallen = new Fallen(await RagdollWorld.load(arena));
+      for (const push of PUSHES) {
+        for (let seed = 0; seed < 3; seed++) {
+          const away = Vec2.fromHeading(push);
+          fallen.fall({
+            cause,
+            push,
+            seed,
+            blast: { center: away.scale(-0.3), radius: 2.5 },
+            runBy: away.scale(5),
+          });
+        }
+      }
+      fallen.play(10);
+      expect(fallen.physics.awake).toBe(0);
+      fallen.figures.forEach((figure, i) => {
+        const lowest = lowestOf(figure);
+        expect(lowest, `soldier ${String(i)}`).toBeGreaterThan(0);
+        expect(lowest, `soldier ${String(i)}`).toBeLessThan(0.02);
+      });
+      fallen.dispose();
+    },
+  );
+
+  it('a blast beside him throws him off the ground; one at its edge only knocks him over', async () => {
+    const fallen = new Fallen(await RagdollWorld.load(arena));
+    const near = fallen.fall({
+      cause: 'blast',
+      push: 0,
+      seed: 1,
+      blast: { center: new Vec2(0, -0.3), radius: 2.5 },
+    });
+    const edge = fallen.fall(
+      { cause: 'blast', push: 0, seed: 1, blast: { center: new Vec2(5, -2.45), radius: 2.5 } },
+      { at: new Vec2(5, 0) },
+    );
+    let highest = { near: 0, edge: 0 };
+    for (let frame = 0; frame < 45; frame++) {
+      fallen.play(1 / 30);
+      highest = {
+        near: Math.max(highest.near, lowestOf(near)),
+        edge: Math.max(highest.edge, lowestOf(edge)),
+      };
+    }
+    expect(highest.near).toBeGreaterThan(0.4);
+    expect(highest.edge).toBeLessThan(0.1);
+    fallen.play(8);
+    // Thrown out along the blast, 3 u or so.
+    expect(near.root.position.z).toBeGreaterThan(2);
+    fallen.dispose();
+  });
+
+  it('thrown at a wall, no part of him goes through it', async () => {
+    const fallen = new Fallen(await RagdollWorld.load(arena));
+    // The far wall's inner face is z = 23.
+    const at = new Vec2(-10, 21.8);
+    const figures = [0, 1, 2].map((seed) =>
+      fallen.fall(
+        { cause: 'blast', push: 0, seed, blast: { center: at.add(new Vec2(0, -0.2)), radius: 3 } },
+        { at },
+      ),
+    );
+    let deepest = 0;
+    for (let frame = 0; frame < 150; frame++) {
+      fallen.play(1 / 30);
+      for (const figure of figures) {
+        deepest = Math.max(deepest, ...pointsOf(figure).map((point) => point.z - 23));
+      }
+    }
+    // His mesh is a little fuller than his shapes (`ragdollParts`), and a hand thrown at 8 u/s
+    // presses a few centimeters in for a frame or two before it is pushed back out (T-255).
+    expect(deepest).toBeLessThan(0.09);
+    fallen.play(6);
+    for (const figure of figures) {
+      expect(Math.max(...pointsOf(figure).map((point) => point.z))).toBeLessThan(23.035);
+      expect(lowestOf(figure)).toBeLessThan(0.02);
+    }
+    fallen.dispose();
+  });
+
   it('the soldier built in code (`?body=shapes`) falls as before, without the physics', async () => {
     const fallen = new Fallen(await RagdollWorld.load(arena));
     const figure = fallen.fall({ push: Math.PI, seed: 0 }, { inCode: true });

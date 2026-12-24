@@ -48,7 +48,7 @@ import type { PlayerId } from '../sim/vehicles/VehicleCommand';
 import { PaintMarkers } from '../ui/PaintMarkers';
 import { Toast } from '../ui/Toast';
 import { AiStateLabels } from '../ui/AiStateLabels';
-import { deathOf } from '../render/views/infantry/deathOf';
+import { type Blast, blastOf, deathOf } from '../render/views/infantry/deathOf';
 import { deathDegree } from '../render/views/wreck/deathDegree';
 import type { Death } from '../render/views/infantry/deaths';
 import { EdgeIndicators, type EdgeTarget } from '../ui/EdgeIndicators';
@@ -73,6 +73,8 @@ import { PlayerRespawn } from '../sim/debug/PlayerRespawn';
 
 /** A hit on the player this hard or harder shakes the camera in full (an insurgent shell on the front: 7.8). */
 const FULL_SHAKE_DAMAGE = 7.5;
+/** How many recent blasts are kept to match a soldier's death to (`blastOf`): more than go off in one frame. */
+const RECENT_BLASTS = 8;
 /** Hits on the player below this are summed into one damage number (a heavy tank's machine gun). */
 const SMALL_HIT = 2;
 
@@ -188,6 +190,8 @@ export class GameSession {
   private readonly wreckers = new Map<EntityId, number>();
   /** Wrecks standing: one shot apart breaks into pieces (wrecks plan W4), unlike a barricade. */
   private readonly wrecks = new Set<EntityId>();
+  /** The last few blasts, oldest first: a soldier one kills is thrown by how near he was (ragdoll plan R2). */
+  private readonly blasts: Blast[] = [];
 
   /** Physics (Rapier's WASM) loads asynchronously, so sessions are built with this. */
   static async create(seed: number, deps: SessionDeps): Promise<GameSession> {
@@ -496,7 +500,10 @@ export class GameSession {
         ? queries.firstHitPoint(from, to, LIMB.width, hit.target)
         : undefined;
     const room = stop === undefined || moves ? {} : { room: at.distanceTo(stop) };
-    return { ...death, ...room, probe };
+    const blast = blastOf(hit, this.blasts);
+    const driver = death.cause === 'run-over' ? this.simulation.world.get(hit.attacker) : undefined;
+    const runBy = driver instanceof Vehicle ? { runBy: driver.linearVelocity } : {};
+    return { ...death, ...room, probe, ...(blast === undefined ? {} : { blast }), ...runBy };
   }
 
   /** Hit flash on the tank hit; shake when the player is hit or a tank dies nearby; hit-stop on the player's kills (M6-1b). */
@@ -658,6 +665,10 @@ export class GameSession {
     );
     events.on('VehiclesCollided', (impact) => this.clash(impact));
     events.on('Explosion', ({ point, radius, attacker, weapon }) => {
+      this.blasts.push({ center: point, radius, weapon });
+      if (this.blasts.length > RECENT_BLASTS) {
+        this.blasts.shift();
+      }
       renderer.blast(point, radius, this.lookOfWeapon(attacker, weapon));
       if (point.distanceTo(this.playerTank.transform.position) <= SHAKE_TRAUMA.nearbyRadius) {
         renderer.shake(SHAKE_TRAUMA.missileBlast * blastScale(radius));
