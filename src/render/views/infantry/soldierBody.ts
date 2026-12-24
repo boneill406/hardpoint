@@ -171,8 +171,22 @@ function shiftBack(parts: Mesh[], by: number): Mesh[] {
   return parts;
 }
 
-/** Just the gun (`model`, or the one built here) and the arms holding it, where he'd hold them: what he sees of himself. */
-export function buildHeldGun(scene: Scene, faction: Faction, kit: SoldierKit, model?: Mesh): Mesh {
+/**
+ * Just the gun (`model`, or the one built here) and the arms holding it, where
+ * he'd hold them: what he sees of himself. `arms` are the model soldier's own
+ * (`buildFirstPersonArms`, M3d), textured; without them, the body built in
+ * code's.
+ */
+export function buildHeldGun(
+  scene: Scene,
+  faction: Faction,
+  kit: SoldierKit,
+  model?: Mesh,
+  arms?: Mesh,
+): Mesh {
+  if (arms !== undefined) {
+    return merge(gunParts(scene, kit, model), [arms]);
+  }
   const uniform = UNIFORMS[faction];
   const grip = kit === 'rocket' ? ROCKET_GRIP : RIFLE_GRIP;
   return merge([

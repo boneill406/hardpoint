@@ -4,7 +4,8 @@ import type { Faction } from '../../../sim/vehicles/Faction';
 import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
 import type { ArmRest } from './armReach';
 import { buildModelGun, loadGunModels, type GunModels } from './gunModels';
-import type { ArmSide } from './heldArms';
+import { firstPersonArms } from './firstPersonArms';
+import { type ArmSide, heldArms } from './heldArms';
 import { BLANK_UV, JOINTS, modelMark, withKit } from './soldierBody';
 
 /**
@@ -203,6 +204,29 @@ export function buildModelSoldier(
 ): Mesh {
   const body = modelBody(scene, models.soldier, modelMark(kit));
   return withKit(scene, body, faction, kit, buildModelGun(scene, models.guns, faction, kit));
+}
+
+/**
+ * His own forearms and gloves holding `kit`'s gun, for first person (M3d):
+ * baked, textured by his sheet, white by vertex like his body.
+ */
+export function buildFirstPersonArms(
+  scene: Scene,
+  models: SoldierModels,
+  faction: Faction,
+  kit: SoldierKit,
+): Mesh {
+  const { soldier, guns } = models;
+  const arms = firstPersonArms(soldier, heldArms(soldier.arms, guns, faction, kit));
+  const data = new VertexData();
+  data.positions = arms.positions;
+  data.normals = arms.normals;
+  data.uvs = arms.uvs;
+  data.indices = arms.indices;
+  data.colors = new Float32Array((arms.positions.length / 3) * 4).fill(1);
+  const mesh = new Mesh('soldier-arms', scene);
+  data.applyToMesh(mesh);
+  return mesh;
 }
 
 /**

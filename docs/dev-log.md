@@ -56,6 +56,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Soldier models M3d: first person's forearms and gloves (2026-12-24)
+Brendan approved the plan, the thumb fix included ([plan](plans/soldier-models.md) D41).
+- **Built:** `infantry/firstPersonArms` (pure, tested): the model soldier's triangles tied first to his forearms and hands, skinned once on the CPU from the model rig (`placeJoints`: bind and held pose) with the M3c angles (`heldArms`), so they are where third person draws them; `layThumb` then turns the support thumb (`SUPPORT_THUMB`, a box of its vertices in the baked mesh) about its root to point forward, in and down along the gun. `soldierModel.buildFirstPersonArms` makes the mesh (his sheet's uvs, white by vertex); `buildHeldGun` takes it in place of the code body's arms; `InfantryView.seeThrough` builds it the first time you look through his eyes.
+- **Checked:** `tests/render/infantry/firstPersonArms.test.ts` (only forearms and hands, whole triangles; for every kit and both sides each hand comes within 2 cm of where the solve puts the fist; the thumb's turn). First person with all four weapons (`?chassis=soldier&view=first`), and with the eye pitched down 30° and 60° (a temporary edit) to see the hands whole: the right hand wraps the grip, the left lies under the handguard. Lint, typecheck, tests, build.
+- **Issues:** the support thumb stood straight up beside every gun (T-210): from the eyes it was the only part of the hands in view past the machine gun, rocket tube and flamer. Laid forward along the gun, it is a small bump. The sleeve ends raggedly past the elbow, out of view at first person's fixed pitch (T-254).
+
 ### Soldier models M3e: the sergeant's radio (2026-12-24)
 Brendan approved the plan and picked "tall whip" ([plan](plans/soldier-models.md) D40).
 - **Built:** `soldierBody` `radio()`, the sergeant's pack in both bodies (`pack` for the body built in code; `withKit` for the model, which now marks every kit in `MARKS` with its gear, the sergeant included, while his helmet stays untinted, `modelMark`): a rounded box in his olive, two knobs and a socket on top, a whip antenna from its left corner (`RADIO`: the pack's size, the whip's foot, tip, radii and knob) along his spine, its tip a head above his helmet. The ragdoll carries the radio and the whip as gear (`ragdollParts` `GEAR.sergeant`: a box, and a thin tube like the flamer's hose).

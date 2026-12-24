@@ -19,7 +19,7 @@ import type { BurningSoldier, FallenSoldiers } from './infantry/FallenSoldiers';
 import { SoldierFigure } from './infantry/SoldierFigure';
 import { buildModelGun } from './infantry/gunModels';
 import { buildHeldGun, TUBE_BACK } from './infantry/soldierBody';
-import { soldierTexture, type SoldierModels } from './infantry/soldierModel';
+import { buildFirstPersonArms, soldierTexture, type SoldierModels } from './infantry/soldierModel';
 import { standingAt, stepSoldier, type SoldierPose } from './infantry/soldierMotion';
 import { pitchToward, stepPitch, tiltedMuzzle, type MuzzlePose } from './muzzlePose';
 import { FLIGHT_HEIGHT } from './ProjectileView';
@@ -106,11 +106,16 @@ export class InfantryView implements EntityView {
     this.silhouette?.setVisible(false, 0);
     if (on && this.held === undefined) {
       const { faction } = this.vehicle;
+      const { models } = this;
       const model =
-        this.models === undefined
+        models === undefined
           ? undefined
-          : buildModelGun(this.scene, this.models.guns, faction, this.kit);
-      this.held = buildHeldGun(this.scene, faction, this.kit, model);
+          : buildModelGun(this.scene, models.guns, faction, this.kit);
+      const arms =
+        models === undefined
+          ? undefined
+          : buildFirstPersonArms(this.scene, models, faction, this.kit);
+      this.held = buildHeldGun(this.scene, faction, this.kit, model, arms);
       this.held.name = `${this.name}-held`;
       this.held.parent = this.root;
       this.held.material = this.material;
