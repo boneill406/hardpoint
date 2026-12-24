@@ -138,7 +138,7 @@ export interface RendererOptions extends RenderBridgeOptions {
   readonly renderScale: number;
   /** Bloom on (`?bloom=off` turns it off, M6-5). */
   readonly bloom: boolean;
-  /** Soldiers shot or burned dead fall as ragdolls (`?ragdoll=on`, ragdoll plan R1b): Jolt loads in `warmUp`. */
+  /** Soldiers shot or burned dead fall as ragdolls (ragdolls, on by default, `?ragdoll=off`, ragdoll plan R1b): Jolt loads in `warmUp`. */
   readonly ragdolls: boolean;
 }
 
@@ -256,7 +256,7 @@ export class Renderer {
   private arenaView: ArenaView;
   private arenaDef: ArenaDef;
   private arena: Arena;
-  /** Whether the dead fall into physics (`?ragdoll=on`), and the world they and wrecks' parts fall in once loaded. */
+  /** Whether the dead fall into physics (ragdolls, on by default, `?ragdoll=off`), and the world they and wrecks' parts fall in once loaded. */
   private readonly wantsRagdolls: boolean;
   private ragdolls: RagdollWorld | undefined;
   private readonly showGrid: boolean;

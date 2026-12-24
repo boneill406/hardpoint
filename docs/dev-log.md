@@ -56,6 +56,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Ragdolls on by default (2026-12-24)
+Brendan: "ragdoll default too". Soldiers shot or burned dead now fall into Jolt without `?ragdoll=on`; `?ragdoll=off` brings back the keyframed deaths ([plan](plans/soldier-models.md) D39).
+- **Built:** the option's default (`debugParams`, the dev panel's toggle), the docs and comments that named `?ragdoll=on`. Jolt already loaded at every start for the wrecks (W3b), and `warmUp` now waits for it unless `?ragdoll=off`.
+- **Checked:** `tests/app/debugParams.test.ts` (on by default, `off` turns it off), lint, typecheck, format, build. Not measured: a wave run with squads at 60 fps on Brendan's Mac, which the plan asked for first (P81).
+
 ### Wrecks W7: a wreck comes apart in pieces of itself, bit by bit (2026-12-24)
 [Plan](plans/wreck-physics.md), approved 2026-12-24. Brendan: "when you blow up a wreckage, the debris looks less/unrelated to the wreckage prior"; and, of the concrete, destruction should come apart bit by bit.
 - **Built** (render only):

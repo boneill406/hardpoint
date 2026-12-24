@@ -42,7 +42,7 @@ const WRECK_SUBGROUP = { box: 0, piece: 1 } as const;
 const WRECK_DECK = HULL.bodyBottom + HULL.bodyHeight + HULL.deckThickness - 0.07;
 
 /**
- * The physics the dead fall in (ragdoll R1b, `?ragdoll=on`) and wrecks throw
+ * The physics the dead fall in (ragdoll R1b, ragdolls, on by default, `?ragdoll=off`) and wrecks throw
  * their parts in (W3b, always): Jolt Physics in the render layer, its own
  * fixed 60 Hz steps drawn between. Corpses and parts touch the floor, the
  * arena's walls and the cover standing now, never each other, the living or

@@ -41,7 +41,7 @@ export interface Death {
   readonly room?: number;
   /** Asks where cover stops a line, so no part of him ends up inside it; left out, nothing does. */
   readonly probe?: CoverProbe;
-  /** The physics corpses fall in (`?ragdoll=on`, ragdoll plan R1b): he goes limp into it; left out, his fall is all keyframed. */
+  /** The physics corpses fall in (ragdolls, on by default, `?ragdoll=off`, ragdoll plan R1b): he goes limp into it; left out, his fall is all keyframed. */
   readonly ragdoll?: RagdollWorld;
 }
 
@@ -60,7 +60,7 @@ export interface Fall {
   /** Thrown this far along the push, this high (u), landing after `seconds`. */
   readonly thrown?: { readonly far: number; readonly high: number; readonly seconds: number };
   /**
-   * With ragdolls (`?ragdoll=on`): seconds of this fall played before he goes limp
+   * With ragdolls (ragdolls, on by default, `?ragdoll=off`): seconds of this fall played before he goes limp
    * into the physics, its motion carried on; left out, limp at once.
    */
   readonly limpAt?: number;

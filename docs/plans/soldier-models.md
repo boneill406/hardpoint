@@ -13,7 +13,7 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 | M3e | The sergeant's mark: a radio pack and whip antenna | After the ragdoll |
 | M4 | The soldiers' guns from r2detta's low-poly weapon pack (Brendan's download, not built in code as first planned), each at its true size in his hands; a pistol grip; every finger rigged and wrapped round the grip | Done 2026-12-21 (D20–D24) |
 | R1 | Ragdoll spike: Rapier 3D, one kind of death, beside today's | Done 2026-12-22, behind `?ragdoll=on`: shot deaths of the model soldier (D29–D33). Replaced by R1b |
-| R1b | Brendan: "limbs flail and bend wrong". Two spikes (limp at the hit on Rapier 3D; the same on Jolt Physics); he picked Jolt | Done 2026-12-23, behind `?ragdoll=on`: Jolt replaces Rapier 3D; shot deaths limp at the hit, burning ones after their run (D34–D38, ADR-0008) |
+| R1b | Brendan: "limbs flail and bend wrong". Two spikes (limp at the hit on Rapier 3D; the same on Jolt Physics); he picked Jolt | Done 2026-12-23: Jolt replaces Rapier 3D; shot deaths limp at the hit, burning ones after their run (D34–D38, ADR-0008). On by default since 2026-12-24 (D39), `?ragdoll=off` |
 | R2 | Ragdolls for every death; blasts throw bodies | Not started |
 
 ## Decisions (Brendan, 2026-12-18)
@@ -95,3 +95,4 @@ _Approved by Brendan 2026-12-18. Models first, then the ragdoll. Steps in [`desi
 - **D31, what corpses touch:** the floor, the walls and the cover standing now (pillars, crates, barricades, doors), never each other, the living or tanks. Cover taken away wakes the corpses lying against it (T-214).
 - **D32, at rest:** a corpse sleeps (his bodies leave the physics) once every part has moved less than 2 cm/s and 0.15 rad/s for half a second, or 8 s after he last woke; at most 12 move at once. Asleep, his mesh is set onto the floor (T-217).
 - **D33, the spike's reach:** `?ragdoll=on` (dev panel, Feel); shot deaths only (R1's one kind), on the model soldier only: the body built in code (`?body=shapes`) and every other cause fall as before (T-218). His gear (packs, fuel bottles and hose) has shapes of its own, so it lies on the floor, not in it.
+- **D39, on by default** (Brendan, 2026-12-24: "ragdoll default too"): `?ragdoll=on` is now the default, and `?ragdoll=off` brings back the keyframed deaths. The plan's condition (a wave run with squads holding 60 fps) is still to be measured on his Mac, in P81. Jolt was already loading at every start for the wrecks (ADR-0009), so the only new cost is the corpses themselves (at most 12 moving).
