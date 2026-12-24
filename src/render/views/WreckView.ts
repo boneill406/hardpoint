@@ -64,11 +64,7 @@ export class WreckView implements EntityView {
     this.mesh.material = this.material;
     this.mesh.renderingGroupId = RENDER_GROUP.arena;
     castShadow(this.mesh);
-    const { position, heading } = prop.transform;
-    const at = toBabylonPosition(position);
-    const world = Matrix.RotationY(toBabylonRotationY(heading)).multiply(
-      Matrix.Translation(at.x, at.y, at.z),
-    );
+    const world = worldOf(prop.transform);
     const [x, z] = baked.away;
     const { width, length } = wreck.def.hull;
     // From its middle to its edge on the blast's side: what it tips about.
@@ -129,7 +125,7 @@ export class WreckView implements EntityView {
     this.age += frame.seconds;
     this.mesh.position = toBabylonPosition(transform.position, -this.sunk);
     this.mesh.rotation.y = toBabylonRotationY(transform.heading);
-    this.rig.update(frame.seconds);
+    this.rig.update(frame.seconds, worldOf(transform));
     this.flashAge += frame.seconds;
     const flash =
       this.flashAge <= HIT_FLASH.duration
@@ -161,4 +157,12 @@ export class WreckView implements EntityView {
     this.mesh.dispose();
     this.material.dispose();
   }
+}
+
+/** Its mesh's pose in the world, before any sinking: where it stands now (a shove moves it, W6). */
+function worldOf({ position, heading }: Transform): Matrix {
+  const at = toBabylonPosition(position);
+  return Matrix.RotationY(toBabylonRotationY(heading)).multiply(
+    Matrix.Translation(at.x, at.y, at.z),
+  );
 }

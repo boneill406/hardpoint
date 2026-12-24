@@ -1,6 +1,6 @@
 import { Exposure } from '../ai/Exposure';
-import type { NavGrid } from '../ai/NavGrid';
-import { Pathfinder } from '../ai/Pathfinder';
+import type { Cell, NavGrid } from '../ai/NavGrid';
+import { Pathfinder, type CellCost } from '../ai/Pathfinder';
 import {
   FIRE_AVOIDANCE,
   MINE_AVOIDANCE,
@@ -21,6 +21,8 @@ import type { Vec2 } from './Vec2';
 import type { World } from './World';
 
 const KEPT_EXPOSURES = 4;
+/** A tank's path ending this far (u) or more short of its goal tries the way through wrecks (W6). */
+const SHOVE_SHORTFALL = 1.5;
 
 /**
  * The simulation's answer to `SimQueries` (M4 plan D1). Holds references to
@@ -38,6 +40,7 @@ export class WorldQueries implements SimQueries {
     private readonly bodies: PhysicsBridge,
     private readonly currentNavGrid: () => NavGrid | undefined,
     private readonly currentFootGrid: () => NavGrid | undefined,
+    private readonly currentShoveGrid: () => NavGrid | undefined,
     private readonly lob: (shooter: EntityId, slot: WeaponSlot, aimPoint: Vec2) => Vec2 | undefined,
   ) {}
 
@@ -136,23 +139,50 @@ export class WorldQueries implements SimQueries {
     const clear =
       others.length === 0 && men.length === 0 && fires.length === 0 && mines.length === 0;
     if (clear && exposure === undefined) {
-      return this.pathfinder.findPath(grid, from, to);
+      const path = this.pathfinder.findPath(grid, from, to);
+      return onFoot ? path : this.orShove(path, from, to);
     }
     const { radius, cost } = VEHICLE_AVOIDANCE;
-    return this.pathfinder.findPath(grid, from, to, (cell) => {
-      const center = grid.centerOf(cell);
-      const nearTank = others.some((position) => position.distanceTo(center) < radius);
-      const nearMan = men.some((man) => man.distanceTo(center) < SOLDIER_AVOIDANCE.radius);
-      const nearFire = fires.some((fire) => fire.center.distanceTo(center) < fire.reach);
-      const nearMine = mines.some((mine) => mine.center.distanceTo(center) < mine.reach);
-      return (
-        (nearTank ? cost : 0) +
-        (nearMan ? SOLDIER_AVOIDANCE.cost : 0) +
-        (nearFire ? fireCost : 0) +
-        (nearMine ? MINE_AVOIDANCE.cost : 0) +
-        (exposure !== undefined && stealth !== undefined ? exposure.cost(cell, stealth.def) : 0)
-      );
-    });
+    const costOn =
+      (on: NavGrid) =>
+      (cell: Cell): number => {
+        const center = on.centerOf(cell);
+        const nearTank = others.some((position) => position.distanceTo(center) < radius);
+        const nearMan = men.some((man) => man.distanceTo(center) < SOLDIER_AVOIDANCE.radius);
+        const nearFire = fires.some((fire) => fire.center.distanceTo(center) < fire.reach);
+        const nearMine = mines.some((mine) => mine.center.distanceTo(center) < mine.reach);
+        return (
+          (nearTank ? cost : 0) +
+          (nearMan ? SOLDIER_AVOIDANCE.cost : 0) +
+          (nearFire ? fireCost : 0) +
+          (nearMine ? MINE_AVOIDANCE.cost : 0) +
+          (exposure !== undefined && stealth !== undefined ? exposure.cost(cell, stealth.def) : 0)
+        );
+      };
+    const path = this.pathfinder.findPath(grid, from, to, costOn(grid));
+    return onFoot ? path : this.orShove(path, from, to, costOn);
+  }
+
+  /**
+   * A tank that can't get to `to` (no path, or one that stops short) takes a
+   * way through the wrecks if there is one (W6): it shoves them aside as it
+   * goes. Only then, so tanks still drive round wrecks when they can.
+   */
+  private orShove(
+    path: readonly Vec2[] | undefined,
+    from: Vec2,
+    to: Vec2,
+    costOn?: (grid: NavGrid) => CellCost,
+  ): readonly Vec2[] | undefined {
+    const grid = this.navGrid;
+    const shove = this.currentShoveGrid();
+    const end = path?.at(-1) ?? from;
+    if (shove === undefined || shove === grid || end.distanceTo(to) <= SHOVE_SHORTFALL) {
+      return path;
+    }
+    const through = this.pathfinder.findPath(shove, from, to, costOn?.(shove));
+    const reaches = through?.at(-1);
+    return reaches !== undefined && reaches.distanceTo(to) < end.distanceTo(to) ? through : path;
   }
 
   fires(): readonly Fire[] {

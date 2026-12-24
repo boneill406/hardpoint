@@ -1,4 +1,5 @@
 import { Prop } from '../arena/Prop';
+import { WRECKS } from '../defs/wrecks';
 import type { Entity, EntityId } from '../core/Entity';
 import type { World } from '../core/World';
 import type { Faction } from '../vehicles/Faction';
@@ -99,6 +100,16 @@ export class PhysicsBridge {
   pullState(vehicles: readonly Vehicle[]): void {
     for (const vehicle of vehicles) {
       vehicle.syncFromPhysics(this.physics.readBody(this.handleOf(vehicle)));
+    }
+  }
+
+  /** Copies where contacts pushed each movable prop (a wreck, W6) back onto it. */
+  pullProps(props: readonly Prop[]): void {
+    for (const prop of props) {
+      const handle = prop.movable ? this.bodies.get(prop.id) : undefined;
+      if (handle !== undefined) {
+        prop.syncFromPhysics(this.physics.readBody(handle).transform);
+      }
     }
   }
 
@@ -209,11 +220,20 @@ export class PhysicsBridge {
       });
     }
     if (entity instanceof Prop) {
-      return this.physics.addStaticBox({
+      const box = {
         center: entity.transform.position,
         width: entity.size.width,
         depth: entity.size.depth,
         heading: entity.transform.heading,
+      };
+      const wreck = entity.wreck;
+      if (wreck === undefined) {
+        return this.physics.addStaticBox(box);
+      }
+      return this.physics.addMovableBox({
+        ...box,
+        mass: wreck.def.mass * WRECKS.massFactor,
+        damping: WRECKS.damping,
       });
     }
     return undefined;

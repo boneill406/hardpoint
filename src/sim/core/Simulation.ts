@@ -1,5 +1,6 @@
 import { meet } from '../vehicles/runOver';
 import { NavGrid } from '../ai/NavGrid';
+import type { BoxDef } from '../arena/ArenaDef';
 import { Arena } from '../arena/Arena';
 import { Prop } from '../arena/Prop';
 import type { WreckDeath } from '../arena/Prop';
@@ -24,6 +25,7 @@ import type { BarricadeDeployDef, SentryDeployDef, WeaponDef } from '../combat/W
 import { sentrySpot } from '../combat/sentrySpot';
 import { barricadeSpot } from '../combat/barricadeSpot';
 import { Health } from '../combat/Health';
+import { angleDelta } from './angles';
 import type { Transform } from './Transform';
 import { SentryController } from '../vehicles/controllers/SentryController';
 import { createVehicle } from '../vehicles/VehicleFactory';
@@ -136,10 +138,14 @@ export class Simulation {
   private nav: NavGrid | undefined;
   /** The same obstacles for soldiers, who need less room. */
   private footNav: NavGrid | undefined;
+  /** The vehicles' grid with no wrecks (W6): a way for a tank that can't get round, shoving them aside. */
+  private shoveNav: NavGrid | undefined;
   /** Set when cover is destroyed; the grid is rebuilt once at the end of the tick. */
   private navStale = false;
   /** Props the grid was built round. */
   private navProps = 0;
+  /** Where each movable prop (a wreck, W6) stood when the nav grids were last built. */
+  private navPlaces = new Map<EntityId, Transform>();
   /** Each continuous weapon's current burst (`vehicle:hardpoint` → burst number and the last tick it fired). */
   private readonly bursts = new Map<string, { burst: number; tick: number }>();
   private burstCount = 0;
@@ -162,6 +168,7 @@ export class Simulation {
       this.bodies,
       () => this.nav,
       () => this.footNav,
+      () => this.shoveNav,
       (shooter, slot, aimPoint) => this.lobLandingFor(shooter, slot, aimPoint),
     );
     this.arena = options.arena === undefined ? undefined : new Arena(options.arena);
@@ -232,7 +239,9 @@ export class Simulation {
     this.bodies.pushVelocities(vehicles);
     this.physics.step(TICK_SECONDS);
     this.bodies.pullState(vehicles);
+    this.bodies.pullProps(this.world.ofType(Prop));
     this.runOverSoldiers(vehicles);
+    this.crushUnderWrecks(vehicles);
     for (const vehicle of vehicles) {
       const depthNow = this.barrelDepth(vehicle, vehicle.turret.heading);
       vehicle.aimTurret(
@@ -319,7 +328,8 @@ export class Simulation {
     this.world.applyRemovals();
     // A game mode opens and shuts doors (props) after this point of the tick: seen here on the next.
     const standing = this.world.ofType(Prop).length;
-    if ((this.navStale || standing !== this.navProps) && this.arena !== undefined) {
+    const stale = this.navStale || standing !== this.navProps || this.wrecksMoved();
+    if (stale && this.arena !== undefined) {
       this.buildNavGrids(this.arena);
       this.navStale = false;
     }
@@ -346,7 +356,7 @@ export class Simulation {
           continue;
         }
         if (meeting.kind === 'crushed') {
-          this.crush(soldier, vehicle);
+          this.crush(soldier, vehicle.id);
           break;
         }
         charged = true;
@@ -362,15 +372,41 @@ export class Simulation {
     }
   }
 
-  /** `vehicle` ran `soldier` over. Like burning, it is no weapon's shot, but the kill counts. */
-  private crush(soldier: Vehicle, vehicle: Vehicle): void {
+  /**
+   * A wreck shoved fast onto a soldier (W6) squeezes him against it: past
+   * `WRECKS.crush.depth` he is crushed, as under a tank, by whoever shoves it.
+   */
+  private crushUnderWrecks(vehicles: readonly Vehicle[]): void {
+    const { speed, depth } = WRECKS.crush;
+    const shoved = this.world.ofType(Prop).filter((prop) => {
+      const moved = prop.transform.position.distanceTo(prop.previousTransform.position);
+      return prop.movable && moved > speed * TICK_SECONDS;
+    });
+    for (const wreck of shoved) {
+      const box = { length: wreck.size.depth, width: wreck.size.width };
+      for (const soldier of vehicles) {
+        if (soldier.infantry === undefined || soldier.health.depleted) {
+          continue;
+        }
+        const at = soldier.transform.position;
+        const radius = soldier.def.hull.width / 2;
+        const gap = closestPointOnHull(box, wreck.transform, at).distanceTo(at);
+        if (radius - gap > depth) {
+          this.crush(soldier, shoverOf(wreck, vehicles) ?? wreck.id);
+        }
+      }
+    }
+  }
+
+  /** `by` (a vehicle, or a wreck it shoved) ran `soldier` over. Like burning, it is no weapon's shot, but the kill counts. */
+  private crush(soldier: Vehicle, by: EntityId): void {
     const result = this.damage.resolveSplash(soldier, Number.MAX_VALUE);
     if (result === undefined) {
       return;
     }
     this.reportHit({
       target: soldier.id,
-      attacker: vehicle.id,
+      attacker: by,
       weapon: 'Run over',
       face: result.face,
       damage: result.damage,
@@ -1924,15 +1960,32 @@ export class Simulation {
     }
   }
 
+  /** True once a shoved wreck has gone far enough from where the nav grids have it (W6). */
+  private wrecksMoved(): boolean {
+    const { distance, turn } = WRECKS.regrid;
+    for (const prop of this.world.ofType(Prop)) {
+      const was = prop.movable ? this.navPlaces.get(prop.id) : undefined;
+      if (
+        was !== undefined &&
+        (was.position.distanceTo(prop.transform.position) > distance ||
+          Math.abs(angleDelta(was.heading, prop.transform.heading)) > turn)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Walls, plus every prop still standing (called after removals, so a broken crate's cells reopen). */
   private buildNavGrids(arena: Arena): void {
-    const cover = this.world.ofType(Prop).map((prop) => ({
-      center: prop.transform.position,
-      width: prop.size.width,
-      depth: prop.size.depth,
-      heading: prop.transform.heading,
-    }));
+    const cover = this.world.ofType(Prop).map(boxOfProp);
     this.navProps = cover.length;
+    this.navPlaces = new Map(
+      this.world
+        .ofType(Prop)
+        .filter((prop) => prop.movable)
+        .map((prop) => [prop.id, prop.transform]),
+    );
     const bounds = {
       minX: -arena.halfWidth,
       maxX: arena.halfWidth,
@@ -1942,6 +1995,11 @@ export class Simulation {
     const obstacles = [...arena.walls, ...cover];
     this.nav = new NavGrid(bounds, obstacles, NAV_GRID);
     this.footNav = new NavGrid(bounds, obstacles, FOOT_GRID);
+    const fixed = this.world.ofType(Prop).filter((prop) => !prop.movable);
+    this.shoveNav =
+      fixed.length === cover.length
+        ? this.nav
+        : new NavGrid(bounds, [...arena.walls, ...fixed.map(boxOfProp)], NAV_GRID);
   }
 
   /** Walls never change, so they are added once, as plain static boxes rather than entities. */
@@ -1950,6 +2008,33 @@ export class Simulation {
       this.physics.addStaticBox({ ...wall, heading: 0 });
     }
   }
+}
+
+/** A prop as cover on the nav grids, turned as it stands. */
+function boxOfProp(prop: Prop): BoxDef {
+  return {
+    center: prop.transform.position,
+    width: prop.size.width,
+    depth: prop.size.depth,
+    heading: prop.transform.heading,
+  };
+}
+
+/** The vehicle (not a soldier) nearest a shoved wreck's hull: the one shoving it. */
+function shoverOf(wreck: Prop, vehicles: readonly Vehicle[]): EntityId | undefined {
+  const box = { length: wreck.size.depth, width: wreck.size.width };
+  let best: { id: EntityId; gap: number } | undefined;
+  for (const vehicle of vehicles) {
+    if (vehicle.infantry !== undefined) {
+      continue;
+    }
+    const at = vehicle.transform.position;
+    const gap = closestPointOnHull(box, wreck.transform, at).distanceTo(at);
+    if (best === undefined || gap < best.gap) {
+      best = { id: vehicle.id, gap };
+    }
+  }
+  return best?.id;
 }
 
 function isSoldier(entity: Entity | undefined): boolean {

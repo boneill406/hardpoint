@@ -9,6 +9,7 @@ import type {
   CastHit,
   ColliderHandle,
   ContactReport,
+  MovableBoxSpec,
   PhysicsWorld,
   Segment,
   StaticBoxSpec,
@@ -36,6 +37,14 @@ const GROUP = { scenery: 1, vehicle: 2, soldier: 4 } as const;
 const VEHICLE_GROUPS = (GROUP.vehicle << 16) | GROUP.scenery | GROUP.vehicle;
 const SOLDIER_GROUPS = (GROUP.soldier << 16) | GROUP.scenery;
 const SCENERY_GROUPS = (GROUP.scenery << 16) | 0xffff;
+
+/**
+ * Rapier dominance: a body of a higher group meets a lower one as if it were
+ * immovable. Soldiers sit below movable cover, so they can't shove a wreck;
+ * vehicles and movable cover share a group and push each other by mass.
+ */
+const SOLDIER_DOMINANCE = -1;
+const MOVABLE_DOMINANCE = 0;
 
 function loadRapier(): Promise<void> {
   wasmReady ??= RAPIER.init();
@@ -125,6 +134,28 @@ export class RapierPhysicsWorld implements PhysicsWorld {
     return body.handle;
   }
 
+  addMovableBox(spec: MovableBoxSpec): BodyHandle {
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(spec.center.x, spec.center.z)
+        .setRotation(toRapierAngle(spec.heading))
+        .setLinearDamping(spec.damping)
+        .setAngularDamping(spec.damping)
+        // Above the soldiers' group: a soldier walking into it is stopped, not pushing it.
+        .setDominanceGroup(MOVABLE_DOMINANCE),
+    );
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(spec.width / 2, spec.depth / 2)
+        .setMass(spec.mass)
+        .setCollisionGroups(SCENERY_GROUPS)
+        .setFriction(0)
+        .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+        .setRestitution(0),
+      body,
+    );
+    return body.handle;
+  }
+
   addVehicleBody(spec: VehicleBodySpec): BodyHandle {
     const { position, heading } = spec.transform;
     // An anchored body is kinematic: it moves only at the velocity it's given, and contacts never push it.
@@ -137,7 +168,8 @@ export class RapierPhysicsWorld implements PhysicsWorld {
         .setTranslation(position.x, position.z)
         .setRotation(toRapierAngle(heading))
         // Velocity is set every tick; a sleeping body would ignore it.
-        .setCanSleep(false),
+        .setCanSleep(false)
+        .setDominanceGroup(spec.passable === true ? SOLDIER_DOMINANCE : 0),
     );
     const shape =
       spec.shape === 'circle'

@@ -4,6 +4,7 @@ import type { Arena } from '../../sim/arena/Arena';
 import type { BoxDef } from '../../sim/arena/ArenaDef';
 import { Prop } from '../../sim/arena/Prop';
 import type { Entity, EntityId } from '../../sim/core/Entity';
+import type { Transform } from '../../sim/core/Transform';
 import { PROP_HEIGHT } from '../../sim/defs/arenas';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { DeathCause } from '../views/infantry/deaths';
@@ -52,7 +53,11 @@ export class RagdollWorld {
   readonly system: JoltModule.PhysicsSystem;
   readonly bodies: JoltModule.BodyInterface;
   private arena: JoltModule.BodyID[] = [];
-  private readonly props = new Map<EntityId, { body: JoltModule.BodyID; prop: Prop }>();
+  /** Each standing prop's box here, and where it stood when it was last placed (a wreck can be shoved, W6). */
+  private readonly props = new Map<
+    EntityId,
+    { body: JoltModule.BodyID; prop: Prop; placed: Transform }
+  >();
   private ragdolls: Ragdoll[] = [];
   private thrown: ThrownPart[] = [];
   private owed = 0;
@@ -124,22 +129,44 @@ export class RagdollWorld {
         continue;
       }
       standing.add(entity.id);
-      if (!this.props.has(entity.id)) {
+      const known = this.props.get(entity.id);
+      if (known === undefined) {
         const height = heightOf(entity);
         const body = this.standing(boxOf(entity), entity.transform.heading, height);
-        this.props.set(entity.id, { body, prop: entity });
+        this.props.set(entity.id, { body, prop: entity, placed: entity.transform });
+      } else if (moved(known.placed, entity.transform)) {
+        this.move(known.body, entity, known.placed);
+        known.placed = entity.transform;
       }
     }
-    for (const [id, { body, prop }] of this.props) {
+    for (const [id, { body, prop, placed }] of this.props) {
       if (!standing.has(id)) {
         this.destroy(body);
         this.props.delete(id);
-        const height = heightOf(prop);
-        for (const ragdoll of this.ragdolls) {
-          if (ragdoll.near(boxOf(prop), prop.transform.heading, height, LEANING)) {
-            ragdoll.wake();
-          }
-        }
+        this.wakeNear(prop, placed);
+      }
+    }
+  }
+
+  /** A shoved wreck (W6): its box goes where it is now, and corpses against it, where it was or is, wake. */
+  private move(body: JoltModule.BodyID, prop: Prop, was: Transform): void {
+    const at = toBabylonPosition(prop.transform.position);
+    const turn = Quaternion.RotationAxis(Vector3.Up(), toBabylonRotationY(prop.transform.heading));
+    this.bodies.SetPositionAndRotation(
+      body,
+      this.rvec(new Vector3(at.x, heightOf(prop) / 2, at.z)),
+      this.quat(turn),
+      this.jolt.EActivation_DontActivate,
+    );
+    this.wakeNear(prop, was);
+    this.wakeNear(prop, prop.transform);
+  }
+
+  private wakeNear(prop: Prop, { position, heading }: Transform): void {
+    const box = { center: position, ...prop.size };
+    for (const ragdoll of this.ragdolls) {
+      if (ragdoll.near(box, heading, heightOf(prop), LEANING)) {
+        ragdoll.wake();
       }
     }
   }
@@ -277,6 +304,11 @@ export class RagdollWorld {
 
 function heightOf(prop: Prop): number {
   return prop.kind === 'wreck' ? WRECK_DECK : PROP_HEIGHT[prop.kind];
+}
+
+/** Physics hands a wreck a fresh transform every tick; only a real move re-poses its box. */
+function moved(was: Transform, now: Transform): boolean {
+  return was.position.distanceTo(now.position) > 1e-4 || Math.abs(was.heading - now.heading) > 1e-4;
 }
 
 function boxOf(prop: Prop): BoxDef {

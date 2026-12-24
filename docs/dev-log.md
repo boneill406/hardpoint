@@ -56,6 +56,32 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Wrecks W6: wrecks you can shove (2026-12-24)
+[Plan](plans/wreck-physics.md), approved 2026-12-24 with "lighter" (1.5 × the vehicle's mass, not 3). Brendan: "you can move vehicles around before they die but they become immovable after they die".
+- **Built:**
+  - **The body.** `PhysicsWorld.addMovableBox` (an interface change, approved): a dynamic Rapier box of `WRECKS.massFactor` × its vehicle's mass, damped to rest (`WRECKS.damping`). Only contacts move it. Soldiers sit below it in Rapier's dominance, so they are stopped by it and can't push it. `Prop.movable`, `Prop.syncFromPhysics`, `PhysicsBridge.pullProps`.
+  - **The AI's grids** are rebuilt once a wreck has moved 0.5 u or turned 10° since they were built (`WRECKS.regrid`).
+  - **The view.** `WreckView` already followed its prop. `WreckRig` now re-reads what lies on the floor (a thrown track's links; parts thrown off, flying or at rest) against the wreck's pose each time it moves, so they stay put. The corpses' Jolt world re-poses the wreck's box and wakes the dead against it.
+  - **Measured.** A medium tank slides a light tank's wreck at about half its speed, a heavy's at about 1 u/s, and a scout barely moves a heavy's; a full-speed ram knocks one about 0.7 u. Seen in the sandbox: driving into a wreck pushes it ahead, and its scorch stays where it died.
+- **Issues (from the full soak):**
+  - **A soldier pressed into a wreck.** A tank shoving a wreck at 3.4 u/s pressed a rifleman 0.25 u into it. Now a wreck shoved over 1 u/s that presses into a soldier crushes him, credited to the vehicle nearest it (T-249).
+  - **A tank waiting outside for good.** The unkillable patient player shoved wrecks into a ring round itself, and a light tank waited at the mouth for good. Now a tank with no way to its goal plans through the wrecks on a third grid without them, and shoves them aside (`WorldQueries.orShove`, T-250). Asked, Brendan said "i think the enemies may occasionally strategically shove wrecks"; enemies shoving a wreck on purpose is parked in pending.
+- **Checked:**
+  - **Tests** in `tests/sim/arena/wrecks.test.ts`:
+    - a steady push at about half speed;
+    - the grids following a shoved wreck;
+    - heavy wrecks slower, and a scout hardly moving one;
+    - a ram's knock, then rest;
+    - an untouched wreck staying put;
+    - a soldier stopped by one, not pushing it;
+    - same pushes, same places;
+    - a fast shove crushing a soldier, credited to the tank;
+    - a tank with no way round planning through a wreck, but going round when it can;
+    - soldiers finding no way through.
+  - **Checks:** tests, lint, typecheck, format, build. A rebuild of all three grids costs about 1.5 ms.
+  - **Full soak** (`npm run soak`): 182 of 183, only the old seed 21 (wild, patient; open follow-up), as before W6.
+- **Trade-offs:** T-247 (contacts only, 1.5 × mass, grids every 0.5 u), T-248 (thrown parts stay where they lie), T-249 (crushed by a shoved wreck), T-250 (tanks plan through wrecks only when they must).
+
 ### Concrete reverted and tabled (2026-12-24)
 Brendan, after playing it: "when it's damaged, the whole thing is pulverized. i think we should revert the destructible concrete change for now and table it." [Plan](plans/concrete.md) marked tabled, with his note (destruction, concrete's and in general, should come apart bit by bit).
 - **Built:** commit `4ecc2fc` (C1 + C2) reverted: no concrete props, defs, views, rubble or sandbox arena; generated arenas and rooms strew cover as before. Kept: the fix its soak found (`59884e3`: the nav and foot grids, corners and sight lines see a wreck or barricade turned as it stands, `BoxDef.heading`), and rooms with every enemy inside (A1), which came after it.

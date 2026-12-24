@@ -1,3 +1,4 @@
+import { wrapAngle } from '../core/angles';
 import { Entity } from '../core/Entity';
 import type { EntityId } from '../core/Entity';
 import type { Transform } from '../core/Transform';
@@ -72,5 +73,15 @@ export class Prop extends Entity {
     this.health = extras.health;
     this.owner = extras.owner;
     this.wreck = extras.wreck;
+  }
+
+  /** A wreck is the only prop contacts can move (wrecks plan W6); the rest stand where placed. */
+  get movable(): boolean {
+    return this.wreck !== undefined;
+  }
+
+  /** Where physics left a movable prop after this tick's contacts. */
+  syncFromPhysics(transform: Transform): void {
+    this.setTransform({ position: transform.position, heading: wrapAngle(transform.heading) });
   }
 }

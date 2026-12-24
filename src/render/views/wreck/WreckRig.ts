@@ -27,7 +27,13 @@ export class WreckRig {
   /** A turret left on, coming round from where the live one pointed: its bone and first pose. */
   private readonly turret: { bone: Bone; at: Vector3; turn: Quaternion } | undefined;
   private readonly flying: Flying[] = [];
-  private readonly unworld: Matrix;
+  /** Bones of what lies on the floor as baked (a thrown track's links; parts, with no physics): they stay put when the wreck is shoved. */
+  private readonly lying: Bone[] = [];
+  /** The mesh's pose as first placed, what it was baked in. */
+  private readonly first: Matrix;
+  /** The mesh's pose now (W6: a shoved wreck moves), and its inverse. */
+  private at: Matrix;
+  private unworld: Matrix;
   private age = 0;
   private settled = false;
 
@@ -68,21 +74,36 @@ export class WreckRig {
     } else {
       this.turret = undefined;
     }
+    this.first = world.clone();
+    this.at = world.clone();
     this.unworld = world.clone().invert();
-    if (physics === undefined) {
-      return;
+    const floor = bones[WRECK_BONE.floor];
+    if (floor !== undefined) {
+      this.lying.push(floor);
     }
     for (const part of baked.parts) {
       const bone = bones[part.bone];
-      if (bone !== undefined) {
+      if (bone === undefined) {
+        continue;
+      }
+      if (physics === undefined) {
+        this.lying.push(bone);
+      } else {
         this.flying.push({ part, bone, body: physics.throwPart(throwOf(part, world)) });
         pose(bone, part.unplace.multiply(part.start));
       }
     }
   }
 
-  /** One frame; the parts drawn between the physics' last two steps. */
-  update(seconds: number): void {
+  /**
+   * One frame; the parts drawn between the physics' last two steps. `world`:
+   * the mesh's pose now, which a shove changes; what was thrown off stays where
+   * it lies.
+   */
+  update(seconds: number, world: Matrix): void {
+    if (!world.equals(this.at)) {
+      this.moveTo(world);
+    }
     if (this.settled) {
       return;
     }
@@ -95,14 +116,30 @@ export class WreckRig {
       bone.position = Vector3.Lerp(at, Vector3.Zero(), come);
       bone.rotationQuaternion = Quaternion.Slerp(turn, Quaternion.Identity(), come);
     }
-    const alpha = this.physics?.alpha ?? 1;
+    this.poseFlying(this.physics?.alpha ?? 1);
+    const turned = this.age > WRECK_MOTION.turretSettle[this.degree];
+    const resting = hull.getTranslation().y === 0 && this.age > 0.1 && turned;
+    this.settled = resting && this.flying.every(({ body }) => body.asleep);
+  }
+
+  /** The wreck shoved (W6): everything off it re-read against where it is now. */
+  private moveTo(world: Matrix): void {
+    this.at = world.clone();
+    this.unworld = world.clone().invert();
+    const stay = this.first.multiply(this.unworld);
+    for (const bone of this.lying) {
+      pose(bone, stay);
+    }
+    if (this.settled) {
+      this.poseFlying(1);
+    }
+  }
+
+  private poseFlying(alpha: number): void {
     for (const { part, body, bone } of this.flying) {
       const local = body.pose(alpha).multiply(this.unworld);
       pose(bone, part.unplace.multiply(local));
     }
-    const turned = this.age > WRECK_MOTION.turretSettle[this.degree];
-    const resting = hull.getTranslation().y === 0 && this.age > 0.1 && turned;
-    this.settled = resting && this.flying.every(({ body }) => body.asleep);
   }
 
   dispose(): void {

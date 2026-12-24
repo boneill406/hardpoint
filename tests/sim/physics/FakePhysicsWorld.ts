@@ -6,6 +6,7 @@ import type {
   CastHit,
   ColliderHandle,
   ContactReport,
+  MovableBoxSpec,
   PhysicsWorld,
   Segment,
   StaticBoxSpec,
@@ -20,6 +21,7 @@ import type {
 export class FakePhysicsWorld implements PhysicsWorld {
   readonly steps: number[] = [];
   readonly staticBoxes: StaticBoxSpec[] = [];
+  readonly movableBoxes: MovableBoxSpec[] = [];
   readonly removed: BodyHandle[] = [];
   disposed = false;
   /** What `contacts()` reports after the next step; tests set it to simulate collisions. */
@@ -47,6 +49,18 @@ export class FakePhysicsWorld implements PhysicsWorld {
   addStaticBox(spec: StaticBoxSpec): BodyHandle {
     this.staticBoxes.push(spec);
     return this.nextHandle++;
+  }
+
+  /** Never moves here: nothing pushes it, with no contacts. */
+  addMovableBox(spec: MovableBoxSpec): BodyHandle {
+    this.movableBoxes.push(spec);
+    const handle = this.nextHandle++;
+    this.vehicles.set(handle, {
+      transform: { position: spec.center, heading: spec.heading },
+      linearVelocity: Vec2.ZERO,
+      angularVelocity: 0,
+    });
+    return handle;
   }
 
   addVehicleBody(spec: VehicleBodySpec): BodyHandle {

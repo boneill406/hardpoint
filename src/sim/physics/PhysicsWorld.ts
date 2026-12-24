@@ -24,6 +24,17 @@ export interface StaticBoxSpec {
   readonly heading: number;
 }
 
+/**
+ * Cover that contacts can move (wrecks plan W6: a wreck). Everything that meets
+ * a wall meets it, soldiers included, but a vehicle pushing on it slides it.
+ */
+export interface MovableBoxSpec extends StaticBoxSpec {
+  /** Relative units, as a vehicle's: a tank shoves it as it would a tank this heavy. */
+  readonly mass: number;
+  /** How fast it comes to rest once nothing pushes (1/s, for both sliding and turning). */
+  readonly damping: number;
+}
+
 /** A vehicle's collision body: its hull footprint as an oriented box (GDD §3). */
 export interface VehicleBodySpec {
   readonly transform: Transform;
@@ -91,6 +102,12 @@ export interface PhysicsWorld {
 
   /** Adds an immovable box. */
   addStaticBox(spec: StaticBoxSpec): BodyHandle;
+
+  /**
+   * Adds a box that only contacts move (wrecks plan W6): it is never given a
+   * velocity, and soldiers can't push it. `readBody` says where it ended up.
+   */
+  addMovableBox(spec: MovableBoxSpec): BodyHandle;
 
   /** Adds a vehicle body that moves by velocity and is pushed out of anything it hits. */
   addVehicleBody(spec: VehicleBodySpec): BodyHandle;
