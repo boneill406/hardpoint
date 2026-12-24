@@ -9,7 +9,6 @@ import {
   EXPLOSION_LIGHT,
   EXPLOSION_SIZES,
   CRATE_CHUNKS,
-  CONCRETE_CHUNKS,
   WRECK_CHUNKS,
   WRECK_SHOT_APART,
   type ExplosionSize,
@@ -97,7 +96,6 @@ export class Vfx {
   private readonly casings: Casings;
   private readonly chunks: Debris;
   private readonly wreckChunks: Debris;
-  private readonly concreteChunks: Debris;
   private readonly treads: TreadMarks;
   private readonly slugTrails: SlugTrails;
   private readonly beams: SlugTrails;
@@ -124,7 +122,6 @@ export class Vfx {
     this.casings = new Casings(scene);
     this.chunks = new Debris(scene, CRATE_CHUNKS, 'crate-chunks');
     this.wreckChunks = new Debris(scene, WRECK_CHUNKS, 'wreck-chunks');
-    this.concreteChunks = new Debris(scene, CONCRETE_CHUNKS, 'concrete-chunks');
     this.treads = new TreadMarks(scene);
     this.slugTrails = new SlugTrails(scene, 'slug-trails', slugTrailHeight, SLUG_TRAIL);
     this.beams = new SlugTrails(scene, 'rail-beams', slugTrailHeight, RAIL_BEAM);
@@ -340,28 +337,6 @@ export class Vfx {
     this.wreckChunks.burst(at.x, at.z, width, length, height, heading);
   }
 
-  /**
-   * Concrete broke (concrete plan D4): dust along it, grit, and its chunks,
-   * slabs and grit thrown from its `length` (along `heading`) × `thickness`
-   * footprint, from up to `height`.
-   */
-  breakConcrete(
-    point: Vec2,
-    heading: number,
-    length: number,
-    thickness: number,
-    height: number,
-  ): void {
-    const along = Vec2.fromHeading(heading);
-    for (const t of [-0.35, 0, 0.35]) {
-      const spot = point.add(along.scale(t * length));
-      this.burst('dust', spot, height * 0.5, Vec2.ZERO, 1.4);
-      this.burst('chips', spot, height * 0.5, Vec2.ZERO);
-    }
-    const at = toBabylonPosition(point);
-    this.concreteChunks.burst(at.x, at.z, thickness, length, height, heading);
-  }
-
   /** A gun fired: throw its spent casing out of the breech (M6-2b). */
   eject(kind: CasingKind, breech: Vec2, height: number, heading: number, scale = 1): void {
     this.casings.eject(kind, breech, height, heading, scale);
@@ -482,7 +457,6 @@ export class Vfx {
     this.treads.update(tanks, frameSeconds);
     this.chunks.update(frameSeconds);
     this.wreckChunks.update(frameSeconds);
-    this.concreteChunks.update(frameSeconds);
     this.lights.update(frameSeconds);
     this.columns.update(frameSeconds);
     this.scorches.update(frameSeconds);
@@ -506,7 +480,6 @@ export class Vfx {
     this.casings.clear();
     this.chunks.clear();
     this.wreckChunks.clear();
-    this.concreteChunks.clear();
     this.treads.clear();
     for (const scatter of this.scatters.values()) {
       scatter.clear();
@@ -534,7 +507,6 @@ export class Vfx {
     this.casings.dispose();
     this.chunks.dispose();
     this.wreckChunks.dispose();
-    this.concreteChunks.dispose();
     this.treads.dispose();
     for (const scatter of this.scatters.values()) {
       scatter.dispose();

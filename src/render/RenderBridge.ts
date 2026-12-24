@@ -1,6 +1,6 @@
 import type { Scene } from '@babylonjs/core';
 import type { Arena } from '../sim/arena/Arena';
-import { isConcrete, Prop } from '../sim/arena/Prop';
+import { Prop } from '../sim/arena/Prop';
 import { Projectile } from '../sim/combat/Projectile';
 import { closestPointOnHull } from '../sim/combat/splash';
 import { lerpAngle } from '../sim/core/angles';
@@ -23,7 +23,6 @@ import { SentryView } from './views/SentryView';
 import { TankView } from './views/TankView';
 import { WalkerView } from './views/WalkerView';
 import { WreckView } from './views/WreckView';
-import { ConcreteView } from './views/ConcreteView';
 import type { RagdollWorld } from './ragdoll/RagdollWorld';
 import type { SilhouetteStyle } from './views/tank/TankSilhouette';
 
@@ -234,9 +233,6 @@ export class RenderBridge {
       const open = (point: Vec2, radius: number): boolean => this.isOpen(point, radius);
       const name = `wreck-${entity.id}`;
       return new WreckView(this.scene, name, entity, entity.wreck, open, this.physics);
-    }
-    if (entity instanceof Prop && isConcrete(entity.kind)) {
-      return new ConcreteView(this.scene, `${entity.kind}-${entity.id}`, entity, entity.kind);
     }
     if (entity instanceof Prop) {
       return new PropView(this.scene, `${entity.kind}-${entity.id}`, entity);

@@ -56,6 +56,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Concrete reverted and tabled (2026-12-24)
+Brendan, after playing it: "when it's damaged, the whole thing is pulverized. i think we should revert the destructible concrete change for now and table it." [Plan](plans/concrete.md) marked tabled, with his note (destruction, concrete's and in general, should come apart bit by bit).
+- **Built:** commit `4ecc2fc` (C1 + C2) reverted: no concrete props, defs, views, rubble or sandbox arena; generated arenas and rooms strew cover as before. Kept: the fix its soak found (`59884e3`: the nav and foot grids, corners and sight lines see a wreck or barricade turned as it stands, `BoxDef.heading`), and rooms with every enemy inside (A1), which came after it.
+- **Checked:** tests, lint, typecheck, format, build; a short soak.
+- **Trade-offs:** T-240 to T-243 reversed. The playtest row P86 is marked tabled.
+
 ### Rooms A1: a room's enemies are all in it when its doors shut (2026-12-23)
 [Plan](plans/room-arrivals.md). Brendan: "in rooms mode, rather than staggering enemies from different doors, you go into a room and they all spawn at the same time, like in robokill where the enemies were already in the room when you go in".
 - **Built:** `RoomClearDef.arrival` (`'inRoom'`, the default now, or `'gates'` as before). With `'inRoom'`, `RoomClearMode.lock` puts the whole fight down at once (`putDownAll`) at spots from `roomPlaces`: a 1 u grid inside the room, `slots.inset` from its walls, clear of walls, cover, the doors just shut and hulls by each vehicle's half-diagonal and a margin, at least 9 u from you and 3 u from each other, picked with the sim `Rng` from the farther half, each facing you. `GateSpawner.putDown` places each (a squad in ranks, as at a gate) and counts a squad as one enemy. Anything with no room comes in from a gate as before. No gate warnings. Fights are now generated and scored all at once (`allAtOnce`, `generateFight`'s `scoreOf`), so rooms stay as hard as their difficulty.

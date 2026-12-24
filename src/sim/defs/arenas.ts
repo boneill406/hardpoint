@@ -1,8 +1,7 @@
-import type { ArenaDef, BoxDef, ConcretePiece } from '../arena/ArenaDef';
+import type { ArenaDef, BoxDef } from '../arena/ArenaDef';
 import type { ArenaPlanDef } from '../arena/generateArena';
 import { Vec2 } from '../core/Vec2';
 import type { PropKind } from '../arena/Prop';
-import { CONCRETE } from './concrete';
 
 // Arena layouts (GDD §6). The slice arena: 46 × 46, mirror-symmetric left/right,
 // player start bottom-center, gates left, right and top. Starting layout for
@@ -33,9 +32,6 @@ export const PROP_HEIGHT: Readonly<Record<PropKind, number>> = {
   door: 2,
   // Wrecks plan W1: a burnt-out hull is crate height, so lobs fly over it.
   wreck: 1.1,
-  // Concrete plan D1: a barrier lobs fly over; a wall as tall as the arena's.
-  concreteBarrier: CONCRETE.pieces.concreteBarrier.height,
-  concreteWall: CONCRETE.pieces.concreteWall.height,
 };
 
 export const SLICE_ARENA: ArenaDef = {
@@ -76,36 +72,6 @@ export const SLICE_ARENA: ArenaDef = {
   ],
 };
 
-/**
- * The sandbox's arena (`?mode=sandbox`): the slice arena with concrete to try
- * (concrete plan D3): a barrier each side of the start, and a wall of three
- * blocks down each side, below the side gates and clear of the dummies.
- */
-export const SANDBOX_ARENA: ArenaDef = {
-  ...SLICE_ARENA,
-  name: 'Sandbox arena',
-  concrete: [
-    concreteBarrier(-6.5, -17.5),
-    concreteBarrier(6.5, -17.5),
-    ...concreteWall(-19, -4, 3),
-    ...concreteWall(19, -4, 3),
-  ],
-};
-
-function concreteBarrier(x: number, z: number): ConcretePiece {
-  const { length, thickness } = CONCRETE.pieces.concreteBarrier;
-  return { kind: 'concreteBarrier', box: box(x, z, length, thickness) };
-}
-
-/** A wall of `blocks` running along z, centered on (`x`, `z`). */
-function concreteWall(x: number, z: number, blocks: number): ConcretePiece[] {
-  const { length, thickness } = CONCRETE.pieces.concreteWall;
-  return Array.from({ length: blocks }, (_, i) => ({
-    kind: 'concreteWall',
-    box: box(x, z + (i - (blocks - 1) / 2) * length, thickness, length),
-  }));
-}
-
 /** How each wave run's arena is laid out (P65; GDD §6): the slice arena's room, with cover of its own. */
 export const WAVE_ARENA: ArenaPlanDef = {
   base: SLICE_ARENA,
@@ -124,8 +90,6 @@ export const WAVE_ARENA: ArenaPlanDef = {
     // The side gates must be equally hard to hold off.
     symmetry: 'mirror',
     entryClear: 5,
-    // Concrete plan D3: half the solid cover is concrete, half of that walls.
-    concrete: { share: 0.5, walls: 0.5 },
   },
   pillars: [6, 8],
   crates: [12, 16],

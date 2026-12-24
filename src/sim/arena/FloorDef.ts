@@ -69,14 +69,4 @@ export interface CoverDef {
   readonly symmetry?: CoverSymmetry;
   /** Kept clear in front of doors and gates. */
   readonly entryClear: number;
-  /** Concrete in place of some pillars (concrete plan D3); none if left out. */
-  readonly concrete?: ConcreteCoverDef;
-}
-
-/** How much of a room's solid cover is concrete, and of what kind. */
-export interface ConcreteCoverDef {
-  /** Of the pairs that would be pillars, the share that are concrete instead. */
-  readonly share: number;
-  /** Of those, the share that are walls; the rest are barriers. */
-  readonly walls: number;
 }

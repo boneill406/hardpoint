@@ -4,7 +4,7 @@ import { Vec2 } from '../core/Vec2';
 import type { ArenaDef, BoxDef } from './ArenaDef';
 import { entriesConnected } from './entriesConnected';
 import type { CoverDef } from './FloorDef';
-import { coverBoxes, strewCover } from './strewCover';
+import { strewCover } from './strewCover';
 
 /** How to lay out a wave arena (rule 8: content is data). */
 export interface ArenaPlanDef {
@@ -31,17 +31,14 @@ export function generateArena(rng: Rng, plan: ArenaPlanDef, nav: NavGridOptions)
   const area = { center: Vec2.ZERO, width: base.width, depth: base.depth };
   const entries = [base.playerStart.position, ...base.gates.map((gate) => gate.position)];
   for (let i = 0; i < plan.tries; i++) {
-    const cover = strewCover(rng, area, entries, plan.cover);
-    const { pillars, crates, concrete } = cover;
-    const boxes = coverBoxes(cover);
+    const { pillars, crates } = strewCover(rng, area, entries, plan.cover);
     if (
-      // Concrete stands in for pillars (concrete plan D3): a barrier or a wall counts as one.
-      within(pillars.length + cover.concreteSpots, plan.pillars) &&
+      within(pillars.length, plan.pillars) &&
       within(crates.length, plan.crates) &&
-      coverNearby(area, boxes, plan.coverWithin) &&
-      entriesConnected(area, entries, boxes, nav)
+      coverNearby(area, [...pillars, ...crates], plan.coverWithin) &&
+      entriesConnected(area, entries, [...pillars, ...crates], nav)
     ) {
-      return { ...base, name: 'Generated arena', pillars, crates, concrete };
+      return { ...base, name: 'Generated arena', pillars, crates };
     }
   }
   return base;

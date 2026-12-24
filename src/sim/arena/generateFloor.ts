@@ -1,11 +1,11 @@
 import type { NavGridOptions } from '../ai/NavGrid';
 import type { Rng } from '../core/Rng';
 import { Vec2 } from '../core/Vec2';
-import type { BoxDef, ConcretePiece, GateDef } from './ArenaDef';
+import type { BoxDef, GateDef } from './ArenaDef';
 import type { DoorDef, FloorDef, FloorPlanDef, RoomDef } from './FloorDef';
 import { entriesConnected } from './entriesConnected';
 import { layOutRooms, type GridRoom, type RoomLink } from './layOutRooms';
-import { coverBoxes, strewCover, type RoomCover } from './strewCover';
+import { strewCover, type RoomCover } from './strewCover';
 
 /** Layouts of one room tried before it is left bare. */
 const COVER_TRIES = 12;
@@ -37,7 +37,6 @@ export function generateFloor(rng: Rng, plan: FloorPlanDef, nav: NavGridOptions)
   const gates: GateDef[] = [];
   const pillars: BoxDef[] = [];
   const crates: BoxDef[] = [];
-  const concrete: ConcretePiece[] = [];
   const rooms = placed.map((room, id): RoomDef => {
     const center = centerOf(room.col, room.row);
     const own = id === 0 ? [] : roomGates(rng, id, center, plan);
@@ -49,7 +48,6 @@ export function generateFloor(rng: Rng, plan: FloorPlanDef, nav: NavGridOptions)
     gates.push(...own);
     pillars.push(...cover.pillars);
     crates.push(...cover.crates);
-    concrete.push(...cover.concrete);
     return {
       id,
       col: room.col,
@@ -66,11 +64,11 @@ export function generateFloor(rng: Rng, plan: FloorPlanDef, nav: NavGridOptions)
     const area = { center, width: size.width, depth: size.depth };
     for (let i = 0; i < COVER_TRIES; i++) {
       const cover = strewCover(source, area, entries, plan.cover);
-      if (entriesConnected(area, entries, coverBoxes(cover), nav)) {
+      if (entriesConnected(area, entries, [...cover.pillars, ...cover.crates], nav)) {
         return cover;
       }
     }
-    return { pillars: [], crates: [], concrete: [], concreteSpots: 0 };
+    return { pillars: [], crates: [] };
   }
 
   const [start] = rooms;
@@ -87,7 +85,6 @@ export function generateFloor(rng: Rng, plan: FloorPlanDef, nav: NavGridOptions)
       gates,
       pillars,
       crates,
-      concrete,
       innerWalls: [
         ...solidCells(placed, cols, rows, centerOf, plan),
         ...dividers(placed, links, cols, rows, centerOf, plan),

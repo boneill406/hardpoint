@@ -4,8 +4,10 @@ _Written by Claude 2026-12-23 while Brendan was away. He asked for it after the 
 
 | Step | What | Status |
 |---|---|---|
-| C1 | Concrete in the sim: two kinds of prop, worn by hits, small arms can't scratch it; laid out in generated wave arenas, rooms and the sandbox | Done 2026-12-23 |
-| C2 | Its look: chipped where it is hit, and broken into rubble and dust when it goes | Done 2026-12-23 |
+| C1 | Concrete in the sim: two kinds of prop, worn by hits, small arms can't scratch it; laid out in generated wave arenas, rooms and the sandbox | Built 2026-12-23, reverted 2026-12-24 (tabled) |
+| C2 | Its look: chipped where it is hit, and broken into rubble and dust when it goes | Built 2026-12-23, reverted 2026-12-24 (tabled) |
+
+**Tabled 2026-12-24.** Brendan, after playing it: "when it's damaged, the whole thing is pulverized. i think we should revert the destructible concrete change for now and table it." A barrier or block went from whole (a chip or two) to gone in one break; destruction should take it apart bit by bit. The note was about "the concrete and general destruction", so it applies to crates and wrecks shot apart too. The code is in commit `4ecc2fc` (reverted in the next commit) for when it comes back. The grid fix its soak found (turned boxes, `BoxDef.heading`) stays.
 
 ## Decisions (Claude, 2026-12-23; pre-approved by Brendan)
 - **D1, two kinds.** A **barrier** (a Jersey barrier, 2.4 × 0.6 u, 0.9 u tall: it hides a hull to the deck, lobs fly over it) and a **wall** (a run of 3 to 5 blocks, each 1.5 × 0.7 u and 2 u tall, as tall as the arena's walls). A wall's blocks are props of their own, so it breaks a block at a time: shoot a hole through it and drive through.

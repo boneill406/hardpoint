@@ -1628,60 +1628,6 @@ export const WRECK_CHUNKS: DebrisDef = {
 };
 
 /**
- * Concrete broken (concrete plan D4): chunks, slabs off its faces and grit,
- * gray, heavy (low, one bounce), lying for good like crates' boards (P11).
- */
-const CONCRETE_PIECES: readonly ChunkDef[] = [
-  // Chunks: the bulk of it.
-  {
-    count: 12,
-    shape: 'lump',
-    length: [0.22, 0.45],
-    width: [0.18, 0.38],
-    thickness: [0.15, 0.3],
-    out: [0.6, 2],
-    up: [1, 3],
-  },
-  // Slabs off its faces.
-  {
-    count: 8,
-    length: [0.3, 0.6],
-    width: [0.2, 0.4],
-    thickness: [0.07, 0.13],
-    out: [0.8, 2.5],
-    up: [1.5, 3.5],
-  },
-  // Grit: thrown furthest.
-  {
-    count: 22,
-    shape: 'lump',
-    length: [0.05, 0.12],
-    width: [0.04, 0.1],
-    thickness: [0.04, 0.08],
-    out: [1.5, 5],
-    up: [2, 5],
-  },
-];
-
-export const CONCRETE_CHUNKS: DebrisDef = {
-  pieces: CONCRETE_PIECES,
-  spin: 6,
-  /** Weathered and fresh-broken grays. */
-  colors: [
-    [0.6, 0.59, 0.56],
-    [0.52, 0.51, 0.49],
-    [0.72, 0.71, 0.67],
-    [0.44, 0.43, 0.41],
-  ],
-  /** About twenty pieces' worth; then the oldest are reused. */
-  pool: 900,
-  physics: { gravity: 14, restitution: 0.18, friction: 0.7, maxBounces: 1 },
-  settle: 0.25,
-  lie: Number.POSITIVE_INFINITY,
-  fade: 1.5,
-};
-
-/**
  * The bang of a wreck shot apart (W4): smaller than a death, no column (it
  * has burnt already), with a scorch.
  */

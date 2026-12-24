@@ -1,7 +1,5 @@
-import { Health } from '../combat/Health';
 import { Vec2 } from '../core/Vec2';
 import type { World } from '../core/World';
-import { CONCRETE } from '../defs/concrete';
 import type { ArenaDef, BoxDef } from './ArenaDef';
 import { Prop } from './Prop';
 
@@ -32,30 +30,13 @@ export class Arena {
     return Math.abs(point.x) <= this.halfWidth && Math.abs(point.z) <= this.halfDepth;
   }
 
-  /**
-   * Adds every pillar, then every crate, then the concrete, as `Prop`
-   * entities in def order (stable ids for determinism). Concrete has health.
-   */
+  /** Adds every pillar, then every crate, as `Prop` entities in def order (stable ids for determinism). */
   spawnProps(world: World): void {
     for (const box of this.def.pillars) {
       world.add(propFromBox(box, 'pillar', false));
     }
     for (const box of this.def.crates) {
       world.add(propFromBox(box, 'crate', true));
-    }
-    for (const { kind, box } of this.def.concrete ?? []) {
-      const health = new Health(CONCRETE.pieces[kind].health);
-      world.add(
-        new Prop(
-          { position: box.center, heading: 0 },
-          kind,
-          { width: box.width, depth: box.depth },
-          false,
-          {
-            health,
-          },
-        ),
-      );
     }
   }
 }
