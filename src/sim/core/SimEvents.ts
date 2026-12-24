@@ -1,5 +1,6 @@
 import type { WeaponDef } from '../combat/WeaponDef';
 import type { HitZone } from '../combat/ArmorDef';
+import type { WreckDeath } from '../arena/Prop';
 import type { WeaponSlot } from '../vehicles/VehicleDef';
 import type { RunOutcome } from '../modes/GameMode';
 import type { EntityId } from './Entity';
@@ -159,6 +160,8 @@ export interface SimEvents {
     readonly vehicle: EntityId;
     readonly point: Vec2;
     readonly heading: number;
+    /** The killing hit (wrecks plan W3): how hard it died, so how big its explosion is. */
+    readonly death: WreckDeath;
   };
   /** A wreck was taken away (too many, a gate's way, a respawn spot). `EntityDestroyed` follows. */
   WreckBurntOut: { readonly wreck: EntityId; readonly point: Vec2 };

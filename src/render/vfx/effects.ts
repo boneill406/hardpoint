@@ -4,6 +4,7 @@
 // particle systems from them. Tuning an effect means editing a value here.
 
 import type { WeaponDef } from '../../sim/combat/WeaponDef';
+import type { DeathDegree } from '../views/wreck/deathDegree';
 
 /** RGBA, 0..1. */
 export type Rgba = readonly [number, number, number, number];
@@ -1322,6 +1323,28 @@ export const EXPLOSION_BURSTS: readonly EffectName[] = ['fireball', 'blastSparks
 
 /** The explosion's light: much brighter and longer than a muzzle flash. */
 export const EXPLOSION_LIGHT = { intensity: 5, duration: 0.35 } as const;
+
+/** How big a tank's explosion is for each degree of death. */
+export interface ExplosionSize {
+  /** × the bursts' particle size, and how far they fly. */
+  readonly scale: number;
+  readonly speed: number;
+  /** × `EXPLOSION_LIGHT.intensity`. */
+  readonly light: number;
+  /** A column of smoke going up (the wreck smokes on its own anyway). */
+  readonly column: boolean;
+}
+
+/**
+ * Explosions by how hard the tank died (wrecks plan W3): knocked out, a
+ * small burst inside; brewed up, the full explosion (M6-3); blown apart,
+ * bigger, brighter, flying further.
+ */
+export const EXPLOSION_SIZES: Readonly<Record<DeathDegree, ExplosionSize>> = {
+  knockedOut: { scale: 0.5, speed: 0.55, light: 0.35, column: false },
+  brewedUp: { scale: 1, speed: 1, light: 1, column: true },
+  blownApart: { scale: 1.4, speed: 1.4, light: 1.6, column: true },
+};
 
 /**
  * Smoke rising from a destroyed tank (M6-3): puffs emitted for `seconds` at

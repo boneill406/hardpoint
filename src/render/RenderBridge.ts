@@ -1,9 +1,12 @@
 import type { Scene } from '@babylonjs/core';
+import type { Arena } from '../sim/arena/Arena';
 import { Prop } from '../sim/arena/Prop';
 import { Projectile } from '../sim/combat/Projectile';
+import { closestPointOnHull } from '../sim/combat/splash';
 import { lerpAngle } from '../sim/core/angles';
 import type { Entity, EntityId } from '../sim/core/Entity';
 import type { Transform } from '../sim/core/Transform';
+import type { Vec2 } from '../sim/core/Vec2';
 import { Vehicle } from '../sim/vehicles/Vehicle';
 import { Hazard } from '../sim/hazards/Hazard';
 import type { EntityView } from './views/EntityView';
@@ -57,6 +60,9 @@ export class RenderBridge {
   private readonly sinking: WreckView[] = [];
   /** Their ids, so a prop still in the world until the next tick gets no new view. */
   private readonly burntOut = new Set<EntityId>();
+  /** The arena's walls and this frame's props: where a wreck's thrown turret may land (W3). */
+  private arena: Arena | undefined;
+  private props: readonly Prop[] = [];
 
   constructor(
     private readonly scene: Scene,
@@ -68,6 +74,7 @@ export class RenderBridge {
     const frame = { seconds: frameSeconds, alpha: this.options.interpolate ? alpha : 1 };
     const live = new Set<EntityId>();
     this.vehicles = entities.filter((entity): entity is Vehicle => entity instanceof Vehicle);
+    this.props = entities.filter((entity): entity is Prop => entity instanceof Prop);
     for (const entity of entities) {
       live.add(entity.id);
       if (this.burntOut.has(entity.id)) {
@@ -161,6 +168,35 @@ export class RenderBridge {
     this.clear();
   }
 
+  /** The arena being drawn: its walls keep thrown turrets in (wrecks plan W3). */
+  setArena(arena: Arena): void {
+    this.arena = arena;
+  }
+
+  /** A circle of `radius` at `point` is on the floor, inside no wall or prop. */
+  private isOpen(point: Vec2, radius: number): boolean {
+    const { arena } = this;
+    if (arena !== undefined) {
+      if (
+        Math.abs(point.x) > arena.halfWidth - radius ||
+        Math.abs(point.z) > arena.halfDepth - radius
+      ) {
+        return false;
+      }
+      for (const wall of arena.walls) {
+        const box = { length: wall.depth, width: wall.width };
+        const at = { position: wall.center, heading: 0 };
+        if (closestPointOnHull(box, at, point).distanceTo(point) < radius) {
+          return false;
+        }
+      }
+    }
+    return this.props.every((prop) => {
+      const box = { length: prop.size.depth, width: prop.size.width };
+      return closestPointOnHull(box, prop.transform, point).distanceTo(point) >= radius;
+    });
+  }
+
   private viewFor(entity: Entity): EntityView {
     let view = this.views.get(entity.id);
     if (view === undefined) {
@@ -186,7 +222,8 @@ export class RenderBridge {
       return new BarricadeView(this.scene, `barricade-${entity.id}`, entity);
     }
     if (entity instanceof Prop && entity.wreck !== undefined) {
-      return new WreckView(this.scene, `wreck-${entity.id}`, entity, entity.wreck);
+      const open = (point: Vec2, radius: number): boolean => this.isOpen(point, radius);
+      return new WreckView(this.scene, `wreck-${entity.id}`, entity, entity.wreck, open);
     }
     if (entity instanceof Prop) {
       return new PropView(this.scene, `${entity.kind}-${entity.id}`, entity);

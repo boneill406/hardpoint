@@ -11,13 +11,22 @@ import {
 
 describe('wreckLook (wrecks plan W2)', () => {
   it('burns fully at first, dies down over its last seconds, then is out for good', () => {
+    const { burns } = WRECK_LOOK.fire.brewedUp;
     expect(wreckFire(0)).toBe(1);
-    expect(wreckFire(WRECK_LOOK.burns - DIE_DOWN - 0.01)).toBe(1);
-    const dying = wreckFire(WRECK_LOOK.burns - DIE_DOWN / 2);
+    expect(wreckFire(burns - DIE_DOWN - 0.01)).toBe(1);
+    const dying = wreckFire(burns - DIE_DOWN / 2);
     expect(dying).toBeGreaterThan(0);
     expect(dying).toBeLessThan(1);
-    expect(wreckFire(WRECK_LOOK.burns)).toBe(0);
+    expect(wreckFire(burns)).toBe(0);
     expect(wreckFire(600)).toBe(0);
+  });
+
+  it('a tank knocked out burns small and short, one brewed up longest (W3)', () => {
+    const { knockedOut, brewedUp } = WRECK_LOOK.fire;
+    expect(wreckFire(0, 'knockedOut')).toBeLessThan(wreckFire(0, 'brewedUp'));
+    expect(knockedOut.burns).toBeLessThan(brewedUp.burns);
+    expect(wreckFire(knockedOut.burns + 0.1, 'knockedOut')).toBe(0);
+    expect(wreckFire(knockedOut.burns + 0.1, 'brewedUp')).toBe(1);
   });
 
   it('smokes thick and black, then thin, then a little for as long as it stands', () => {

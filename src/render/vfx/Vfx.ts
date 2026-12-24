@@ -7,6 +7,8 @@ import {
   EFFECTS,
   EXPLOSION_BURSTS,
   EXPLOSION_LIGHT,
+  EXPLOSION_SIZES,
+  type ExplosionSize,
   SHELL_TRAIL,
   MISSILE_TRAIL,
   MISSILE_BLAST_LIGHT,
@@ -328,12 +330,15 @@ export class Vfx {
    * debris at hull height, a bright flash of light, a column of smoke for
    * ~2 s, and a burn mark on the floor.
    */
-  explode(point: Vec2): void {
+  explode(point: Vec2, size: ExplosionSize = EXPLOSION_SIZES.brewedUp): void {
     for (const effect of EXPLOSION_BURSTS) {
-      this.burst(effect, point, 0.8, Vec2.ZERO);
+      this.burst(effect, point, 0.8, Vec2.ZERO, size.scale, size.speed);
     }
-    this.lights.flash(point, 1.2, EXPLOSION_LIGHT.intensity, EXPLOSION_LIGHT.duration);
-    this.columns.start(point);
+    const light = EXPLOSION_LIGHT.intensity * size.light;
+    this.lights.flash(point, 1.2, light, EXPLOSION_LIGHT.duration);
+    if (size.column) {
+      this.columns.start(point);
+    }
     this.scorches.add(point);
   }
 

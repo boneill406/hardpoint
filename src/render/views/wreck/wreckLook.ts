@@ -1,5 +1,6 @@
 import { TANK_FIRE } from '../../vfx/effects';
 import { burnStrength } from '../../vfx/tankFire';
+import type { DeathDegree } from './deathDegree';
 
 /**
  * How a wreck looks over its life (wrecks plan W2): it burns, then smokes
@@ -7,8 +8,16 @@ import { burnStrength } from '../../vfx/tankFire';
  * stands (the whole run, D1). Ages in seconds since it was left.
  */
 export const WRECK_LOOK = {
-  /** Seconds it burns, the last `TANK_FIRE.dieDown` of them dying down. */
-  burns: 9,
+  /**
+   * Its fire by how hard it died (W3): seconds it burns (the last
+   * `TANK_FIRE.dieDown` of them dying down) and how strongly. Knocked out, a
+   * small fire inside; brewed up, the longest; blown apart, the fuel gone up at once.
+   */
+  fire: {
+    knockedOut: { burns: 7, strength: 0.55 },
+    brewedUp: { burns: 12, strength: 1 },
+    blownApart: { burns: 9, strength: 0.85 },
+  },
   /** Its hull's ember glow at full fire (0 … 1; a burning live tank's is 1). */
   embers: 0.15,
   /** Smoke from its engine, stage by stage: puffs a second, and thick (black) or not. */
@@ -19,21 +28,20 @@ export const WRECK_LOOK = {
   ],
   /** Burnt paint: every color is mostly this, keeping `keep` of its own. */
   char: { color: [0.075, 0.068, 0.062], keep: 0.1 },
+  /** Heat-browned steel, in patches (`burntColor`). */
+  heat: [0.2, 0.105, 0.055],
   /** Its tracks' color, plain (their tread pattern burnt off). */
   treads: 0.07,
-  /** Dead on its suspension: the hull sits this much lower (u) and leans up to `lean` rad. */
-  settle: 0.05,
-  lean: 0.035,
-  /** Its guns droop this far (rad), and its turret rests up to `turretSlew` off where it pointed. */
-  gunDroop: 0.07,
-  turretSlew: 0.12,
+  /** Where the turret was torn out: a scorched ring, the deck about it bulged up this far (u). */
+  ring: { color: [0.018, 0.016, 0.015], bulge: 0.07 },
   /** Burnt out (`WreckBurntOut`): it sinks `depth` u into the floor over `seconds`, easing in. */
   sink: { seconds: 2.4, depth: 1.5 },
 } as const;
 
-/** How strongly it burns at `age` (0 … 1): full, then dying down, then out. */
-export function wreckFire(age: number): number {
-  return age < 0 ? 0 : burnStrength(WRECK_LOOK.burns - age);
+/** How strongly it burns at `age` (0 … 1): its degree's strength, then dying down, then out. */
+export function wreckFire(age: number, degree: DeathDegree = 'brewedUp'): number {
+  const { burns, strength } = WRECK_LOOK.fire[degree];
+  return age < 0 ? 0 : strength * burnStrength(burns - age);
 }
 
 export interface WreckSmoke {

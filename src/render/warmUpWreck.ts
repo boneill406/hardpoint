@@ -20,7 +20,13 @@ export function warmUpWreck(): Prop {
     false,
     {
       health: new Health(1),
-      wreck: { vehicle: ID, def: INSURGENT_TANK, faction: 'insurgent', turret: 0 },
+      wreck: {
+        vehicle: ID,
+        def: INSURGENT_TANK,
+        faction: 'insurgent',
+        turret: 0,
+        death: { force: 0, blast: false, point: new Vec2(3, 0) },
+      },
     },
   );
   wreck.assignId(ID);

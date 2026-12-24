@@ -140,6 +140,11 @@ export class PrimitiveTankModel implements TankModel {
     }
   }
 
+  /** Each wheel's spinning node, left rear and front, then right (a wheeled body's; none on tracks): a wreck splays them. */
+  get wheelNodes(): readonly TransformNode[] {
+    return this.wheels?.nodes ?? [];
+  }
+
   steer(curvature: number): void {
     this.wheels?.steer(curvature);
   }

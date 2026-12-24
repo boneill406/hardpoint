@@ -7,7 +7,7 @@ import { Vec2 } from '../../../src/sim/core/Vec2';
 import { ScriptedController } from '../../../src/sim/debug/ScriptedController';
 import { RIFLEMAN } from '../../../src/sim/defs/infantry';
 import { HEAVY_TANK, INSURGENT_TANK, PLAYER_TANK, SCOUT } from '../../../src/sim/defs/vehicles';
-import { SENTRY } from '../../../src/sim/defs/weapons';
+import { MACHINE_GUN, SENTRY } from '../../../src/sim/defs/weapons';
 import { WRECKS } from '../../../src/sim/defs/wrecks';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import type { Vehicle } from '../../../src/sim/vehicles/Vehicle';
@@ -15,7 +15,7 @@ import { IDLE_COMMAND, type VehicleCommand } from '../../../src/sim/vehicles/Veh
 import type { VehicleDef } from '../../../src/sim/vehicles/VehicleDef';
 import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { seconds } from '../physics/overlap';
-import { CANNON_TANK, drive } from '../vehicles/testVehicles';
+import { CANNON_TANK, drive, TEST_CANNON } from '../vehicles/testVehicles';
 
 // Wrecks plan W1, against real Rapier: a destroyed tank or Humvee leaves a
 // wreck on its footprint, cover worn down like a barricade, 12 at most.
@@ -215,5 +215,39 @@ describe('wrecks (wrecks plan W1)', () => {
     const once = await play();
     expect(once).not.toBe('[]');
     expect(await play()).toBe(once);
+  });
+
+  it('remembers its killing blow at full force (W3): the shell that finishes a tank on 1 health is still a shell', async () => {
+    const shell = await yard();
+    const target = place(shell, INSURGENT_TANK, new Vec2(0, 8), Math.PI);
+    target.health.damage(target.health.max - 1);
+    place(shell, CANNON_TANK, new Vec2(0, 0), 0, { ...IDLE_COMMAND, firePrimary: true });
+    // Until it is a wreck: the next shells would shoot that apart.
+    for (let tick = 0; tick < seconds(2) && shell.left.length === 0; tick++) {
+      run(shell, 0);
+    }
+    const [left] = shell.left;
+    expect(left?.death.force).toBeGreaterThan(TEST_CANNON.damage * 0.5);
+    expect(left?.death.blast).toBe(false);
+    expect(left?.death.point.distanceTo(new Vec2(0, 8))).toBeLessThan(INSURGENT_TANK.hull.length);
+    expect(wrecks(shell)[0]?.wreck?.death).toEqual(left?.death);
+    shell.simulation.dispose();
+
+    const rounds = await yard();
+    const chipped = place(rounds, INSURGENT_TANK, new Vec2(0.4, 8), Math.PI);
+    chipped.health.damage(chipped.health.max - 1);
+    place(rounds, CANNON_TANK, new Vec2(0.4, 0), 0, { ...IDLE_COMMAND, fireSecondary: true });
+    run(rounds, 2);
+    expect(rounds.left[0]?.death.force).toBeLessThan(MACHINE_GUN.damage * 2);
+    expect(rounds.left[0]?.death.force).toBeGreaterThan(1);
+    rounds.simulation.dispose();
+  });
+
+  it('a vehicle removed with no hit (a test, a script) leaves a wreck of no force', async () => {
+    const at = await yard();
+    kill(at, place(at, INSURGENT_TANK, new Vec2(0, 8)));
+    run(at, 0);
+    expect(at.left[0]?.death).toMatchObject({ force: 0, blast: false });
+    at.simulation.dispose();
   });
 });

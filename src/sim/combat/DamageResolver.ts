@@ -8,6 +8,8 @@ export interface DamageResult {
   readonly face: HitZone;
   /** Health actually removed (capped by what was left). */
   readonly damage: number;
+  /** What the hit would have removed from a full tank: how hard it struck (wrecks plan W3). */
+  readonly force: number;
   readonly healthLeft: number;
   readonly destroyed: boolean;
 }
@@ -51,10 +53,12 @@ export class DamageResolver {
           );
     const base = hit.weapon.damage * (hit.scale ?? 1);
     const multiplier = hit.weapon.ignoresFaces === true ? 1 : target.armor.multiplier(face);
-    const damage = target.health.damage(base * multiplier);
+    const force = base * multiplier;
+    const damage = target.health.damage(force);
     return {
       face,
       damage,
+      force,
       healthLeft: target.health.current,
       destroyed: target.health.depleted,
     };
@@ -70,10 +74,12 @@ export class DamageResolver {
       return undefined;
     }
     const face: HitZone = 'side';
-    const damage = target.health.damage(amount * target.armor.multiplier(face));
+    const force = amount * target.armor.multiplier(face);
+    const damage = target.health.damage(force);
     return {
       face,
       damage,
+      force,
       healthLeft: target.health.current,
       destroyed: target.health.depleted,
     };

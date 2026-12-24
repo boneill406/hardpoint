@@ -1,7 +1,6 @@
-import { Color3, DynamicTexture, Mesh, StandardMaterial, VertexBuffer } from '@babylonjs/core';
-import type { Scene } from '@babylonjs/core';
+import { Color3, StandardMaterial } from '@babylonjs/core';
+import type { Mesh, Scene } from '@babylonjs/core';
 import type { Prop, WreckOf } from '../../sim/arena/Prop';
-import { wrapAngle } from '../../sim/core/angles';
 import type { Transform } from '../../sim/core/Transform';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import { RENDER_GROUP } from '../renderGroups';
@@ -11,28 +10,21 @@ import { hitFlash } from '../vfx/firingMotion';
 import type { BurningTank } from '../vfx/tankFire';
 import { BurnGlow } from './BurnGlow';
 import type { EntityView, FrameTiming } from './EntityView';
-import { PrimitiveTankModel } from './tank/PrimitiveTankModel';
-import {
-  charred,
-  WRECK_LOOK,
-  wreckFire,
-  wreckJitter,
-  wreckSink,
-  wreckSmoke,
-  type WreckSmoke,
-} from './wreck/wreckLook';
-
-/** What a baked wreck keeps of each part's mesh: where it is, how it faces, its color. */
-const KEPT: readonly string[] = [VertexBuffer.PositionKind, VertexBuffer.NormalKind];
+import { bakeWreck } from './wreck/bakeWreck';
+import type { DeathDegree } from './wreck/deathDegree';
+import type { OpenGround } from './wreck/turretLanding';
+import { WRECK_LOOK, wreckFire, wreckSink, wreckSmoke, type WreckSmoke } from './wreck/wreckLook';
 
 /**
- * A wreck (wrecks plan W2): the vehicle it was, built by its own model, burnt
- * black (each part keeps a hint of its paint), sagging on its suspension with
- * its turret a little off and its guns drooping, burning a while and then
- * smoking (`wreckLook`). Nothing on it moves, so it is baked into one mesh,
- * one draw call, its parts' colors in the vertices. Drawn with the arena, so a
- * tank behind it shows its silhouette as behind a crate. Burnt out, it sinks
- * into the floor after its prop has gone (`sink`, kept by `RenderBridge`).
+ * A wreck (wrecks plan W2, W3): the vehicle it was, built by its own model and
+ * damaged as hard as it died (`bakeWreck`: knocked out, brewed up or blown
+ * apart, from the killing hit): dented and buckled, burnt in patches, its
+ * turret askew or thrown off, tracks slipped or thrown, a Humvee rolled over.
+ * It burns a while, as long and as hard as its death says, and then smokes
+ * (`wreckLook`). Nothing on it moves, so it is baked into one mesh, one draw
+ * call, its parts' colors in the vertices. Drawn with the arena, so a tank
+ * behind it shows its silhouette as behind a crate. Burnt out, it sinks into
+ * the floor after its prop has gone (`sink`, kept by `RenderBridge`).
  */
 export class WreckView implements EntityView {
   private readonly mesh: Mesh;
@@ -43,17 +35,23 @@ export class WreckView implements EntityView {
   private sunk = 0;
   private sinking = 0;
   private placed: Transform;
+  /** How hard it died: how it burns. */
+  readonly degree: DeathDegree;
 
+  /** `open`: where its turret may land if blown off (the arena and props as they stand). */
   constructor(
     scene: Scene,
     name: string,
     prop: Prop,
     readonly wreck: WreckOf,
+    open?: OpenGround,
   ) {
     this.placed = prop.transform;
     this.material = new StandardMaterial(`${name}-mat`, scene);
     this.material.specularColor = Color3.Black();
-    this.mesh = bake(scene, name, wreck, prop.transform.heading);
+    const baked = bakeWreck(scene, name, wreck, prop.transform, open);
+    this.mesh = baked.mesh;
+    this.degree = baked.damage.degree;
     this.mesh.material = this.material;
     this.mesh.renderingGroupId = RENDER_GROUP.arena;
     castShadow(this.mesh);
@@ -76,7 +74,7 @@ export class WreckView implements EntityView {
 
   /** Its fire now, for the tank fire effects; undefined once out (or sinking). */
   fire(): BurningTank | undefined {
-    const strength = this.sinking > 0 ? 0 : wreckFire(this.age);
+    const strength = this.sinking > 0 ? 0 : wreckFire(this.age, this.degree);
     if (strength <= 0) {
       return undefined;
     }
@@ -104,7 +102,7 @@ export class WreckView implements EntityView {
       this.flashAge <= HIT_FLASH.duration
         ? HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration)
         : 0;
-    const fire = this.sinking > 0 ? 0 : wreckFire(this.age);
+    const fire = this.sinking > 0 ? 0 : wreckFire(this.age, this.degree);
     const ember = this.glow.update(fire * WRECK_LOOK.embers, frame.seconds);
     const [r, g, b] = TANK_FIRE.ember.color;
     this.material.emissiveColor.set(
@@ -129,62 +127,4 @@ export class WreckView implements EntityView {
     this.mesh.dispose();
     this.material.dispose();
   }
-}
-
-/**
- * The vehicle's model, slumped, each part's color charred into its vertices,
- * merged into one mesh in the model's own frame; the model is then thrown away.
- */
-function bake(scene: Scene, name: string, wreck: WreckOf, heading: number): Mesh {
-  const model = new PrimitiveTankModel(scene, name, wreck.def, wreck.faction);
-  slump(model, wreck, heading);
-  const parts = model.root
-    .getChildMeshes(false)
-    .filter((part): part is Mesh => part instanceof Mesh && part.getTotalVertices() > 0);
-  parts.forEach(paint);
-  const merged = Mesh.MergeMeshes(parts, true, true);
-  model.dispose();
-  if (merged === null) {
-    throw new Error(`Wreck ${name}: nothing to bake`);
-  }
-  merged.name = name;
-  merged.parent = null;
-  return merged;
-}
-
-/** Dead on its suspension: lower and leaning, the turret a little off where it pointed, guns down. */
-function slump(model: PrimitiveTankModel, wreck: WreckOf, heading: number): void {
-  const { hull, turret, guns } = model;
-  const id = wreck.vehicle;
-  hull.position.y -= WRECK_LOOK.settle;
-  hull.rotation.z = WRECK_LOOK.lean * wreckJitter(id, 1);
-  hull.rotation.x = WRECK_LOOK.lean * 0.5 * wreckJitter(id, 2);
-  const slew = WRECK_LOOK.turretSlew * wreckJitter(id, 3);
-  turret.rotation.y = toBabylonRotationY(wrapAngle(wreck.turret - heading + slew));
-  for (const hardpoint of Object.keys(guns)) {
-    model.poseGun(hardpoint, 0, -WRECK_LOOK.gunDroop);
-  }
-  model.root.computeWorldMatrix(true);
-}
-
-/** One part: its charred color in every vertex, and nothing kept but shape and normals. */
-function paint(part: Mesh): void {
-  const material = part.material;
-  const own = material instanceof StandardMaterial ? material.diffuseColor : Color3.Gray();
-  // The treads' scrolling pattern (a barrel's heat texture is not one): plain dark track.
-  const tread =
-    material instanceof StandardMaterial && material.diffuseTexture instanceof DynamicTexture;
-  const dark = WRECK_LOOK.treads;
-  const color = tread ? [dark, dark, dark, 1] : [...charred([own.r, own.g, own.b]), 1];
-  for (const kind of part.getVerticesDataKinds()) {
-    if (!KEPT.includes(kind)) {
-      part.removeVerticesData(kind);
-    }
-  }
-  const count = part.getTotalVertices();
-  const colors = new Float32Array(count * 4);
-  for (let i = 0; i < count; i++) {
-    colors.set(color, i * 4);
-  }
-  part.setVerticesData(VertexBuffer.ColorKind, colors);
 }

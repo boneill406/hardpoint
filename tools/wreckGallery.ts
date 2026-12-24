@@ -1,0 +1,186 @@
+/**
+ * Wreck gallery (wrecks plan W3): every vehicle that leaves a wreck, as it was and at each of the
+ * three degrees of death (knocked out, brewed up, blown apart), in rows under the game's light.
+ * Drag to turn the camera, scroll to zoom. Dev only: `npm run dev`, then /tools/wreck-gallery.html.
+ * Query: id (the first vehicle id: each id gives other dents, fates and patches), hit (front, side,
+ * rear: where the killing shot struck), cam (three, top, side), r (camera distance), row (0 … 3:
+ * that vehicle alone, close up: player's, light, heavy, Humvee), col (0 … 3: the camera on that
+ * column, closer: as it was, knocked out, brewed up, blown apart).
+ */
+import {
+  ArcRotateCamera,
+  Color3,
+  Color4,
+  DirectionalLight,
+  Engine,
+  HemisphericLight,
+  MeshBuilder,
+  Scene,
+  ShadowGenerator,
+  StandardMaterial,
+  Vector3,
+} from '@babylonjs/core';
+import { toBabylonPosition } from '../src/render/coords';
+import { PrimitiveTankModel } from '../src/render/views/tank/PrimitiveTankModel';
+import { bakeWreck } from '../src/render/views/wreck/bakeWreck';
+import { DEATH_DEGREES, type DeathDegree } from '../src/render/views/wreck/deathDegree';
+import { Vec2 } from '../src/sim/core/Vec2';
+import { HEAVY_TANK, INSURGENT_TANK, PLAYER_TANK, SCOUT } from '../src/sim/defs/vehicles';
+import type { VehicleDef } from '../src/sim/vehicles/VehicleDef';
+
+const ROWS: readonly VehicleDef[] = [PLAYER_TANK, INSURGENT_TANK, HEAVY_TANK, SCOUT];
+const DEGREES: readonly DeathDegree[] = ['knockedOut', 'brewedUp', 'blownApart'];
+/** A killing hit that earns each degree: its share of the vehicle's health, and whether it exploded. */
+const BLOWS: Readonly<Record<DeathDegree, { readonly share: number; readonly blast: boolean }>> = {
+  knockedOut: { share: 0.03, blast: false },
+  brewedUp: { share: (DEATH_DEGREES.brewedUp + DEATH_DEGREES.blownApart) / 2, blast: false },
+  blownApart: { share: 0.7, blast: true },
+};
+const HITS = ['front', 'side', 'rear'] as const;
+const CAMS = ['three', 'top', 'side'] as const;
+const VIEWS: Readonly<Record<(typeof CAMS)[number], readonly [number, number]>> = {
+  three: [-Math.PI / 2 - 0.3, 0.85],
+  top: [-Math.PI / 2, 0.05],
+  side: [-Math.PI / 2, 1.3],
+};
+/** Columns and rows apart (u). */
+const APART = 7;
+
+function param<T extends string>(name: string, options: readonly T[], fallback: T): T {
+  const value = new URLSearchParams(location.search).get(name);
+  return options.find((option) => option === value) ?? fallback;
+}
+
+function links(): string {
+  const query = new URLSearchParams(location.search);
+  const row = (name: string, options: readonly string[], current: string): string =>
+    options
+      .map((option) => {
+        const next = new URLSearchParams(query);
+        next.set(name, option);
+        const on = option === current ? ' class="on"' : '';
+        return `<a href="?${next.toString()}"${on}>${option}</a>`;
+      })
+      .join('');
+  const id = Number(query.get('id') ?? 1);
+  const step = (by: number): string => {
+    const next = new URLSearchParams(query);
+    next.set('id', String(Math.max(1, id + by)));
+    return `?${next.toString()}`;
+  };
+  return [
+    `hit: ${row('hit', HITS, param('hit', HITS, 'side'))}`,
+    `camera: ${row('cam', CAMS, param('cam', CAMS, 'three'))}`,
+    `ids from ${id}: <a href="${step(-4)}">◀</a><a href="${step(4)}">▶</a>`,
+    'columns: as it was · knocked out · brewed up · blown apart',
+  ].join('<br>');
+}
+
+/** Where the killing shot struck, in the world, for a vehicle at `at` facing +z. */
+function hitPoint(def: VehicleDef, at: Vec2, hit: (typeof HITS)[number]): Vec2 {
+  const { length, width } = def.hull;
+  const offset =
+    hit === 'front'
+      ? new Vec2(0.1, length / 2)
+      : hit === 'rear'
+        ? new Vec2(-0.1, -length / 2)
+        : new Vec2(width / 2, 0.3);
+  return at.add(offset);
+}
+
+function start(): void {
+  const canvas = document.getElementById('view') as HTMLCanvasElement;
+  const panel = document.getElementById('links');
+  if (panel !== null) {
+    panel.innerHTML = links();
+  }
+  const engine = new Engine(canvas, true, undefined, true);
+  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new Scene(engine);
+  scene.clearColor = new Color4(0.42, 0.42, 0.4, 1);
+  const sky = new HemisphericLight('sky', new Vector3(0, 1, 0), scene);
+  sky.intensity = 0.55;
+  const sun = new DirectionalLight('sun', new Vector3(-0.4, -1, 0.6), scene);
+  sun.intensity = 0.8;
+  sun.position = new Vector3(10, 20, -14);
+  const shadows = new ShadowGenerator(2048, sun);
+  shadows.usePercentageCloserFiltering = true;
+  const size = APART * 5;
+  const floor = MeshBuilder.CreateGround('floor', { width: size, height: size }, scene);
+  const floorLook = new StandardMaterial('floor', scene);
+  floorLook.diffuseColor = new Color3(0.36, 0.35, 0.31);
+  floorLook.specularColor = Color3.Black();
+  floor.material = floorLook;
+  floor.receiveShadows = true;
+
+  const query = new URLSearchParams(location.search);
+  const hit = param('hit', HITS, 'side');
+  const firstId = Math.max(1, Number(query.get('id') ?? 1));
+  const wreckLook = new StandardMaterial('wreck', scene);
+  wreckLook.specularColor = Color3.Black();
+  // Columns along x (as it was, then each degree), rows along z.
+  const columnX = (column: number): number => (column - 1.5) * APART;
+  const rowZ = (row: number): number =>
+    (ROWS.length / 2 - 0.5 - row) * APART * (only === null ? 1 : 0);
+  // Turrets land anywhere on the floor, clear of the other columns' hulls.
+  const open = (point: Vec2, radius: number): boolean =>
+    Math.abs(point.x) < size / 2 - radius && Math.abs(point.z) < size / 2 - radius;
+  const only = query.get('row');
+  const shown = only === null ? ROWS : ROWS.filter((_, row) => row === Number(only));
+  shown.forEach((def, row) => {
+    const live = new PrimitiveTankModel(scene, `live-${row}`, def, 'insurgent');
+    live.root.position = toBabylonPosition(new Vec2(columnX(0), rowZ(row)));
+    live.root.getChildMeshes().forEach((mesh) => shadows.addShadowCaster(mesh));
+    DEGREES.forEach((degree, index) => {
+      const at = new Vec2(columnX(index + 1), rowZ(row));
+      const blow = BLOWS[degree];
+      const vehicle = firstId + row * DEGREES.length + index;
+      const started = performance.now();
+      const { mesh } = bakeWreck(
+        scene,
+        `wreck-${row}-${degree}`,
+        {
+          vehicle,
+          def,
+          faction: 'insurgent',
+          turret: 0,
+          death: {
+            force: blow.share * def.health,
+            blast: blow.blast,
+            point: hitPoint(def, at, hit),
+          },
+        },
+        { position: at, heading: 0 },
+        open,
+      );
+      const took = (performance.now() - started).toFixed(1);
+      console.log(`${def.name} ${degree}: ${mesh.getTotalVertices()} vertices, ${took} ms`);
+      mesh.position = toBabylonPosition(at);
+      mesh.material = wreckLook;
+      mesh.receiveShadows = true;
+      shadows.addShadowCaster(mesh);
+    });
+  });
+
+  const [viewHeading, viewHeight] = VIEWS[param('cam', CAMS, 'three')];
+  const column = query.get('col');
+  const distance = Number(query.get('r') ?? (column !== null ? 8 : only === null ? 38 : 22));
+  const camera = new ArcRotateCamera(
+    'camera',
+    viewHeading,
+    viewHeight,
+    distance,
+    new Vector3(column === null ? 0 : columnX(Number(column)), 0.5, 0),
+    scene,
+  );
+  camera.minZ = 0.1;
+  camera.wheelPrecision = 20;
+  camera.attachControl(canvas, true);
+  engine.runRenderLoop(() => scene.render());
+  scene.executeWhenReady(() => {
+    document.body.dataset.ready = 'yes';
+  });
+  window.addEventListener('resize', () => engine.resize());
+}
+
+start();

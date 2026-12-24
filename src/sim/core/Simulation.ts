@@ -2,6 +2,7 @@ import { meet } from '../vehicles/runOver';
 import { NavGrid } from '../ai/NavGrid';
 import { Arena } from '../arena/Arena';
 import { Prop } from '../arena/Prop';
+import type { WreckDeath } from '../arena/Prop';
 import { burnOutWreck, standingWrecks } from '../arena/burnOutWreck';
 import { WRECKS } from '../defs/wrecks';
 import type { FaceRule } from '../combat/ArmorDef';
@@ -130,6 +131,8 @@ export class Simulation {
   private readonly damage: DamageResolver;
   private readonly worldQueries: WorldQueries;
   private readonly fuelFires: { readonly carrier: Vehicle; readonly attacker: EntityId }[] = [];
+  /** This tick's killing hits, by the vehicle they destroyed: its wreck records how it died. */
+  private readonly killingBlows = new Map<EntityId, WreckDeath>();
   private nav: NavGrid | undefined;
   /** The same obstacles for soldiers, who need less room. */
   private footNav: NavGrid | undefined;
@@ -312,6 +315,7 @@ export class Simulation {
     if (this.wrecks) {
       this.leaveWrecks();
     }
+    this.killingBlows.clear();
     this.world.applyRemovals();
     // A game mode opens and shuts doors (props) after this point of the tick: seen here on the next.
     const standing = this.world.ofType(Prop).length;
@@ -1287,17 +1291,20 @@ export class Simulation {
     if (result === undefined) {
       return;
     }
-    this.reportHit({
-      target: target.id,
-      attacker: projectile.owner,
-      weapon: projectile.weapon.name,
-      face: result.face,
-      damage: result.damage,
-      healthLeft: result.healthLeft,
-      destroyed: result.destroyed,
-      point,
-      projectile: projectile.id,
-    });
+    this.reportHit(
+      {
+        target: target.id,
+        attacker: projectile.owner,
+        weapon: projectile.weapon.name,
+        face: result.face,
+        damage: result.damage,
+        healthLeft: result.healthLeft,
+        destroyed: result.destroyed,
+        point,
+        projectile: projectile.id,
+      },
+      { force: result.force, blast: projectile.weapon.splash !== undefined },
+    );
     if (result.destroyed) {
       this.world.remove(target.id);
       return;
@@ -1370,19 +1377,22 @@ export class Simulation {
       if (result === undefined) {
         continue;
       }
-      this.reportHit({
-        target: target.id,
-        attacker,
-        weapon,
-        face: result.face,
-        damage: result.damage,
-        healthLeft: result.healthLeft,
-        destroyed: result.destroyed,
-        point: nearest,
-        ...(projectile === undefined ? {} : { projectile }),
-        splash: true,
-        ...(burn === undefined ? {} : { burning: true }),
-      });
+      this.reportHit(
+        {
+          target: target.id,
+          attacker,
+          weapon,
+          face: result.face,
+          damage: result.damage,
+          healthLeft: result.healthLeft,
+          destroyed: result.destroyed,
+          point: nearest,
+          ...(projectile === undefined ? {} : { projectile }),
+          splash: true,
+          ...(burn === undefined ? {} : { burning: true }),
+        },
+        { force: result.force },
+      );
       if (result.destroyed) {
         this.world.remove(target.id);
       } else if (burn !== undefined) {
@@ -1408,9 +1418,20 @@ export class Simulation {
     }
   }
 
-  /** Every hit is announced here, so a soldier carrying fuel goes up however he fell. */
-  private reportHit(hit: SimEvents['Hit']): void {
+  /**
+   * Every hit is announced here, so a soldier carrying fuel goes up however he
+   * fell, and the killing blow is kept for the wreck (`blow`: its force and
+   * whether it exploded, when the hit's own numbers don't say).
+   */
+  private reportHit(hit: SimEvents['Hit'], blow?: Partial<WreckDeath>): void {
     this.events.emit('Hit', hit);
+    if (hit.destroyed) {
+      this.killingBlows.set(hit.target, {
+        force: blow?.force ?? hit.damage,
+        blast: blow?.blast ?? hit.splash === true,
+        point: hit.point,
+      });
+    }
     const target = hit.destroyed ? this.world.get(hit.target) : undefined;
     if (target instanceof Vehicle && target.infantry?.def.fuel !== undefined) {
       this.fuelFires.push({ carrier: target, attacker: hit.attacker });
@@ -1452,6 +1473,11 @@ export class Simulation {
         continue;
       }
       const { position, heading } = vehicle.transform;
+      const death = this.killingBlows.get(vehicle.id) ?? {
+        force: 0,
+        blast: false,
+        point: position,
+      };
       const wreck = this.world.add(
         new Prop(
           { position, heading },
@@ -1465,6 +1491,7 @@ export class Simulation {
               def,
               faction: vehicle.faction,
               turret: vehicle.turret.heading,
+              death,
             },
           },
         ),
@@ -1475,6 +1502,7 @@ export class Simulation {
         vehicle: vehicle.id,
         point: position,
         heading,
+        death,
       });
     }
     const standing = standingWrecks(this.world);

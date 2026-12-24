@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hardpoint: wreck gallery</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #111;
+        font:
+          13px/1.4 system-ui,
+          sans-serif;
+        color: #eee;
+      }
+      #view {
+        display: block;
+        width: 100%;
+        height: 100%;
+        outline: none;
+        touch-action: none;
+      }
+      #panel {
+        position: fixed;
+        top: 10px;
+        left: 10px;
+        padding: 10px 12px;
+        background: rgba(0, 0, 0, 0.6);
+        border-radius: 6px;
+        min-width: 260px;
+      }
+      #panel a {
+        color: #9cf;
+        margin-right: 6px;
+      }
+      #panel a.on {
+        color: #fff;
+        font-weight: bold;
+        text-decoration: none;
+      }
+      #stats {
+        font-variant-numeric: tabular-nums;
+        white-space: pre;
+        margin-top: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="panel">
+      <div id="links"></div>
+    </div>
+    <script type="module" src="/tools/wreckGallery.ts"></script>
+  </body>
+</html>

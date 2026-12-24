@@ -49,6 +49,7 @@ import { PaintMarkers } from '../ui/PaintMarkers';
 import { Toast } from '../ui/Toast';
 import { AiStateLabels } from '../ui/AiStateLabels';
 import { deathOf } from '../render/views/infantry/deathOf';
+import { deathDegree } from '../render/views/wreck/deathDegree';
 import type { Death } from '../render/views/infantry/deaths';
 import { EdgeIndicators, type EdgeTarget } from '../ui/EdgeIndicators';
 import { HealthOverlay } from '../ui/HealthOverlay';
@@ -180,6 +181,11 @@ export class GameSession {
   readonly vehicleDefs = new Map<string, VehicleDef>();
   /** What each tank and prop is made of, for impact effects. */
   private readonly surfaces = new Map<EntityId, ImpactSurface>();
+  /**
+   * Vehicles that will leave a wreck when destroyed, and their full health:
+   * they explode on `WreckLeft`, as big as their death was hard (wrecks plan W3).
+   */
+  private readonly wreckers = new Map<EntityId, number>();
 
   /** Physics (Rapier's WASM) loads asynchronously, so sessions are built with this. */
   static async create(seed: number, deps: SessionDeps): Promise<GameSession> {
@@ -390,6 +396,9 @@ export class GameSession {
       // Shots that hit soldiers kick up dust, not sparks.
       this.surfaces.set(id, entity.infantry === undefined ? 'metal' : 'stone');
       this.vehicleDefs.set(entity.def.name, entity.def);
+      if (this.deps.debug.wrecks && entity.def.leavesWreck === true) {
+        this.wreckers.set(id, entity.def.health);
+      }
       this.stats.onVehicleSeen(id, entity.def.name);
     } else if (entity instanceof Prop && entity.kind === 'barricade') {
       this.surfaces.set(id, 'metal');
@@ -490,7 +499,10 @@ export class GameSession {
     if (hit.destroyed && this.sentries.delete(hit.target)) {
       renderer.sentryDestroyed(hit.target, hit.point);
     } else if (hit.destroyed && this.surfaces.get(hit.target) === 'metal') {
-      renderer.explode(hit.target, hit.point);
+      // One that leaves a wreck explodes on `WreckLeft`, which says how hard it died.
+      if (!this.wreckers.has(hit.target)) {
+        renderer.explode(hit.target, hit.point);
+      }
     } else if (hit.destroyed) {
       const at = renderer.drawnTransformOf(hit.target)?.position;
       const attacker = renderer.drawnTransformOf(hit.attacker)?.position;
@@ -656,6 +668,11 @@ export class GameSession {
       renderer.barricadeDeployed(point, heading, width);
     });
     events.on('BarricadeHit', (hit) => this.barricadeHit(hit));
+    events.on('WreckLeft', ({ vehicle, point, death }) => {
+      const health = this.wreckers.get(vehicle);
+      this.wreckers.delete(vehicle);
+      renderer.explode(vehicle, point, deathDegree(death, health ?? 1));
+    });
     events.on('WreckBurntOut', ({ wreck }) => {
       this.barricades.delete(wreck);
       renderer.wreckBurntOut(wreck);

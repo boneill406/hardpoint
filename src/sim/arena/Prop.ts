@@ -1,6 +1,7 @@
 import { Entity } from '../core/Entity';
 import type { EntityId } from '../core/Entity';
 import type { Transform } from '../core/Transform';
+import type { Vec2 } from '../core/Vec2';
 import type { Health } from '../combat/Health';
 import type { Faction } from '../vehicles/Faction';
 import type { VehicleDef } from '../vehicles/VehicleDef';
@@ -15,6 +16,18 @@ export interface WreckOf {
   readonly faction: Faction;
   /** Where its turret pointed when it died (radians, world heading). */
   readonly turret: number;
+  /** The hit that destroyed it: how hard its death is drawn (wrecks plan W3). */
+  readonly death: WreckDeath;
+}
+
+/** The killing hit, as the render needs it to pick how hard the vehicle died (`deathDegree`). */
+export interface WreckDeath {
+  /** Damage the hit would have dealt with health to spare: the last MG round of many is still small. */
+  readonly force: number;
+  /** A weapon that explodes (a blast's splash, a rocket or shell with splash, a mine). */
+  readonly blast: boolean;
+  /** Where it struck (for a blast, the hull point nearest it). */
+  readonly point: Vec2;
 }
 
 /** What a placed prop (walker spike: a barricade) carries beyond arena cover. */

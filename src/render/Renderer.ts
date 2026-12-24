@@ -35,10 +35,12 @@ import {
   blastScale,
   SHAKE,
   visualScaleOf,
+  EXPLOSION_SIZES,
   type CasingKind,
   type ImpactLook,
   type ImpactSurface,
 } from './vfx/effects';
+import type { DeathDegree } from './views/wreck/deathDegree';
 import { CameraShake } from './camera/CameraShake';
 import { RENDER_GROUP } from './renderGroups';
 import { castsShadow } from './shadows';
@@ -292,6 +294,7 @@ export class Renderer {
     }
 
     this.bridge = new RenderBridge(this.scene, options);
+    this.bridge.setArena(options.arena);
     this.wearsModels = options.soldiers !== undefined;
     this.profiles = new VehicleProfiles(this.scene, this.bridge);
     this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.slug);
@@ -960,6 +963,7 @@ export class Renderer {
     }
     this.arenaDef = arena.def;
     this.arena = arena;
+    this.bridge.setArena(arena);
     this.ragdolls?.setArena(arena);
     this.arenaView.dispose();
     this.arenaView = new ArenaView(this.scene, arena, this.showGrid);
@@ -1061,10 +1065,12 @@ export class Renderer {
   /**
    * A tank was destroyed (M6-3): explode where it was last drawn (events are
    * delivered before this frame's render, so its view still has last frame's
-   * position), or at `fallback` (the killing hit) if it was never drawn.
+   * position), or at `fallback` (the killing hit) if it was never drawn. As
+   * big as its death was hard (`degree`, wrecks plan W3).
    */
-  explode(id: EntityId, fallback: Vec2): void {
-    this.vfx.explode(this.bridge.drawnTransform(id)?.position ?? fallback);
+  explode(id: EntityId, fallback: Vec2, degree: DeathDegree = 'brewedUp'): void {
+    const at = this.bridge.drawnTransform(id)?.position ?? fallback;
+    this.vfx.explode(at, EXPLOSION_SIZES[degree]);
   }
 
   /**
