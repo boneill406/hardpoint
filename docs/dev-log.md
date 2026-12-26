@@ -39,6 +39,7 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 | Issue | Workaround |
 |---|---|
 | In the Claude Code sandbox, npm fails with "cache contains root-owned files" (EPERM). The message is misleading: the sandbox blocks `~/.npm`; no files are root-owned | Run npm with `npm_config_cache="$TMPDIR/npm-cache"`. Do not `sudo chown` |
+| `RagdollWorld.test.ts` "fifteen falling at once step well within a frame" (a 4 ms a frame budget on the wall clock) sometimes fails in a full local `vitest run` with every file in parallel (twice on 2026-12-26); CI and the file alone pass | Rerun the file alone before suspecting the ragdolls |
 | Dev server in the sandbox fails with `listen EPERM` | Fixed: `sandbox.network.allowLocalBinding: true` in `.claude/settings.local.json` (gitignored) |
 | Headless Chrome (used for screenshot/console checks) can't start in the sandbox | Run just that command outside the sandbox. Use `--use-angle=swiftshader --enable-unsafe-swiftshader` (software WebGL); `--disable-gpu` makes Babylon fail with "WebGL not supported" |
 | The Vite dev server started in the sandbox doesn't see file edits: after a change it went on serving the old modules (seen 2026-12-17) | For visual checks use `npx vite build` then `npx vite preview`, or start a fresh dev server on a new port after editing |
@@ -55,6 +56,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+### C10 again: the compass is your own vehicle (2026-12-26)
+Brendan: "can you make it an actual top down representation of the player tank (so it changes to the actual tank based on if im player tank, light, or heavy, or humvee?) … the treads are a little hard to read against the background of the compass".
+- **Built:** `render/VehicleTopViews` (`Renderer.vehicleTopView`): your vehicle from above, made once per kind from the model the game draws, as `VehicleProfiles` makes the summary's side views: built off to the side in your colors, every triangle flattened onto the ground, shaded by how much it faces up (`topViewFrame.topShade`), filled lowest first in its material's color (the treads' textured surface a fixed gray), darks lifted toward gray, and the whole outlined in light so dark tracks read on the dark circle. The turret's triangles (under its node) go in a second picture; both are centered on the turret's pivot (`topViewFrame`), so the compass turns the hull under a turret that always points up. `main.ts` gives the compass a new picture when your vehicle's def changes (a chassis, a refit). The compass is drawn larger (88 px) on a slightly lighter circle.
+- **Checked:** `topViewFrame.test.ts`. Headless Chrome, chase view: the player tank, light, heavy and Humvee each drawn as itself, turned under the view. Lint, typecheck, tests, build.
 
 ### Playtest panel and the C10 compass (2026-12-26)
 Brendan: "can you make a playtest panel with invincible mode, and spawn buttons for each kind of vehicle and squad? maybe do a "reset cover" button that rebuilds cover (enemies in the direct area where cover is respawned can just die and fade into the floor)". His picks: spawns at the cursor or a gate, a switch for either; reset puts back the run's cover and clears wrecks; all four extras (kill all, refill armor, hold waves, skip wave). Playtest C10: "the compass is a top-down of the tank with a small triangle with the tip meeting the edge of the circle pointing forward … the turret visible too, always facing up".

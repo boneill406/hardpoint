@@ -80,6 +80,7 @@ import type { Death } from './views/infantry/deaths';
 import { RagdollWorld } from './ragdoll/RagdollWorld';
 import type { MuzzlePose } from './views/muzzlePose';
 import { VehicleProfiles, type VehicleProfile } from './VehicleProfiles';
+import { VehicleTopViews, type VehicleTopView } from './VehicleTopViews';
 import { FLIGHT_HEIGHT, ProjectileView } from './views/ProjectileView';
 
 /** Sentry effects (walker spike): sizes relative to each effect's defaults, and the turret's height (u). */
@@ -236,6 +237,7 @@ export class Renderer {
   private paused = false;
   private readonly particleHold = new ParticleHold();
   private readonly profiles: VehicleProfiles;
+  private readonly topViews: VehicleTopViews;
   private readonly sliceCamera: SliceCamera;
   private readonly lookCamera: LookCamera;
   private lookView: LookView | undefined;
@@ -302,6 +304,7 @@ export class Renderer {
     this.bridge.setArena(options.arena);
     this.wearsModels = options.soldiers !== undefined;
     this.profiles = new VehicleProfiles(this.scene, this.bridge);
+    this.topViews = new VehicleTopViews(this.scene, this.bridge);
     this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.slug);
     this.instrumentation = new SceneInstrumentation(this.scene);
     // Groups after the arena keep its depth buffer: silhouettes test against it,
@@ -358,6 +361,11 @@ export class Renderer {
   /** A side-on picture of a kind of vehicle, taken from the model the game draws (P47). */
   vehicleProfile(def: VehicleDef): VehicleProfile {
     return this.profiles.of(def);
+  }
+
+  /** A kind of vehicle from above, in your colors, for the hull compass (C10). */
+  vehicleTopView(def: VehicleDef): VehicleTopView {
+    return this.topViews.of(def);
   }
 
   /**

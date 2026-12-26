@@ -560,6 +560,8 @@ async function start(): Promise<void> {
   let view: ViewMode = debug.view;
   const lookAim = new LookAim(LOOK_AIM);
   const compass = new HullCompass(document.body);
+  /** The vehicle the compass shows: a new picture when it changes (a chassis, a refit). */
+  let compassDef: VehicleDef | undefined;
   const steerDot = new SteerDot(document.body, LOOK_AIM.pointer.still);
   const viewToast = new Toast(document.body);
   const faceTurret = (): void => lookAim.face(session.playerTank.turret.heading);
@@ -779,6 +781,10 @@ async function start(): Promise<void> {
     crosshair.update(reticle, renderer.groundToScreen(barrel, CROSSHAIR_HEIGHT));
     steerDot.update(keyboard.lookPointer);
     // A soldier's body turns with his look: no hull to show.
+    if (!onFoot && tank.def !== compassDef) {
+      compassDef = tank.def; // your vehicle from above, made once per kind (C10)
+      compass.show(renderer.vehicleTopView(tank.def));
+    }
     compass.update(onFoot ? undefined : drawn.heading - lookAim.heading);
     const landing = lookPoint();
     const lobbed = tank.mounts.find((mount) => mount.weapon.def.projectile.arc !== undefined);
