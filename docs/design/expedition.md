@@ -20,7 +20,7 @@ _Started 2026-12-16 from Brendan's answers to [`expansion.md`](expansion.md), se
 | Enemies | More kinds. First: mortar truck, infantry squad, ace medium tank, and a wheeled rocket carrier (Brendan's idea). The shield carrier wasn't picked |
 | Retrying a floor | Free at first |
 
-Still open: **the setting** (none of the first three won him over) and backtracking.
+Still open: **the setting** (none of the first three won him over; since 2026-12-26 he leans to a toy war of plastic army men, to decide after playtesting, see `pending.md`) and backtracking.
 
 ## 1. Setting
 
