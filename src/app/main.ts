@@ -58,6 +58,8 @@ import { DevPanel } from '../ui/DevPanel';
 import { Hud } from '../ui/Hud';
 import { SteerDot } from '../ui/SteerDot';
 import { HullCompass } from '../ui/HullCompass';
+import { TestPanel } from '../ui/TestPanel';
+import { placedSpawn, TEST_SPAWNS, testPanelAction } from './testPanelActions';
 import { Toast } from '../ui/Toast';
 import { WeaponPicker } from '../ui/WeaponPicker';
 import {
@@ -414,6 +416,41 @@ async function start(): Promise<void> {
   // Debug weapon picker (playground): picks become refits, applied on the next tick and kept on restart.
   const weaponChoice: WeaponChoice = {};
   const pendingDebug: SimDebugAction[] = [];
+  // The playtest panel (T or the TEST tab): its presses become debug actions on the next tick.
+  /** The spawn button waiting for a click on the ground (`At cursor`), and whether it came. */
+  let placing: number | undefined;
+  let placeClicked = false;
+  const setPlacing = (index: number | undefined): void => {
+    placing = index;
+    testPanel.setPlacing(index === undefined ? undefined : TEST_SPAWNS[index]?.label);
+  };
+  const testPanel = new TestPanel(document.body, {
+    spawns: TEST_SPAWNS.map(({ label }) => label),
+    invincible: debug.invincible,
+    waves: debug.mode === 'waves',
+    onRequest: (request) => {
+      if (request.kind === 'spawn' && request.place === 'cursor') {
+        setPlacing(placing === request.index ? undefined : request.index);
+        return;
+      }
+      const action = testPanelAction(request);
+      if (action !== undefined) {
+        pendingDebug.push(action);
+      }
+    },
+  });
+  // Placing: the click is the panel's, not the gun's (ahead of the keyboard device's own listener).
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (placing !== undefined && event.button === 0 && event.target === canvas) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        placeClicked = true;
+      }
+    },
+    { capture: true },
+  );
   // Only in the playground (`?arsenal=on`, ADR-0007): the slice has its fixed loadout.
   const weaponPicker =
     debug.arsenal && !onFoot
@@ -449,6 +486,10 @@ async function start(): Promise<void> {
   const queueChoice = (): void => {
     pendingDebug.length = 0;
     pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
+    pendingDebug.push({ kind: 'invincible', on: testPanel.invincible });
+    if (testPanel.holding) {
+      pendingDebug.push({ kind: 'holdWaves', on: true });
+    }
     if (onFoot) {
       pendingDebug.push(kitRefit(session.playerTank, soldierKit));
     }
@@ -1000,6 +1041,18 @@ async function start(): Promise<void> {
         ? padAimIntent(raw, steadyPlay, elapsedSeconds)
         : lookIntent(raw, steadyPlay, elapsedSeconds);
     const wanted = intentToCommand(intent, session.playerTank.transform, twinStick);
+    if (placeClicked) {
+      placeClicked = false;
+      const at = wanted.aimPoint;
+      const spawn =
+        placing === undefined || at === undefined
+          ? undefined
+          : placedSpawn(placing, at, session.playerTank.transform.position);
+      if (spawn !== undefined) {
+        pendingDebug.push(spawn);
+        setPlacing(undefined);
+      }
+    }
     const faced =
       view === 'top' || wanted.move === undefined
         ? wanted

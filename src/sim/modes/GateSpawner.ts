@@ -79,6 +79,20 @@ export class GateSpawner {
     });
   }
 
+  /**
+   * One more unit, its gate warned at `waveTick` and emerging a warning
+   * later, beside whatever is scheduled (the playtest panel's gate spawns).
+   */
+  bringIn(enemies: readonly EnemyDef[], waveTick: number): void {
+    this.units.push({
+      enemies,
+      gateName: undefined,
+      state: 'scheduled',
+      dueTick: waveTick,
+      gate: undefined,
+    });
+  }
+
   /** How many enemies the vehicles `ids` are: the soldiers of a squad count as one between them. */
   enemiesAmong(ids: ReadonlySet<EntityId>): number {
     return new Set([...ids].map((id) => this.enemyOf.get(id) ?? id)).size;

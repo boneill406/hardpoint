@@ -47,6 +47,7 @@ import type { Entity, EntityId, EntitySnapshot } from './Entity';
 import { EventBus } from './EventBus';
 import { Rng } from './Rng';
 import type { SimDebugAction } from './SimDebugAction';
+import type { BenchContext, TestBench } from '../debug/TestBench';
 import type { SimEvents } from './SimEvents';
 import { Vec2 } from './Vec2';
 import { TICK_SECONDS } from './time';
@@ -101,6 +102,8 @@ export interface SimulationOptions {
   readonly armorRule?: FaceRule;
   /** Destroyed tanks and Humvees leave wrecks (wrecks plan W1); `false` = they vanish (`?wrecks=off`). Default true. */
   readonly wrecks?: boolean;
+  /** Carries out the playtest panel's actions (`TestBench`); without one they are ignored. */
+  readonly bench?: TestBench;
 }
 
 /** The whole simulation state as plain numbers: equal snapshots mean equal games. */
@@ -154,6 +157,9 @@ export class Simulation {
   private ticks = 0;
   private readonly mode: GameMode | undefined;
   private readonly wrecks: boolean;
+  private readonly bench: TestBench | undefined;
+  /** Vehicles the bench destroyed that leave no wreck (cover came back where they stood). */
+  private readonly noWreck = new Set<EntityId>();
 
   constructor(options: SimulationOptions) {
     this.rng = new Rng(options.seed);
@@ -162,6 +168,7 @@ export class Simulation {
     this.bodies = new PhysicsBridge(this.physics);
     this.damage = new DamageResolver(options.armorRule);
     this.wrecks = options.wrecks ?? true;
+    this.bench = options.bench;
     this.worldQueries = new WorldQueries(
       this.world,
       this.physics,
@@ -325,7 +332,11 @@ export class Simulation {
       this.leaveWrecks();
     }
     this.killingBlows.clear();
+    this.noWreck.clear();
     this.world.applyRemovals();
+    if (this.bench !== undefined && this.arena !== undefined) {
+      this.bench.update(this.benchContext());
+    }
     // A game mode opens and shuts doors (props) after this point of the tick: seen here on the next.
     const standing = this.world.ofType(Prop).length;
     const stale = this.navStale || standing !== this.navProps || this.wrecksMoved();
@@ -420,9 +431,15 @@ export class Simulation {
     }
   }
 
-  /** Debug actions (walker spike weapon picker), first thing in the tick. */
+  /** Debug actions (walker spike weapon picker, the playtest panel's `TestBench`), first thing in the tick. */
   private applyDebug(actions: readonly SimDebugAction[]): void {
     for (const action of actions) {
+      if (action.kind !== 'refit') {
+        if (this.bench !== undefined && this.arena !== undefined) {
+          this.bench.apply(action, this.benchContext());
+        }
+        continue;
+      }
       const vehicle = this.world.get(action.vehicle);
       if (!(vehicle instanceof Vehicle)) {
         continue;
@@ -435,6 +452,48 @@ export class Simulation {
         weapon: action.weapon.name,
       });
     }
+  }
+
+  private benchContext(): BenchContext {
+    return {
+      ...this.modeContext(),
+      destroy: (vehicle, wreck) => this.destroyOutright(vehicle, wreck),
+      coverChanged: () => {
+        this.navStale = true;
+      },
+    };
+  }
+
+  /**
+   * The playtest panel's kill: all its health off at once, reported as a
+   * `Hit` (so it blows up or falls as any kill does), credited to no one.
+   */
+  private destroyOutright(vehicle: Vehicle, wreck: boolean): void {
+    if (this.world.isRemoving(vehicle.id)) {
+      return;
+    }
+    vehicle.health.floor = 0;
+    const result = this.damage.resolveSplash(vehicle, Number.MAX_VALUE);
+    if (result === undefined) {
+      return;
+    }
+    this.reportHit(
+      {
+        target: vehicle.id,
+        attacker: vehicle.id,
+        weapon: 'Test panel',
+        face: result.face,
+        damage: result.damage,
+        healthLeft: result.healthLeft,
+        destroyed: result.destroyed,
+        point: vehicle.transform.position,
+      },
+      { force: result.damage, blast: false },
+    );
+    if (!wreck) {
+      this.noWreck.add(vehicle.id);
+    }
+    this.world.remove(vehicle.id);
   }
 
   private modeContext(): ModeContext {
@@ -1505,6 +1564,7 @@ export class Simulation {
       const { def } = vehicle;
       if (
         def.leavesWreck !== true ||
+        this.noWreck.has(vehicle.id) ||
         !vehicle.health.depleted ||
         !this.world.isRemoving(vehicle.id)
       ) {

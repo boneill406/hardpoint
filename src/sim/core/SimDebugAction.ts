@@ -1,14 +1,42 @@
 import type { WeaponDef } from '../combat/WeaponDef';
+import type { EnemyDef } from '../modes/WaveDef';
 import type { EntityId } from './Entity';
+import type { Vec2 } from './Vec2';
 
 /**
  * A debug change to the game, passed to `Simulation.tick` with the tick's
  * commands so it still happens inside a tick (CLAUDE.md rule 3) and would
- * replay with them. Walker spike: the weapon picker's refit.
+ * replay with them. Walker spike: the weapon picker's refit. The rest are the
+ * playtest panel's (`ui/TestPanel`), carried out by the `TestBench`.
  */
-export type SimDebugAction = {
+export type SimDebugAction =
+  | RefitAction
+  /** Your vehicles take every hit but stop at 1 health, from now until turned off. */
+  | { readonly kind: 'invincible'; readonly on: boolean }
+  /** Your vehicles back to full health. */
+  | { readonly kind: 'refill' }
+  /** An enemy (a tank, or a whole squad) in open ground nearest `at`, facing `facing`. */
+  | {
+      readonly kind: 'spawn';
+      readonly enemy: EnemyDef;
+      readonly at: Vec2;
+      readonly facing: Vec2;
+    }
+  /** An enemy brought in through a free gate, its warning first, as in a wave. */
+  | { readonly kind: 'spawnAtGate'; readonly enemy: EnemyDef }
+  /** Every enemy destroyed, wrecks and all. */
+  | { readonly kind: 'killEnemies' }
+  /** The arena's cover put back as the run began; wrecks and barricades cleared. */
+  | { readonly kind: 'resetCover' }
+  /** A wave run stops its clock: no new enemies, no countdowns, until released. */
+  | { readonly kind: 'holdWaves'; readonly on: boolean }
+  /** A wave run's current wave cleared at once (its enemies destroyed), or its countdown ended. */
+  | { readonly kind: 'skipWave' };
+
+/** A weapon swapped onto a hardpoint (the walker spike's weapon picker, a soldier's kit). */
+export interface RefitAction {
   readonly kind: 'refit';
   readonly vehicle: EntityId;
   readonly hardpoint: string;
   readonly weapon: WeaponDef;
-};
+}

@@ -52,6 +52,16 @@ describe('Health', () => {
     expect(health.depleted).toBe(true);
   });
 
+  it('its floor can be raised mid-run and lowered again (the playtest panel)', () => {
+    const health = new Health(60);
+    health.floor = 1;
+    expect(health.damage(100)).toBe(59);
+    expect(health.depleted).toBe(false);
+    health.floor = 0;
+    expect(health.damage(100)).toBe(1);
+    expect(health.depleted).toBe(true);
+  });
+
   it('rejects a non-positive max', () => {
     expect(() => new Health(0)).toThrow(RangeError);
   });

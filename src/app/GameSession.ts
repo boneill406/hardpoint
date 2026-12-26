@@ -71,6 +71,7 @@ import {
 import { DummyRange } from '../sim/debug/DummyRange';
 import { ModeGroup } from '../sim/debug/ModeGroup';
 import { PlayerRespawn } from '../sim/debug/PlayerRespawn';
+import { TestBench } from '../sim/debug/TestBench';
 
 /** A hit on the player this hard or harder shakes the camera in full (an insurgent shell on the front: 7.8). */
 const FULL_SHAKE_DAMAGE = 7.5;
@@ -246,6 +247,11 @@ export class GameSession {
         : { mode: run }),
       ...(debug.armor === undefined ? {} : { armorRule: debug.armor }),
       wrecks: debug.wrecks,
+      bench: new TestBench({
+        gates: SLICE_WAVES,
+        ...(this.waves === undefined ? {} : { waves: this.waves }),
+        invincible: debug.invincible,
+      }),
     });
     this.tank = findPlayerTank(this.simulation, playerId);
     this.stats = new RunStats(this.playerTank.id, this.carriedWeapons(), isDeployableName);

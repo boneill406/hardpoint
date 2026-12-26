@@ -18,6 +18,7 @@ describe('keyMenuActions', () => {
     expect(keyMenuActions('KeyP')).toEqual(['any', 'back']);
     expect(keyMenuActions('KeyQ')).toEqual(['any']);
     expect(keyMenuActions('Backquote')).toEqual([]); // the dev panel key
+    expect(keyMenuActions('KeyT')).toEqual([]); // the playtest panel key
   });
 });
 

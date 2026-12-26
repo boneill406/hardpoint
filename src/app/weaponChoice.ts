@@ -1,4 +1,4 @@
-import type { SimDebugAction } from '../sim/core/SimDebugAction';
+import type { RefitAction } from '../sim/core/SimDebugAction';
 import { WEAPONS } from '../sim/defs/weapons';
 import type { WeaponDef } from '../sim/combat/WeaponDef';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
@@ -13,7 +13,7 @@ export type WeaponChoice = Partial<Record<WeaponSlot, string>>;
  * `vehicle` fired by `slot` (walker spike weapon picker). Empty for an
  * unknown id, or a weapon that slot can't carry (`slotsOn`).
  */
-export function refitsFor(vehicle: Vehicle, slot: WeaponSlot, weaponId: string): SimDebugAction[] {
+export function refitsFor(vehicle: Vehicle, slot: WeaponSlot, weaponId: string): RefitAction[] {
   const weapon = WEAPONS[weaponId];
   if (weapon === undefined || !slotsOn(vehicle.def, weapon).includes(slot)) {
     return [];
@@ -96,7 +96,7 @@ export function isDeployableName(name: string): boolean {
 }
 
 /** Every refit a choice needs on a fresh vehicle (a restart keeps the picked weapons). */
-export function refitsForChoice(vehicle: Vehicle, choice: WeaponChoice): SimDebugAction[] {
+export function refitsForChoice(vehicle: Vehicle, choice: WeaponChoice): RefitAction[] {
   return (Object.entries(choice) as [WeaponSlot, string][]).flatMap(([slot, id]) =>
     refitsFor(vehicle, slot, id),
   );

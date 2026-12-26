@@ -32,12 +32,17 @@ export class Arena {
 
   /** Adds every pillar, then every crate, as `Prop` entities in def order (stable ids for determinism). */
   spawnProps(world: World): void {
-    for (const box of this.def.pillars) {
-      world.add(propFromBox(box, 'pillar', false));
+    for (const prop of this.coverProps()) {
+      world.add(prop);
     }
-    for (const box of this.def.crates) {
-      world.add(propFromBox(box, 'crate', true));
-    }
+  }
+
+  /** The arena's cover as new props, pillars then crates, not yet in a world (also the playtest panel's reset). */
+  coverProps(): Prop[] {
+    return [
+      ...this.def.pillars.map((box) => propFromBox(box, 'pillar', false)),
+      ...this.def.crates.map((box) => propFromBox(box, 'crate', true)),
+    ];
   }
 }
 

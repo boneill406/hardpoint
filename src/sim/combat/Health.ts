@@ -12,7 +12,7 @@ export class Health {
    */
   constructor(
     readonly max: number,
-    private readonly lowest = 0,
+    private lowest = 0,
   ) {
     if (!(max > 0)) {
       throw new RangeError(`Health needs a positive max, got ${max}`);
@@ -22,6 +22,16 @@ export class Health {
 
   get current(): number {
     return this.value;
+  }
+
+  /** What hits can bring it down to: 0, or 1 while invincible. */
+  get floor(): number {
+    return this.lowest;
+  }
+
+  /** Invincible from now on (1) or not (0): the playtest panel's toggle (`TestBench`). */
+  set floor(lowest: number) {
+    this.lowest = lowest;
   }
 
   /** True at 0: the vehicle is destroyed. */

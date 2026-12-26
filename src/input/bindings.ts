@@ -197,5 +197,8 @@ export const PAD_RANGE = { start: 8, min: 4, max: 18, step: 2 } as const;
 /** Opens and closes the dev panel (the key left of 1). Never counts as "press any key". */
 export const DEV_PANEL_KEY = 'Backquote';
 
+/** Opens and closes the playtest panel (`ui/TestPanel`). Never counts as "press any key". */
+export const TEST_PANEL_KEY = 'KeyT';
+
 /** Opens the debug weapon picker (walker spike): swap the player's two weapons mid-run. */
 export const WEAPON_PICKER_KEY = 'KeyL';

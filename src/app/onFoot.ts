@@ -1,5 +1,5 @@
 import type { ViewMode } from '../render/camera/lookPose';
-import type { SimDebugAction } from '../sim/core/SimDebugAction';
+import type { RefitAction } from '../sim/core/SimDebugAction';
 import { SOLDIER_WEAPONS } from '../sim/defs/playerSoldier';
 import type { SoldierKit } from '../sim/vehicles/InfantryDef';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
@@ -13,6 +13,6 @@ export function nextView(view: ViewMode, onFoot: boolean): ViewMode {
 }
 
 /** The soldier takes up `kit`'s gun on the next tick. Swapping reloads it: a new gun comes full. */
-export function kitRefit(soldier: Vehicle, kit: SoldierKit): SimDebugAction {
+export function kitRefit(soldier: Vehicle, kit: SoldierKit): RefitAction {
   return { kind: 'refit', vehicle: soldier.id, hardpoint: 'hands', weapon: SOLDIER_WEAPONS[kit] };
 }

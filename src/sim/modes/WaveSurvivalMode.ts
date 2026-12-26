@@ -54,6 +54,8 @@ export class WaveSurvivalMode implements GameMode {
   private readonly spawner: GateSpawner;
   private playerVehicle: EntityId | undefined;
   private ended: RunOutcome | undefined;
+  /** The playtest panel's hold: the run's clock stopped (`hold`). */
+  private held = false;
   private readonly ticks: {
     readonly banner: number;
     readonly cleared: number;
@@ -102,6 +104,56 @@ export class WaveSurvivalMode implements GameMode {
     };
   }
 
+  /** True while the playtest panel holds the run (`hold`). */
+  get holding(): boolean {
+    return this.held;
+  }
+
+  /**
+   * Stops the run's clock (the playtest panel): no spawn comes due, no
+   * countdown runs, until released. Enemies already out fight on, and losing
+   * your tank still ends the run.
+   */
+  hold(on: boolean): void {
+    this.held = on;
+  }
+
+  /** This wave's enemies still in the world (the playtest panel destroys them before `skip`). */
+  get waveEnemies(): readonly EntityId[] {
+    return [...this.enemies];
+  }
+
+  /**
+   * The playtest panel's skip: the wave in progress is cleared now (nothing
+   * more comes; `WaveCleared`, then the breather with its repair), or the
+   * "cleared" beat or breather ends now. Its enemies are the caller's to
+   * destroy first.
+   */
+  skip(context: ModeContext): void {
+    if (this.ended !== undefined) {
+      return;
+    }
+    switch (this.phase) {
+      case 'banner':
+      case 'fighting':
+        this.spawner.cancel();
+        this.enemies.clear();
+        this.phase = 'fighting';
+        this.clearIfDone(context);
+        break;
+      case 'cleared':
+        this.startBreather(context);
+        break;
+      case 'breather':
+        this.waveIndex++;
+        this.beginWave(context);
+        break;
+      case 'victory':
+      case 'defeat':
+        break;
+    }
+  }
+
   start(context: ModeContext): void {
     const player = context.world.add(
       createVehicle(this.def.player, {
@@ -122,6 +174,10 @@ export class WaveSurvivalMode implements GameMode {
       this.playerVehicle === undefined ? undefined : context.world.get(this.playerVehicle);
     if (player === undefined) {
       this.end(context, 'defeat');
+      return;
+    }
+    if (this.held) {
+      this.dropTheDead(context);
       return;
     }
     this.phaseTicks++;
@@ -175,11 +231,20 @@ export class WaveSurvivalMode implements GameMode {
     for (const id of this.spawner.update(context, this.phaseTicks, player)) {
       this.enemies.add(id);
     }
+    this.dropTheDead(context);
+    this.clearIfDone(context);
+  }
+
+  private dropTheDead(context: ModeContext): void {
     for (const id of [...this.enemies]) {
       if (context.world.get(id) === undefined) {
         this.enemies.delete(id);
       }
     }
+  }
+
+  /** Fighting, with nothing left to come and no one left standing: the wave is cleared. */
+  private clearIfDone(context: ModeContext): void {
     if (this.phase === 'fighting' && this.spawner.remaining === 0 && this.enemies.size === 0) {
       context.events.emit('WaveCleared', { wave: this.waveIndex + 1 });
       if (this.waveIndex === this.def.waves.length - 1) {
