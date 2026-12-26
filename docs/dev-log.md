@@ -56,6 +56,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Invincible for playtesting (2026-12-26)
+Brendan: "make invincible mode for playtesting so i dont die".
+- **Built:** `?invincible=on` (the dev panel's "Invincible", Game group), in every mode. `GameSession` gives your vehicle's def `invincible: true` (`VehicleDef.invincible`), and `Vehicle` makes its `Health` with a floor of 1 (`Health`'s `lowest`): every hit lands, shows and counts, but it stops at 1, so you are never destroyed. Breather repairs still refill it. Running over an invincible soldier no longer removes him (`Simulation.crush` removes only one whose health ran out).
+- **Checked:** `Health.test.ts` (down to 1, never destroyed, repairs), `infantry.test.ts` (an invincible soldier run over stays), `debugParams.test.ts`. Lint, typecheck, tests, build.
+
 ### Playtest S4: pausing holds everything still (2026-12-25)
 Brendan's playtest S4 (Partial): paused, shells stayed put but their smoke trails faded, the railgun's and gauss's trails faded, the flame projector's fuel line lost its glow, smoke and EMP kept wavering, and the treads kept turning.
 - **Built:** pausing already stopped the sim; the renderer kept stepping everything drawn by the frame's real time, and Babylon steps particles on its own clock. Now `Renderer.setPaused` (from `main.ts`, while the flow is `paused`) has `render` skip the frame's stepping (views and treads, every effect, wrecks, bodies, the camera) and only draw. `vfx/ParticleHold` holds every particle system at update speed 0 and gives each its own back on resume: Babylon counts a frame of no time as a normal one, so passing 0 s wouldn't hold them. The overlays (damage numbers, health bars) get 0 s too. A dead soldier's fall ran on Babylon's own before-render hook with the engine's frame time; it is now `SoldierFigure.advance(seconds)`, stepped by `FallenSoldiers.update` from the bridge, so a pause holds him mid-fall. The soldier page and the render tests step it the same way. Hit-stop still holds only the sim.

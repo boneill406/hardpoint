@@ -205,7 +205,8 @@ export class GameSession {
     private readonly deps: SessionDeps,
   ) {
     const { debug, playerId } = deps;
-    const player = playerVehicle(debug.chassis);
+    const chosen = playerVehicle(debug.chassis);
+    const player = debug.invincible ? { ...chosen, invincible: true } : chosen;
     this.waves =
       debug.mode === 'waves'
         ? new WaveSurvivalMode({ ...SLICE_WAVES, player }, { playerId, startWave: debug.wave })

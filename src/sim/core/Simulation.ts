@@ -415,7 +415,9 @@ export class Simulation {
       point: soldier.transform.position,
       burning: true,
     });
-    this.world.remove(soldier.id);
+    if (result.destroyed) {
+      this.world.remove(soldier.id); // all but an invincible one (`VehicleDef.invincible`)
+    }
   }
 
   /** Debug actions (walker spike weapon picker), first thing in the tick. */

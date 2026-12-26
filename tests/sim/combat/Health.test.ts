@@ -18,6 +18,16 @@ describe('Health', () => {
     expect(health.depleted).toBe(true);
   });
 
+  it('an invincible one (lowest 1) takes every hit down to 1 and is never destroyed', () => {
+    const health = new Health(100, 1);
+    expect(health.damage(30)).toBe(30);
+    expect(health.damage(500)).toBe(69);
+    expect(health.current).toBe(1);
+    expect(health.depleted).toBe(false);
+    expect(health.damage(50)).toBe(0);
+    expect(health.repair(40)).toBe(40);
+  });
+
   it('ignores negative damage (no healing through hits)', () => {
     const health = new Health(60);
     expect(health.damage(-5)).toBe(0);

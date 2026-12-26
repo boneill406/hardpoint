@@ -5,7 +5,15 @@
 export class Health {
   private value: number;
 
-  constructor(readonly max: number) {
+  /**
+   * `lowest`: what hits can bring it down to; 1 for an invincible vehicle
+   * (`VehicleDef.invincible`, playtesting), which takes every hit but never
+   * reaches 0.
+   */
+  constructor(
+    readonly max: number,
+    private readonly lowest = 0,
+  ) {
     if (!(max > 0)) {
       throw new RangeError(`Health needs a positive max, got ${max}`);
     }
@@ -35,9 +43,9 @@ export class Health {
     return gained;
   }
 
-  /** Removes `amount` (never below 0) and returns how much was actually lost. */
+  /** Removes `amount` (never below 0, or its `lowest`) and returns how much was actually lost. */
   damage(amount: number): number {
-    const lost = Math.min(this.value, Math.max(0, amount));
+    const lost = Math.max(0, Math.min(this.value - this.lowest, amount));
     this.value -= lost;
     return lost;
   }

@@ -84,7 +84,7 @@ export class Vehicle extends Entity implements VehicleView {
   ) {
     super(transform);
     this.turret = new Turret(def.turret, transform.heading);
-    this.health = new Health(def.health);
+    this.health = new Health(def.health, def.invincible === true ? 1 : 0);
     this.armor = new ArmorProfile(def.armor);
     this.reactor = new Reactor(def.reactor ?? DEFAULT_REACTOR);
     this.lifetime = new Lifetime(def.lifetime);

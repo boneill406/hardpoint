@@ -26,6 +26,8 @@ export interface VehicleDef {
   readonly hull: HullDef;
   /** Hit points when undamaged (the GDD's "armor" bar). */
   readonly health: number;
+  /** Hits never bring it below 1 health, so it is never destroyed (playtesting: `?invincible=on`, your vehicle). */
+  readonly invincible?: boolean;
   /** Damage multipliers by face (GDD §5). */
   readonly armor: ArmorDef;
   readonly locomotion: LocomotionDef;

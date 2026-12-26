@@ -227,6 +227,16 @@ describe('driving through soldiers', () => {
     },
   );
 
+  it('an invincible soldier (playtesting, ?invincible=on) is run over but stays in the fight', async () => {
+    const { sim, add, run, hits } = await field();
+    const man = add({ ...nerve(0), invincible: true }, 'player', ahead);
+    add(PLAYER_TANK, 'player', start, drive(1));
+    run(150);
+    expect(hits[0]).toMatchObject({ target: man.id, weapon: 'Run over', destroyed: false });
+    expect(sim.world.get(man.id)).toBe(man);
+    expect(man.health.current).toBe(1);
+  });
+
   it('one who jumps in time lands beside its path, unhurt', async () => {
     const { add, run, hits } = await field();
     const man = add(nerve(1), 'insurgent', ahead);

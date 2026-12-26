@@ -82,6 +82,8 @@ export interface DebugParams {
   readonly dummies: DummyKind;
   /** `?respawn=off` stops the sandbox bringing your tank back 2 s after it's destroyed (walker spike; on by default). */
   readonly respawn: boolean;
+  /** `?invincible=on`: hits never bring your vehicle below 1 health, in any mode (playtesting). */
+  readonly invincible: boolean;
   /** `?wrecks=off`: destroyed tanks and Humvees vanish, as before wrecks plan W1; on by default. */
   readonly wrecks: boolean;
   /** `?ai=on` draws each enemy's path, firing spot and state. */
@@ -246,6 +248,14 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     options: [...DUMMY_KINDS],
     default: 'off',
     help: 'Sandbox only, each back 2 s after it dies. on: every kind of enemy vehicle, front, side and rear. soldiers: every kind of soldier in the open, beside a pillar and in front of a wall, to watch them die (with Hunting tanks 0, and the arsenal for weapons)',
+  },
+  {
+    name: 'invincible',
+    label: 'Invincible',
+    group: 'Game',
+    kind: 'toggle',
+    default: 'off',
+    help: 'Every mode: you take hits but never drop below 1 armor, so you are never destroyed',
   },
   {
     name: 'respawn',
@@ -586,6 +596,7 @@ export function readDebugParams(search: string): DebugParams {
     'grid',
     'hp',
     'respawn',
+    'invincible',
     'wrecks',
     'ai',
     'nav',
@@ -623,6 +634,7 @@ export function readDebugParams(search: string): DebugParams {
     map: mapName,
     dummies: dummiesValid ? dummies : 'off',
     respawn: params.get('respawn') !== 'off',
+    invincible: params.get('invincible') === 'on',
     wrecks: params.get('wrecks') !== 'off',
     ai: params.get('ai') === 'on',
     nav: params.get('nav') === 'on',

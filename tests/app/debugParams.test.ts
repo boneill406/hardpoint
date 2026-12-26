@@ -4,7 +4,7 @@ import { DEBUG_PARAM_SPECS, readDebugParams } from '../../src/app/debugParams';
 describe('readDebugParams', () => {
   it('reads valid parameters with no warnings', () => {
     const params = readDebugParams(
-      '?fps=20&interp=off&pad=direct&grid=on&cam=proto&view=first&armor=struck&hp=off&enemies=3&infantry=2&squad=rockets&dummies=on&respawn=off&wrecks=off&ai=on&nav=on&mode=sandbox&wave=4&arsenal=on&chassis=walker&seed=42&perf=off&shake=off&hitstop=off&shadows=off&assist=off&bloom=off&silhouette=outline&body=both&ragdoll=off&res=2',
+      '?fps=20&interp=off&pad=direct&grid=on&cam=proto&view=first&armor=struck&hp=off&enemies=3&infantry=2&squad=rockets&dummies=on&respawn=off&invincible=on&wrecks=off&ai=on&nav=on&mode=sandbox&wave=4&arsenal=on&chassis=walker&seed=42&perf=off&shake=off&hitstop=off&shadows=off&assist=off&bloom=off&silhouette=outline&body=both&ragdoll=off&res=2',
     );
     expect(params).toEqual({
       fps: 20,
@@ -25,6 +25,7 @@ describe('readDebugParams', () => {
       squad: 'rockets',
       dummies: 'on',
       respawn: false,
+      invincible: true,
       wrecks: false,
       ai: true,
       nav: true,
@@ -84,6 +85,7 @@ describe('readDebugParams', () => {
       squad: 'rifles',
       dummies: 'off',
       respawn: true,
+      invincible: false,
       wrecks: true,
       ai: false,
       nav: false,
@@ -122,6 +124,11 @@ describe('readDebugParams', () => {
       'Ignoring ?enemies=4: expected a whole number 0–3',
       'Ignoring ?grid=yes: expected on | off',
     ]);
+  });
+
+  it('invincible is off unless ?invincible=on', () => {
+    expect(readDebugParams('').invincible).toBe(false);
+    expect(readDebugParams('?invincible=on')).toMatchObject({ invincible: true, warnings: [] });
   });
 
   it('a wave map is one of the sketcher rooms by name; "generated", nothing or a bad name gives cover generated per run', () => {
