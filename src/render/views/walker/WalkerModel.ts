@@ -7,7 +7,7 @@ import { castShadow } from '../../shadows';
 import { WALKER_GUN_HEIGHT } from '../muzzlePose';
 import { FittedGun } from '../tank/guns/FittedGun';
 import { mergeByMaterial } from '../tank/mergeByMaterial';
-import { PALETTES, type Palette } from '../tank/palettes';
+import { paletteFor, type Palette } from '../tank/palettes';
 import { TankParts } from '../tank/TankParts';
 import { LEG, LegRig } from './LegRig';
 import { TANK_FIRE } from '../../vfx/effects';
@@ -35,7 +35,7 @@ export class WalkerModel {
   private readonly parts: TankParts;
 
   constructor(scene: Scene, name: string, mounts: readonly WeaponMount[], faction: Faction) {
-    const palette = PALETTES[faction];
+    const palette = paletteFor(faction);
     this.parts = new TankParts(scene, name);
     this.root = new TransformNode(name, scene);
     this.pelvis = new TransformNode(`${name}-pelvis`, scene);

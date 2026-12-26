@@ -5,6 +5,8 @@ import type { Prop, PropKind } from '../../sim/arena/Prop';
 import type { Transform } from '../../sim/core/Transform';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { EntityView } from './EntityView';
+import { bookStack, letterBlock } from '../toy/bedroom';
+import { isToyLook } from '../toy/toyLook';
 import { PROP_HEIGHT } from '../../sim/defs/arenas';
 
 /** A crate's drawn height (u, the sim's `PROP_HEIGHT`): it hides a hull but not a turret. Also used for its break-apart (M6-4). */
@@ -33,7 +35,20 @@ export class PropView implements EntityView {
   constructor(scene: Scene, name: string, prop: Prop) {
     const look = LOOK[prop.kind];
     this.height = look.height;
-    this.mesh = MeshBuilder.CreateBox(
+    const toy = isToyLook() && (prop.kind === 'pillar' || prop.kind === 'crate');
+    this.mesh = toy
+      ? toyProp(scene, name, prop, look.height)
+      : this.plainBox(scene, name, prop, look);
+    castShadow(this.mesh);
+  }
+
+  private plainBox(
+    scene: Scene,
+    name: string,
+    prop: Prop,
+    look: { readonly height: number; readonly color: Color3 },
+  ): Mesh {
+    const mesh = MeshBuilder.CreateBox(
       name,
       { width: prop.size.width, depth: prop.size.depth, height: look.height },
       scene,
@@ -41,8 +56,8 @@ export class PropView implements EntityView {
     const material = new StandardMaterial(`${name}-mat`, scene);
     material.diffuseColor = look.color;
     material.specularColor = Color3.Black();
-    this.mesh.material = material;
-    castShadow(this.mesh);
+    mesh.material = material;
+    return mesh;
   }
 
   update(transform: Transform): void {
@@ -53,4 +68,22 @@ export class PropView implements EntityView {
   dispose(): void {
     this.mesh.dispose(false, true);
   }
+}
+
+/**
+ * Spike (toy mode): a pillar as a stack of books, a crate as a wooden letter
+ * block, from where it stands so each looks the same every run.
+ */
+function toyProp(scene: Scene, name: string, prop: Prop, height: number): Mesh {
+  const { position } = prop.transform;
+  const seed = Math.round(position.x * 7 + position.z * 13);
+  const footprint = { width: prop.size.width, depth: prop.size.depth };
+  if (prop.kind === 'pillar') {
+    const stack = bookStack(scene, name, footprint, height, seed);
+    stack.receiveShadows = true;
+    return stack;
+  }
+  const block = letterBlock(scene, name, footprint, height, seed);
+  block.receiveShadows = true;
+  return block;
 }

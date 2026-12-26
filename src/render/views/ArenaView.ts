@@ -4,6 +4,8 @@ import type { Arena } from '../../sim/arena/Arena';
 import type { BoxDef } from '../../sim/arena/ArenaDef';
 import { castShadow } from '../shadows';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
+import { boardsMaterial, bookWall, rugMaterial } from '../toy/bedroom';
+import { isToyLook } from '../toy/toyLook';
 
 /** Spacing of the debug grid lines (`?grid=on`), in units. Helps judge scale and speed. */
 const GRID_STEP = 2;
@@ -90,7 +92,9 @@ export class ArenaView {
       scene,
     );
     terrain.position.y = -0.02; // just below the arena floor, so the floor always wins
-    terrain.material = flatMaterial(scene, 'terrain-mat', new Color3(0.2, 0.2, 0.18));
+    terrain.material = isToyLook()
+      ? boardsMaterial(scene, TERRAIN_SIZE)
+      : flatMaterial(scene, 'terrain-mat', new Color3(0.2, 0.2, 0.18));
     terrain.isPickable = false;
     terrain.receiveShadows = true;
     this.meshes.push(terrain);
@@ -100,11 +104,23 @@ export class ArenaView {
     const { width, depth } = arena.def;
     const floor = MeshBuilder.CreateGround('arena-floor', { width, height: depth }, scene);
     floor.receiveShadows = true;
-    floor.material = flatMaterial(scene, 'arena-floor-mat', new Color3(0.32, 0.31, 0.27));
+    floor.material = isToyLook()
+      ? rugMaterial(scene)
+      : flatMaterial(scene, 'arena-floor-mat', new Color3(0.32, 0.31, 0.27));
     this.meshes.push(floor);
   }
 
   private createWalls(scene: Scene, arena: Arena): void {
+    if (isToyLook()) {
+      // Spike (toy mode): the walls are books laid flat in rows.
+      arena.walls.forEach((wall, i) => {
+        const mesh = bookWall(scene, `arena-wall-${i}`, wall, arena.def.wall.height, i * 97 + 5);
+        mesh.receiveShadows = true;
+        castShadow(mesh);
+        this.meshes.push(mesh);
+      });
+      return;
+    }
     const material = flatMaterial(scene, 'arena-wall-mat', new Color3(0.42, 0.41, 0.38));
     arena.walls.forEach((wall, i) => {
       const mesh = boxMesh(scene, `arena-wall-${i}`, wall, arena.def.wall.height);

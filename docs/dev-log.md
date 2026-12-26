@@ -57,6 +57,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Spike: toy mode, `?look=toy` (2026-12-26, branch `spike-toy-mode`, not merged)
+Brendan: "go on to create the spike game mode with the toy theme"; picked the bedroom floor, the spike branch only, and flat plastic soldiers with no base.
+- **Built:** render only; the sim, rules and weapons are untouched. `render/toy/toyLook` is one switch (`setToyLook`, set in `main.ts` from the new `?look=toy|game` option, in the dev panel's Game group) that the views read as they build:
+  - **Tanks and walker:** `paletteFor(faction)` gives molded plastic colors (`toyPalettes`: army green for you, a deep tan for insurgents), and `TankParts.material` makes every part low-shine plastic.
+  - **Soldiers:** one flat plastic color per side, no texture, a faint glow so the shadow side doesn't go black. The ragdoll and every death work unchanged.
+  - **Arena (`toy/bedroom`):** a board floor around a red rug with a blue diamond pattern (both painted in code), walls as rows of stacked hardback books (covers, a full-height spine and an inset page block, colored by vertex, merged into one mesh per wall), pillars as book stacks and crates as lettered wooden blocks. Doors and other props keep their game look.
+  - `tools/toy/plastic.ts` (from the look test, `spike-toy-look`) moved to `src/render/toy/` so the game can use it; the tool re-exports it.
+- **Not done (spike shortcuts):** a global flag read by the views instead of a theme passed in; VFX, wrecks and shell trails keep the game's look (fire and smoke on plastic); no toy sounds; no melt or snap for plastic deaths; the HUD is unchanged.
+- **Checked:** headless Chrome, sandbox and a wave run in `?look=toy`, on foot and in a tank: 619 draw calls against 621 in the game's look with the same query. Lint, typecheck, tests, build.
+
 ### Straight tracers in first person (2026-12-26)
 Brendan: "in first person as a dude, the heavy tank MG bullets' path seem to go straight out of the gun but then "curve down" to my level before going straight again".
 - **Built:** every straight shot is drawn at its kind's flying height (`FLIGHT_HEIGHT`: 0.82 u for tracers, the player tank's coax), which hits and sparks are drawn at too; one from a gun drawn higher or lower eased onto it on a curve within 5 u. The heavy's gun is higher, so on foot you saw its tracers bend down. Now a straight shot runs in a straight line from its drawn muzzle to its flying height at the point its shooter aimed at (`muzzlePose.straightExit`; the view gets that distance from the shooter's command as the shot appears, `RenderBridge`), then flies level; at least 5 u. A soldier's gun was already tipped along that line, so his own shots leave along his barrel. Lobbed shots ease onto their arc as before (T-260).

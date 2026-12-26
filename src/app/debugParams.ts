@@ -32,6 +32,8 @@ export interface DebugParams {
   readonly grid: boolean;
   /** Camera preset (`?cam=slice|proto`), to compare framings in play. */
   readonly cam: CameraPresetName;
+  /** Spike (toy mode): `?look=toy` draws it all as plastic toys on a bedroom floor. */
+  readonly look: 'game' | 'toy';
   /** The view a run starts in (`?view=top|chase|first`); V switches during play. */
   readonly view: ViewMode;
   /**
@@ -176,6 +178,15 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     options: ['1', '2', '3', '4', '5'],
     default: '1',
     help: 'Waves only',
+  },
+  {
+    name: 'look',
+    label: 'Look',
+    group: 'Game',
+    kind: 'choice',
+    options: ['game', 'toy'],
+    default: 'game',
+    help: 'Spike: toy draws everything as plastic toys on a bedroom floor',
   },
   {
     name: 'map',
@@ -620,6 +631,7 @@ export function readDebugParams(search: string): DebugParams {
     pad: padValid ? pad : DEFAULT_PAD_SCHEME,
     grid: params.get('grid') === 'on',
     cam: camValid ? cam : 'slice',
+    look: params.get('look') === 'toy' ? 'toy' : 'game',
     view: viewValid ? view : 'top',
     armor: armorValid ? armor : undefined,
     hp: params.get('hp') !== 'off',

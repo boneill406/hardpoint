@@ -59,6 +59,7 @@ import { Hud } from '../ui/Hud';
 import { SteerDot } from '../ui/SteerDot';
 import { HullCompass } from '../ui/HullCompass';
 import { TestPanel } from '../ui/TestPanel';
+import { setToyLook } from '../render/toy/toyLook';
 import { placedSpawn, TEST_SPAWNS, testPanelAction } from './testPanelActions';
 import { Toast } from '../ui/Toast';
 import { WeaponPicker } from '../ui/WeaponPicker';
@@ -346,6 +347,7 @@ async function start(): Promise<void> {
   logDebug(debug);
 
   const canvas = getCanvas();
+  setToyLook(debug.look === 'toy'); // spike: toy mode, before anything is built
   const renderer = new Renderer(canvas, {
     interpolate: debug.interpolate,
     arena: new Arena(SLICE_ARENA),

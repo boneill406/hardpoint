@@ -1,5 +1,7 @@
 import { Color3 } from '@babylonjs/core';
 import type { Faction } from '../../../sim/vehicles/Faction';
+import { isToyLook } from '../../toy/toyLook';
+import { TOY_PALETTES } from '../../toy/toyPalettes';
 
 /** A side's colors, shared by all its tanks: their shapes tell them apart (M7-2b2). */
 export interface Palette {
@@ -34,3 +36,8 @@ export const PALETTES: Readonly<Record<Faction, Palette>> = {
     lamp: Color3.FromHexString('#d06a3c'),
   },
 };
+
+/** A side's colors as drawn now: molded plastic in the toy look (spike: toy mode). */
+export function paletteFor(faction: Faction): Palette {
+  return isToyLook() ? TOY_PALETTES[faction] : PALETTES[faction];
+}

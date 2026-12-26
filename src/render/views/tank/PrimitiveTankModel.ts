@@ -19,7 +19,7 @@ import { FittedGun } from './guns/FittedGun';
 import { mergeByMaterial } from './mergeByMaterial';
 import { HULL } from './bodies/hullHeights';
 import type { TankBody } from './bodies/TankBody';
-import { PALETTES, type Palette } from './palettes';
+import { paletteFor, type Palette } from './palettes';
 import type { TankModel, TreadSurface } from './TankModel';
 import { TankParts } from './TankParts';
 import { TANK_FIRE } from '../../vfx/effects';
@@ -75,7 +75,7 @@ export class PrimitiveTankModel implements TankModel {
     faction: Faction,
   ) {
     const footprint = def.hull;
-    const palette = PALETTES[faction];
+    const palette = paletteFor(faction);
     this.parts = new TankParts(scene, name);
     this.body = BODIES[def.look ?? 'medium'];
     this.root = new TransformNode(name, scene);

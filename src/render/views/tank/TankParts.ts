@@ -1,3 +1,4 @@
+import { isToyLook } from '../../toy/toyLook';
 import { Color3, Mesh, MeshBuilder, StandardMaterial, VertexData } from '@babylonjs/core';
 import type { Scene, TransformNode } from '@babylonjs/core';
 import { convexLoft, type Point3 } from './convexLoft';
@@ -34,6 +35,11 @@ export class TankParts {
     const material = new StandardMaterial(`${this.name}-${role}-mat`, this.scene);
     material.diffuseColor = color;
     material.specularColor = new Color3(0.08, 0.08, 0.08);
+    if (isToyLook()) {
+      // Molded plastic: a soft, wide shine (spike: toy mode).
+      material.specularColor = new Color3(0.22, 0.22, 0.22);
+      material.specularPower = 32;
+    }
     this.materials.set(role, material);
     return material;
   }

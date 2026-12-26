@@ -23,6 +23,8 @@ import { buildFirstPersonArms, soldierTexture, type SoldierModels } from './infa
 import { standingAt, stepSoldier, type SoldierPose } from './infantry/soldierMotion';
 import { pitchToward, stepPitch, tiltedMuzzle, type MuzzlePose } from './muzzlePose';
 import { FLIGHT_HEIGHT } from './ProjectileView';
+import { isToyLook } from '../toy/toyLook';
+import { TOY_PALETTES } from '../toy/toyPalettes';
 import { TankSilhouette, type SilhouetteStyle } from './tank/TankSilhouette';
 
 /**
@@ -57,6 +59,8 @@ export class InfantryView implements EntityView {
   /** How far up (rad) his gun points, seen through his eyes. */
   private heldPitch = 0;
   private flashAge = Number.POSITIVE_INFINITY;
+  /** What his material gives off by itself: a toy's plastic a little (spike: toy mode). */
+  private baseGlow = Color3.Black();
 
   constructor(
     private readonly scene: Scene,
@@ -75,7 +79,14 @@ export class InfantryView implements EntityView {
     const kit = kitOf(vehicle.mounts[0]?.weapon.def) ?? infantry.def.kit;
     this.kit = kit;
     this.figure = new SoldierFigure(scene, name, faction, kit, this.material, this.root, models);
-    if (this.figure.textured) {
+    if (isToyLook()) {
+      // An army man: one molded plastic, his gun and kit cast with him (spike: toy mode).
+      const plasticColor = TOY_PALETTES[faction].armor;
+      this.material.diffuseColor = plasticColor;
+      this.material.specularColor = new Color3(0.22, 0.22, 0.22);
+      this.material.specularPower = 32;
+      this.baseGlow = plasticColor.scale(0.04);
+    } else if (this.figure.textured) {
       this.material.diffuseTexture = soldierTexture(scene, faction);
     }
     this.pose = standingAt(transform.position, turret.heading);
@@ -194,7 +205,12 @@ export class InfantryView implements EntityView {
     const flash = HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration);
     const glow = this.vehicle.burning.active ? burnStrength(this.vehicle.burning.secondsLeft) : 0;
     const [r, g, b] = SOLDIER_FIRE.ember;
-    this.material.emissiveColor.set(flash + glow * r, flash + glow * g, flash + glow * b);
+    const base = this.baseGlow;
+    this.material.emissiveColor.set(
+      base.r + flash + glow * r,
+      base.g + flash + glow * g,
+      base.b + flash + glow * b,
+    );
   }
 
   /** One who was hit falls; one merely cleared away (a new run) just goes. */
