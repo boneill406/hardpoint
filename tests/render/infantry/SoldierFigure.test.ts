@@ -71,7 +71,6 @@ describe('SoldierFigure', () => {
 /** Plays a death at 30 fps: the lowest point of him in each frame, and whether he is cleared away once told to go (P11). */
 function death(how: Death): { heights: number[]; gone: boolean } {
   const engine = new NullEngine();
-  engine.getDeltaTime = () => 1000 / 30;
   const scene = new Scene(engine);
   const root = new TransformNode('root', scene);
   const material = new StandardMaterial('cloth', scene);
@@ -81,7 +80,7 @@ function death(how: Death): { heights: number[]; gone: boolean } {
   figure.fall(how);
   const heights: number[] = [];
   for (let frame = 0; frame < 90; frame++) {
-    scene.onBeforeRenderObservable.notifyObservers(scene);
+    figure.advance(1 / 30);
     mesh.skeleton?.prepare(true);
     const points = mesh.getPositionData(true) ?? [];
     let low = Number.POSITIVE_INFINITY;
@@ -92,7 +91,7 @@ function death(how: Death): { heights: number[]; gone: boolean } {
   }
   figure.leave();
   for (let frame = 0; frame < 150; frame++) {
-    scene.onBeforeRenderObservable.notifyObservers(scene);
+    figure.advance(1 / 30);
   }
   const gone = mesh.isDisposed() && scene.meshes.length === 0;
   scene.dispose();
@@ -108,7 +107,6 @@ describe('a soldier falling beside a crate', () => {
     for (const push of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
       for (const seed of [0, 1, 2, 3, 4, 5]) {
         const engine = new NullEngine();
-        engine.getDeltaTime = () => 1000 / 30;
         const scene = new Scene(engine);
         const figure = new SoldierFigure(
           scene,
@@ -122,7 +120,7 @@ describe('a soldier falling beside a crate', () => {
         const mesh = figure.root.getChildMeshes()[0] as Mesh;
         figure.fall({ cause, push, seed, probe: CRATE });
         for (let frame = 0; frame < 90; frame++) {
-          scene.onBeforeRenderObservable.notifyObservers(scene);
+          figure.advance(1 / 30);
         }
         mesh.computeWorldMatrix(true);
         mesh.skeleton?.prepare(true);
@@ -204,7 +202,6 @@ function atRest(
   how: Death,
 ): { lowest: number; restOfHim: number } {
   const engine = new NullEngine();
-  engine.getDeltaTime = () => 1000 / 30;
   const scene = new Scene(engine);
   const figure = new SoldierFigure(
     scene,
@@ -218,7 +215,7 @@ function atRest(
   const mesh = figure.root.getChildMeshes()[0] as Mesh;
   figure.fall(how);
   for (let frame = 0; frame < 105; frame++) {
-    scene.onBeforeRenderObservable.notifyObservers(scene);
+    figure.advance(1 / 30);
   }
   mesh.skeleton?.prepare(true);
   const points = mesh.getPositionData(true) ?? [];

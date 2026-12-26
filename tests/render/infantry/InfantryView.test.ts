@@ -14,7 +14,6 @@ describe('InfantryView', () => {
     'once gone, a soldier leaves a body and his gun only if killed (%s)',
     (killed) => {
       const engine = new NullEngine();
-      engine.getDeltaTime = () => 1000 / 30;
       const scene = new Scene(engine);
       const transform = { position: new Vec2(5, 3), heading: 0 };
       const soldier = createVehicle(RIFLEMAN, {
@@ -32,7 +31,7 @@ describe('InfantryView', () => {
       }
       view.dispose();
       for (let frame = 0; frame < 60; frame++) {
-        scene.onBeforeRenderObservable.notifyObservers(scene);
+        fallen.update(1 / 30);
       }
       expect(scene.meshes).toHaveLength(killed ? 2 : 0);
       if (killed) {
@@ -47,7 +46,6 @@ describe('InfantryView', () => {
 
   it('alight, he burns from places on his body, goes on burning as he falls, and goes out', () => {
     const engine = new NullEngine();
-    engine.getDeltaTime = () => 1000 / 30;
     const scene = new Scene(engine);
     const transform = { position: new Vec2(5, 3), heading: 0 };
     const soldier = createVehicle(RIFLEMAN, {
@@ -71,7 +69,7 @@ describe('InfantryView', () => {
     soldier.health.damage(100);
     view.dispose();
     const frames = (count: number): void => {
-      for (let i = 0; i < count; i++) scene.onBeforeRenderObservable.notifyObservers(scene);
+      for (let i = 0; i < count; i++) fallen.update(1 / 30);
     };
     frames(60);
     const [lying] = fallen.burning();
@@ -87,7 +85,6 @@ describe('InfantryView', () => {
 describe('seen through his eyes (P1)', () => {
   it.each(SOLDIER_KITS)('the %s is drawn with its muzzle where his shots start', (kit) => {
     const engine = new NullEngine();
-    engine.getDeltaTime = () => 1000 / 30;
     const scene = new Scene(engine);
     const transform = { position: new Vec2(2, 1), heading: 0.4 };
     const soldier = createVehicle(

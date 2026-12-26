@@ -44,7 +44,7 @@ describe('remains stay on the field (P11)', () => {
     const fallen = new FallenSoldiers();
     const bodies = shootDown(scene, fallen, 3);
     fallen.clear();
-    scene.onBeforeRenderObservable.notifyObservers(scene);
+    fallen.update(1 / 30);
     expect(bodies.every(({ root }) => root.isDisposed())).toBe(true);
   });
 

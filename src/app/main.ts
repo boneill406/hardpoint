@@ -1056,6 +1056,9 @@ async function start(): Promise<void> {
       shown.delete(session.playerTank.id); // you're inside it
     }
     renderer.setSilhouettes(shown, simulation.world.all(), session.outlinedInSmoke());
+    // Paused, the world is drawn still: its effects, bodies and overlays wait too (S4).
+    const paused = flow.state === 'paused';
+    renderer.setPaused(paused);
     renderer.render(simulation.world.all(), clock.alpha, session.playerTank.id, elapsedSeconds);
     const run = session.status;
     hud.setVisible(flow.state !== 'title' && flow.state !== 'loadout');
@@ -1072,7 +1075,7 @@ async function start(): Promise<void> {
     roomMap?.setVisible(inPlay || flow.state === 'paused');
     banner.update(run === undefined || !inPlay ? undefined : runHudState(run).banner);
     viewToast.update(elapsedSeconds);
-    session.updateOverlays(elapsedSeconds);
+    session.updateOverlays(paused ? 0 : elapsedSeconds);
     showCrosshair(steadyPlay ? command.aimPoint : undefined);
     lastCpuSeconds = (performance.now() - cpuStarted) / 1000;
     lastSimSeconds = simSeconds;

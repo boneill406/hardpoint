@@ -234,14 +234,13 @@ describe('the model soldier in the game (soldier models plan M2)', () => {
       ] as const) {
         {
           const engine = new NullEngine();
-          engine.getDeltaTime = () => 1000 / 30;
           const scene = new Scene(engine);
           const figure = soldier(scene, kit);
           figure.pose(standingAt(Vec2.ZERO, 0));
           figure.fall({ cause, push, seed });
           let lowest = Number.POSITIVE_INFINITY;
           for (let frame = 0; frame < 90; frame++) {
-            scene.onBeforeRenderObservable.notifyObservers(scene);
+            figure.advance(1 / 30);
             lowest = Math.min(lowest, lowestOf(figure));
           }
           const label = `${kit}, push ${push.toFixed(1)}, seed ${String(seed)}`;

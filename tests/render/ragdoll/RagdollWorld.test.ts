@@ -80,10 +80,11 @@ class Fallen {
 
   /** `seconds` of frames at `fps`: the physics steps, then each corpse is drawn. */
   play(seconds: number, fps = 30): void {
-    this.engine.getDeltaTime = () => 1000 / fps;
     for (let frame = 0; frame < Math.round(seconds * fps); frame++) {
       this.physics.step(1 / fps);
-      this.scene.onBeforeRenderObservable.notifyObservers(this.scene);
+      for (const figure of this.figures) {
+        figure.advance(1 / fps);
+      }
     }
   }
 

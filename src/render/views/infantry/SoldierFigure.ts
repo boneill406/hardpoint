@@ -79,6 +79,8 @@ export class SoldierFigure {
   /** Seconds since he fell, and his age when he was told to go (P11). */
   private downFor = 0;
   private leftAt: number | undefined;
+  /** One frame of his fall, once he has fallen; false once he is gone. */
+  private down: ((seconds: number) => boolean) | undefined;
 
   constructor(
     private readonly scene: Scene,
@@ -217,20 +219,19 @@ export class SoldierFigure {
       });
     let ragdoll = limpAt > 0 ? undefined : goLimp(0);
     let resting = false;
-    const observer = this.scene.onBeforeRenderObservable.add(() => {
-      const seconds = this.scene.getEngine().getDeltaTime() / 1000;
+    this.down = (seconds) => {
       this.downFor += seconds;
       const age = this.downFor;
       const opacity = bodyOpacity(age, this.leftAt);
       if (opacity === undefined) {
-        this.scene.onBeforeRenderObservable.remove(observer);
+        this.down = undefined;
         if (ragdoll !== undefined) {
           physics?.remove(ragdoll);
         }
         gun.dispose();
         this.dispose();
         look.dispose();
-        return;
+        return false;
       }
       look.alpha = opacity;
       gun.update(age);
@@ -252,7 +253,17 @@ export class SoldierFigure {
         this.root.position.y = up + CLEAR - this.lowest();
         resting = age >= settled + SETTLING;
       }
-    });
+      return true;
+    };
+  }
+
+  /**
+   * Moves his fall on, or his lying and fading, by `seconds`: the renderer's
+   * frame time, so a pause holds him where he is (S4). False once he is gone,
+   * or if he never fell.
+   */
+  advance(seconds: number): boolean {
+    return this.down?.(seconds) ?? false;
   }
 
   /**

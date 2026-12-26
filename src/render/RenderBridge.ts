@@ -102,6 +102,8 @@ export class RenderBridge {
         this.burntOut.delete(id);
       }
     }
+    // After the views: one whose soldier was killed this frame takes his first step down.
+    this.fallen.update(frameSeconds);
     this.layPieces(frame);
     this.sinkWrecks(frameSeconds);
   }

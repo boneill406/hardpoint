@@ -217,8 +217,10 @@ async function start(): Promise<void> {
     let frame = 1000 / 60;
     engine.getDeltaTime = (): number => frame;
     for (let t = 0; t < Number(stopAt); t += 1 / 60) {
-      scene.onBeforeRenderObservable.notifyObservers(scene);
       ragdoll?.step(1 / 60);
+      for (const stand of stands) {
+        stand.figure.advance(1 / 60);
+      }
     }
     // Then held there: no time passes for them.
     frame = 0;
@@ -231,6 +233,9 @@ async function start(): Promise<void> {
     }
     if (stopAt === null) {
       ragdoll?.step(seconds);
+      for (const stand of stands) {
+        stand.figure.advance(seconds);
+      }
     }
     scene.render();
     // For screenshot scripts: the page is drawn.

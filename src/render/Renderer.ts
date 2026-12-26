@@ -54,6 +54,7 @@ import { ELECTRIC, type ElectrifiedBody } from './vfx/ElectricArcs';
 import type { TrailedSlug } from './vfx/SlugTrails';
 import type { TrackedTank } from './vfx/TreadMarks';
 import { CRATE_HEIGHT } from './views/PropView';
+import { ParticleHold } from './vfx/ParticleHold';
 import { Vfx } from './vfx/Vfx';
 import type { DrawnSmoke } from './vfx/SmokeScreens';
 import type { Point3 } from './vfx/jaggedLine';
@@ -232,6 +233,8 @@ function landingRing(scene: Scene): Mesh {
 export class Renderer {
   private readonly engine: Engine;
   private readonly scene: Scene;
+  private paused = false;
+  private readonly particleHold = new ParticleHold();
   private readonly profiles: VehicleProfiles;
   private readonly sliceCamera: SliceCamera;
   private readonly lookCamera: LookCamera;
@@ -369,6 +372,10 @@ export class Renderer {
     followId: EntityId,
     frameSeconds: number,
   ): void {
+    if (this.paused) {
+      this.drawFrame(); // the world as it was: nothing of the frame's motion is stepped
+      return;
+    }
     // Before the views: a corpse is drawn where this frame's steps leave him.
     this.ragdolls?.syncProps(entities);
     this.ragdolls?.step(frameSeconds);
@@ -406,6 +413,27 @@ export class Renderer {
         this.lookCamera.place(followed.position, this.lookView, shake);
       }
     }
+    this.drawFrame();
+  }
+
+  /**
+   * Paused, the world is drawn still (S4): views, effects, bodies, wrecks,
+   * treads and the camera aren't stepped, and Babylon's particles are held
+   * where they are (`ParticleHold`). It is still drawn, for a resized window.
+   */
+  setPaused(paused: boolean): void {
+    if (paused === this.paused) {
+      return;
+    }
+    this.paused = paused;
+    if (paused) {
+      this.particleHold.hold(this.scene);
+    } else {
+      this.particleHold.release();
+    }
+  }
+
+  private drawFrame(): void {
     // Our own frame loop drives rendering (the sim's fixed ticks come first), so do what
     // Babylon's runRenderLoop would: beginFrame measures the frame time. Without it Babylon
     // assumes 1 ms frames and runs particles and animations at ~6% speed (M6-1c).
