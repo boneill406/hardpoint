@@ -56,6 +56,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Playtest G18: hits from a respawned tank are yours (2026-12-26)
+Brendan's playtest G18 (hitmarker): "It works on live enemies but not on dummies".
+- **Built:** the hitmarker wasn't about dummies. `RunStats` knew you by your first tank's id, and in the sandbox `PlayerRespawn` (on by default) brings you back in a new tank with a new id, so after your first death none of your shots or hits were yours: no hitmarker, no stats. `RunStats` now keeps a set of your vehicles (`onPlayerVehicle`), and `GameSession` adds each vehicle that spawns with your `PlayerController`. Shots, hits, kills, damage taken and who destroyed you all read that set.
+- **Checked:** `RunStats.test.ts` (a respawned tank's hits show a hitmarker, its shots and damage count, hits on it count as damage taken). Lint, typecheck, tests (the ragdoll "fifteen falling at once" timing test failed once under full-suite load and passes alone), build.
+
 ### Invincible for playtesting (2026-12-26)
 Brendan: "make invincible mode for playtesting so i dont die".
 - **Built:** `?invincible=on` (the dev panel's "Invincible", Game group), in every mode. `GameSession` gives your vehicle's def `invincible: true` (`VehicleDef.invincible`), and `Vehicle` makes its `Health` with a floor of 1 (`Health`'s `lowest`): every hit lands, shows and counts, but it stops at 1, so you are never destroyed. Breather repairs still refill it. Running over an invincible soldier no longer removes him (`Simulation.crush` removes only one whose health ran out).

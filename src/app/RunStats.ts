@@ -97,12 +97,24 @@ export class RunStats {
    * `weapons`: the player's loadout, so a weapon never used still shows.
    * `isDeployable`: whether a weapon (by name) is a deployable, counted apart.
    */
+  /** Every vehicle you have driven this run. */
+  private readonly yours = new Set<EntityId>();
+
   constructor(
-    private readonly playerId: EntityId,
+    playerId: EntityId,
     weapons: readonly string[] = [],
     private readonly isDeployable: (weapon: string) => boolean = () => false,
   ) {
+    this.yours.add(playerId);
     this.setLoadout(weapons);
+  }
+
+  /**
+   * Another vehicle of yours: the sandbox brings your tank back as a new one
+   * (`PlayerRespawn`), and its shots and hits are yours too (playtest G18).
+   */
+  onPlayerVehicle(id: EntityId): void {
+    this.yours.add(id);
   }
 
   /**
@@ -133,14 +145,14 @@ export class RunStats {
 
   /** One of the player's sentries went down: its hits are the player's, under its deployer. */
   onSentryDeployed({ sentry, owner, weapon }: SimEvents['SentryDeployed']): void {
-    if (owner === this.playerId) {
+    if (this.yours.has(owner)) {
       this.sentries.set(sentry, weapon);
     }
   }
 
   /** A continuous weapon (the flamethrower) fires every tick: one burst (trigger hold) is one shot. */
   onShotFired({ shooter, weapon, burst }: SimEvents['ShotFired']): void {
-    if (shooter !== this.playerId) {
+    if (!this.yours.has(shooter)) {
       return;
     }
     if (this.isDeployable(weapon)) {
@@ -164,13 +176,13 @@ export class RunStats {
    */
   hitSource(hit: SimEvents['Hit']): 'weapon' | 'deployable' | undefined {
     const { attacker, target, weapon } = hit;
-    if (target === this.playerId || this.sentries.has(target)) {
+    if (this.yours.has(target) || this.sentries.has(target)) {
       return undefined;
     }
     if (this.sentries.has(attacker)) {
       return 'deployable';
     }
-    if (attacker !== this.playerId) {
+    if (!this.yours.has(attacker)) {
       return undefined;
     }
     return this.isDeployable(weapon) ? 'deployable' : 'weapon';
@@ -178,7 +190,7 @@ export class RunStats {
 
   onHit(hit: SimEvents['Hit']): void {
     const { attacker, target, weapon, damage, destroyed, projectile, burst } = hit;
-    if (target === this.playerId) {
+    if (this.yours.has(target)) {
       this.damageTaken += damage;
       if (destroyed) {
         this.defeatedBy = this.vehicles.get(attacker);
@@ -193,7 +205,7 @@ export class RunStats {
       this.countDeployableHit(sentryDeployer, hit);
       return;
     }
-    if (attacker !== this.playerId) {
+    if (!this.yours.has(attacker)) {
       return;
     }
     if (this.isDeployable(weapon)) {

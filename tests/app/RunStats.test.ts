@@ -278,6 +278,21 @@ describe('RunStats: deployables (P4)', () => {
     expect(stats.hitSource(hit(ENEMY, ENEMY + 1, 'Insurgent cannon', 12))).toBeUndefined();
   });
 
+  it('a tank you come back in is yours: its hits show a hitmarker and count (G18)', () => {
+    const RESPAWNED = 9;
+    const stats = new RunStats(PLAYER, ['Light cannon']);
+    stats.onPlayerVehicle(RESPAWNED);
+    stats.onShotFired(shot(RESPAWNED, 'Light cannon'));
+    const second = hit(RESPAWNED, ENEMY, 'Light cannon', 25);
+    expect(stats.hitSource(second)).toBe('weapon');
+    stats.onHit(second);
+    stats.onHit(hit(ENEMY, RESPAWNED, 'Insurgent cannon', 12));
+    expect(stats.summary().weapons).toEqual([
+      { weapon: 'Light cannon', fired: 1, hit: 1, landed: 1, damage: 25 },
+    ]);
+    expect(stats.summary().damageTaken).toBe(12);
+  });
+
   it('formats as used, damage once there is some, and always the kills', () => {
     expect(formatDeployable({ weapon: 'Mine layer', used: 0, damage: 0, kills: 0 })).toBe(
       'not used',

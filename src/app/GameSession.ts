@@ -408,6 +408,10 @@ export class GameSession {
         this.wreckers.set(id, entity.def.health);
       }
       this.stats.onVehicleSeen(id, entity.def.name);
+      const { controller } = entity;
+      if (controller instanceof PlayerController && controller.playerId === this.deps.playerId) {
+        this.stats.onPlayerVehicle(id);
+      }
     } else if (entity instanceof Prop && entity.kind === 'barricade') {
       this.surfaces.set(id, 'metal');
     } else if (entity instanceof Prop && entity.kind === 'wreck') {
