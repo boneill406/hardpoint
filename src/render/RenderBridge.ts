@@ -256,7 +256,9 @@ export class RenderBridge {
   private createView(entity: Entity): EntityView {
     if (entity instanceof Projectile) {
       const muzzle = this.muzzleOf(entity);
-      return new ProjectileView(this.scene, `projectile-${entity.id}`, entity, muzzle);
+      const shooter = this.vehicles.find((vehicle) => vehicle.id === entity.owner);
+      const aimed = shooter?.command.aimPoint?.distanceTo(entity.origin);
+      return new ProjectileView(this.scene, `projectile-${entity.id}`, entity, muzzle, aimed);
     }
     if (entity instanceof Hazard && entity.mine !== undefined) {
       return new MineView(this.scene, `mine-${entity.id}`, entity, () => this.vehicles);

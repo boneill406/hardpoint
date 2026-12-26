@@ -154,3 +154,17 @@ export function muzzleExit(
   const climb = (gap * (6 * t ** 2 - 6 * t)) / meets + slope * (3 * t ** 2 - 4 * t + 1);
   return { rise, left: fromStart, slope: climb };
 }
+
+/**
+ * A straight shot `traveled` u out of a muzzle drawn `gap` u off its flying
+ * height: a straight line from the muzzle down (or up) to that height
+ * `reach` u out, where its shooter aimed, then level. Bending onto it within
+ * a few u instead, a tall gun's tracers dipped in first person (2026-12-26).
+ */
+export function straightExit(gap: number, traveled: number, reach: number): MuzzleExit {
+  if (reach <= 0 || traveled >= reach) {
+    return { rise: 0, left: 0, slope: 0 };
+  }
+  const left = 1 - traveled / reach;
+  return { rise: gap * left, left, slope: -gap / reach };
+}

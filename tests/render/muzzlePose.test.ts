@@ -4,6 +4,7 @@ import {
   gunHeight,
   launchPitch,
   muzzleExit,
+  straightExit,
   pitchToward,
   stepPitch,
   tiltedMuzzle,
@@ -132,5 +133,21 @@ describe('pitchToward', () => {
 
   it('stays level for a spot nearer than the gun is long', () => {
     expect(pitchToward(0.7, 0.8, 0.3)).toBe(0);
+  });
+});
+
+describe('straightExit', () => {
+  it('runs in a straight line from the muzzle to its flying height where it was aimed, then level', () => {
+    expect(straightExit(0.3, 0, 15)).toEqual({ rise: 0.3, left: 1, slope: -0.02 });
+    const halfway = straightExit(0.3, 7.5, 15);
+    expect(halfway.rise).toBeCloseTo(0.15);
+    expect(halfway.slope).toBeCloseTo(-0.02);
+    expect(straightExit(0.3, 15, 15)).toEqual({ rise: 0, left: 0, slope: 0 });
+    expect(straightExit(0.3, 20, 15)).toEqual({ rise: 0, left: 0, slope: 0 });
+  });
+
+  it('climbs the same way from a muzzle drawn below its flying height', () => {
+    expect(straightExit(-0.2, 5, 10).rise).toBeCloseTo(-0.1);
+    expect(straightExit(-0.2, 5, 10).slope).toBeCloseTo(0.02);
   });
 });

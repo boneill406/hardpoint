@@ -15,7 +15,7 @@ import { RENDER_GROUP } from '../renderGroups';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import type { EntityView } from './EntityView';
 import { visualScaleOf } from '../vfx/effects';
-import { MUZZLE_EASE, muzzleExit, type MuzzlePose } from './muzzlePose';
+import { MUZZLE_EASE, muzzleExit, straightExit, type MuzzlePose } from './muzzlePose';
 
 type Look = WeaponDef['projectile']['look'];
 
@@ -307,6 +307,8 @@ export class ProjectileView implements EntityView {
     private readonly projectile: Projectile,
     /** Where its gun's muzzle was drawn as it fired; without one it starts at its usual height. */
     private readonly muzzle?: MuzzlePose,
+    /** How far (u) from where it was fired its shooter aimed: a straight shot reaches its usual height there. */
+    private readonly aimReach?: number,
   ) {
     this.materials = materialsFor(scene);
     this.root = new TransformNode(name, scene);
@@ -377,8 +379,10 @@ export class ProjectileView implements EntityView {
   /**
    * On the sim's path at its usual height (a lobbed shot on its arc, the
    * sim's own curve, so what you see clears what the sim says it clears),
-   * except just out of the gun: it starts at the drawn muzzle and eases onto
-   * that path (`MUZZLE_EASE`).
+   * except just out of the gun: it starts at the drawn muzzle. A straight
+   * shot runs in a straight line from there to its usual height at the point
+   * its shooter aimed at (`straightExit`); a lobbed one eases onto its arc
+   * (`MUZZLE_EASE`).
    */
   private place(transform: Transform): void {
     const { projectile, muzzle } = this;
@@ -391,19 +395,26 @@ export class ProjectileView implements EntityView {
     if (muzzle === undefined || (arc !== undefined && projectile.airHeight === undefined)) {
       return;
     }
-    const lobbed = projectile.arc;
     const traveled = position.distanceTo(projectile.origin);
+    if (arc === undefined) {
+      // A straight line from the muzzle to its usual height where it was aimed, then level.
+      const reach = Math.max(MUZZLE_EASE.straight, this.aimReach ?? 0);
+      const exit = straightExit(muzzle.height - usual, traveled, reach);
+      this.drawnHeight = usual + exit.rise;
+      this.drawnAt = position.sub(Vec2.fromHeading(heading).scale(muzzle.setback * exit.left));
+      this.drawnPitch = Math.atan(exit.slope);
+      return;
+    }
+    const lobbed = projectile.arc;
     const meets =
       lobbed === undefined
         ? MUZZLE_EASE.straight
         : lobbed.landing.distanceTo(projectile.origin) * MUZZLE_EASE.lobbed;
-    const from = arc?.launchHeight ?? usual;
-    // A lobbing gun is tipped to its arc's own slope, so only a straight shot leaves at an angle to its path.
-    const slope = arc === undefined ? Math.tan(muzzle.pitch) : 0;
-    const exit = muzzleExit(muzzle.height - from, slope, traveled, meets);
+    // A lobbing gun is tipped to its arc's own slope: it leaves along its path.
+    const exit = muzzleExit(muzzle.height - arc.launchHeight, 0, traveled, meets);
     this.drawnHeight = usual + exit.rise;
     this.drawnAt = position.sub(Vec2.fromHeading(heading).scale(muzzle.setback * exit.left));
-    this.drawnPitch = arc === undefined ? Math.atan(exit.slope) : 0;
+    this.drawnPitch = 0;
   }
 
   private buildStreak(scene: Scene, name: string, look: Look): Mesh {
