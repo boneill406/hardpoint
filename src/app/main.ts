@@ -59,8 +59,9 @@ import { Hud } from '../ui/Hud';
 import { SteerDot } from '../ui/SteerDot';
 import { HullCompass } from '../ui/HullCompass';
 import { TestPanel } from '../ui/TestPanel';
-import { setToyLook } from '../render/toy/toyLook';
+import { setLook } from '../render/toy/toyLook';
 import { placedSpawn, TEST_SPAWNS, testPanelAction } from './testPanelActions';
+import { PLAYTEST_LINKS } from './playtestLinks';
 import { Toast } from '../ui/Toast';
 import { WeaponPicker } from '../ui/WeaponPicker';
 import {
@@ -347,7 +348,7 @@ async function start(): Promise<void> {
   logDebug(debug);
 
   const canvas = getCanvas();
-  setToyLook(debug.look === 'toy'); // spike: toy mode, before anything is built
+  setLook(debug.look); // the toy looks: before anything is built
   const renderer = new Renderer(canvas, {
     interpolate: debug.interpolate,
     arena: new Arena(SLICE_ARENA),
@@ -439,6 +440,12 @@ async function start(): Promise<void> {
       if (action !== undefined) {
         pendingDebug.push(action);
       }
+    },
+    links: PLAYTEST_LINKS,
+    look: debug.look,
+    onLook: (look) => {
+      const values = currentDevValues(window.location.search, DEBUG_PARAM_SPECS);
+      window.location.search = devQuery({ ...values, look }, DEBUG_PARAM_SPECS);
     },
   });
   // Placing: the click is the panel's, not the gun's (ahead of the keyboard device's own listener).

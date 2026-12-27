@@ -5,6 +5,7 @@ import { CAMERA_PRESETS, type CameraPresetName } from '../render/camera/SliceCam
 import type { FaceRule } from '../sim/combat/ArmorDef';
 import { CHASSIS, SANDBOX_CHASSIS, type ChassisName } from './playerVehicle';
 import type { ViewMode } from '../render/camera/lookPose';
+import { isLook, LOOKS, type Look } from '../render/toy/toyLook';
 import type { SilhouetteStyle } from '../render/views/tank/TankSilhouette';
 import { SOLDIER_BODIES, type SoldierBodies } from '../render/views/infantry/soldierModel';
 
@@ -32,8 +33,8 @@ export interface DebugParams {
   readonly grid: boolean;
   /** Camera preset (`?cam=slice|proto`), to compare framings in play. */
   readonly cam: CameraPresetName;
-  /** Spike (toy mode): `?look=toy` draws it all as plastic toys on a bedroom floor. */
-  readonly look: 'game' | 'toy';
+  /** `?look=classic|modern` draws it all as plastic toys on a bedroom floor: one color a side, or painted. */
+  readonly look: Look;
   /** The view a run starts in (`?view=top|chase|first`); V switches during play. */
   readonly view: ViewMode;
   /**
@@ -184,9 +185,9 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     label: 'Look',
     group: 'Game',
     kind: 'choice',
-    options: ['game', 'toy'],
+    options: LOOKS,
     default: 'game',
-    help: 'Spike: toy draws everything as plastic toys on a bedroom floor',
+    help: 'Plastic toys on a bedroom floor: classic in one color a side, modern painted',
   },
   {
     name: 'map',
@@ -509,6 +510,11 @@ export function readDebugParams(search: string): DebugParams {
 
   const cam = params.get('cam');
   const camValid = cam !== null && isCameraPresetName(cam);
+  const look = params.get('look');
+  const lookValid = look !== null && isLook(look);
+  if (look !== null && !lookValid) {
+    warn('look', look, LOOKS.join(' | '));
+  }
   if (cam !== null && !camValid) {
     warn('cam', cam, Object.keys(CAMERA_PRESETS).join(' | '));
   }
@@ -631,7 +637,7 @@ export function readDebugParams(search: string): DebugParams {
     pad: padValid ? pad : DEFAULT_PAD_SCHEME,
     grid: params.get('grid') === 'on',
     cam: camValid ? cam : 'slice',
-    look: params.get('look') === 'toy' ? 'toy' : 'game',
+    look: lookValid ? look : 'game',
     view: viewValid ? view : 'top',
     armor: armorValid ? armor : undefined,
     hp: params.get('hp') !== 'off',

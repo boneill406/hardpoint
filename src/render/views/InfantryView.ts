@@ -23,7 +23,7 @@ import { buildFirstPersonArms, soldierTexture, type SoldierModels } from './infa
 import { standingAt, stepSoldier, type SoldierPose } from './infantry/soldierMotion';
 import { pitchToward, stepPitch, tiltedMuzzle, type MuzzlePose } from './muzzlePose';
 import { FLIGHT_HEIGHT } from './ProjectileView';
-import { isToyLook } from '../toy/toyLook';
+import { isMoldedLook, isToyLook } from '../toy/toyLook';
 import { TOY_PALETTES } from '../toy/toyPalettes';
 import { TankSilhouette, type SilhouetteStyle } from './tank/TankSilhouette';
 
@@ -79,15 +79,18 @@ export class InfantryView implements EntityView {
     const kit = kitOf(vehicle.mounts[0]?.weapon.def) ?? infantry.def.kit;
     this.kit = kit;
     this.figure = new SoldierFigure(scene, name, faction, kit, this.material, this.root, models);
-    if (isToyLook()) {
-      // An army man: one molded plastic, his gun and kit cast with him (spike: toy mode).
+    if (isMoldedLook()) {
+      // A classic army man: one molded plastic, his gun and kit cast with him.
       const plasticColor = TOY_PALETTES[faction].armor;
       this.material.diffuseColor = plasticColor;
-      this.material.specularColor = new Color3(0.22, 0.22, 0.22);
-      this.material.specularPower = 32;
       this.baseGlow = plasticColor.scale(0.04);
     } else if (this.figure.textured) {
       this.material.diffuseTexture = soldierTexture(scene, faction);
+    }
+    if (isToyLook()) {
+      // Plastic, painted or not: a soft, wide shine.
+      this.material.specularColor = new Color3(0.22, 0.22, 0.22);
+      this.material.specularPower = 32;
     }
     this.pose = standingAt(transform.position, turret.heading);
     this.silhouette =

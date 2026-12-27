@@ -1,4 +1,6 @@
 import { TEST_PANEL_KEY } from '../input/bindings';
+import type { PlaytestLink } from '../app/playtestLinks';
+import { LOOKS, type Look } from '../render/toy/toyLook';
 
 const CSS = `
 .test-tab { position: fixed; right: 74px; bottom: 10px; z-index: 50; padding: 3px 7px;
@@ -16,6 +18,7 @@ const CSS = `
 .test-group { margin: 10px 0 4px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
   color: #f2e6b8; opacity: 0.85; }
 .test-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.test-grid.three { grid-template-columns: 1fr 1fr 1fr; }
 .test-panel button { font: inherit; font-size: 11.5px; padding: 5px 4px; cursor: pointer; color: #e6e6dc;
   background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.2); }
 .test-panel button.on { background: #f2e6b8; color: #141414; border-color: #f2e6b8; }
@@ -24,6 +27,12 @@ const CSS = `
 .test-note { font-size: 10.5px; opacity: 0.6; margin-top: 4px; min-height: 1.3em; }
 .test-note.placing { opacity: 1; color: #f2c94c; }
 `;
+
+const LOOK_LABELS: Readonly<Record<Look, string>> = {
+  game: 'Game',
+  classic: 'Classic toy',
+  modern: 'Modern toy',
+};
 
 /** Where a spawn button puts what it spawns. */
 export type SpawnPlace = 'cursor' | 'gate';
@@ -45,13 +54,19 @@ export interface TestPanelOptions {
   /** A wave run: show hold and skip. */
   readonly waves: boolean;
   readonly onRequest: (request: TestPanelRequest) => void;
+  /** Pages opened in a new tab (the playtest plan, the dev map). */
+  readonly links: readonly PlaytestLink[];
+  /** The look drawn now; picking another reloads the game in it. */
+  readonly look: Look;
+  readonly onLook: (look: Look) => void;
 }
 
 /**
  * The playtest panel (T or the TEST tab): invincible, refill, spawns at the
  * cursor or a gate, kill all, reset cover, and in a wave run hold and skip.
  * Unlike the dev panel it changes the run in place, through the sim's debug
- * actions. Keys and clicks inside it never reach the game.
+ * actions; only the look reloads the game. Keys and clicks inside it never
+ * reach the game.
  */
 export class TestPanel {
   private readonly root = document.createElement('div');
@@ -164,6 +179,24 @@ export class TestPanel {
       );
       body.append(this.grid([this.button('Skip wave', () => request({ kind: 'skipWave' }))]));
     }
+
+    body.append(this.group('Look (reloads)'));
+    const looks = LOOKS.map((look) => {
+      const button = this.button(LOOK_LABELS[look], () => {
+        if (look !== this.options.look) {
+          this.options.onLook(look);
+        }
+      });
+      button.classList.toggle('on', look === this.options.look);
+      return button;
+    });
+    body.append(this.grid(looks, 'three'));
+
+    body.append(this.group('Pages (new tab)'));
+    const links = this.options.links.map(({ label, url }) =>
+      this.button(label, () => window.open(url, '_blank', 'noopener')),
+    );
+    body.append(this.grid(links));
     this.root.append(head, body);
   }
 
@@ -181,9 +214,9 @@ export class TestPanel {
     return heading;
   }
 
-  private grid(children: readonly HTMLElement[]): HTMLDivElement {
+  private grid(children: readonly HTMLElement[], columns?: 'three'): HTMLDivElement {
     const grid = document.createElement('div');
-    grid.className = 'test-grid';
+    grid.className = columns === undefined ? 'test-grid' : `test-grid ${columns}`;
     grid.append(...children);
     return grid;
   }

@@ -36,7 +36,7 @@ export class TankParts {
     material.diffuseColor = color;
     material.specularColor = new Color3(0.08, 0.08, 0.08);
     if (isToyLook()) {
-      // Molded plastic: a soft, wide shine (spike: toy mode).
+      // Plastic: a soft, wide shine (the toy looks).
       material.specularColor = new Color3(0.22, 0.22, 0.22);
       material.specularPower = 32;
     }

@@ -133,6 +133,15 @@ describe('readDebugParams', () => {
     expect(readDebugParams('?invincible=on')).toMatchObject({ invincible: true, warnings: [] });
   });
 
+  it('the look is the game, or a toy look: classic (one color a side) or modern (painted)', () => {
+    expect(readDebugParams('').look).toBe('game');
+    expect(readDebugParams('?look=classic')).toMatchObject({ look: 'classic', warnings: [] });
+    expect(readDebugParams('?look=modern')).toMatchObject({ look: 'modern', warnings: [] });
+    const bad = readDebugParams('?look=toy');
+    expect(bad.look).toBe('game');
+    expect(bad.warnings).toEqual(['Ignoring ?look=toy: expected game | classic | modern']);
+  });
+
   it('a wave map is one of the sketcher rooms by name; "generated", nothing or a bad name gives cover generated per run', () => {
     expect(readDebugParams('?map=corridors')).toMatchObject({ map: 'corridors', warnings: [] });
     expect(readDebugParams('?map=generated')).toMatchObject({ map: undefined, warnings: [] });

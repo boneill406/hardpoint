@@ -1,6 +1,6 @@
 import { Color3 } from '@babylonjs/core';
 import type { Faction } from '../../../sim/vehicles/Faction';
-import { isToyLook } from '../../toy/toyLook';
+import { isMoldedLook } from '../../toy/toyLook';
 import { TOY_PALETTES } from '../../toy/toyPalettes';
 
 /** A side's colors, shared by all its tanks: their shapes tell them apart (M7-2b2). */
@@ -37,7 +37,7 @@ export const PALETTES: Readonly<Record<Faction, Palette>> = {
   },
 };
 
-/** A side's colors as drawn now: molded plastic in the toy look (spike: toy mode). */
+/** A side's colors as drawn now: one molded plastic in the classic toy look. */
 export function paletteFor(faction: Faction): Palette {
-  return isToyLook() ? TOY_PALETTES[faction] : PALETTES[faction];
+  return isMoldedLook() ? TOY_PALETTES[faction] : PALETTES[faction];
 }

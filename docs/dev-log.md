@@ -57,15 +57,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
-### Spike: toy mode, `?look=toy` (2026-12-26, branch `spike-toy-mode`, not merged)
-Brendan: "go on to create the spike game mode with the toy theme"; picked the bedroom floor, the spike branch only, and flat plastic soldiers with no base.
-- **Built:** render only; the sim, rules and weapons are untouched. `render/toy/toyLook` is one switch (`setToyLook`, set in `main.ts` from the new `?look=toy|game` option, in the dev panel's Game group) that the views read as they build:
-  - **Tanks and walker:** `paletteFor(faction)` gives molded plastic colors (`toyPalettes`: army green for you, a deep tan for insurgents), and `TankParts.material` makes every part low-shine plastic.
-  - **Soldiers:** one flat plastic color per side, no texture, a faint glow so the shadow side doesn't go black. The ragdoll and every death work unchanged.
-  - **Arena (`toy/bedroom`):** a board floor around a red rug with a blue diamond pattern (both painted in code), walls as rows of stacked hardback books (covers, a full-height spine and an inset page block, colored by vertex, merged into one mesh per wall), pillars as book stacks and crates as lettered wooden blocks. Doors and other props keep their game look.
-  - `tools/toy/plastic.ts` (from the look test, `spike-toy-look`) moved to `src/render/toy/` so the game can use it; the tool re-exports it.
-- **Not done (spike shortcuts):** a global flag read by the views instead of a theme passed in; VFX, wrecks and shell trails keep the game's look (fire and smoke on plastic); no toy sounds; no melt or snap for plastic deaths; the HUD is unchanged.
-- **Checked:** headless Chrome, sandbox and a wave run in `?look=toy`, on foot and in a tank: 619 draw calls against 621 in the game's look with the same query. Lint, typecheck, tests, build.
+### Toy looks: classic and modern, and playtest links (2026-12-26)
+Brendan, after trying the spike: "the current toy look … could be "classic toy" where they have a flat, single color. but there could be a "modern toy" mode where they are painted"; and "is there a way to make it so that i can click a button in-game to navigate to: the playtest plan, the road map, this new mode?" He picked: merge the toy look into main as an option that's off by default, add both looks, and park the vehicle builder and allies in the backlog. He has changes in mind for the books, the other objects and the map.
+- **Built:** render only; the sim, rules and weapons are untouched. `render/toy/toyLook` is one switch (`setLook`, set in `main.ts` from `?look=game|classic|modern`, in the dev panel's Game group) that the views read as they build (T-261):
+  - **Classic:** `paletteFor(faction)` gives one molded plastic color a side (`toyPalettes`: army green for you, a deep tan for insurgents); soldiers have no texture, only that color and a faint glow so their shadow side doesn't go black.
+  - **Modern:** the game's own paint and textures.
+  - **Both:** a soft plastic shine on every tank part and soldier, and the bedroom (`toy/bedroom`): a board floor around a red rug with a blue diamond pattern (both painted in code), walls as rows of stacked hardbacks (covers, a full-height spine and an inset page block, colored by vertex, merged into one mesh per wall), pillars as book stacks and crates as lettered wooden blocks. Doors and other props, effects, wrecks and the HUD keep the game's look. The ragdoll and every death work unchanged.
+  - **Playtest panel:** a Look row (Game, Classic toy, Modern toy; a press reloads with `?look=` set) and Pages (Playtest plan, Dev map, in a new tab; `app/playtestLinks`).
+  - `tools/toy/plastic.ts` (from the look test, branch `spike-toy-look`, now merged with this) moved to `src/render/toy/` so the game can use it; the tool re-exports it.
+- **Backlog:** allies and the vehicle builder (`milestones.md`).
+- **Checked:** `debugParams.test.ts` (the look's values and warning). Headless Chrome, sandbox and a wave run in both looks, on foot and in a tank: 619 draw calls against 621 in the game's look with the same query; the panel's Look and Pages rows. Lint, typecheck, tests, build.
 
 ### Straight tracers in first person (2026-12-26)
 Brendan: "in first person as a dude, the heavy tank MG bullets' path seem to go straight out of the gun but then "curve down" to my level before going straight again".
