@@ -2,16 +2,15 @@ import { burnOutWreck, standingWrecks } from '../arena/burnOutWreck';
 import { Prop } from '../arena/Prop';
 import { closestPointOnHull } from '../combat/splash';
 import type { SimDebugAction } from '../core/SimDebugAction';
-import type { Transform } from '../core/Transform';
 import { Vec2 } from '../core/Vec2';
 import type { ModeContext } from '../modes/GameMode';
 import { GateSpawner } from '../modes/GateSpawner';
 import { openGround } from '../modes/openGround';
+import { hullPoints, roomFor } from '../modes/roomFor';
 import type { EnemyDef, WaveSurvivalDef } from '../modes/WaveDef';
 import type { WaveSurvivalMode } from '../modes/WaveSurvivalMode';
 import { PlayerController } from '../vehicles/controllers/PlayerController';
 import { Vehicle } from '../vehicles/Vehicle';
-import type { HullDef } from '../vehicles/VehicleDef';
 
 /** What the bench may do beyond a mode: what only the simulation can (its damage and nav grids). */
 export interface BenchContext extends ModeContext {
@@ -30,12 +29,6 @@ export interface TestBenchOptions {
   readonly invincible?: boolean;
 }
 
-/** How far (u) from where you click an enemy may be put, looking for open ground. */
-const SEARCH_RADIUS = 8;
-/** Rings tried that far out, this far apart (u). */
-const SEARCH_STEP = 0.5;
-/** Spots tried round each ring. */
-const SEARCH_SPOKES = 16;
 /** A unit this near (u) a piece of cover coming back is in its way. */
 const COVER_MARGIN = 0.3;
 
@@ -106,8 +99,8 @@ export class TestBench {
       context.coverChanged();
     }
     if (this.spawner.remaining > 0) {
-      const player = yours(context)[0]?.transform.position ?? Vec2.ZERO;
-      this.spawner.update(context, context.tick, player);
+      const players = yours(context).map((vehicle) => vehicle.transform.position);
+      this.spawner.update(context, context.tick, players.length > 0 ? players : [Vec2.ZERO]);
     }
     this.keepInvincible(context);
   }
@@ -195,46 +188,6 @@ function enemies(context: ModeContext): Vehicle[] {
   return context.world
     .ofType(Vehicle)
     .filter((vehicle) => vehicle.faction !== 'player' && !vehicle.health.depleted);
-}
-
-/**
- * The nearest place to `at` where a vehicle of `hull` fits, facing `facing`:
- * rings outward until one has room, or undefined within `SEARCH_RADIUS`.
- */
-export function roomFor(
-  hull: HullDef,
-  at: Vec2,
-  facing: Vec2,
-  open: (point: Vec2) => boolean,
-): Transform | undefined {
-  for (let radius = 0; radius <= SEARCH_RADIUS; radius += SEARCH_STEP) {
-    const spokes = radius === 0 ? 1 : SEARCH_SPOKES;
-    for (let i = 0; i < spokes; i++) {
-      const position = at.add(Vec2.fromHeading((i / spokes) * 2 * Math.PI).scale(radius));
-      const toward = facing.sub(position);
-      const heading = toward.length() > 1e-6 ? toward.heading() : 0;
-      const transform = { position, heading };
-      if (hullPoints(hull, transform).every(open)) {
-        return transform;
-      }
-    }
-  }
-  return undefined;
-}
-
-/** The hull's corners, edge midpoints and center, placed at `transform`. */
-function hullPoints(hull: HullDef, transform: Transform): Vec2[] {
-  const halfLength = hull.shape === 'circle' ? hull.width / 2 : hull.length / 2;
-  const halfWidth = hull.width / 2;
-  const forward = Vec2.fromHeading(transform.heading);
-  const right = Vec2.fromHeading(transform.heading + Math.PI / 2);
-  const points: Vec2[] = [];
-  for (const along of [-halfLength, 0, halfLength]) {
-    for (const across of [-halfWidth, 0, halfWidth]) {
-      points.push(transform.position.add(forward.scale(along)).add(right.scale(across)));
-    }
-  }
-  return points;
 }
 
 /** Whether `vehicle` stands in (or within `COVER_MARGIN` of) the spot `prop` would take. */

@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
+import { coopRelay } from './tools/coopRelay';
 
 export default defineConfig({
+  plugins: [coopRelay()],
   build: {
     target: 'es2022',
     sourcemap: true,

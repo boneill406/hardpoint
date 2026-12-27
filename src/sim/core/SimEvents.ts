@@ -222,6 +222,8 @@ export interface SimEvents {
     readonly seconds: number;
     readonly repaired: number;
     readonly healthNow: number;
+    /** Whose tank was repaired (one event each in co-op); absent in rooms mode. */
+    readonly vehicle?: EntityId;
   };
   /** Every enemy of the wave has been destroyed. */
   WaveCleared: { readonly wave: number };

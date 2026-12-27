@@ -9,7 +9,7 @@ Solo hobby project by Brendan (software engineer). He wants Claude to do most of
 - `docs/gdd.md`: slice design, tuning values, acceptance criteria
 - `docs/architecture.md`: layers, classes, folder layout, frame flow
 - `docs/milestones.md`: milestones and task IDs
-- `docs/adr/`: architecture decisions (ADR-0001 to 0009)
+- `docs/adr/`: architecture decisions (ADR-0001 to 0010)
 - `docs/lessons-learned.md`: why the prototype failed (don't repeat it)
 - `docs/dev-log.md`: per-task log of what was built, issues and resolutions; open follow-ups; known environment issues
 - `docs/tradeoffs.md`: register of every deliberate trade-off (`T-nn`), with what was given up and when to revisit
@@ -27,6 +27,7 @@ TypeScript (strict) · Vite · Babylon.js (rendering, VFX, audio) · Rapier 2D (
 ## Commands
 _(Update this list if they change; README.md has the same table.)_
 - `npm run dev`: dev server; `npm run preview`: serve the production build
+- Co-op on two Macs (ADR-0010): `npm run dev -- --host`, then both open its Network address with `?coop=on`
 - `npm run build`: production build
 - `npm test`: Vitest (single run); `npm run test:watch` re-runs on save
 - `npm run soak`: whole runs of the slice played by AI pilots with no graphics, checked every tick (160 runs, and 18 on the wave maps, ~4 min; `SOAK_SEEDS=`, `SOAK_FROM=`, `MAP_SOAK=all`); a few of them also run in `npm test`

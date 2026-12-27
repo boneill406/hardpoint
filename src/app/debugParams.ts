@@ -87,6 +87,8 @@ export interface DebugParams {
   readonly respawn: boolean;
   /** `?invincible=on`: hits never bring your vehicle below 1 health, in any mode (playtesting). */
   readonly invincible: boolean;
+  /** `?coop=on`: a wave run for two over a home network, through the dev server (ADR-0010). */
+  readonly coop: boolean;
   /** `?wrecks=off`: destroyed tanks and Humvees vanish, as before wrecks plan W1; on by default. */
   readonly wrecks: boolean;
   /** `?ai=on` draws each enemy's path, firing spot and state. */
@@ -260,6 +262,14 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     options: [...DUMMY_KINDS],
     default: 'off',
     help: 'Sandbox only, each back 2 s after it dies. on: every kind of enemy vehicle, front, side and rear. soldiers: every kind of soldier in the open, beside a pillar and in front of a wall, to watch them die (with Hunting tanks 0, and the arsenal for weapons)',
+  },
+  {
+    name: 'coop',
+    label: 'Co-op',
+    group: 'Game',
+    kind: 'toggle',
+    default: 'off',
+    help: 'Two players over wifi: run npm run dev -- --host, both open its address with ?coop=on. Wave runs only',
   },
   {
     name: 'invincible',
@@ -614,6 +624,7 @@ export function readDebugParams(search: string): DebugParams {
     'hp',
     'respawn',
     'invincible',
+    'coop',
     'wrecks',
     'ai',
     'nav',
@@ -653,6 +664,7 @@ export function readDebugParams(search: string): DebugParams {
     dummies: dummiesValid ? dummies : 'off',
     respawn: params.get('respawn') !== 'off',
     invincible: params.get('invincible') === 'on',
+    coop: params.get('coop') === 'on',
     wrecks: params.get('wrecks') !== 'off',
     ai: params.get('ai') === 'on',
     nav: params.get('nav') === 'on',

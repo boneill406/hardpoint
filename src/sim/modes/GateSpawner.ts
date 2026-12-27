@@ -42,7 +42,7 @@ export class GateSpawner {
   private readonly usedGates = new Set<string>();
   private readonly warningTicks: number;
   private gates: readonly GateDef[] | undefined;
-  private player = Vec2.ZERO;
+  private players: readonly Vec2[] = [Vec2.ZERO];
   /** Wrecks in a gate's spawn spots, and the tick each was first seen there (wrecks plan W1). */
   private readonly blockingSince = new Map<EntityId, number>();
 
@@ -116,9 +116,12 @@ export class GateSpawner {
     this.units = [];
   }
 
-  /** Warns and spawns what is due at `waveTick`, away from `player`; returns the ids of tanks spawned. */
-  update(context: ModeContext, waveTick: number, player: Vec2): EntityId[] {
-    this.player = player;
+  /**
+   * Warns and spawns what is due at `waveTick`, away from the players (one, or
+   * both in co-op); returns the ids of tanks spawned.
+   */
+  update(context: ModeContext, waveTick: number, players: Vec2 | readonly Vec2[]): EntityId[] {
+    this.players = players instanceof Vec2 ? [players] : players;
     this.burnOutBlockingWrecks(context);
     const spawned: EntityId[] = [];
     for (const unit of [...this.units]) {
@@ -170,7 +173,9 @@ export class GateSpawner {
   private gatesAway(context: ModeContext): readonly GateDef[] {
     const gates = this.gates ?? context.arena.def.gates;
     const { playerDistance } = this.def.slots;
-    const away = gates.filter((gate) => gate.position.distanceTo(this.player) >= playerDistance);
+    const away = gates.filter((gate) =>
+      this.players.every((player) => gate.position.distanceTo(player) >= playerDistance),
+    );
     return away.length > 0 ? away : gates;
   }
 

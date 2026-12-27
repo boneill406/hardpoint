@@ -57,6 +57,17 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Co-op over wifi, wave runs (2026-12-26)
+Brendan: "what would it take to maake this game wifi enabled? my brother is here on break" … "straight to wifi. what option produces the best overall experience for performance on each mac and synchronization?" … "he has a mac and chrome. leaving tomorrow" … "i want to ideally have this playable tonight". Approved: lockstep (ADR-0010, replacing ADR-0001's rule 5), wave runs only, no new dependency; a destroyed player comes back when the wave clears.
+- **Built:**
+  - **Relay** (`tools/coopRelay`, a Vite plugin): pairs the first two pages with `?coop=on`, deals each run's seed and number, passes messages over Vite's websocket.
+  - **Lockstep** (`app/coop/`): `CoopPlay` steps the sim instead of `main.ts`: each tick's command and playtest-panel actions go out 4 ticks ahead (67 ms), a tick runs once both are in, and catches up at most 6 ticks a frame (T-262). Commands cross as JSON, the local one too (`wire`). Every 30 ticks a world fingerprint is compared (`worldPrint`); "Out of sync" if they ever differ. "Waiting for the other player…" after 0.6 s without a tick.
+  - **Sim:** `WaveSurvivalMode.partners`: a tank each, 4 u apart at the start (`roomFor`, moved from the test bench to `modes/`); one destroyed is back at the next breather, at full armor; the run is lost when both are gone. `BreatherStarted` names the tank repaired (one each). `GateSpawner.update` keeps gates away from every player.
+  - **App:** `?coop=on` (dev panel, Game): a wave run in the player's tank, no title, no hit-stop, no pausing on leaving the window; pause, resume and restart go to both. Your partner's tank is tagged "P2" (or "P1") and always silhouetted (`ui/CoopStatus`).
+- **Checked:** `tests/app/coop/Lockstep.test.ts` (the wire, lockstep's waiting, the drift check, and two simulated machines playing the same co-op run tick for tick while one lags in bursts); `WaveSurvivalMode.test.ts` co-op (side by side; back at the breather; lost only with both gone). Two headless Chrome pages on one dev server: paired, the same run, each driving its own tank, seen alike on both, tagged, no drift. Lint, typecheck, tests, build.
+- **Not tried:** two real Macs over wifi (the delay and stalls on a real network).
+
+
 ### Toy looks: classic and modern, and playtest links (2026-12-26)
 Brendan, after trying the spike: "the current toy look … could be "classic toy" where they have a flat, single color. but there could be a "modern toy" mode where they are painted"; and "is there a way to make it so that i can click a button in-game to navigate to: the playtest plan, the road map, this new mode?" He picked: merge the toy look into main as an option that's off by default, add both looks, and park the vehicle builder and allies in the backlog. He has changes in mind for the books, the other objects and the map.
 - **Built:** render only; the sim, rules and weapons are untouched. `render/toy/toyLook` is one switch (`setLook`, set in `main.ts` from `?look=game|classic|modern`, in the dev panel's Game group) that the views read as they build (T-261):

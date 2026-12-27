@@ -18,6 +18,7 @@ import type { WaveSurvivalDef } from '../../../src/sim/modes/WaveDef';
 import { WaveSurvivalMode } from '../../../src/sim/modes/WaveSurvivalMode';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
+import { PlayerController } from '../../../src/sim/vehicles/controllers/PlayerController';
 import { seconds } from '../physics/overlap';
 
 // M5-1 against real Rapier on the slice arena. The player is made unkillable;
@@ -103,6 +104,7 @@ async function startRun(
     startWave?: number;
     playerHealth?: number;
     start?: Vec2;
+    partners?: readonly number[];
   } = {},
 ): Promise<Run> {
   const mode = new WaveSurvivalMode(
@@ -110,7 +112,11 @@ async function startRun(
       ...(options.def ?? FIRST_LINEUPS),
       player: { ...PLAYER_TANK, health: options.playerHealth ?? 1e9 },
     },
-    { playerId: 1, ...(options.startWave === undefined ? {} : { startWave: options.startWave }) },
+    {
+      playerId: 1,
+      ...(options.startWave === undefined ? {} : { startWave: options.startWave }),
+      ...(options.partners === undefined ? {} : { partners: options.partners }),
+    },
   );
   const simulation = new Simulation({
     seed: options.seed ?? 1,
@@ -534,7 +540,9 @@ describe('WaveSurvivalMode: breather (M5-3)', () => {
     clearFirstWave(run);
     expect(run.mode.status.phase).toBe('breather');
     expect(playerOf(run).health.current).toBe(70);
-    expect(run.breathers).toEqual([{ wave: 1, seconds: 5, repaired: 20, healthNow: 70 }]);
+    expect(run.breathers).toEqual([
+      { wave: 1, seconds: 5, repaired: 20, healthNow: 70, vehicle: playerOf(run).id },
+    ]);
     run.step(seconds(3));
     expect(playerOf(run).health.current).toBe(70);
     run.simulation.dispose();
@@ -560,6 +568,62 @@ describe('WaveSurvivalMode: breather (M5-3)', () => {
     run.step(seconds(3));
     expect(run.spawns.length).toBe(before);
     expect(run.mode.status).toMatchObject({ phase: 'banner', wave: 2 });
+    run.simulation.dispose();
+  });
+});
+
+describe('WaveSurvivalMode: co-op (ADR-0010)', () => {
+  function tankOf(run: Run, playerId: number): Vehicle | undefined {
+    return run.simulation.world
+      .ofType(Vehicle)
+      .find((v) => v.controller instanceof PlayerController && v.controller.playerId === playerId);
+  }
+
+  it('each player gets a tank of their own, side by side at the start', async () => {
+    const run = await startRun({ partners: [2] });
+    const first = tankOf(run, 1);
+    const second = tankOf(run, 2);
+    if (first === undefined || second === undefined) throw new Error('missing a tank');
+    expect(first.transform.position.distanceTo(SLICE_ARENA.playerStart.position)).toBeLessThan(
+      0.01,
+    );
+    expect(second.transform.position.distanceTo(first.transform.position)).toBeCloseTo(4, 1);
+    expect(second.transform.heading).toBeCloseTo(first.transform.heading, 1);
+    run.simulation.dispose();
+  });
+
+  it("one player's tank destroyed doesn't end the run; they come back at the breather, at full armor", async () => {
+    const run = await startRun({ partners: [2], playerHealth: 100 });
+    const second = tankOf(run, 2);
+    if (second === undefined) throw new Error('no second tank');
+    run.step(30);
+    run.simulation.world.remove(second.id);
+    run.step(1);
+    expect(run.ended).toEqual([]);
+    expect(tankOf(run, 2)).toBeUndefined();
+    clearFirstWave(run);
+    expect(run.mode.status.phase).toBe('breather');
+    const back = tankOf(run, 2);
+    expect(back?.health.current).toBe(100);
+    expect(back?.id).not.toBe(second.id);
+    expect(run.breathers.map(({ vehicle }) => vehicle).sort()).toEqual(
+      [tankOf(run, 1)?.id, back?.id].sort(),
+    );
+    run.simulation.dispose();
+  });
+
+  it('the run is lost only when every tank is gone', async () => {
+    const run = await startRun({ partners: [2] });
+    run.step(30);
+    const first = tankOf(run, 1);
+    const second = tankOf(run, 2);
+    if (first === undefined || second === undefined) throw new Error('missing a tank');
+    run.simulation.world.remove(first.id);
+    run.step(1);
+    expect(run.ended).toEqual([]);
+    run.simulation.world.remove(second.id);
+    run.step(1);
+    expect(run.ended).toEqual([{ outcome: 'defeat', wave: 1 }]);
     run.simulation.dispose();
   });
 });

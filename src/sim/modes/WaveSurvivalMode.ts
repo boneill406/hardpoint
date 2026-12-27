@@ -1,11 +1,15 @@
 import type { EntityId } from '../core/Entity';
 import { secondsToTicks, TICK_RATE } from '../core/time';
-import type { Vec2 } from '../core/Vec2';
+import type { Transform } from '../core/Transform';
+import { Vec2 } from '../core/Vec2';
+import { Prop } from '../arena/Prop';
 import { PlayerController } from '../vehicles/controllers/PlayerController';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { PlayerId } from '../vehicles/VehicleCommand';
 import { createVehicle } from '../vehicles/VehicleFactory';
 import { GateSpawner } from './GateSpawner';
+import { openGround } from './openGround';
+import { roomFor } from './roomFor';
 import type { GameMode, ModeContext, RunOutcome } from './GameMode';
 import type { WaveDef, WaveSurvivalDef } from './WaveDef';
 
@@ -32,6 +36,21 @@ export interface WaveSurvivalOptions {
   readonly playerId: PlayerId;
   /** 1-based wave to start at (`?wave=N`, for testing); default 1. */
   readonly startWave?: number;
+  /**
+   * Co-op (ADR-0010): the other players, each in a tank of their own beside
+   * the first. One destroyed comes back at the next breather; the run is
+   * lost only when every player's tank is gone at once.
+   */
+  readonly partners?: readonly PlayerId[];
+}
+
+/** How far apart (u) the players' tanks start, side by side. */
+const SEAT_SPACING = 4;
+
+/** One player in the run, and the tank they drive now (none while they wait to come back). */
+interface Seat {
+  readonly playerId: PlayerId;
+  vehicle: EntityId | undefined;
 }
 
 /**
@@ -52,7 +71,7 @@ export class WaveSurvivalMode implements GameMode {
   /** Enemies spawned this wave; dead ones are dropped as they leave the world. */
   private readonly enemies = new Set<EntityId>();
   private readonly spawner: GateSpawner;
-  private playerVehicle: EntityId | undefined;
+  private readonly seats: readonly Seat[];
   private ended: RunOutcome | undefined;
   /** The playtest panel's hold: the run's clock stopped (`hold`). */
   private held = false;
@@ -64,7 +83,7 @@ export class WaveSurvivalMode implements GameMode {
 
   constructor(
     private readonly def: WaveSurvivalDef,
-    private readonly options: WaveSurvivalOptions,
+    options: WaveSurvivalOptions,
   ) {
     if (def.waves.some((wave) => wave.lineups.length === 0)) {
       throw new RangeError('Every wave needs at least one lineup');
@@ -77,6 +96,10 @@ export class WaveSurvivalMode implements GameMode {
       throw new RangeError(`startWave must be 1–${def.waves.length}, got ${start}`);
     }
     this.waveIndex = start - 1;
+    this.seats = [options.playerId, ...(options.partners ?? [])].map((playerId) => ({
+      playerId,
+      vehicle: undefined,
+    }));
     this.spawner = new GateSpawner(def);
     this.ticks = {
       banner: secondsToTicks(def.timing.banner),
@@ -89,9 +112,9 @@ export class WaveSurvivalMode implements GameMode {
     return this.ended;
   }
 
-  /** The player's tank id (undefined before `start`). */
+  /** The first player's tank id (undefined before `start`, or while they wait to come back). */
   get playerId(): EntityId | undefined {
-    return this.playerVehicle;
+    return this.seats[0]?.vehicle;
   }
 
   get status(): WaveStatus {
@@ -155,14 +178,7 @@ export class WaveSurvivalMode implements GameMode {
   }
 
   start(context: ModeContext): void {
-    const player = context.world.add(
-      createVehicle(this.def.player, {
-        transform: context.arena.def.playerStart,
-        faction: 'player',
-        controller: new PlayerController(this.options.playerId),
-      }),
-    );
-    this.playerVehicle = player.id;
+    this.seats.forEach((seat, index) => this.seat(context, seat, index));
     this.beginWave(context);
   }
 
@@ -170,9 +186,8 @@ export class WaveSurvivalMode implements GameMode {
     if (this.ended !== undefined) {
       return;
     }
-    const player =
-      this.playerVehicle === undefined ? undefined : context.world.get(this.playerVehicle);
-    if (player === undefined) {
+    const standing = this.standing(context);
+    if (standing.length === 0) {
       this.end(context, 'defeat');
       return;
     }
@@ -184,7 +199,10 @@ export class WaveSurvivalMode implements GameMode {
     switch (this.phase) {
       case 'banner':
       case 'fighting':
-        this.updateWave(context, player.transform.position);
+        this.updateWave(
+          context,
+          standing.map((vehicle) => vehicle.transform.position),
+        );
         break;
       case 'cleared':
         if (this.phaseTicks >= this.ticks.cleared) {
@@ -223,8 +241,49 @@ export class WaveSurvivalMode implements GameMode {
     });
   }
 
+  /** The players' tanks still in the world; a seat whose tank is gone waits for the breather. */
+  private standing(context: ModeContext): Vehicle[] {
+    const vehicles: Vehicle[] = [];
+    for (const seat of this.seats) {
+      const vehicle = seat.vehicle === undefined ? undefined : context.world.get(seat.vehicle);
+      if (vehicle instanceof Vehicle) {
+        vehicles.push(vehicle);
+      } else {
+        seat.vehicle = undefined;
+      }
+    }
+    return vehicles;
+  }
+
+  /**
+   * Puts `seat`'s player in a new tank: the first at the arena's start, the
+   * others beside it (to the right, `SEAT_SPACING` apart), each moved to the
+   * nearest open ground if something stands there.
+   */
+  private seat(context: ModeContext, seat: Seat, index: number): void {
+    const start = context.arena.def.playerStart;
+    const forward = Vec2.fromHeading(start.heading);
+    const right = Vec2.fromHeading(start.heading + Math.PI / 2);
+    const wanted = start.position.add(right.scale(SEAT_SPACING * index));
+    const open = openGround(
+      context.arena,
+      context.world.ofType(Prop),
+      context.world.ofType(Vehicle),
+    );
+    const found = roomFor(this.def.player.hull, wanted, wanted.add(forward.scale(10)), open);
+    const transform: Transform = found ?? { position: wanted, heading: start.heading };
+    const vehicle = context.world.add(
+      createVehicle(this.def.player, {
+        transform,
+        faction: 'player',
+        controller: new PlayerController(seat.playerId),
+      }),
+    );
+    seat.vehicle = vehicle.id;
+  }
+
   /** Banner and fighting: spawn what is due, drop the dead, check for a clear. */
-  private updateWave(context: ModeContext, player: Vec2): void {
+  private updateWave(context: ModeContext, player: readonly Vec2[]): void {
     if (this.phase === 'banner' && this.phaseTicks >= this.ticks.banner) {
       this.phase = 'fighting';
     }
@@ -255,21 +314,29 @@ export class WaveSurvivalMode implements GameMode {
     }
   }
 
-  /** "WAVE CLEARED" is over: repair the player by the wave's `repair` and start the countdown (M5 plan D6). */
+  /**
+   * "WAVE CLEARED" is over: repair the players by the wave's `repair` and
+   * start the countdown (M5 plan D6). In co-op, a player whose tank was
+   * destroyed comes back in a new one, at full armor.
+   */
   private startBreather(context: ModeContext): void {
     this.enter('breather');
-    const player =
-      this.playerVehicle === undefined ? undefined : context.world.get(this.playerVehicle);
-    if (!(player instanceof Vehicle)) {
-      return;
-    }
-    const repaired = player.health.repair(this.wave.repair * player.health.max);
-    context.events.emit('BreatherStarted', {
-      wave: this.waveIndex + 1,
-      seconds: this.def.timing.breather,
-      repaired,
-      healthNow: player.health.current,
+    this.standing(context);
+    this.seats.forEach((seat, index) => {
+      if (seat.vehicle === undefined) {
+        this.seat(context, seat, index);
+      }
     });
+    for (const vehicle of this.standing(context)) {
+      const repaired = vehicle.health.repair(this.wave.repair * vehicle.health.max);
+      context.events.emit('BreatherStarted', {
+        wave: this.waveIndex + 1,
+        seconds: this.def.timing.breather,
+        repaired,
+        healthNow: vehicle.health.current,
+        vehicle: vehicle.id,
+      });
+    }
   }
 
   private enter(phase: WavePhase): void {

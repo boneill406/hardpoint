@@ -62,6 +62,9 @@ import { TestPanel } from '../ui/TestPanel';
 import { setLook } from '../render/toy/toyLook';
 import { placedSpawn, TEST_SPAWNS, testPanelAction } from './testPanelActions';
 import { PLAYTEST_LINKS } from './playtestLinks';
+import { CoopLink } from './coop/CoopLink';
+import { COOP_SEATS, CoopPlay } from './coop/CoopPlay';
+import { CoopStatus } from '../ui/CoopStatus';
 import { Toast } from '../ui/Toast';
 import { WeaponPicker } from '../ui/WeaponPicker';
 import {
@@ -207,6 +210,25 @@ function createFrameGate(fps: number | undefined): (nowMs: number) => boolean {
 }
 
 /** Each run gets a fresh seed unless `?seed=` pins one (M5 plan D9). Randomness is fine here: this is the app, not the sim. */
+/** How high (u) over the other player's tank its "P2" tag floats. */
+const COOP_TAG_HEIGHT = 2.2;
+
+/**
+ * Co-op (`?coop=on`, ADR-0010) is a plain wave run in the player's tank: no
+ * playground, no hit-stop (it would hold one machine's game), a seed dealt
+ * by the relay. Without the dev server there is no relay, so no co-op.
+ */
+function coopParams(debug: DebugParams): DebugParams {
+  if (!debug.coop) {
+    return debug;
+  }
+  if (!CoopLink.available()) {
+    console.warn('Co-op needs the dev server (npm run dev -- --host): playing alone');
+    return { ...debug, coop: false };
+  }
+  return { ...debug, mode: 'waves', arsenal: false, hitstop: false, chassis: 'tank' };
+}
+
 function seedFor(debug: DebugParams): number {
   return debug.seed ?? Math.floor(Math.random() * 2 ** 31);
 }
@@ -344,8 +366,14 @@ function vehiclePicture(def: VehicleDef, renderer: Renderer): MenuPicture {
 }
 
 async function start(): Promise<void> {
-  const debug = readDebugParams(window.location.search);
+  const debug = coopParams(readDebugParams(window.location.search));
   logDebug(debug);
+  // Co-op (ADR-0010): join the relay at once, so the other page can pair while this one loads.
+  const coopStatus = debug.coop ? new CoopStatus(document.body) : undefined;
+  const coop =
+    coopStatus === undefined
+      ? undefined
+      : new CoopPlay(coopStatus, (on) => (on ? flow.pause() : flow.resume()));
 
   const canvas = getCanvas();
   setLook(debug.look); // the toy looks: before anything is built
@@ -393,19 +421,22 @@ async function start(): Promise<void> {
   const roomMap = debug.mode === 'rooms' ? new RoomMap(document.body) : undefined;
   // The sandbox has no run to start or end: straight into play.
   const hitStop = new HitStop(debug.hitstop);
-  const flow = new GameFlow(debug.mode === 'sandbox' ? 'playing' : 'title');
+  // Co-op starts both players together, so it has no title screen either.
+  const flow = new GameFlow(debug.mode === 'sandbox' || coop !== undefined ? 'playing' : 'title');
+  const firstCoopRun = coop === undefined ? undefined : await coop.firstRun;
 
   const deps = {
     debug,
     renderer,
     hud,
-    playerId: PLAYER_ID,
+    playerId: coop === undefined ? PLAYER_ID : coop.seat,
+    ...(coop === undefined ? {} : { coopSeats: COOP_SEATS }),
     onRunEnded: (outcome: 'victory' | 'defeat') => flow.runEnded(outcome),
     onPlayerKill: () => hitStop.trigger(HIT_STOP_SECONDS),
     onPlayerHit: (kill: boolean) => crosshair.flashHit(kill),
   };
   // Physics loads asynchronously; the first session must exist before the first frame.
-  let session = await GameSession.create(seedFor(debug), deps);
+  let session = await GameSession.create(firstCoopRun?.seed ?? seedFor(debug), deps);
   /** A generated floor is the session's own, so each run brings its arena. */
   const showArena = (): void => {
     const { arena } = session.simulation;
@@ -503,12 +534,12 @@ async function start(): Promise<void> {
       pendingDebug.push(kitRefit(session.playerTank, soldierKit));
     }
   };
-  const newRun = async (next: 'title' | 'loadout' | 'playing'): Promise<void> => {
+  const newRun = async (next: 'title' | 'loadout' | 'playing', seed?: number): Promise<void> => {
     switching = true;
     menu.hide();
     session.dispose();
     renderer.resetWorld();
-    session = await GameSession.create(seedFor(debug), deps);
+    session = await GameSession.create(seed ?? seedFor(debug), deps);
     showArena();
     clock = new FixedClock();
     faceTurret();
@@ -520,8 +551,9 @@ async function start(): Promise<void> {
     gate.block(); // the Enter / A / click that chose Restart may still be held
     switching = false;
   };
-  const restart = (): void => void newRun('playing');
-  const toTitle = (): void => void newRun('title');
+  // Co-op: the relay deals the new run to both machines, and each starts it (`takeRun`).
+  const restart = (): void => (coop === undefined ? void newRun('playing') : coop.restart());
+  const toTitle = (): void => (coop === undefined ? void newRun('title') : coop.restart());
   const toLoadout = (): void => void newRun('loadout');
   /** The loadout screen's left / right (P26): the next or previous weapon for that row's slot. */
   const stepWeapon = (row: number, step: 1 | -1): void => {
@@ -556,7 +588,9 @@ async function start(): Promise<void> {
 
   // Leaving the window pauses (plan D8), so the run doesn't carry on unseen.
   const pauseOnLeave = (): void => {
-    flow.pause();
+    if (coop === undefined) {
+      flow.pause(); // in co-op the other player plays on: no pausing behind their back
+    }
   };
   window.addEventListener('blur', pauseOnLeave);
   document.addEventListener('visibilitychange', () => {
@@ -1039,10 +1073,22 @@ async function start(): Promise<void> {
     if (switching) {
       return;
     }
+    const coopRun = switching ? undefined : coop?.takeRun();
+    if (coopRun !== undefined) {
+      void newRun('playing', coopRun.seed); // the other machine starts it too
+      return;
+    }
     const before = flow.state;
     handleMenu(menuInput.read());
     if (switching) {
       return; // a menu choice just started a restart
+    }
+    if (coop !== undefined && before !== flow.state) {
+      if (before === 'playing' && flow.state === 'paused') {
+        coop.pause(true);
+      } else if (before === 'paused' && flow.state === 'playing') {
+        coop.pause(false);
+      }
     }
     // Input is sampled once per frame; every tick this frame runs on the same command (T-56).
     // Outside steady play the tank idles, so the key that started or resumed the run doesn't fire.
@@ -1080,14 +1126,20 @@ async function start(): Promise<void> {
     if (flow.ticking && !hitStop.frozen) {
       const steps = clock.advance(elapsedSeconds);
       const simStarted = performance.now();
-      for (let i = 0; i < steps; i++) {
-        simulation.tick(new Map([[PLAYER_ID, command]]), i === 0 ? pendingDebug.splice(0) : []);
+      let ran = steps;
+      if (coop === undefined) {
+        for (let i = 0; i < steps; i++) {
+          simulation.tick(new Map([[PLAYER_ID, command]]), i === 0 ? pendingDebug.splice(0) : []);
+        }
+      } else {
+        ran = coop.step(simulation, steps, command, pendingDebug, nowMs);
       }
       simSeconds = (performance.now() - simStarted) / 1000;
-      if (steps > 0) {
+      if (ran > 0) {
         fireLatch.consumed();
       }
     } else if (!flow.ticking) {
+      coop?.idle(nowMs);
       fireLatch.consumed(); // menus: drop presses; a hit-stop keeps them for the next tick
     }
     simulation.events.flush();
@@ -1144,6 +1196,13 @@ async function start(): Promise<void> {
     banner.update(run === undefined || !inPlay ? undefined : runHudState(run).banner);
     viewToast.update(elapsedSeconds);
     session.updateOverlays(paused ? 0 : elapsedSeconds);
+    if (coop !== undefined) {
+      const partner = session.partnerTanks()[0];
+      coopStatus?.placeTag(
+        `P${coop.partner}`,
+        partner === undefined ? undefined : renderer.screenPositionOf(partner.id, COOP_TAG_HEIGHT),
+      );
+    }
     showCrosshair(steadyPlay ? command.aimPoint : undefined);
     lastCpuSeconds = (performance.now() - cpuStarted) / 1000;
     lastSimSeconds = simSeconds;

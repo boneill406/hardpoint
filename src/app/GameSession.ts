@@ -122,6 +122,8 @@ export interface SessionDeps {
   readonly renderer: Renderer;
   readonly hud: Hud;
   readonly playerId: PlayerId;
+  /** Co-op (ADR-0010): every player, in seat order, `playerId` among them; the same on both machines. */
+  readonly coopSeats?: readonly PlayerId[];
   /** The player destroyed a tank: the app's hit-stop (M6-1b). */
   readonly onPlayerKill: () => void;
   /** One of the player's weapons hit an enemy: the crosshair's hitmarker (P13; deployables' hits show nothing, P14). */
@@ -210,7 +212,14 @@ export class GameSession {
     const player = debug.invincible ? { ...chosen, invincible: true } : chosen;
     this.waves =
       debug.mode === 'waves'
-        ? new WaveSurvivalMode({ ...SLICE_WAVES, player }, { playerId, startWave: debug.wave })
+        ? new WaveSurvivalMode(
+            { ...SLICE_WAVES, player },
+            {
+              playerId: deps.coopSeats?.[0] ?? playerId,
+              partners: deps.coopSeats?.slice(1) ?? [],
+              startWave: debug.wave,
+            },
+          )
         : undefined;
     this.rooms = debug.mode === 'rooms' ? roomRun(seed, player, playerId) : undefined;
     const run = this.waves ?? this.rooms;
@@ -267,6 +276,21 @@ export class GameSession {
    * always; an enemy only while the player's tank has line of sight to it
    * (the AI's own query), so cover still hides enemies from you.
    */
+  /** Co-op: the other player's tanks (none outside co-op). */
+  partnerTanks(): Vehicle[] {
+    return this.simulation.world
+      .ofType(Vehicle)
+      .filter(
+        (vehicle) =>
+          vehicle.controller instanceof PlayerController &&
+          vehicle.controller.playerId !== this.deps.playerId,
+      );
+  }
+
+  private isPartner(id: EntityId): boolean {
+    return this.deps.coopSeats !== undefined && this.partnerTanks().some((v) => v.id === id);
+  }
+
   silhouetted(): Set<EntityId> {
     const tank = this.playerTank;
     const shown = new Set<EntityId>([tank.id]);
@@ -274,6 +298,9 @@ export class GameSession {
     const from = tank.turretPivot();
     for (const vehicle of queries.vehicles()) {
       if (vehicle.faction === tank.faction) {
+        if (this.isPartner(vehicle.id)) {
+          shown.add(vehicle.id); // co-op: your partner, like you, always
+        }
         continue;
       }
       const sight = { viewer: tank.id, target: vehicle.id };
@@ -783,7 +810,11 @@ export class GameSession {
         this.deps.onPlayerHit(hit.destroyed);
       }
     });
-    events.on('BreatherStarted', ({ repaired }) => hud.flashRepair(repaired));
+    events.on('BreatherStarted', ({ repaired, vehicle }) => {
+      if (vehicle === undefined || vehicle === this.playerTank.id) {
+        hud.flashRepair(repaired);
+      }
+    });
     events.on('VehicleRefitted', ({ vehicle }) => {
       if (vehicle === this.playerTank.id) {
         this.stats.setLoadout(this.carriedWeapons());
