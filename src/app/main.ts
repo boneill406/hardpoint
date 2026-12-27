@@ -65,6 +65,7 @@ import { PLAYTEST_LINKS } from './playtestLinks';
 import { CoopLink } from './coop/CoopLink';
 import { COOP_SEATS, CoopPlay } from './coop/CoopPlay';
 import { CoopStatus } from '../ui/CoopStatus';
+import { teamRows } from '../ui/teamHud';
 import { KillBoard, type KillBoardRow } from '../ui/KillBoard';
 import { CheckpointPrompt } from '../ui/CheckpointPrompt';
 import { KILL_BOARD_KEY } from '../input/bindings';
@@ -1307,6 +1308,7 @@ async function start(): Promise<void> {
     const run = session.status;
     hud.setVisible(flow.state !== 'title' && flow.state !== 'loadout');
     hud.update(session.playerTank, run);
+    hud.showTeam(teamRows(session.teamUnits()));
     crosshair.setGauges(crosshairGauges(hudState(session.playerTank).weapons), elapsedSeconds);
     hud.revealTank(
       renderer.screenPositionOf(session.playerTank.id, HUD_TANK_HEIGHT),

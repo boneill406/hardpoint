@@ -63,6 +63,13 @@ export interface WaveSurvivalOptions {
 /** Allies start this far (u) behind the players' line, this far apart across it. */
 const ALLY_PLACE = { behind: 5, spacing: 6 } as const;
 
+/** An allied unit as others read it: what it is, how many it came with, who it is. */
+export interface AllyGroup {
+  readonly def: EnemyDef;
+  readonly size: number;
+  readonly members: readonly EntityId[];
+}
+
 /** One allied unit, and its members still in the world. */
 interface AllyUnit {
   readonly def: EnemyDef;
@@ -165,6 +172,11 @@ export class WaveSurvivalMode implements GameMode {
   }
 
   /** Whether `id` is one of the computer allies (for their stats). */
+  /** The allied units out now, each with its members (some may be gone since): for the HUD. */
+  get allyGroups(): readonly AllyGroup[] {
+    return this.allyUnits.map(({ def, size, members }) => ({ def, size, members: [...members] }));
+  }
+
   isAlly(id: EntityId): boolean {
     return this.allyUnits.some((unit) => unit.members.includes(id));
   }

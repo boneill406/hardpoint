@@ -73,6 +73,8 @@ import { DummyRange } from '../sim/debug/DummyRange';
 import { ModeGroup } from '../sim/debug/ModeGroup';
 import { PlayerRespawn } from '../sim/debug/PlayerRespawn';
 import { TestBench } from '../sim/debug/TestBench';
+import { TEST_SPAWNS } from './testPanelActions';
+import type { TeamUnit } from '../ui/teamHud';
 
 /** A hit on the player this hard or harder shakes the camera in full (an insurgent shell on the front: 7.8). */
 const FULL_SHAKE_DAMAGE = 7.5;
@@ -313,6 +315,30 @@ export class GameSession {
   /** Co-op: the other player's seat; undefined outside co-op. */
   get partnerId(): PlayerId | undefined {
     return this.deps.coopSeats?.find((seat) => seat !== this.deps.playerId);
+  }
+
+  /**
+   * Who fights beside you, for the HUD's team list: the other player (co-op;
+   * `down` while their tank is gone) and each allied unit, by its spawn
+   * button's name.
+   */
+  teamUnits(): TeamUnit[] {
+    const partner = this.partnerId;
+    const units: TeamUnit[] = [];
+    if (partner !== undefined) {
+      const tank = this.partnerTanks()[0];
+      units.push({ label: `P${partner}`, size: 1, alive: tank === undefined ? [] : [tank.health] });
+    }
+    for (const group of this.waves?.allyGroups ?? []) {
+      const alive = group.members.flatMap((id) => {
+        const member = this.simulation.world.get(id);
+        return member instanceof Vehicle && !member.health.depleted ? [member.health] : [];
+      });
+      const label =
+        TEST_SPAWNS.find(({ enemy }) => enemy === group.def)?.label ?? group.def.vehicle.name;
+      units.push({ label, size: group.size, alive });
+    }
+    return units;
   }
 
   /** Co-op: the other player's tanks (none outside co-op). */

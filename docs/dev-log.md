@@ -57,6 +57,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Team on the HUD: your partner's and allies' health (2026-12-26)
+Brendan: "make it so i can see on the hud p2's health and the health of my allies".
+- **Built:** a Team section at the bottom of the HUD panel: the other player (P1 or P2) with their armor, "down" while their tank is gone; each allied unit by its spawn button's name, a tank with its armor, a squad with its men left ("3 / 5 men") and a bar of its health over what it came with, men lost counting as empty. Bars turn amber at 60%, red at 30%. Hidden with nobody beside you. Data: `WaveSurvivalMode.allyGroups` (read-only), `GameSession.teamUnits`, pure `teamRows`.
+- **Checked:** `teamHud.test.ts` (a tank's armor, a squad's bar and men left, a unit down). Headless Chrome: a co-op page's HUD lists the partner and the rifle squad. Lint, typecheck, tests, build.
+
 ### Co-op: choose your weapons (2026-12-26)
 Brendan: "i want a way for us to choose our weapons, if possible".
 - **Built:** the playground works in co-op: with `?arsenal=on` on both pages (one of the options they compare, `playground`), each player opens the weapon picker (L) and swaps their own tank's weapons mid-run. A refit crosses the wire as its weapon's id in `WEAPONS`, aimed at the vehicle id, so both games fit it alike. Your picks are kept on restart and fitted again to your tank when it comes back after being destroyed (`fittedTank` in `main`); checkpoints' rearm keeps them. No loadout screen in co-op (a run starts for both at once), so the summary has no Loadout button there.

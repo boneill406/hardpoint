@@ -9,6 +9,7 @@ import {
   type WeaponGauge,
 } from './hudState';
 import { runHudState, type RunStatus } from './waveHud';
+import type { TeamRow } from './teamHud';
 import { coversPoint } from './coversPoint';
 import type { ScreenXY } from './edgeArrow';
 
@@ -56,6 +57,17 @@ const CSS = `
 @keyframes hud-repair { from { box-shadow: 0 0 0 2px #9fef7a, 0 0 10px #9fef7a; } to { box-shadow: none; } }
 .hud-gain { margin-right: 8px; color: #9fef7a; }
 .hud-armor.repaired .hud-gain { animation: hud-gain 1.6s ease-out forwards; }
+/* Who fights beside you (co-op partner, allies): a compact line and a thin bar each. */
+.hud-team { margin-top: 10px; padding-top: 7px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.hud-team[hidden] { display: none; }
+.hud-team-title { text-transform: uppercase; opacity: 0.6; margin-bottom: 4px; }
+.hud-mate + .hud-mate { margin-top: 5px; }
+.hud-mate .hud-head { margin-bottom: 2px; }
+.hud-mate .hud-bar { height: 4px; }
+.hud-mate .hud-fill { background: #7fbf5f; }
+.hud-mate.hurt .hud-fill { background: #e0a33d; }
+.hud-mate.critical .hud-fill { background: #e0533d; }
+.hud-mate.down { opacity: 0.45; }
 @keyframes hud-gain { 0%, 60% { color: #9fef7a; } 100% { color: transparent; } }
 `;
 
@@ -83,6 +95,8 @@ export class Hud {
   private readonly weapons: Row[] = [];
   private readonly run: { root: HTMLDivElement; wave: HTMLSpanElement; right: HTMLSpanElement };
   private readonly gain: HTMLSpanElement;
+  private readonly team: HTMLDivElement;
+  private mates: { readonly label: string; readonly row: Row }[] = [];
 
   constructor(parent: HTMLElement) {
     this.style = document.createElement('style');
@@ -98,6 +112,9 @@ export class Hud {
     const right = document.createElement('span');
     this.armor.value.replaceWith(right);
     right.append(this.gain, this.armor.value);
+    this.team = document.createElement('div');
+    this.team.className = 'hud-team';
+    this.team.hidden = true;
     parent.append(this.root);
   }
 
@@ -117,6 +134,37 @@ export class Hud {
     state.weapons.forEach((gauge, index) => {
       const row = this.weapons[index] ?? this.addWeaponRow(gauge);
       this.showGauge(row, gauge);
+    });
+    // Last, below the weapon rows (which may be added later).
+    this.root.append(this.team);
+  }
+
+  /** The team list (co-op partner, allies), once per frame; hidden when there is nobody. */
+  showTeam(rows: readonly TeamRow[]): void {
+    this.team.hidden = rows.length === 0;
+    const same =
+      rows.length === this.mates.length &&
+      rows.every((row, index) => row.label === this.mates[index]?.label);
+    if (!same) {
+      this.team.replaceChildren();
+      const title = document.createElement('div');
+      title.className = 'hud-team-title';
+      title.textContent = 'Team';
+      this.team.append(title);
+      this.mates = rows.map(({ label }) => {
+        const row = this.addRow(label, 'hud-mate');
+        this.team.append(row.root);
+        return { label, row };
+      });
+    }
+    rows.forEach((mate, index) => {
+      const row = this.mates[index]?.row;
+      if (row === undefined) return;
+      row.fill.style.width = percent(mate.fraction);
+      row.value.textContent = mate.value;
+      row.root.classList.toggle('down', mate.down);
+      row.root.classList.toggle('critical', !mate.down && mate.fraction <= 0.3);
+      row.root.classList.toggle('hurt', mate.fraction > 0.3 && mate.fraction <= 0.6);
     });
   }
 
