@@ -25,6 +25,22 @@ describe('GameFlow', () => {
     expect(flow.openLoadout()).toBe(false);
   });
 
+  it('the unlock screen opens from the title or the summary, goes back where it came from, and does not tick', () => {
+    const flow = new GameFlow('title');
+    expect(flow.openUnlocks()).toBe(true);
+    expect(flow.ticking).toBe(false);
+    expect(flow.start()).toBe(false);
+    expect(flow.leaveUnlocks()).toBe(true);
+    expect(flow.state).toBe('title');
+    flow.start();
+    expect(flow.openUnlocks()).toBe(false);
+    flow.runEnded('defeat');
+    flow.update(5);
+    expect(flow.openUnlocks()).toBe(true);
+    flow.leaveUnlocks();
+    expect(flow.state).toBe('summary');
+  });
+
   it('pauses and resumes; paused does not tick; pause only applies while playing', () => {
     const flow = new GameFlow('title');
     expect(flow.pause()).toBe(false);

@@ -40,7 +40,13 @@ export type SimDebugAction =
    */
   | { readonly kind: 'checkpoint'; readonly keepGoing: boolean }
   /** A player's card, picked after a campaign room is held: a choice outside a tick, as above. */
-  | { readonly kind: 'pickCard'; readonly player: PlayerId; readonly card: string };
+  | { readonly kind: 'pickCard'; readonly player: PlayerId; readonly card: string }
+  /**
+   * The weapons a player has unlocked on their own machine (ids in `WEAPONS`),
+   * sent on a run's first tick: the campaign offers them only those weapon
+   * cards. A tick action, so in co-op both machines learn both players'.
+   */
+  | { readonly kind: 'unlocks'; readonly player: PlayerId; readonly weapons: readonly string[] };
 
 /** A weapon swapped onto a hardpoint (the walker spike's weapon picker, a soldier's kit). */
 export interface RefitAction {

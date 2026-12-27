@@ -11,7 +11,7 @@ The player drives one tracked tank through **5 escalating waves** of insurgent t
 ## 2. Run flow
 
 ```
-Title ("Press any key / A") → Wave 1 → breather → Wave 2 → … → Wave 5 → Victory summary
+Title (Start, Unlocks; was "Press any key / A" until the campaign's unlocks, 2026-12-27) → Wave 1 → breather → Wave 2 → … → Wave 5 → Victory summary
                                      ↘ tank destroyed → Defeat summary
 Summary → Restart (instant, new arena) | Title
 ```

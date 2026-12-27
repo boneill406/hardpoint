@@ -44,11 +44,17 @@ export class WeaponPicker {
   private readonly root: HTMLDivElement;
   private readonly style: HTMLStyleElement;
   private readonly selects = new Map<WeaponSlot, HTMLSelectElement>();
+  /** The slots' rows, rebuilt when the weapons on offer change (`setChoices`). */
+  private readonly rows: HTMLDivElement;
+  /** Whether L opens it: always in the playground; outside it, once a weapon is unlocked. */
+  private available = true;
 
   constructor(
     parent: HTMLElement,
-    options: readonly WeaponOption[],
+    private readonly options: readonly WeaponOption[],
     private readonly onPick: (slot: WeaponSlot, weaponId: string) => void,
+    /** The line under the weapons. */
+    private readonly note = 'Debug: swaps at once, kept on restart. Grayed-out weapons don’t suit this vehicle.',
   ) {
     this.style = document.createElement('style');
     this.style.textContent = CSS;
@@ -56,6 +62,9 @@ export class WeaponPicker {
     this.root = document.createElement('div');
     this.root.className = 'weapon-picker';
     this.root.hidden = true;
+    this.rows = document.createElement('div');
+    this.buildHead();
+    this.root.append(this.rows);
     this.build(options);
     this.isolate();
     parent.append(this.root);
@@ -82,7 +91,32 @@ export class WeaponPicker {
   }
 
   toggle(): void {
-    this.root.hidden = !this.root.hidden;
+    this.root.hidden = !this.root.hidden || !this.available;
+  }
+
+  /**
+   * Offers only `allowed` weapons (ids), or every one when undefined, and
+   * whether the picker opens at all (outside the playground, the unlocks).
+   */
+  setChoices(allowed: ReadonlySet<string> | undefined, available: boolean): void {
+    this.available = available;
+    if (!available) {
+      this.root.hidden = true;
+    }
+    const fitted = new Map([...this.selects].map(([slot, select]) => [slot, select.value]));
+    this.selects.clear();
+    this.rows.replaceChildren();
+    this.build(
+      allowed === undefined
+        ? this.options
+        : this.options.filter((option) => allowed.has(option.id)),
+    );
+    for (const [slot, select] of this.selects) {
+      const id = fitted.get(slot);
+      if (id !== undefined) {
+        select.value = id;
+      }
+    }
   }
 
   dispose(): void {
@@ -90,12 +124,15 @@ export class WeaponPicker {
     this.style.remove();
   }
 
-  private build(options: readonly WeaponOption[]): void {
+  private buildHead(): void {
     const head = document.createElement('div');
     head.className = 'weapon-picker-head';
     head.innerHTML =
       '<span class="weapon-picker-title">WEAPONS</span><span class="weapon-picker-hint">L to close</span>';
     this.root.append(head);
+  }
+
+  private build(options: readonly WeaponOption[]): void {
     for (const { slot, label } of SLOTS) {
       const fitting = options.filter((candidate) => candidate.slots.includes(slot));
       if (fitting.length === 0) {
@@ -125,14 +162,13 @@ export class WeaponPicker {
         select.blur(); // hand the keyboard back to the game
       });
       row.append(name, select);
-      this.root.append(row);
+      this.rows.append(row);
       this.selects.set(slot, select);
     }
     const note = document.createElement('div');
     note.className = 'weapon-picker-note';
-    note.textContent =
-      'Debug: swaps at once, kept on restart. Grayed-out weapons don’t suit this vehicle.';
-    this.root.append(note);
+    note.textContent = this.note;
+    this.rows.append(note);
   }
 
   /** Keys and clicks inside the picker stay out of the game (the L toggle still works). */

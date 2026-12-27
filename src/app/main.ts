@@ -96,6 +96,18 @@ import {
   type WeaponChoice,
 } from './weaponChoice';
 import { HitStop } from './HitStop';
+import { starsLine, summaryItems, TITLE_ITEMS, UNLOCK_ORDER, unlocksMenu } from './progressMenus';
+import {
+  buy,
+  earn,
+  hasUnlocked,
+  parseUnlocks,
+  serializeUnlocks,
+  starsFor,
+  unlockedWeapons,
+  UNLOCKS_KEY,
+  type Unlocks,
+} from './unlocks';
 import { loadSoldierModels } from '../render/views/infantry/soldierModel';
 import { RunPerformance, type PerformanceSummary } from './RunPerformance';
 import {
@@ -179,9 +191,6 @@ const FOOT_LABEL: Readonly<Record<ViewMode, string>> = {
 const PLAYER_ID: PlayerId = 1;
 
 const PAUSE_ITEMS = ['Resume', 'Restart', 'Title'] as const;
-const SUMMARY_ITEMS = ['Restart', 'Title'] as const;
-/** With the playground on, the summary also leads to the loadout screen (P26). */
-const SUMMARY_ITEMS_LOADOUT = ['Restart', 'Loadout', 'Title'] as const;
 /** The loadout screen's rows, top to bottom. */
 const LOADOUT_SLOTS: readonly { readonly slot: WeaponSlot; readonly label: string }[] = [
   { slot: 'primary', label: 'Primary' },
@@ -360,6 +369,14 @@ function loadoutMenu(
   };
 }
 
+/** What the menus show of the stars and unlocks (campaign plan D8). */
+interface MenuProgress {
+  readonly unlocks: Unlocks;
+  /** Stars this run earned, once it has ended; undefined for a run that earns none. */
+  readonly earned: number | undefined;
+  readonly summaryItems: readonly string[];
+}
+
 /** What the menu shows on each screen; undefined = no menu. */
 function menuFor(
   state: FlowState,
@@ -367,14 +384,16 @@ function menuFor(
   flow: GameFlow,
   performanceShown: MenuTable | undefined,
   weapons: WeaponChoice,
-  arsenal: boolean,
+  progress: MenuProgress,
   renderer: Renderer,
 ): MenuContent | undefined {
   switch (state) {
     case 'title':
-      return { title: 'HARDPOINT', lines: ['Press any key / A to start'], items: [] };
+      return { title: 'HARDPOINT', items: TITLE_ITEMS };
     case 'loadout':
       return loadoutMenu(session.playerTank.def, weapons);
+    case 'unlocks':
+      return unlocksMenu(progress.unlocks);
     case 'paused':
       return { title: 'PAUSED', items: PAUSE_ITEMS };
     case 'summary': {
@@ -408,8 +427,11 @@ function menuFor(
           ...allyTable(session, picture, defOf),
           ...(performanceShown === undefined ? [] : [performanceShown]),
         ],
-        lines: [`Seed ${session.seed}`],
-        items: arsenal ? SUMMARY_ITEMS_LOADOUT : SUMMARY_ITEMS,
+        lines: [
+          ...(progress.earned === undefined ? [] : [starsLine(progress.earned, progress.unlocks)]),
+          `Seed ${session.seed}`,
+        ],
+        items: progress.summaryItems,
       };
     }
     case 'playing':
@@ -560,6 +582,22 @@ async function start(): Promise<void> {
   let runPerformance = new RunPerformance();
   // Debug weapon picker (playground): picks become refits, applied on the next tick and kept on restart.
   const weaponChoice: WeaponChoice = {};
+  // Stars and the weapons bought with them, kept on this Mac (campaign plan D8).
+  let unlocks: Unlocks = parseUnlocks(localStorage.getItem(UNLOCKS_KEY));
+  const saveUnlocks = (): void => localStorage.setItem(UNLOCKS_KEY, serializeUnlocks(unlocks));
+  /** The stars the run just ended earned, once counted (undefined until its summary). */
+  let earned: number | undefined;
+  const runStars = (): number => {
+    const run = session.status;
+    const stats = session.stats.summary();
+    const campaign = run !== undefined && 'kind' in run && run.kind === 'campaign';
+    return starsFor({
+      rooms: campaign ? run.conquered : 0,
+      waves: campaign ? 0 : stats.wavesCleared,
+      kills: stats.kills,
+      won: flow.outcome === 'victory',
+    });
+  };
   const pendingDebug: SimDebugAction[] = [];
   // The playtest panel (T or the TEST tab): its presses become debug actions on the next tick.
   /** The spawn button waiting for a click on the ground (`At cursor`), and whether it came. */
@@ -627,9 +665,10 @@ async function start(): Promise<void> {
     },
     { capture: true },
   );
-  // Only in the playground (`?arsenal=on`, ADR-0007): the slice has its fixed loadout.
+  // The playground's every weapon (`?arsenal=on`, ADR-0007); in a wave run or the campaign, the
+  // weapons unlocked on this Mac, once there are any beyond the slice's (campaign plan D8).
   const weaponPicker =
-    debug.arsenal && !onFoot
+    !onFoot && (debug.arsenal || session.keepsLoadouts)
       ? new WeaponPicker(
           document.body,
           Object.entries(WEAPONS).map(([id, def]) => ({
@@ -647,8 +686,15 @@ async function start(): Promise<void> {
               );
             }
           },
+          ...(debug.arsenal ? [] : ['Your unlocked weapons: swaps at once, kept on restart.']),
         )
       : undefined;
+  /** The weapons you may pick now: every one in the playground, else those unlocked. */
+  const pickable = (): ReadonlySet<string> | undefined =>
+    debug.arsenal ? undefined : new Set(unlockedWeapons(unlocks));
+  const limitPicker = (): void =>
+    weaponPicker?.setChoices(pickable(), debug.arsenal || hasUnlocked(unlocks));
+  limitPicker();
   const showWeapons = (): void =>
     weaponPicker?.show(shownWeapons(session.playerTank, weaponChoice));
   showWeapons();
@@ -665,6 +711,14 @@ async function start(): Promise<void> {
     pendingDebug.length = 0;
     pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
     pendingDebug.push({ kind: 'invincible', on: testPanel.invincible });
+    if (!debug.arsenal) {
+      // The campaign's weapon cards offer this player only what they have unlocked.
+      pendingDebug.push({
+        kind: 'unlocks',
+        player: session.playerId,
+        weapons: unlockedWeapons(unlocks),
+      });
+    }
     if (testPanel.holding) {
       pendingDebug.push({ kind: 'holdWaves', on: true });
     }
@@ -682,6 +736,7 @@ async function start(): Promise<void> {
     clock = new FixedClock();
     faceTurret();
     runPerformance = new RunPerformance();
+    earned = undefined;
     queueChoice();
     hud.resetWeapons();
     showWeapons();
@@ -693,8 +748,31 @@ async function start(): Promise<void> {
   const restart = (): void => (coop === undefined ? void newRun('playing') : coop.restart());
   const toTitle = (): void => (coop === undefined ? void newRun('title') : coop.restart());
   const toLoadout = (): void => void newRun('loadout');
-  /** The playground's loadout screen; not in co-op, where a run starts for both at once (pick with L instead). */
-  const loadoutScreen = debug.arsenal && coop === undefined;
+  /**
+   * The loadout screen: the playground's, or once weapons are unlocked; not in
+   * co-op, where a run starts for both at once (pick with L instead).
+   */
+  const loadoutScreen = (): boolean =>
+    coop === undefined && !onFoot && (debug.arsenal || hasUnlocked(unlocks));
+  /** Whether this run earns stars: wave runs and the campaign. */
+  const earnsStars = (): boolean => session.keepsLoadouts;
+  const summaryChoices = (): string[] => summaryItems(loadoutScreen(), earnsStars());
+  const begin = (): void => {
+    if (loadoutScreen()) flow.openLoadout();
+    else flow.start();
+  };
+  /** The unlock screen's Enter: buys the highlighted weapon if the stars cover it. */
+  const buyAt = (index: number): void => {
+    const weapon = UNLOCK_ORDER[index];
+    const after = weapon === undefined ? undefined : buy(unlocks, weapon);
+    if (after === undefined) {
+      return;
+    }
+    unlocks = after;
+    saveUnlocks();
+    limitPicker();
+    menu.show(unlocksMenu(unlocks, index));
+  };
   /** The loadout screen's left / right (P26): the next or previous weapon for that row's slot. */
   const stepWeapon = (row: number, step: 1 | -1): void => {
     const slot = LOADOUT_SLOTS[row]?.slot;
@@ -702,7 +780,7 @@ async function start(): Promise<void> {
       return;
     }
     const current = shownWeapons(session.playerTank, weaponChoice)[slot];
-    const next = nextWeaponId(session.playerTank.def, slot, current, step);
+    const next = nextWeaponId(session.playerTank.def, slot, current, step, pickable());
     if (next === undefined) {
       return; // this vehicle has no such hardpoint
     }
@@ -718,7 +796,17 @@ async function start(): Promise<void> {
     if (flow.state === 'paused') {
       [() => flow.resume(), restart, toTitle][index]?.();
     } else if (flow.state === 'summary') {
-      (loadoutScreen ? [restart, toLoadout, toTitle] : [restart, toTitle])[index]?.();
+      const chosen = summaryChoices()[index];
+      if (chosen === 'Restart') restart();
+      else if (chosen === 'Loadout') toLoadout();
+      else if (chosen === 'Unlocks') flow.openUnlocks();
+      else if (chosen === 'Title') toTitle();
+    } else if (flow.state === 'title') {
+      if (TITLE_ITEMS[index] === 'Start') begin();
+      else flow.openUnlocks();
+    } else if (flow.state === 'unlocks') {
+      if (index >= UNLOCK_ORDER.length) flow.leaveUnlocks();
+      else buyAt(index);
     } else if (flow.state === 'loadout' && index === LOADOUT_SLOTS.length) {
       flow.start();
       gate.block(); // a click lands between frames, so the frame loop can't see the change
@@ -842,11 +930,19 @@ async function start(): Promise<void> {
     const has = (action: MenuAction): boolean => actions.includes(action);
     switch (flow.state) {
       case 'title':
-        // The playground chooses weapons first (P26); the slice has its fixed loadout.
-        if (has('any')) {
-          if (debug.arsenal) flow.openLoadout();
-          else flow.start();
+        // Start (weapons first, P26, once there are any to choose), or the unlock screen.
+        if (has('up')) menu.move(-1);
+        if (has('down')) menu.move(1);
+        if (has('confirm')) menu.confirm();
+        break;
+      case 'unlocks':
+        if (has('back')) {
+          flow.leaveUnlocks();
+          break;
         }
+        if (has('up')) menu.move(-1);
+        if (has('down')) menu.move(1);
+        if (has('confirm')) menu.confirm();
         break;
       case 'loadout':
         if (has('back')) {
@@ -1293,6 +1389,11 @@ async function start(): Promise<void> {
     }
     simulation.events.flush();
     flow.update(elapsedSeconds);
+    if (flow.state === 'summary' && earned === undefined && earnsStars()) {
+      earned = runStars();
+      unlocks = earn(unlocks, earned);
+      saveUnlocks();
+    }
 
     if (flow.state !== shownState) {
       if (flow.state === 'playing') {
@@ -1305,7 +1406,7 @@ async function start(): Promise<void> {
         flow,
         debug.perf ? performanceTable(runPerformance.summary()) : undefined,
         shownWeapons(session.playerTank, weaponChoice),
-        loadoutScreen,
+        { unlocks, earned, summaryItems: summaryChoices() },
         renderer,
       );
       if (content === undefined) {

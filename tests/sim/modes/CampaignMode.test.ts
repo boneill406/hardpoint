@@ -42,9 +42,13 @@ function floorFor(seed: number): FloorDef {
   return made;
 }
 
-async function setUp(options: Partial<CampaignOptions> = {}, seed = 3): Promise<Run> {
+async function setUp(
+  options: Partial<CampaignOptions> = {},
+  seed = 3,
+  def = CAMPAIGN,
+): Promise<Run> {
   const floor = floorFor(seed);
-  const mode = new CampaignMode(CAMPAIGN, floor, { playerId: 1, ...options });
+  const mode = new CampaignMode(def, floor, { playerId: 1, ...options });
   const physics = await RapierPhysicsWorld.create();
   const bench = new TestBench({ gates: CAMPAIGN, waves: mode, cards: mode });
   const sim = new Simulation({ seed, physics, arena: floor.arena, mode, bench });
@@ -290,6 +294,17 @@ describe('CampaignMode', () => {
       expect(def?.fromRoom ?? 1).toBeLessThanOrEqual(1);
       expect(face.text).not.toContain('{n}');
     }
+  });
+
+  it("offers each player weapon cards only for the weapons they've unlocked; one who sent none, any", async () => {
+    const some = ['armor', 'grenade-launcher', 'smoke', 'barricade'];
+    const cards = CARDS.filter((c) => some.includes(c.id));
+    const run = await setUp({ partners: [2] }, 3, { ...CAMPAIGN, cards });
+    act(run, [{ kind: 'unlocks', player: 1, weapons: ['light-cannon', 'smoke-launcher'] }]);
+    takeRoom(run, [1, 2]);
+    const [mine, theirs] = run.mode.status.offers;
+    expect(mine?.cards.map((c) => c.id).sort()).toEqual(['armor', 'smoke']);
+    expect(theirs?.cards).toHaveLength(3);
   });
 
   it('is lost when every player tank is gone at once', async () => {

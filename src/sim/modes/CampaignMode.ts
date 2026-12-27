@@ -6,6 +6,7 @@ import type { WeaponDef } from '../combat/WeaponDef';
 import { secondsToTicks, TICK_RATE } from '../core/time';
 import type { Transform } from '../core/Transform';
 import { Vec2 } from '../core/Vec2';
+import { WEAPONS } from '../defs/weapons';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { VehicleDef } from '../vehicles/VehicleDef';
 import type { PlayerId } from '../vehicles/VehicleCommand';
@@ -162,6 +163,8 @@ export class CampaignMode implements GameMode, AlliedRun {
   private held = false;
   /** The card phase's offers, by player, with the full cards; empty outside it. */
   private offers: { player: PlayerId; cards: CardDef[]; picked: string | undefined }[] = [];
+  /** Each player's unlocked weapons, by name (`unlock`); a player missing here may be offered any. */
+  private readonly unlocked = new Map<PlayerId, ReadonlySet<string>>();
   private readonly ticks: {
     readonly banner: number;
     readonly cleared: number;
@@ -568,8 +571,11 @@ export class CampaignMode implements GameMode, AlliedRun {
   private offerCards(context: ModeContext): void {
     this.offers = this.team.players.map((player) => ({
       player,
-      cards: drawCards(context.rng, this.cardsNow(), this.def.cardsOffered, (card) =>
-        cardApplies(card, this.team.tankOf(player)),
+      cards: drawCards(
+        context.rng,
+        this.cardsNow(),
+        this.def.cardsOffered,
+        (card) => cardApplies(card, this.team.tankOf(player)) && this.owns(player, card),
       ),
       picked: undefined,
     }));
@@ -579,6 +585,27 @@ export class CampaignMode implements GameMode, AlliedRun {
       return;
     }
     this.enter('cards');
+  }
+
+  /**
+   * The weapons `player` has unlocked (`unlocks`, ids in `WEAPONS`): their
+   * weapon cards offer only those. A player who sent none (the playground,
+   * tests) may be offered any.
+   */
+  unlock(player: PlayerId, weapons: readonly string[]): void {
+    const names = weapons.flatMap((id) => {
+      const weapon = WEAPONS[id];
+      return weapon === undefined ? [] : [weapon.name];
+    });
+    this.unlocked.set(player, new Set(names));
+  }
+
+  /** Whether `player` may be offered `card`: a weapon card only for a weapon they have unlocked. */
+  private owns(player: PlayerId, card: CardDef): boolean {
+    const names = this.unlocked.get(player);
+    return (
+      card.effect.kind !== 'weapon' || names === undefined || names.has(card.effect.weapon.name)
+    );
   }
 
   /** The cards that may be offered now, each as strong as the rooms held make it. */

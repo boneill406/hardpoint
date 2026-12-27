@@ -133,10 +133,16 @@ export function nextWeaponId(
   slot: WeaponSlot,
   current: string | undefined,
   step: 1 | -1,
+  /** Only these weapons (ids), e.g. those unlocked; every one when undefined. */
+  allowed?: ReadonlySet<string>,
 ): string | undefined {
   const ids = Object.keys(WEAPONS).filter((id) => {
     const def = WEAPONS[id];
-    return def !== undefined && slotsOn(vehicle, def).includes(slot);
+    return (
+      def !== undefined &&
+      slotsOn(vehicle, def).includes(slot) &&
+      (allowed === undefined || allowed.has(id))
+    );
   });
   const at = current === undefined ? -1 : ids.indexOf(current);
   const next = at < 0 ? 0 : (at + step + ids.length) % ids.length;

@@ -32,9 +32,10 @@ export interface WaveControls {
   skip(context: ModeContext): void;
 }
 
-/** Where the bench hands a player's card pick: the campaign. */
+/** Where the bench hands a player's card pick, and the weapons they have unlocked: the campaign. */
 export interface CardPicker {
   pick(context: ModeContext, player: PlayerId, card: string): void;
+  unlock(player: PlayerId, weapons: readonly string[]): void;
 }
 
 /** Who keeps the players' weapons in a run (`Team`, through its mode): a refit of their tank goes through it. */
@@ -124,6 +125,9 @@ export class TestBench {
         break;
       case 'pickCard':
         this.options.cards?.pick(context, action.player, action.card);
+        break;
+      case 'unlocks':
+        this.options.cards?.unlock(action.player, action.weapons);
         break;
     }
   }

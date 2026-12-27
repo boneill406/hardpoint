@@ -52,6 +52,8 @@ export interface MenuContent {
   readonly items: readonly (string | MenuChoice)[];
   /** The item highlighted at first; the first one if not given. */
   readonly selected?: number;
+  /** Lays the items out in columns this many long, top to bottom, then left to right (a long list). */
+  readonly columnLength?: number;
 }
 
 const CSS = `
@@ -178,6 +180,14 @@ export class MenuScreen {
     }
     const list = document.createElement('div');
     list.className = 'menu-items';
+    if (content.columnLength !== undefined) {
+      Object.assign(list.style, {
+        display: 'grid',
+        gridTemplateRows: `repeat(${content.columnLength}, auto)`,
+        gridAutoFlow: 'column',
+        columnGap: '12px',
+      });
+    }
     this.choices = content.items.map((item) => typeof item !== 'string');
     this.buttons = content.items.map((item, index) => {
       const button =
