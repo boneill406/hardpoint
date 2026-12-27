@@ -57,6 +57,17 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Endless waves, the co-op arena and kill counts (2026-12-26)
+Brendan: "make the multiplayer map bigger and less haphazard. also make it keep track of stats on screen with the enemy profiles and in. thje summary"; then "make it so infinite waves hta progressively get harder. or every 5 waves you can choose to keep going" … "every 5th wave is a checkpoint. do with that what you wish in terms of health and utitlities and weapomns. i auto approve your plan". Picks: lanes and a center; the board while Tab is held; 1.5× enemies in co-op; endless and checkpoints both, more and tougher, in solo and co-op.
+- **Built:**
+  - **Endless waves** (`WaveSurvivalDef.endless`, `ENDLESS_WAVES`, `modes/endlessWave`): past wave 5 each wave is a generated fight scoring 1.15× the one before, from wave 5's average; each wave allows one more enemy, a group more every two and a heavy more every three. The HUD says "Wave 7", no total.
+  - **Checkpoints:** after every fifth wave: "CHECKPOINT", armor full, every weapon fresh (`Vehicle.rearm`: reloads, heat and mine charges start over), a fallen co-op partner back; it waits for Keep going (Enter) or End run (Backspace, a victory). The choice is a tick action (T-263), so co-op sends it to both.
+  - **Co-op arena** (`COOP_ARENA`): 60 × 52, seven gates, mirrored: three lanes split by walls with a gap at the middle, a middle block, walls before the top and side gates, cover where you start, crates in lines. Checked like the sketcher maps (gates clear, room between pieces, every gate drivable to the start).
+  - **Co-op crowd:** 1.5× the enemies (`crowded`: the lineup's own enemies copied into its groups; more than two in a group spread over gates; generated waves aim 1.5× higher).
+  - **Kills:** `GameSession.partnerStats` counts the other player from the same events. Tab shows the kill board (`ui/KillBoard`): each player's kills, and each kind's picture with its count. The co-op summary has a table for each player.
+- **Checked:** `endlessWave.test.ts`; `WaveSurvivalMode.test.ts` (the checkpoint after wave 5: armor full, a partner back, waiting; keep going brings a generated wave 6; ending is a victory; 1.5× in co-op); `waveHud.test.ts`; `waveMaps.test.ts` on the co-op arena. Headless Chrome: wave 5 skipped to the checkpoint, Enter on to wave 6; two co-op pages on the new arena, Tab's board with both players. Lint, typecheck, tests, build.
+
+
 ### Co-op over wifi, wave runs (2026-12-26)
 Brendan: "what would it take to maake this game wifi enabled? my brother is here on break" … "straight to wifi. what option produces the best overall experience for performance on each mac and synchronization?" … "he has a mac and chrome. leaving tomorrow" … "i want to ideally have this playable tonight". Approved: lockstep (ADR-0010, replacing ADR-0001's rule 5), wave runs only, no new dependency; a destroyed player comes back when the wave clears.
 - **Built:**

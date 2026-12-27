@@ -227,6 +227,8 @@ export interface SimEvents {
   };
   /** Every enemy of the wave has been destroyed. */
   WaveCleared: { readonly wave: number };
+  /** An endless run's checkpoint: armor full, weapons fresh, waiting for the players to keep going or end it. */
+  CheckpointReached: { readonly wave: number };
   /** The run is over: the player was destroyed, or the last wave was cleared. */
   RunEnded: { readonly outcome: RunOutcome; readonly wave: number };
 }

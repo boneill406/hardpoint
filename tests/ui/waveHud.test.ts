@@ -3,7 +3,15 @@ import type { WaveStatus } from '../../src/sim/modes/WaveSurvivalMode';
 import { waveHudState } from '../../src/ui/waveHud';
 
 function status(over: Partial<WaveStatus>): WaveStatus {
-  return { phase: 'fighting', wave: 2, waves: 5, enemiesLeft: 2, secondsLeft: 0, ...over };
+  return {
+    phase: 'fighting',
+    wave: 2,
+    waves: 5,
+    endless: false,
+    enemiesLeft: 2,
+    secondsLeft: 0,
+    ...over,
+  };
 }
 
 describe('waveHudState', () => {
@@ -45,6 +53,16 @@ describe('waveHudState', () => {
     expect(waveHudState(status({ phase: 'defeat' })).banner).toEqual({
       text: 'DESTROYED',
       tone: 'bad',
+    });
+  });
+
+  it('an endless run names the wave with no total, and shows its checkpoint', () => {
+    const endless = status({ endless: true, wave: 7, phase: 'banner' });
+    expect(waveHudState(endless).wave).toBe('Wave 7');
+    expect(waveHudState(endless).banner?.text).toBe('WAVE 7');
+    expect(waveHudState(status({ endless: true, phase: 'checkpoint' })).banner).toEqual({
+      text: 'CHECKPOINT',
+      tone: 'good',
     });
   });
 });

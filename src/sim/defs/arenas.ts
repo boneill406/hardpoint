@@ -72,6 +72,54 @@ export const SLICE_ARENA: ArenaDef = {
   ],
 };
 
+/** `make` on the right (+1) and mirrored on the left (−1). */
+function mirrored(make: (side: number) => BoxDef): BoxDef[] {
+  return [make(1), make(-1)];
+}
+
+/**
+ * The co-op arena (Brendan, 2026-12-26: "bigger and less haphazard"): 60 × 52,
+ * mirrored left to right so neither player gets the worse side. Three lanes
+ * run up from where you start, split by walls with a wide gap to cross at
+ * the middle; a block stands in the middle to fight round; walls shield you
+ * from the top and side gates; crates stand in lines. The same every run.
+ */
+export const COOP_ARENA: ArenaDef = {
+  name: 'Co-op arena',
+  width: 60,
+  depth: 52,
+  wall: { thickness: 1, height: 2 },
+  playerStart: { position: new Vec2(-2, -22), heading: 0 },
+  gates: [
+    { name: 'top left', position: new Vec2(-18, 26), heading: Math.PI },
+    { name: 'top', position: new Vec2(0, 26), heading: Math.PI },
+    { name: 'top right', position: new Vec2(18, 26), heading: Math.PI },
+    { name: 'left lower', position: new Vec2(-30, 2), heading: Math.PI / 2 },
+    { name: 'left upper', position: new Vec2(-30, 14), heading: Math.PI / 2 },
+    { name: 'right lower', position: new Vec2(30, 2), heading: -Math.PI / 2 },
+    { name: 'right upper', position: new Vec2(30, 14), heading: -Math.PI / 2 },
+  ],
+  pillars: [
+    box(0, 4, 8, 6), // the middle block
+    box(0, 17, 6, 1.5), // in front of the top gate
+    ...mirrored((side) => box(side * 12, -6, 1.5, 10)), // lane walls, lower
+    ...mirrored((side) => box(side * 12, 14, 1.5, 8)), // lane walls, upper
+    ...mirrored((side) => box(side * 20, 19, 6, 1.5)), // in front of the top corner gates
+    ...mirrored((side) => box(side * 25, 8, 1.5, 4)), // between the side gates
+    ...mirrored((side) => box(side * 8, -16, 4, 1.5)), // cover where you start
+  ],
+  crates: [
+    crate(0, -6),
+    ...mirrored((side) => crate(side * 5, -10)),
+    ...mirrored((side) => crate(side * 4, 12)),
+    ...mirrored((side) => crate(side * 7, 21)),
+    ...mirrored((side) => crate(side * 20, -8)),
+    ...mirrored((side) => crate(side * 20, 2)),
+    ...mirrored((side) => crate(side * 18, 12)),
+    ...mirrored((side) => crate(side * 22, -18)),
+  ],
+};
+
 /** How each wave run's arena is laid out (P65; GDD §6): the slice arena's room, with cover of its own. */
 export const WAVE_ARENA: ArenaPlanDef = {
   base: SLICE_ARENA,

@@ -84,6 +84,9 @@ export class TestBench {
       case 'skipWave':
         this.skipWave(context);
         break;
+      case 'checkpoint':
+        this.options.waves?.choose(context, action.keepGoing);
+        break;
     }
   }
 

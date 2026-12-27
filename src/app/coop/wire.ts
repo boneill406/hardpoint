@@ -32,7 +32,8 @@ export type WireAction =
   | { readonly kind: 'killEnemies' }
   | { readonly kind: 'resetCover' }
   | { readonly kind: 'holdWaves'; readonly on: boolean }
-  | { readonly kind: 'skipWave' };
+  | { readonly kind: 'skipWave' }
+  | { readonly kind: 'checkpoint'; readonly keepGoing: boolean };
 
 function point(v: Vec2): WirePoint {
   return [v.x, v.z];

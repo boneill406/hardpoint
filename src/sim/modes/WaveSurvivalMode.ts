@@ -11,13 +11,17 @@ import { GateSpawner } from './GateSpawner';
 import { openGround } from './openGround';
 import { roomFor } from './roomFor';
 import type { GameMode, ModeContext, RunOutcome } from './GameMode';
-import type { WaveDef, WaveSurvivalDef } from './WaveDef';
+import type { EndlessDef, WaveDef, WaveSurvivalDef } from './WaveDef';
+import { averageScore, crowded, endlessEncounter, endlessTarget } from './endlessWave';
+import { generateFight, mixOf } from './generateFight';
 
 /**
  * Where a run is (M5 plan): the banner before a wave, fighting it, the
- * "WAVE CLEARED" beat, the breather between waves, or the end.
+ * "WAVE CLEARED" beat, the breather between waves, or the end. Endless runs
+ * stop at a checkpoint every few waves until the players choose (`choose`).
  */
-export type WavePhase = 'banner' | 'fighting' | 'cleared' | 'breather' | 'victory' | 'defeat';
+export type WavePhase =
+  'banner' | 'fighting' | 'cleared' | 'checkpoint' | 'breather' | 'victory' | 'defeat';
 
 /** What the HUD shows (M5-6a). Plain numbers, read-only. */
 export interface WaveStatus {
@@ -25,6 +29,8 @@ export interface WaveStatus {
   /** 1-based. */
   readonly wave: number;
   readonly waves: number;
+  /** Waves go on past `waves` (endless waves): show no total. */
+  readonly endless: boolean;
   /** Alive plus not yet spawned, this wave. */
   readonly enemiesLeft: number;
   /** Time left in a timed phase (banner, cleared, breather), else 0. */
@@ -42,6 +48,8 @@ export interface WaveSurvivalOptions {
    * lost only when every player's tank is gone at once.
    */
   readonly partners?: readonly PlayerId[];
+  /** Co-op: this many times the enemies in each wave (1.5 for two players); default 1. */
+  readonly crowd?: number;
 }
 
 /** How far apart (u) the players' tanks start, side by side. */
@@ -72,6 +80,11 @@ export class WaveSurvivalMode implements GameMode {
   private readonly enemies = new Set<EntityId>();
   private readonly spawner: GateSpawner;
   private readonly seats: readonly Seat[];
+  private readonly crowd: number;
+  /** The wave being fought when it is a generated one (endless waves). */
+  private generated: WaveDef | undefined;
+  /** Mixes of enemies generated waves have had, so the next one differs. */
+  private readonly seenMixes = new Set<string>();
   private ended: RunOutcome | undefined;
   /** The playtest panel's hold: the run's clock stopped (`hold`). */
   private held = false;
@@ -100,6 +113,7 @@ export class WaveSurvivalMode implements GameMode {
       playerId,
       vehicle: undefined,
     }));
+    this.crowd = options.crowd ?? 1;
     this.spawner = new GateSpawner(def);
     this.ticks = {
       banner: secondsToTicks(def.timing.banner),
@@ -122,6 +136,7 @@ export class WaveSurvivalMode implements GameMode {
       phase: this.phase,
       wave: this.waveIndex + 1,
       waves: this.def.waves.length,
+      endless: this.def.endless !== undefined,
       enemiesLeft: this.enemiesLeft(),
       secondsLeft: this.secondsLeft(),
     };
@@ -165,6 +180,7 @@ export class WaveSurvivalMode implements GameMode {
         this.clearIfDone(context);
         break;
       case 'cleared':
+      case 'checkpoint':
         this.startBreather(context);
         break;
       case 'breather':
@@ -174,6 +190,21 @@ export class WaveSurvivalMode implements GameMode {
       case 'victory':
       case 'defeat':
         break;
+    }
+  }
+
+  /**
+   * The players' choice at a checkpoint: keep going (the breather, then the
+   * next wave) or end the run here, a victory. Anything else ignores it.
+   */
+  choose(context: ModeContext, keepGoing: boolean): void {
+    if (this.phase !== 'checkpoint' || this.ended !== undefined) {
+      return;
+    }
+    if (keepGoing) {
+      this.startBreather(context);
+    } else {
+      this.end(context, 'victory');
     }
   }
 
@@ -209,6 +240,8 @@ export class WaveSurvivalMode implements GameMode {
           this.startBreather(context);
         }
         break;
+      case 'checkpoint':
+        break; // waits for the players (`choose`)
       case 'breather':
         if (this.phaseTicks >= this.ticks.breather) {
           this.waveIndex++;
@@ -222,7 +255,7 @@ export class WaveSurvivalMode implements GameMode {
   }
 
   private get wave(): WaveDef {
-    const wave = this.def.waves[this.waveIndex];
+    const wave = this.def.waves[this.waveIndex] ?? this.generated;
     if (wave === undefined) {
       throw new Error(`No wave ${this.waveIndex + 1}`);
     }
@@ -232,13 +265,43 @@ export class WaveSurvivalMode implements GameMode {
   private beginWave(context: ModeContext): void {
     this.enter('banner');
     this.enemies.clear();
-    const lineup = context.rng.pick(this.wave.lineups);
+    const lineup = this.lineupFor(context);
     this.spawner.beginWave(lineup, this.ticks.banner);
     context.events.emit('WaveStarted', {
       wave: this.waveIndex + 1,
       waves: this.def.waves.length,
       enemies: lineup.reduce((sum, group) => sum + group.enemies.length, 0),
     });
+  }
+
+  /**
+   * This wave's fight: one of a listed wave's lineups (crowded in co-op), or,
+   * past them, a generated one that scores `growth` times the one before.
+   */
+  private lineupFor(context: ModeContext): WaveDef['lineups'][number] {
+    const listed = this.def.waves[this.waveIndex];
+    if (listed !== undefined) {
+      this.generated = undefined;
+      const lineup = context.rng.pick(listed.lineups);
+      return this.crowd === 1 ? lineup : crowded(lineup, this.crowd);
+    }
+    const endless = this.endlessDef();
+    const last = this.def.waves[this.def.waves.length - 1];
+    const step = this.waveIndex + 1 - this.def.waves.length;
+    const base = last === undefined ? 0 : averageScore(last);
+    const target = endlessTarget(base, step, endless.growth) * this.crowd;
+    const encounter = endlessEncounter(endless.encounters, step, this.crowd);
+    const fight = generateFight(context.rng, encounter, target, this.seenMixes);
+    this.seenMixes.add(mixOf(fight.lineup));
+    this.generated = { lineups: [fight.lineup], repair: endless.repair };
+    return fight.lineup;
+  }
+
+  private endlessDef(): EndlessDef {
+    if (this.def.endless === undefined) {
+      throw new Error(`No wave ${this.waveIndex + 1}, and the run isn't endless`);
+    }
+    return this.def.endless;
   }
 
   /** The players' tanks still in the world; a seat whose tank is gone waits for the breather. */
@@ -306,7 +369,11 @@ export class WaveSurvivalMode implements GameMode {
   private clearIfDone(context: ModeContext): void {
     if (this.phase === 'fighting' && this.spawner.remaining === 0 && this.enemies.size === 0) {
       context.events.emit('WaveCleared', { wave: this.waveIndex + 1 });
-      if (this.waveIndex === this.def.waves.length - 1) {
+      const endless = this.def.endless;
+      const wave = this.waveIndex + 1;
+      if (endless !== undefined && wave % endless.checkpointEvery === 0) {
+        this.reachCheckpoint(context);
+      } else if (endless === undefined && this.waveIndex === this.def.waves.length - 1) {
         this.end(context, 'victory');
       } else {
         this.enter('cleared');
@@ -337,6 +404,32 @@ export class WaveSurvivalMode implements GameMode {
         vehicle: vehicle.id,
       });
     }
+  }
+
+  /**
+   * A checkpoint (endless waves): everyone fallen is back, every tank has
+   * full armor and fresh weapons, and the run waits for the players' choice.
+   */
+  private reachCheckpoint(context: ModeContext): void {
+    this.enter('checkpoint');
+    this.standing(context);
+    this.seats.forEach((seat, index) => {
+      if (seat.vehicle === undefined) {
+        this.seat(context, seat, index);
+      }
+    });
+    for (const vehicle of this.standing(context)) {
+      vehicle.health.repair(vehicle.health.max);
+      vehicle.rearm();
+      for (const mount of vehicle.mounts) {
+        context.events.emit('VehicleRefitted', {
+          vehicle: vehicle.id,
+          hardpoint: mount.hardpoint.id,
+          weapon: mount.weapon.def.name,
+        });
+      }
+    }
+    context.events.emit('CheckpointReached', { wave: this.waveIndex + 1 });
   }
 
   private enter(phase: WavePhase): void {

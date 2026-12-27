@@ -202,3 +202,9 @@ export const TEST_PANEL_KEY = 'KeyT';
 
 /** Opens the debug weapon picker (walker spike): swap the player's two weapons mid-run. */
 export const WEAPON_PICKER_KEY = 'KeyL';
+
+/** Held: the kill board, each player's kills by kind of enemy (`ui/KillBoard`). */
+export const KILL_BOARD_KEY = 'Tab';
+
+/** An endless run's checkpoint (`ui/CheckpointPrompt`): keep going, or end the run a victory. */
+export const CHECKPOINT_KEYS = { keepGoing: 'Enter', end: 'Backspace' } as const;

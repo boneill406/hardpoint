@@ -31,7 +31,13 @@ export type SimDebugAction =
   /** A wave run stops its clock: no new enemies, no countdowns, until released. */
   | { readonly kind: 'holdWaves'; readonly on: boolean }
   /** A wave run's current wave cleared at once (its enemies destroyed), or its countdown ended. */
-  | { readonly kind: 'skipWave' };
+  | { readonly kind: 'skipWave' }
+  /**
+   * The players' choice at an endless run's checkpoint: keep going, or end
+   * the run a victory. Not a debug action, but a choice made outside a tick,
+   * so it rides the same way in (T-263).
+   */
+  | { readonly kind: 'checkpoint'; readonly keepGoing: boolean };
 
 /** A weapon swapped onto a hardpoint (the walker spike's weapon picker, a soldier's kit). */
 export interface RefitAction {

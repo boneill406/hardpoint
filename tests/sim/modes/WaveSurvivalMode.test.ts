@@ -19,6 +19,8 @@ import { WaveSurvivalMode } from '../../../src/sim/modes/WaveSurvivalMode';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
 import { PlayerController } from '../../../src/sim/vehicles/controllers/PlayerController';
+import { TestBench } from '../../../src/sim/debug/TestBench';
+import { ENDLESS_WAVES } from '../../../src/sim/defs/waves';
 import { seconds } from '../physics/overlap';
 
 // M5-1 against real Rapier on the slice arena. The player is made unkillable;
@@ -105,6 +107,7 @@ async function startRun(
     playerHealth?: number;
     start?: Vec2;
     partners?: readonly number[];
+    crowd?: number;
   } = {},
 ): Promise<Run> {
   const mode = new WaveSurvivalMode(
@@ -116,6 +119,7 @@ async function startRun(
       playerId: 1,
       ...(options.startWave === undefined ? {} : { startWave: options.startWave }),
       ...(options.partners === undefined ? {} : { partners: options.partners }),
+      ...(options.crowd === undefined ? {} : { crowd: options.crowd }),
     },
   );
   const simulation = new Simulation({
@@ -126,6 +130,7 @@ async function startRun(
         ? SLICE_ARENA
         : { ...SLICE_ARENA, playerStart: { position: options.start, heading: 0 } },
     mode,
+    bench: new TestBench({ gates: SLICE_WAVES, waves: mode, invincible: false }),
   });
   const run = new Run(simulation, mode);
   simulation.events.flush();
@@ -625,5 +630,65 @@ describe('WaveSurvivalMode: co-op (ADR-0010)', () => {
     run.step(1);
     expect(run.ended).toEqual([{ outcome: 'defeat', wave: 1 }]);
     run.simulation.dispose();
+  });
+});
+
+describe('WaveSurvivalMode: endless waves', () => {
+  const ENDLESS: WaveSurvivalDef = { ...FIRST_LINEUPS, endless: ENDLESS_WAVES };
+
+  /** Removes every enemy as it comes until the wave is over. */
+  function clearWave(run: Run): void {
+    for (let i = 0; i < seconds(120); i++) {
+      const { phase } = run.mode.status;
+      if (phase !== 'banner' && phase !== 'fighting') {
+        return;
+      }
+      run.step(1, () => run.killEnemies());
+    }
+    throw new Error('the wave never cleared');
+  }
+
+  it('after wave 5 the run stops at a checkpoint: armor full, a fallen partner back, no victory', async () => {
+    const run = await startRun({ def: ENDLESS, startWave: 5, partners: [2], playerHealth: 100 });
+    const tanks = () =>
+      run.simulation.world.ofType(Vehicle).filter((v) => v.controller instanceof PlayerController);
+    const [first, second] = tanks();
+    if (first === undefined || second === undefined) throw new Error('missing a tank');
+    first.health.damage(60);
+    run.simulation.world.remove(second.id);
+    clearWave(run);
+    expect(run.mode.status.phase).toBe('checkpoint');
+    expect(run.ended).toEqual([]);
+    expect(tanks().map((tank) => tank.health.current)).toEqual([100, 100]);
+    run.step(seconds(30));
+    expect(run.mode.status.phase).toBe('checkpoint'); // it waits for the players
+    run.simulation.dispose();
+  });
+
+  it('keeping going brings a generated wave 6 harder than wave 5; ending is a victory', async () => {
+    const run = await startRun({ def: ENDLESS, startWave: 5 });
+    clearWave(run);
+    run.simulation.tick(new Map(), [{ kind: 'checkpoint', keepGoing: true }]);
+    run.simulation.events.flush();
+    expect(run.mode.status.phase).toBe('breather');
+    run.step(seconds(SLICE_WAVES.timing.breather) + 1);
+    expect(run.mode.status).toMatchObject({ phase: 'banner', wave: 6, endless: true });
+    expect(run.mode.status.enemiesLeft).toBeGreaterThan(0);
+
+    const stop = await startRun({ def: ENDLESS, startWave: 5 });
+    clearWave(stop);
+    stop.simulation.tick(new Map(), [{ kind: 'checkpoint', keepGoing: false }]);
+    stop.simulation.events.flush();
+    expect(stop.ended).toEqual([{ outcome: 'victory', wave: 5 }]);
+    run.simulation.dispose();
+    stop.simulation.dispose();
+  });
+
+  it('in co-op each wave brings half as many enemies again', async () => {
+    const solo = await startRun({ startWave: 4 });
+    const pair = await startRun({ startWave: 4, crowd: 1.5 });
+    expect(pair.mode.status.enemiesLeft).toBe(Math.round(solo.mode.status.enemiesLeft * 1.5));
+    solo.simulation.dispose();
+    pair.simulation.dispose();
   });
 });

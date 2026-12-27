@@ -7,6 +7,7 @@ import { ROOM_FLOOR } from '../../../src/sim/defs/rooms';
 import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { SLICE_WAVES } from '../../../src/sim/defs/waves';
 import { WAVE_MAP_NAMES, WAVE_MAPS } from '../../../src/sim/defs/waveMaps';
+import { COOP_ARENA } from '../../../src/sim/defs/arenas';
 
 /** How far apart (u) two boxes are: 0 when they touch or overlap. */
 function gapBetween(a: BoxDef, b: BoxDef): number {
@@ -18,12 +19,21 @@ const point = (at: Vec2): BoxDef => ({ center: at, width: 0, depth: 0 });
 /** As the sketcher checks a room: tanks get through 3.5 u, and gates keep 4.5 u clear. */
 const RULES = { gap: ROOM_FLOOR.cover.gap, gateClear: ROOM_FLOOR.cover.entryClear } as const;
 
-describe.each(WAVE_MAP_NAMES)('wave map %s (from the room sketcher)', (name) => {
-  const map = WAVE_MAPS[name];
+const MAPS = [
+  ...WAVE_MAP_NAMES.map((name) => ({
+    name,
+    map: WAVE_MAPS[name],
+    size: ROOM_FLOOR.room,
+    gates: 8,
+  })),
+  { name: 'co-op', map: COOP_ARENA, size: { width: 60, depth: 52 }, gates: 7 },
+];
+
+describe.each(MAPS)('wave map $name', ({ map, size, gates }) => {
   const pieces = [...map.pillars, ...map.crates];
 
-  it('is a room of rooms mode’s size, every piece on its floor', () => {
-    expect([map.width, map.depth]).toEqual([ROOM_FLOOR.room.width, ROOM_FLOOR.room.depth]);
+  it('is its size, every piece on its floor', () => {
+    expect([map.width, map.depth]).toEqual([size.width, size.depth]);
     for (const piece of pieces) {
       expect(Math.abs(piece.center.x) + piece.width / 2).toBeLessThanOrEqual(map.width / 2);
       expect(Math.abs(piece.center.z) + piece.depth / 2).toBeLessThanOrEqual(map.depth / 2);
@@ -39,8 +49,8 @@ describe.each(WAVE_MAP_NAMES)('wave map %s (from the room sketcher)', (name) => 
     });
   });
 
-  it('has its eight gates on the walls, each kept clear, and you start in the open', () => {
-    expect(map.gates).toHaveLength(8);
+  it('has its gates on the walls, each kept clear, and you start in the open', () => {
+    expect(map.gates).toHaveLength(gates);
     for (const gate of map.gates) {
       const onWall =
         Math.abs(Math.abs(gate.position.x) - map.width / 2) < 1e-9 ||

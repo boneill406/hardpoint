@@ -1,4 +1,4 @@
-import type { WaveSurvivalDef } from '../modes/WaveDef';
+import type { EndlessDef, WaveSurvivalDef } from '../modes/WaveDef';
 import {
   FLAME_SQUAD,
   GUN_SQUAD,
@@ -149,4 +149,41 @@ export const SLICE_WAVES: WaveSurvivalDef = {
       repair: 0,
     },
   ],
+};
+
+/**
+ * Endless waves (Brendan, 2026-12-26): past wave 5, each wave is a generated
+ * fight about 15% harder than the one before, from wave 5's average score,
+ * with a checkpoint after every fifth wave. Starting values for playing with.
+ */
+export const ENDLESS_WAVES: EndlessDef = {
+  encounters: {
+    squads: [
+      { enemies: [LIGHT], from: 'one-gate' },
+      { enemies: [LIGHT, LIGHT], from: 'one-gate' },
+      { enemies: [LIGHT, LIGHT, LIGHT], from: 'spread' },
+      { enemies: [SCOUT_CAR, SCOUT_CAR], from: 'one-gate' },
+      { enemies: [HEAVY], from: 'one-gate' },
+      { enemies: [HEAVY, LIGHT], from: 'one-gate' },
+      { enemies: [RIFLE_SQUAD], from: 'one-gate' },
+      { enemies: [ROCKET_TEAM], from: 'one-gate' },
+      { enemies: [GUN_SQUAD], from: 'one-gate' },
+      { enemies: [FLAME_SQUAD], from: 'one-gate' },
+      { enemies: [HEAVY, RIFLE_SQUAD], from: 'one-gate' },
+    ],
+    groups: [2, 4],
+    gap: [4, 10],
+    mostEnemies: 7,
+    mostOnFoot: 2,
+    mostOf: [
+      { enemy: HEAVY, count: 2 },
+      { enemy: SCOUT_CAR, count: 4 },
+    ],
+    tolerance: 0.1,
+    leeway: 4,
+    tries: 2000,
+  },
+  growth: 1.15,
+  checkpointEvery: 5,
+  repair: 0.2,
 };

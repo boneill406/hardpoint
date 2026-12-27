@@ -65,6 +65,9 @@ import { PLAYTEST_LINKS } from './playtestLinks';
 import { CoopLink } from './coop/CoopLink';
 import { COOP_SEATS, CoopPlay } from './coop/CoopPlay';
 import { CoopStatus } from '../ui/CoopStatus';
+import { KillBoard, type KillBoardRow } from '../ui/KillBoard';
+import { CheckpointPrompt } from '../ui/CheckpointPrompt';
+import { KILL_BOARD_KEY } from '../input/bindings';
 import { Toast } from '../ui/Toast';
 import { WeaponPicker } from '../ui/WeaponPicker';
 import {
@@ -93,7 +96,13 @@ import {
 import { HitStop } from './HitStop';
 import { loadSoldierModels } from '../render/views/infantry/soldierModel';
 import { RunPerformance, type PerformanceSummary } from './RunPerformance';
-import { formatAccuracy, formatDeployable, formatRunTime, type RunStatsSummary } from './RunStats';
+import {
+  formatAccuracy,
+  formatDeployable,
+  formatRunTime,
+  type RunStats,
+  type RunStatsSummary,
+} from './RunStats';
 
 /**
  * Application entry point. Wires input, simulation and rendering together and
@@ -256,7 +265,12 @@ function summaryRows(
       : [['Defeated by', { pictures: picture(defeatedBy, defeatedBy) }] as [string, MenuValue]]),
     run !== undefined && 'kind' in run
       ? ['Rooms cleared', `${stats.wavesCleared} / ${run.fights}`]
-      : ['Waves cleared', `${stats.wavesCleared} / ${SLICE_WAVES.waves.length}`],
+      : [
+          'Waves cleared',
+          run?.endless === true
+            ? String(stats.wavesCleared)
+            : `${stats.wavesCleared} / ${SLICE_WAVES.waves.length}`,
+        ],
     // The armor the floor should cost, to compare with the damage taken (P63).
     ...(run !== undefined && 'kind' in run
       ? [['Floor difficulty', `${Math.round(run.difficulty)}`] as [string, MenuValue]]
@@ -327,36 +341,71 @@ function menuFor(
       return loadoutMenu(session.playerTank.def, weapons);
     case 'paused':
       return { title: 'PAUSED', items: PAUSE_ITEMS };
-    case 'summary':
+    case 'summary': {
+      const picture = (vehicle: string, note: string): MenuPicture[] => {
+        const def = session.vehicleDefs.get(vehicle);
+        return def === undefined ? [] : [{ ...renderer.vehicleProfile(def), name: vehicle, note }];
+      };
+      const defOf = (vehicle: string): VehicleDef | undefined => session.vehicleDefs.get(vehicle);
+      const partner = session.partnerId;
+      const partnerStats = session.partnerStats;
+      // Co-op: a table each, yours first (both machines count both players).
+      const partnerTable: MenuTable[] =
+        partner === undefined || partnerStats === undefined
+          ? []
+          : [
+              {
+                heading: `Player ${partner}`,
+                rows: summaryRows(partnerStats.summary(), session.status, picture, defOf),
+              },
+            ];
       return {
         title: flow.outcome === 'victory' ? 'VICTORY' : 'DEFEAT',
         tone: flow.outcome === 'victory' ? 'good' : 'bad',
         tables: [
           {
+            ...(partner === undefined ? {} : { heading: `You (player ${session.playerId})` }),
             lead: ['Played as', { pictures: [vehiclePicture(session.playerTank.def, renderer)] }],
-            rows: [
-              ...summaryRows(
-                session.stats.summary(),
-                session.status,
-                (vehicle, note) => {
-                  const def = session.vehicleDefs.get(vehicle);
-                  return def === undefined
-                    ? []
-                    : [{ ...renderer.vehicleProfile(def), name: vehicle, note }];
-                },
-                (vehicle) => session.vehicleDefs.get(vehicle),
-              ),
-            ],
+            rows: summaryRows(session.stats.summary(), session.status, picture, defOf),
           },
+          ...partnerTable,
           ...(performanceShown === undefined ? [] : [performanceShown]),
         ],
         lines: [`Seed ${session.seed}`],
         items: arsenal ? SUMMARY_ITEMS_LOADOUT : SUMMARY_ITEMS,
       };
+    }
     case 'playing':
     case 'ending':
       return undefined;
   }
+}
+
+/** The kill board's lines: you, then in co-op the other player. */
+function killBoardRows(session: GameSession, renderer: Renderer): KillBoardRow[] {
+  const defOf = (vehicle: string): VehicleDef | undefined => session.vehicleDefs.get(vehicle);
+  const rowOf = (stats: RunStats, who: string, you: boolean): KillBoardRow => {
+    const { kills, killsByVehicle } = stats.summary();
+    return {
+      who,
+      you,
+      kills,
+      kinds: weakestFirst(killsByVehicle, defOf).flatMap(({ vehicle, count }) => {
+        const def = defOf(vehicle);
+        return def === undefined
+          ? []
+          : [{ ...renderer.vehicleProfile(def), name: vehicle, note: `×${count}` }];
+      }),
+    };
+  };
+  const partner = session.partnerId;
+  const partnerStats = session.partnerStats;
+  return [
+    rowOf(session.stats, partner === undefined ? 'You' : `You (P${session.playerId})`, true),
+    ...(partner === undefined || partnerStats === undefined
+      ? []
+      : [rowOf(partnerStats, `P${partner}`, false)]),
+  ];
 }
 
 /** What you drove, for the summary (P70). "Player tank" would read oddly to the player. */
@@ -478,6 +527,27 @@ async function start(): Promise<void> {
       const values = currentDevValues(window.location.search, DEBUG_PARAM_SPECS);
       window.location.search = devQuery({ ...values, look }, DEBUG_PARAM_SPECS);
     },
+  });
+  // An endless run's checkpoint: the choice goes in as a tick action, so in co-op both get it.
+  const checkpoint = new CheckpointPrompt(document.body, (keepGoing) =>
+    pendingDebug.push({ kind: 'checkpoint', keepGoing }),
+  );
+  // Tab held: the kill board.
+  const killBoard = new KillBoard(document.body);
+  let boardHeld = false;
+  window.addEventListener('keydown', (event) => {
+    if (event.code === KILL_BOARD_KEY) {
+      event.preventDefault(); // Tab would move the focus
+      boardHeld = true;
+    }
+  });
+  window.addEventListener('keyup', (event) => {
+    if (event.code === KILL_BOARD_KEY) {
+      boardHeld = false;
+    }
+  });
+  window.addEventListener('blur', () => {
+    boardHeld = false;
   });
   // Placing: the click is the panel's, not the gun's (ahead of the keyboard device's own listener).
   window.addEventListener(
@@ -1196,6 +1266,18 @@ async function start(): Promise<void> {
     banner.update(run === undefined || !inPlay ? undefined : runHudState(run).banner);
     viewToast.update(elapsedSeconds);
     session.updateOverlays(paused ? 0 : elapsedSeconds);
+    const status = session.status;
+    checkpoint.update(
+      inPlay && status !== undefined && !('kind' in status) && status.phase === 'checkpoint'
+        ? status.wave
+        : undefined,
+    );
+    killBoard.update(
+      'KILLS',
+      boardHeld && (inPlay || flow.state === 'paused')
+        ? killBoardRows(session, renderer)
+        : undefined,
+    );
     if (coop !== undefined) {
       const partner = session.partnerTanks()[0];
       coopStatus?.placeTag(

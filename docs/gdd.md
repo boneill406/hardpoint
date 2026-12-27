@@ -22,7 +22,9 @@ Summary → Restart (instant, new arena) | Title
 | During wave | Enemies arrive in timed **spawn groups**: one tank or several at once, from one gate or spread over several; which gate is picked randomly each run, so the order can't be learned (M5 plan D2) |
 | Wave cleared | Last enemy destroyed → "WAVE CLEARED" |
 | Breather | 5 s countdown. Armor repairs (see §4; set per wave). Destroyed crates stay destroyed |
-| Victory | Wave 5 cleared → summary |
+| Checkpoint | Wave 5 cleared, and every fifth wave after (endless waves, Brendan, 2026-12-26): "CHECKPOINT", armor full, weapons fresh, a fallen co-op partner back; keep going (Enter) or end the run (Backspace) |
+| Victory | The run ended at a checkpoint → summary |
+| Endless waves | Past wave 5 each wave is generated (`generateFight`) about 15% harder than the one before, from wave 5's average score; more enemies, groups and heavies allowed as it goes (`defs/waves.ts` `ENDLESS_WAVES`) |
 | Defeat | Player armor reaches 0 → brief destruction moment → summary |
 
 ### Waves

@@ -34,7 +34,7 @@ export interface WaveHudState {
 export function waveHudState(status: WaveStatus): WaveHudState {
   const fighting = status.phase === 'banner' || status.phase === 'fighting';
   return {
-    wave: `Wave ${status.wave} / ${status.waves}`,
+    wave: waveName(status, 'Wave'),
     enemies: fighting ? String(status.enemiesLeft) : undefined,
     countdown:
       status.phase === 'breather'
@@ -44,12 +44,19 @@ export function waveHudState(status: WaveStatus): WaveHudState {
   };
 }
 
+/** "Wave 2 / 5", or in an endless run just "Wave 7". */
+function waveName(status: WaveStatus, word: string): string {
+  return status.endless ? `${word} ${status.wave}` : `${word} ${status.wave} / ${status.waves}`;
+}
+
 function bannerFor(status: WaveStatus): BannerState | undefined {
   switch (status.phase) {
     case 'banner':
-      return { text: `WAVE ${status.wave} / ${status.waves}`, tone: 'info' };
+      return { text: waveName(status, 'WAVE'), tone: 'info' };
     case 'cleared':
       return { text: 'WAVE CLEARED', tone: 'good' };
+    case 'checkpoint':
+      return { text: 'CHECKPOINT', tone: 'good' };
     case 'victory':
       return { text: 'VICTORY', tone: 'good' };
     case 'defeat':

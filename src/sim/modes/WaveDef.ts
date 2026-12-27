@@ -3,6 +3,7 @@ import type { Team } from '../ai/Squad';
 import type { InfantryAiDef } from '../ai/InfantryAiDef';
 import type { ScoutAiDef } from '../ai/ScoutAiDef';
 import type { VehicleDef } from '../vehicles/VehicleDef';
+import type { EncounterDef } from './EncounterDef';
 
 /** One kind of enemy: what it drives and how it fights (M7-2b). */
 export interface EnemyDef {
@@ -95,4 +96,25 @@ export interface WaveSurvivalDef {
   readonly timing: WaveTimingDef;
   readonly slots: SpawnSlotsDef;
   readonly waves: readonly WaveDef[];
+  /** Waves past the last one listed, generated harder each time, with checkpoints (endless waves). */
+  readonly endless?: EndlessDef;
+}
+
+/**
+ * Endless waves (Brendan, 2026-12-26): after the listed waves, each wave is a
+ * generated fight (`generateFight`) scoring `growth` times the one before,
+ * starting from the last listed wave's average. Every `checkpointEvery`
+ * waves the run stops at a checkpoint: armor full, weapons fresh, a fallen
+ * co-op partner back, and the players choose to keep going or end it as a
+ * victory.
+ */
+export interface EndlessDef {
+  /** What generated waves are made of; its limits on numbers grow with each wave (`endlessEncounter`). */
+  readonly encounters: EncounterDef;
+  /** Each generated wave's score over the one before. */
+  readonly growth: number;
+  /** A checkpoint after every this many waves (the listed ones count). */
+  readonly checkpointEvery: number;
+  /** Fraction of max armor repaired in the breather after a generated wave. */
+  readonly repair: number;
 }

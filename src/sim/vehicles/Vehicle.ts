@@ -119,6 +119,17 @@ export class Vehicle extends Entity implements VehicleView {
     ].sort((a, b) => this.hardpointIndex(a) - this.hardpointIndex(b));
   }
 
+  /**
+   * Every weapon fresh: the same ones refitted, so reloads, heat and charges
+   * start over (an endless run's checkpoint). The barrels are the same, so
+   * the physics bodies need no rebuild.
+   */
+  rearm(): void {
+    for (const mount of [...this.mountList]) {
+      this.refit(mount.hardpoint.id, mount.weapon.def);
+    }
+  }
+
   private hardpointIndex(mount: WeaponMount): number {
     return this.def.hardpoints.indexOf(mount.hardpoint);
   }
