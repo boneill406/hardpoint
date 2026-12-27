@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Lockstep, type TickInput } from '../../../src/app/coop/Lockstep';
-import { decodeAction, encodeAction, encodeCommand, roundTrip } from '../../../src/app/coop/wire';
+import {
+  decodeAction,
+  encodeAction,
+  encodeCommand,
+  roundTrip,
+  type WireAction,
+} from '../../../src/app/coop/wire';
+import { WEAPONS } from '../../../src/sim/defs/weapons';
 import { worldPrint } from '../../../src/app/coop/worldPrint';
 import { TEST_SPAWNS } from '../../../src/app/testPanelActions';
 import { Simulation } from '../../../src/sim/core/Simulation';
@@ -30,6 +37,15 @@ describe('co-op wire (ADR-0010)', () => {
     const command = drive(17, 1);
     expect(roundTrip(command)).toEqual({ ...command, fireUtility: false });
     expect(roundTrip({ ...command, aimPoint: new Vec2(-0, 1) }).aimPoint?.x).toBe(0);
+  });
+
+  it('a refit goes as its weapon id, and comes back as the same weapon on the same vehicle', () => {
+    const weapon = WEAPONS['railgun'];
+    if (weapon === undefined) throw new Error('no railgun');
+    const refit = { kind: 'refit', vehicle: 2, hardpoint: 'main', weapon } as const;
+    const wire = encodeAction(refit);
+    expect(wire).toEqual({ kind: 'refit', vehicle: 2, hardpoint: 'main', weapon: 'railgun' });
+    expect(decodeAction(JSON.parse(JSON.stringify(wire)) as WireAction)).toEqual(refit);
   });
 
   it('a spawn goes as its button, and comes back as the same enemy def', () => {

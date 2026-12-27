@@ -1,6 +1,7 @@
 import type { SimDebugAction } from '../../sim/core/SimDebugAction';
 import { Vec2 } from '../../sim/core/Vec2';
 import type { VehicleCommand } from '../../sim/vehicles/VehicleCommand';
+import { WEAPONS } from '../../sim/defs/weapons';
 import { TEST_SPAWNS } from '../testPanelActions';
 
 /** A ground point as JSON: `[x, z]`. */
@@ -17,7 +18,8 @@ export interface WireCommand {
 
 /**
  * A playtest-panel action as JSON. Enemies go as their spawn button's index,
- * since a def is not data to send. Refits (the playground's) don't go at all.
+ * since a def is not data to send; a refit's weapon as its id in `WEAPONS`
+ * (the playground's picker; a weapon not there, a soldier's, doesn't go).
  */
 export type WireAction =
   | { readonly kind: 'invincible'; readonly on: boolean }
@@ -33,7 +35,13 @@ export type WireAction =
   | { readonly kind: 'resetCover' }
   | { readonly kind: 'holdWaves'; readonly on: boolean }
   | { readonly kind: 'skipWave' }
-  | { readonly kind: 'checkpoint'; readonly keepGoing: boolean };
+  | { readonly kind: 'checkpoint'; readonly keepGoing: boolean }
+  | {
+      readonly kind: 'refit';
+      readonly vehicle: number;
+      readonly hardpoint: string;
+      readonly weapon: string;
+    };
 
 function point(v: Vec2): WirePoint {
   return [v.x, v.z];
@@ -80,8 +88,12 @@ function spawnIndex(action: { readonly enemy: unknown }): number {
 /** The action as JSON, or undefined for one that can't go (a refit, an enemy with no button). */
 export function encodeAction(action: SimDebugAction): WireAction | undefined {
   switch (action.kind) {
-    case 'refit':
-      return undefined;
+    case 'refit': {
+      const weapon = Object.keys(WEAPONS).find((id) => WEAPONS[id] === action.weapon);
+      return weapon === undefined
+        ? undefined
+        : { kind: 'refit', vehicle: action.vehicle, hardpoint: action.hardpoint, weapon };
+    }
     case 'spawn': {
       const enemy = spawnIndex(action);
       return enemy < 0
@@ -99,6 +111,12 @@ export function encodeAction(action: SimDebugAction): WireAction | undefined {
 
 export function decodeAction(wire: WireAction): SimDebugAction | undefined {
   switch (wire.kind) {
+    case 'refit': {
+      const weapon = WEAPONS[wire.weapon];
+      return weapon === undefined
+        ? undefined
+        : { kind: 'refit', vehicle: wire.vehicle, hardpoint: wire.hardpoint, weapon };
+    }
     case 'spawn': {
       const spawn = TEST_SPAWNS[wire.enemy];
       return spawn === undefined

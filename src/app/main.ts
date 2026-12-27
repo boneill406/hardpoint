@@ -235,7 +235,7 @@ function coopParams(debug: DebugParams): DebugParams {
     console.warn('Co-op needs the dev server (npm run dev -- --host): playing alone');
     return { ...debug, coop: 'off' };
   }
-  return { ...debug, mode: 'waves', arsenal: false, hitstop: false, chassis: 'tank' };
+  return { ...debug, mode: 'waves', hitstop: false, chassis: 'tank' };
 }
 
 /**
@@ -251,6 +251,7 @@ function coopRules(debug: DebugParams): Record<string, string> {
     wrecks: String(debug.wrecks),
     armor: debug.armor ?? 'per def',
     invincible: String(debug.invincible),
+    playground: String(debug.arsenal),
   };
 }
 
@@ -627,6 +628,8 @@ async function start(): Promise<void> {
   const showWeapons = (): void =>
     weaponPicker?.show(shownWeapons(session.playerTank, weaponChoice));
   showWeapons();
+  /** The tank your picks were last fitted to: a new one (back after being destroyed) gets them too. */
+  let fittedTank: number | undefined;
   /** On foot: the gun last picked, kept on restart. */
   let soldierKit: SoldierKit = 'rifle';
   const gate = new InputGate();
@@ -666,6 +669,8 @@ async function start(): Promise<void> {
   const restart = (): void => (coop === undefined ? void newRun('playing') : coop.restart());
   const toTitle = (): void => (coop === undefined ? void newRun('title') : coop.restart());
   const toLoadout = (): void => void newRun('loadout');
+  /** The playground's loadout screen; not in co-op, where a run starts for both at once (pick with L instead). */
+  const loadoutScreen = debug.arsenal && coop === undefined;
   /** The loadout screen's left / right (P26): the next or previous weapon for that row's slot. */
   const stepWeapon = (row: number, step: 1 | -1): void => {
     const slot = LOADOUT_SLOTS[row]?.slot;
@@ -689,7 +694,7 @@ async function start(): Promise<void> {
     if (flow.state === 'paused') {
       [() => flow.resume(), restart, toTitle][index]?.();
     } else if (flow.state === 'summary') {
-      (debug.arsenal ? [restart, toLoadout, toTitle] : [restart, toTitle])[index]?.();
+      (loadoutScreen ? [restart, toLoadout, toTitle] : [restart, toTitle])[index]?.();
     } else if (flow.state === 'loadout' && index === LOADOUT_SLOTS.length) {
       flow.start();
       gate.block(); // a click lands between frames, so the frame loop can't see the change
@@ -1231,6 +1236,14 @@ async function start(): Promise<void> {
         : { ...wanted, move: moveFacing(wanted.move, lookAim.heading) };
     const command = steadyPlay ? fireLatch.apply(faced) : IDLE_COMMAND;
     runPerformance.frame(elapsedSeconds, flow.ticking);
+    // Your tank back after being destroyed (co-op) comes with its def's guns: fit your picks again.
+    const tankNow = session.playerTank.id;
+    if (tankNow !== fittedTank) {
+      if (fittedTank !== undefined && weaponPicker !== undefined) {
+        pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
+      }
+      fittedTank = tankNow;
+    }
     const { simulation } = session;
     hitStop.update(elapsedSeconds);
     // Hit-stop holds the sim like pause does; the frame still renders (M6-1b).
@@ -1267,7 +1280,7 @@ async function start(): Promise<void> {
         flow,
         debug.perf ? performanceTable(runPerformance.summary()) : undefined,
         shownWeapons(session.playerTank, weaponChoice),
-        debug.arsenal,
+        loadoutScreen,
         renderer,
       );
       if (content === undefined) {
