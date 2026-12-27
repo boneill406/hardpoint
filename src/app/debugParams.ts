@@ -22,6 +22,14 @@ function isSoldierBodies(value: string): value is SoldierBodies {
 }
 
 /** Debug switches read from the page URL, e.g. `http://localhost:5173/?fps=20&interp=off&pad=direct`. */
+/** How co-op is played: alone (`off`), in lockstep (`on`), or with player 1 hosting (`host`). */
+export const COOP_MODES = ['off', 'on', 'host'] as const;
+export type CoopMode = (typeof COOP_MODES)[number];
+
+function isCoopMode(value: string): value is CoopMode {
+  return (COOP_MODES as readonly string[]).includes(value);
+}
+
 export interface DebugParams {
   /** Render at most this many frames per second, to see how the game copes with a slow machine. */
   readonly fps: number | undefined;
@@ -87,8 +95,11 @@ export interface DebugParams {
   readonly respawn: boolean;
   /** `?invincible=on`: hits never bring your vehicle below 1 health, in any mode (playtesting). */
   readonly invincible: boolean;
-  /** `?coop=on`: a wave run for two over a home network, through the dev server (ADR-0010). */
-  readonly coop: boolean;
+  /**
+   * A wave run for two over a home network, through the dev server: `?coop=on`
+   * in lockstep (ADR-0010), `?coop=host` with player 1's page hosting (ADR-0011).
+   */
+  readonly coop: CoopMode;
   /** `?wrecks=off`: destroyed tanks and Humvees vanish, as before wrecks plan W1; on by default. */
   readonly wrecks: boolean;
   /** `?allies=off`: a wave run without computer allies (a light tank and riflemen on your side); on by default. */
@@ -269,9 +280,10 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     name: 'coop',
     label: 'Co-op',
     group: 'Game',
-    kind: 'toggle',
+    kind: 'choice',
+    options: [...COOP_MODES],
     default: 'off',
-    help: 'Two players over wifi: run npm run dev -- --host, both open its address with ?coop=on. Wave runs only',
+    help: 'Two players over wifi: run npm run dev -- --host, both open its address with the same choice. on: lockstep, both games tick together. host: the first page in runs the game and the other follows it (if lockstep stutters). Wave runs only',
   },
   {
     name: 'invincible',
@@ -579,6 +591,11 @@ export function readDebugParams(search: string): DebugParams {
     warn('squad', squad, Object.keys(SQUADS).join(' | '));
   }
 
+  const coop = params.get('coop');
+  const coopValid = coop !== null && isCoopMode(coop);
+  if (coop !== null && !coopValid) {
+    warn('coop', coop, COOP_MODES.join(' | '));
+  }
   const dummies = params.get('dummies');
   const dummiesValid = dummies !== null && isDummyKind(dummies);
   if (dummies !== null && !dummiesValid) {
@@ -634,7 +651,6 @@ export function readDebugParams(search: string): DebugParams {
     'hp',
     'respawn',
     'invincible',
-    'coop',
     'wrecks',
     'allies',
     'ai',
@@ -675,7 +691,7 @@ export function readDebugParams(search: string): DebugParams {
     dummies: dummiesValid ? dummies : 'off',
     respawn: params.get('respawn') !== 'off',
     invincible: params.get('invincible') === 'on',
-    coop: params.get('coop') === 'on',
+    coop: coopValid ? coop : 'off',
     wrecks: params.get('wrecks') !== 'off',
     allies: params.get('allies') !== 'off',
     ai: params.get('ai') === 'on',

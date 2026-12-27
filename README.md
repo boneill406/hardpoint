@@ -24,7 +24,7 @@ You should see the arena floor from the game's high-angle camera. The browser co
 | Command | What it does |
 |---|---|
 | `npm run dev` | Dev server with hot reload |
-| `npm run dev -- --host` | The same, open to your network: co-op on two Macs, both on its Network address with `?coop=on` (ADR-0010) |
+| `npm run dev -- --host` | The same, open to your network: co-op on two Macs, both on its Network address with `?coop=on` (lockstep, ADR-0010) or `?coop=host` (the first page in hosts, ADR-0011) |
 | `npm run build` | Typecheck, then production build into `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm test` | Run the Vitest suite once |

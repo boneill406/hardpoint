@@ -108,4 +108,56 @@ describe('Lockstep (ADR-0010)', () => {
     expect(second?.slice(0, 10)).toEqual(first?.slice(0, 10));
     machines.forEach((m) => m.simulation.dispose());
   });
+
+  it("host mode: the guest counts the ticks it has in hand, and plays the host's game tick for tick", async () => {
+    const machine = async (seat: number) => {
+      const mode = new WaveSurvivalMode(
+        { ...SLICE_WAVES, player: PLAYER_TANK },
+        { playerId: 1, partners: [2] },
+      );
+      const simulation = new Simulation({
+        seed: 91,
+        physics: await RapierPhysicsWorld.create(),
+        arena: SLICE_ARENA,
+        mode,
+      });
+      return { simulation, step: new Lockstep(seat, [1, 2], 0) };
+    };
+    const host = await machine(1);
+    const guest = await machine(2);
+    const prints: string[][] = [[], []];
+    const print = (index: number, m: typeof host): void => {
+      if (m.step.tick % 60 === 0) prints[index]?.push(worldPrint(m.simulation.world.all()));
+    };
+    let guestCommand = input(drive(0, 2));
+    const inFlight: { tick: number; inputs: TickInput[] }[] = [];
+    for (let frame = 0; frame < 900; frame++) {
+      // The host never waits: its own input and the guest's latest.
+      const tick = host.step.schedule(input(drive(host.step.tick, 1)));
+      const sent = [input(drive(tick, 1)), guestCommand];
+      host.step.receive(2, tick, guestCommand);
+      const { commands, actions } = host.step.take();
+      host.simulation.tick(commands, actions);
+      print(0, host);
+      inFlight.push({ tick, inputs: sent });
+      // The guest hears in bursts, and runs all it has every fourth frame.
+      if (frame % 4 === 3) {
+        for (const { tick: t, inputs } of inFlight.splice(0)) {
+          inputs.forEach((one, seat) => guest.step.receive(seat + 1, t, one));
+        }
+        expect(guest.step.readyAhead()).toBe(host.step.tick - guest.step.tick);
+        while (guest.step.ready()) {
+          const ran = guest.step.take();
+          guest.simulation.tick(ran.commands, ran.actions);
+          print(1, guest);
+        }
+        guestCommand = input(drive(guest.step.tick, 2));
+      }
+    }
+    expect(guest.step.readyAhead()).toBe(0);
+    expect(prints[0]?.length).toBe(15);
+    expect(prints[1]).toEqual(prints[0]);
+    host.simulation.dispose();
+    guest.simulation.dispose();
+  });
 });

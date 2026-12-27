@@ -61,6 +61,18 @@ export class Lockstep {
     return got !== undefined && this.seats.every((seat) => got.has(seat));
   }
 
+  /** How many ticks in a row, from the next, have every player's input (host mode's guest). */
+  readyAhead(): number {
+    let count = 0;
+    for (;;) {
+      const got = this.inputs.get(this.next + count);
+      if (got === undefined || !this.seats.every((seat) => got.has(seat))) {
+        return count;
+      }
+      count++;
+    }
+  }
+
   /** Files this machine's input for `delay` ticks on; returns the tick, to send with it. */
   schedule(input: TickInput): number {
     const tick = this.next + this.delay;

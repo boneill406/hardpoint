@@ -228,12 +228,12 @@ const COOP_TAG_HEIGHT = 2.2;
  * by the relay. Without the dev server there is no relay, so no co-op.
  */
 function coopParams(debug: DebugParams): DebugParams {
-  if (!debug.coop) {
+  if (debug.coop === 'off') {
     return debug;
   }
   if (!CoopLink.available()) {
     console.warn('Co-op needs the dev server (npm run dev -- --host): playing alone');
-    return { ...debug, coop: false };
+    return { ...debug, coop: 'off' };
   }
   return { ...debug, mode: 'waves', arsenal: false, hitstop: false, chassis: 'tank' };
 }
@@ -438,11 +438,15 @@ async function start(): Promise<void> {
   const debug = coopParams(readDebugParams(window.location.search));
   logDebug(debug);
   // Co-op (ADR-0010): join the relay at once, so the other page can pair while this one loads.
-  const coopStatus = debug.coop ? new CoopStatus(document.body) : undefined;
+  const coopStatus = debug.coop === 'off' ? undefined : new CoopStatus(document.body);
   const coop =
     coopStatus === undefined
       ? undefined
-      : new CoopPlay(coopStatus, (on) => (on ? flow.pause() : flow.resume()));
+      : new CoopPlay(
+          coopStatus,
+          (on) => (on ? flow.pause() : flow.resume()),
+          debug.coop === 'host' ? 'host' : 'lockstep',
+        );
 
   const canvas = getCanvas();
   setLook(debug.look); // the toy looks: before anything is built

@@ -2,9 +2,10 @@ import type { SimDebugAction } from '../../sim/core/SimDebugAction';
 import type { Simulation } from '../../sim/core/Simulation';
 import type { PlayerId, VehicleCommand } from '../../sim/vehicles/VehicleCommand';
 import type { CoopStatus } from '../../ui/CoopStatus';
-import { CoopLink, type CoopRun } from './CoopLink';
-import { Lockstep } from './Lockstep';
-import { encodeAction, encodeCommand, type WireAction } from './wire';
+import { IDLE_COMMAND } from '../../sim/vehicles/VehicleCommand';
+import { CoopLink, type CoopNet, type CoopRun } from './CoopLink';
+import { Lockstep, type TickInput } from './Lockstep';
+import { encodeAction, encodeCommand, type WireAction, type WireCommand } from './wire';
 import { worldPrint } from './worldPrint';
 
 /** The two players, in seat order (the relay seats the first page to join as 1). */
@@ -19,14 +20,34 @@ const MAX_CATCH_UP = 6;
 /** Every this many ticks (half a second) both machines compare fingerprints of their worlds. */
 const PRINT_EVERY = 30;
 
+/** Host mode: the guest runs at most this many ticks a frame, to catch up with the host. */
+const GUEST_CATCH_UP = 10;
+
+/** Host mode: the guest keeps this many of the host's ticks in hand, to ride out wifi's jitter. */
+const GUEST_CUSHION = 2;
+
 /** Waiting longer than this (ms) for the other machine's input says so on screen. */
 const SAY_WAITING_MS = 600;
+
+/**
+ * The input as the other machine will read it. JSON loses the sign of zero,
+ * so this machine's own input goes through it too, or a −0 here and a 0 there
+ * could set the two games apart.
+ */
+function onWire(input: TickInput): TickInput {
+  return JSON.parse(JSON.stringify(input)) as TickInput;
+}
 
 /**
  * This machine's side of a co-op run (ADR-0010): joins the relay, takes the
  * runs it deals (seed and number), and steps the simulation in lockstep with
  * the other machine. The app calls `step` instead of ticking the sim itself,
  * and restarts when `takeRun` hands it a new run.
+ *
+ * In host mode (`?coop=host`, ADR-0011) player 1's page is the host: it ticks
+ * as its own clock allows, never waiting, with the guest's latest command, and
+ * sends the guest each tick's inputs; the guest's page runs exactly those. So
+ * a slow link makes the guest's game lag, not both stall.
  */
 export class CoopPlay {
   private readonly link: CoopLink;
@@ -37,12 +58,17 @@ export class CoopPlay {
   private resolveFirst: ((run: CoopRun) => void) | undefined;
   private lastTickMs = 0;
   private trouble: string | undefined;
+  /** Host mode, on the host: the guest's latest command, and actions not yet run. */
+  private guestCommand: WireCommand = encodeCommand(IDLE_COMMAND);
+  private guestActions: WireAction[] = [];
   /** The first run the relay deals, once both players are in. */
   readonly firstRun: Promise<CoopRun>;
 
   constructor(
     private readonly status: CoopStatus,
     private readonly onPause: (on: boolean) => void,
+    /** How the two pages keep one game: lockstep, or player 1 hosting. */
+    readonly net: CoopNet = 'lockstep',
   ) {
     status.show('Co-op: connecting…');
     this.firstRun = new Promise((resolve) => {
@@ -51,15 +77,34 @@ export class CoopPlay {
     this.link = new CoopLink({
       onSeat: (seat) => {
         this.seatNumber = seat;
+        const role = net === 'host' ? (seat === 1 ? ' (host)' : ' (guest)') : '';
         status.show(
-          `Co-op: you are player ${seat}. Waiting for the other player: on their Mac, open the Network address "npm run dev -- --host" printed, with ?coop=on`,
+          `Co-op: you are player ${seat}${role}. Waiting for the other player: on their Mac, open the Network address "npm run dev -- --host" printed, with ?coop=on`,
         );
       },
       onRun: (run) => this.begin(run),
       onMessage: (message) => {
         switch (message.type) {
           case 'input':
-            this.lockstep?.receive(this.partner, message.tick, message.input);
+            if (this.hosting) {
+              this.guestCommand = message.input.command;
+              this.guestActions.push(...message.input.actions);
+            } else {
+              this.lockstep?.receive(this.partner, message.tick, message.input);
+            }
+            break;
+          case 'ticks':
+            message.inputs.forEach((inputs, index) =>
+              inputs.forEach((input, seat) =>
+                this.lockstep?.receive(COOP_SEATS[seat] ?? 0, message.from + index, input),
+              ),
+            );
+            break;
+          case 'hello':
+            if (message.net !== net) {
+              this.trouble = `The other page plays co-op as ${message.net}, this one as ${net}: open both with the same link (?coop=${net === 'host' ? 'host' : 'on'}).`;
+              status.show(this.trouble, true);
+            }
             break;
           case 'print':
             this.lockstep?.printRemote(message.tick, message.print);
@@ -80,6 +125,16 @@ export class CoopPlay {
   /** This machine's player. */
   get seat(): PlayerId {
     return this.seatNumber;
+  }
+
+  /** Host mode, player 1: this page runs the game and the other follows it. */
+  get hosting(): boolean {
+    return this.net === 'host' && this.seatNumber === 1;
+  }
+
+  /** Host mode, player 2: this page runs the ticks the host sends. */
+  get following(): boolean {
+    return this.net === 'host' && this.seatNumber !== 1;
   }
 
   /** The other machine's player. */
@@ -121,26 +176,101 @@ export class CoopPlay {
     if (lockstep === undefined || this.pendingRun !== undefined) {
       return 0;
     }
+    if (this.hosting) {
+      return this.host(lockstep, simulation, steps, command, queued, nowMs);
+    }
+    if (this.following) {
+      return this.follow(lockstep, simulation, steps, command, queued, nowMs);
+    }
     this.budget = Math.min(this.budget + steps, MAX_CATCH_UP);
     let ran = 0;
     while (this.budget > 0 && lockstep.ready()) {
       const actions: WireAction[] =
         ran === 0 ? queued.splice(0).flatMap((action) => encodeAction(action) ?? []) : [];
-      const input = { command: encodeCommand(command), actions };
+      const input = onWire({ command: encodeCommand(command), actions });
       const tick = lockstep.schedule(input);
       this.link.send({ type: 'input', tick, input });
-      const inputs = lockstep.take();
-      simulation.tick(inputs.commands, inputs.actions);
-      if (lockstep.tick % PRINT_EVERY === 0) {
-        const print = worldPrint(simulation.world.all());
-        lockstep.printLocal(lockstep.tick, print);
-        this.link.send({ type: 'print', tick: lockstep.tick, print });
-      }
+      this.run(lockstep, simulation);
       this.budget--;
       ran++;
     }
     this.showState(lockstep, ran > 0 || steps === 0, nowMs);
     return ran;
+  }
+
+  /** Host mode, the host: ticks as the clock allows, with the guest's latest input, and sends what it ran. */
+  private host(
+    lockstep: Lockstep,
+    simulation: Simulation,
+    steps: number,
+    command: VehicleCommand,
+    queued: SimDebugAction[],
+    nowMs: number,
+  ): number {
+    this.budget = Math.min(this.budget + steps, MAX_CATCH_UP);
+    const from = lockstep.tick;
+    const sent: TickInput[][] = [];
+    while (this.budget > 0) {
+      const first = sent.length === 0;
+      const own = onWire({
+        command: encodeCommand(command),
+        actions: first ? queued.splice(0).flatMap((action) => encodeAction(action) ?? []) : [],
+      });
+      const guest: TickInput = {
+        command: this.guestCommand,
+        actions: first ? this.guestActions.splice(0) : [],
+      };
+      const tick = lockstep.schedule(own);
+      lockstep.receive(this.partner, tick, guest);
+      sent.push([own, guest]);
+      this.run(lockstep, simulation);
+      this.budget--;
+    }
+    if (sent.length > 0) {
+      this.link.send({ type: 'ticks', from, inputs: sent });
+    }
+    this.showState(lockstep, true, nowMs);
+    return sent.length;
+  }
+
+  /**
+   * Host mode, the guest: sends its command every frame, and runs the ticks
+   * the host sent, at the frame's pace, faster while more than a cushion is
+   * waiting, so it never falls behind for long.
+   */
+  private follow(
+    lockstep: Lockstep,
+    simulation: Simulation,
+    steps: number,
+    command: VehicleCommand,
+    queued: SimDebugAction[],
+    nowMs: number,
+  ): number {
+    const actions = queued.splice(0).flatMap((action) => encodeAction(action) ?? []);
+    this.link.send({
+      type: 'input',
+      tick: lockstep.tick,
+      input: { command: encodeCommand(command), actions },
+    });
+    const waiting = lockstep.readyAhead();
+    const extra = Math.max(0, waiting - steps - GUEST_CUSHION);
+    const due = Math.min(waiting, steps + extra, GUEST_CATCH_UP);
+    for (let i = 0; i < due; i++) {
+      this.run(lockstep, simulation);
+    }
+    this.showState(lockstep, due > 0 || steps === 0, nowMs);
+    return due;
+  }
+
+  /** Runs the next tick, fingerprinting the world every `PRINT_EVERY`. */
+  private run(lockstep: Lockstep, simulation: Simulation): void {
+    const inputs = lockstep.take();
+    simulation.tick(inputs.commands, inputs.actions);
+    if (lockstep.tick % PRINT_EVERY === 0) {
+      const print = worldPrint(simulation.world.all());
+      lockstep.printLocal(lockstep.tick, print);
+      this.link.send({ type: 'print', tick: lockstep.tick, print });
+    }
   }
 
   /** Not ticking (paused, a menu): nothing is owed, so nothing is waited for. */
@@ -150,8 +280,15 @@ export class CoopPlay {
   }
 
   private begin(run: CoopRun): void {
-    this.lockstep = new Lockstep(this.seatNumber, COOP_SEATS, INPUT_DELAY);
+    this.lockstep = new Lockstep(
+      this.seatNumber,
+      COOP_SEATS,
+      this.net === 'host' ? 0 : INPUT_DELAY,
+    );
     this.budget = 0;
+    this.guestCommand = encodeCommand(IDLE_COMMAND);
+    this.guestActions = [];
+    this.link.send({ type: 'hello', net: this.net });
     this.trouble = undefined;
     this.status.show(undefined);
     if (this.resolveFirst !== undefined) {
@@ -175,7 +312,7 @@ export class CoopPlay {
     } else if (this.trouble !== undefined) {
       this.status.show(this.trouble, true);
     } else if (nowMs - this.lastTickMs > SAY_WAITING_MS) {
-      this.status.show('Waiting for the other player…');
+      this.status.show(this.following ? 'Waiting for the host…' : 'Waiting for the other player…');
     } else {
       this.status.show(undefined);
     }

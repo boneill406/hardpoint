@@ -4,7 +4,22 @@ import type { TickInput } from './Lockstep';
 export type CoopMessage =
   | { readonly type: 'input'; readonly tick: number; readonly input: TickInput }
   | { readonly type: 'print'; readonly tick: number; readonly print: string }
-  | { readonly type: 'pause'; readonly on: boolean };
+  | { readonly type: 'pause'; readonly on: boolean }
+  /** Host mode: the ticks the host ran, each with both players' inputs (seat order). */
+  | {
+      readonly type: 'ticks';
+      readonly from: number;
+      readonly inputs: readonly (readonly TickInput[])[];
+    }
+  /** Each page's way of playing, at the start of a run, so a mismatch is told. */
+  | { readonly type: 'hello'; readonly net: CoopNet };
+
+/**
+ * How the two pages keep one game (ADR-0010, ADR-0011): `lockstep`, each
+ * ticks only with both inputs in; `host`, player 1's page ticks on its own and
+ * sends player 2's page what it ran.
+ */
+export type CoopNet = 'lockstep' | 'host';
 
 /** A run both pages start together: the relay deals its number and seed. */
 export interface CoopRun {

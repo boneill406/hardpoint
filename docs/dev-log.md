@@ -57,6 +57,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Co-op host mode (2026-12-26)
+Brendan: "could you create selectable multiplayer modes, so that if it doesnt work out in lockstep for some reason i can try it with me as the host?"
+- **Built:** `?coop=host` beside `?coop=on` (dev panel: Co-op, a choice now). The first page to join hosts: it ticks at its own pace with the guest's latest command and sends the inputs of each tick it ran; the guest's page replays them, catching up while more than 2 wait (ADR-0011, T-265). A page in the other mode is told on screen. Status line: "player 1 (host)" / "player 2 (guest)", "Waiting for the host…".
+- **Issues:** ADR-0010 says the local command goes through the same JSON as the remote one, but it didn't (`roundTrip` was never called): a −0 here and 0 there could have set the games apart. Both modes now pass this machine's input through JSON first (`onWire`).
+- **Checked:** `Lockstep.test.ts` (a guest hearing the host's ticks in bursts counts them in hand and plays the same game, fingerprints equal); `debugParams.test.ts`. Headless Chrome: two pages in host mode, paired as host and guest, the guest's turn seen on both, no drift. Lint, typecheck, tests, build.
+
 ### Computer allies (2026-12-26)
 Brendan: "create computer allies. also keep in mind the 5 wave rule for when they respawn".
 Then: "the level of allies scales up with your wave # in multiples of 5. it starts with squads, and goes up in power as time goes on" … "make it not fixed, but random just like how the waves are picked. there's a power limit per spawn and it could be divvied up in different ways".
