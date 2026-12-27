@@ -369,6 +369,7 @@ function menuFor(
             rows: summaryRows(session.stats.summary(), session.status, picture, defOf),
           },
           ...partnerTable,
+          ...allyTable(session, picture, defOf),
           ...(performanceShown === undefined ? [] : [performanceShown]),
         ],
         lines: [`Seed ${session.seed}`],
@@ -381,7 +382,25 @@ function menuFor(
   }
 }
 
-/** The kill board's lines: you, then in co-op the other player. */
+/** The summary's line for the computer allies: what they destroyed. */
+function allyTable(
+  session: GameSession,
+  picture: (vehicle: string, note: string) => MenuPicture[],
+  defOf: (vehicle: string) => VehicleDef | undefined,
+): MenuTable[] {
+  if (session.allyStats === undefined) {
+    return [];
+  }
+  const { kills, killsByVehicle } = session.allyStats.summary();
+  const pictures = weakestFirst(killsByVehicle, defOf).flatMap(({ vehicle, count }) =>
+    picture(vehicle, `×${count}`),
+  );
+  return [
+    { heading: 'Allies', rows: [['Kills', { text: String(kills), pictures, labeled: true }]] },
+  ];
+}
+
+/** The kill board's lines: you, then in co-op the other player, then the computer allies. */
 function killBoardRows(session: GameSession, renderer: Renderer): KillBoardRow[] {
   const defOf = (vehicle: string): VehicleDef | undefined => session.vehicleDefs.get(vehicle);
   const rowOf = (stats: RunStats, who: string, you: boolean): KillBoardRow => {
@@ -405,6 +424,7 @@ function killBoardRows(session: GameSession, renderer: Renderer): KillBoardRow[]
     ...(partner === undefined || partnerStats === undefined
       ? []
       : [rowOf(partnerStats, `P${partner}`, false)]),
+    ...(session.allyStats === undefined ? [] : [rowOf(session.allyStats, 'Allies', false)]),
   ];
 }
 

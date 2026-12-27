@@ -4,7 +4,7 @@ import { DEBUG_PARAM_SPECS, readDebugParams } from '../../src/app/debugParams';
 describe('readDebugParams', () => {
   it('reads valid parameters with no warnings', () => {
     const params = readDebugParams(
-      '?fps=20&interp=off&pad=direct&grid=on&cam=proto&view=first&armor=struck&hp=off&enemies=3&infantry=2&squad=rockets&dummies=on&respawn=off&invincible=on&coop=on&wrecks=off&ai=on&nav=on&mode=sandbox&wave=4&arsenal=on&chassis=walker&seed=42&perf=off&shake=off&hitstop=off&shadows=off&assist=off&bloom=off&silhouette=outline&body=both&ragdoll=off&res=2',
+      '?fps=20&interp=off&pad=direct&grid=on&cam=proto&view=first&armor=struck&hp=off&enemies=3&infantry=2&squad=rockets&dummies=on&respawn=off&invincible=on&coop=on&wrecks=off&allies=off&ai=on&nav=on&mode=sandbox&wave=4&arsenal=on&chassis=walker&seed=42&perf=off&shake=off&hitstop=off&shadows=off&assist=off&bloom=off&silhouette=outline&body=both&ragdoll=off&res=2',
     );
     expect(params).toEqual({
       fps: 20,
@@ -29,6 +29,7 @@ describe('readDebugParams', () => {
       coop: true,
       look: 'game',
       wrecks: false,
+      allies: false,
       ai: true,
       nav: true,
       perf: false,
@@ -91,6 +92,7 @@ describe('readDebugParams', () => {
       invincible: false,
       coop: false,
       wrecks: true,
+      allies: true,
       ai: false,
       nav: false,
       perf: true,

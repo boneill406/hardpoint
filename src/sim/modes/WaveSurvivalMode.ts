@@ -10,8 +10,9 @@ import { createVehicle } from '../vehicles/VehicleFactory';
 import { GateSpawner } from './GateSpawner';
 import { openGround } from './openGround';
 import { roomFor } from './roomFor';
+import { placeEnemy } from './placeEnemy';
 import type { GameMode, ModeContext, RunOutcome } from './GameMode';
-import type { EndlessDef, WaveDef, WaveSurvivalDef } from './WaveDef';
+import type { EndlessDef, EnemyDef, WaveDef, WaveSurvivalDef } from './WaveDef';
 import { averageScore, crowded, endlessEncounter, endlessTarget } from './endlessWave';
 import { generateFight, mixOf } from './generateFight';
 
@@ -50,6 +51,22 @@ export interface WaveSurvivalOptions {
   readonly partners?: readonly PlayerId[];
   /** Co-op: this many times the enemies in each wave (1.5 for two players); default 1. */
   readonly crowd?: number;
+  /**
+   * Computer allies (Brendan, 2026-12-26): units on your side, run by the
+   * enemies' AI, placed behind you at the start. One wholly destroyed comes
+   * back at the next checkpoint.
+   */
+  readonly allies?: readonly EnemyDef[];
+}
+
+/** Allies start this far (u) behind the players' line, this far apart across it. */
+const ALLY_PLACE = { behind: 5, spacing: 6 } as const;
+
+/** One allied unit, and its members still in the world. */
+interface AllyUnit {
+  readonly def: EnemyDef;
+  readonly index: number;
+  members: EntityId[];
 }
 
 /** How far apart (u) the players' tanks start, side by side. */
@@ -81,6 +98,7 @@ export class WaveSurvivalMode implements GameMode {
   private readonly spawner: GateSpawner;
   private readonly seats: readonly Seat[];
   private readonly crowd: number;
+  private readonly allyUnits: AllyUnit[];
   /** The wave being fought when it is a generated one (endless waves). */
   private generated: WaveDef | undefined;
   /** Mixes of enemies generated waves have had, so the next one differs. */
@@ -114,6 +132,7 @@ export class WaveSurvivalMode implements GameMode {
       vehicle: undefined,
     }));
     this.crowd = options.crowd ?? 1;
+    this.allyUnits = (options.allies ?? []).map((def, index) => ({ def, index, members: [] }));
     this.spawner = new GateSpawner(def);
     this.ticks = {
       banner: secondsToTicks(def.timing.banner),
@@ -140,6 +159,11 @@ export class WaveSurvivalMode implements GameMode {
       enemiesLeft: this.enemiesLeft(),
       secondsLeft: this.secondsLeft(),
     };
+  }
+
+  /** Whether `id` is one of the computer allies (for their stats). */
+  isAlly(id: EntityId): boolean {
+    return this.allyUnits.some((unit) => unit.members.includes(id));
   }
 
   /** True while the playtest panel holds the run (`hold`). */
@@ -210,6 +234,7 @@ export class WaveSurvivalMode implements GameMode {
 
   start(context: ModeContext): void {
     this.seats.forEach((seat, index) => this.seat(context, seat, index));
+    this.allyUnits.forEach((unit) => this.placeAlly(context, unit));
     this.beginWave(context);
   }
 
@@ -345,6 +370,49 @@ export class WaveSurvivalMode implements GameMode {
     seat.vehicle = vehicle.id;
   }
 
+  /**
+   * Puts an allied unit behind the players' line: units side by side across
+   * it, middle first, each at the nearest open ground; a squad in ranks.
+   */
+  private placeAlly(context: ModeContext, unit: AllyUnit): void {
+    const start = context.arena.def.playerStart;
+    const forward = Vec2.fromHeading(start.heading);
+    const right = Vec2.fromHeading(start.heading + Math.PI / 2);
+    const players = this.seats.length;
+    const middle = start.position.add(right.scale((SEAT_SPACING * (players - 1)) / 2));
+    const across = (unit.index % 2 === 0 ? 1 : -1) * Math.ceil(unit.index / 2);
+    const wanted = middle
+      .sub(forward.scale(ALLY_PLACE.behind))
+      .add(right.scale(across * ALLY_PLACE.spacing + ALLY_PLACE.spacing / 2));
+    const open = openGround(
+      context.arena,
+      context.world.ofType(Prop),
+      context.world.ofType(Vehicle),
+    );
+    const found = roomFor(unit.def.vehicle.hull, wanted, wanted.add(forward.scale(10)), open);
+    const transform: Transform = found ?? { position: wanted, heading: start.heading };
+    unit.members = placeEnemy(unit.def, transform, open, 'player').map(
+      (vehicle) => context.world.add(vehicle).id,
+    );
+  }
+
+  /** At a checkpoint: an allied unit with no one left comes back; the rest are repaired. */
+  private bringBackAllies(context: ModeContext): void {
+    for (const unit of this.allyUnits) {
+      unit.members = unit.members.filter((id) => context.world.get(id) !== undefined);
+      if (unit.members.length === 0) {
+        this.placeAlly(context, unit);
+        continue;
+      }
+      for (const id of unit.members) {
+        const member = context.world.get(id);
+        if (member instanceof Vehicle) {
+          member.health.repair(member.health.max);
+        }
+      }
+    }
+  }
+
   /** Banner and fighting: spawn what is due, drop the dead, check for a clear. */
   private updateWave(context: ModeContext, player: readonly Vec2[]): void {
     if (this.phase === 'banner' && this.phaseTicks >= this.ticks.banner) {
@@ -412,6 +480,7 @@ export class WaveSurvivalMode implements GameMode {
    */
   private reachCheckpoint(context: ModeContext): void {
     this.enter('checkpoint');
+    this.bringBackAllies(context);
     this.standing(context);
     this.seats.forEach((seat, index) => {
       if (seat.vehicle === undefined) {

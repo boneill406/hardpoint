@@ -24,6 +24,7 @@ Summary → Restart (instant, new arena) | Title
 | Breather | 5 s countdown. Armor repairs (see §4; set per wave). Destroyed crates stay destroyed |
 | Checkpoint | Wave 5 cleared, and every fifth wave after (endless waves, Brendan, 2026-12-26): "CHECKPOINT", armor full, weapons fresh, a fallen co-op partner back; keep going (Enter) or end the run (Backspace) |
 | Victory | The run ended at a checkpoint → summary |
+| Allies | A computer light tank and rifle squad on your side from the start (Brendan, 2026-12-26); destroyed, back at the next checkpoint |
 | Endless waves | Past wave 5 each wave is generated (`generateFight`) about 15% harder than the one before, from wave 5's average score; more enemies, groups and heavies allowed as it goes (`defs/waves.ts` `ENDLESS_WAVES`) |
 | Defeat | Player armor reaches 0 → brief destruction moment → summary |
 

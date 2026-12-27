@@ -21,6 +21,7 @@ import { Vehicle } from '../../../src/sim/vehicles/Vehicle';
 import { PlayerController } from '../../../src/sim/vehicles/controllers/PlayerController';
 import { TestBench } from '../../../src/sim/debug/TestBench';
 import { ENDLESS_WAVES } from '../../../src/sim/defs/waves';
+import { ALLIES } from '../../../src/sim/defs/allies';
 import { seconds } from '../physics/overlap';
 
 // M5-1 against real Rapier on the slice arena. The player is made unkillable;
@@ -108,6 +109,7 @@ async function startRun(
     start?: Vec2;
     partners?: readonly number[];
     crowd?: number;
+    allies?: readonly EnemyDef[];
   } = {},
 ): Promise<Run> {
   const mode = new WaveSurvivalMode(
@@ -120,6 +122,7 @@ async function startRun(
       ...(options.startWave === undefined ? {} : { startWave: options.startWave }),
       ...(options.partners === undefined ? {} : { partners: options.partners }),
       ...(options.crowd === undefined ? {} : { crowd: options.crowd }),
+      ...(options.allies === undefined ? {} : { allies: options.allies }),
     },
   );
   const simulation = new Simulation({
@@ -690,5 +693,63 @@ describe('WaveSurvivalMode: endless waves', () => {
     expect(pair.mode.status.enemiesLeft).toBe(Math.round(solo.mode.status.enemiesLeft * 1.5));
     solo.simulation.dispose();
     pair.simulation.dispose();
+  });
+});
+
+describe('WaveSurvivalMode: computer allies', () => {
+  const ENDLESS: WaveSurvivalDef = { ...FIRST_LINEUPS, endless: ENDLESS_WAVES };
+  const allies = (run: Run): Vehicle[] =>
+    run.simulation.world.ofType(Vehicle).filter((v) => run.mode.isAlly(v.id));
+
+  function clearWave(run: Run): void {
+    for (let i = 0; i < seconds(120); i++) {
+      const { phase } = run.mode.status;
+      if (phase !== 'banner' && phase !== 'fighting') {
+        return;
+      }
+      run.step(1, () => run.killEnemies());
+    }
+    throw new Error('the wave never cleared');
+  }
+
+  it('start behind you on your side, driven by the AI, and count for nothing in the wave', async () => {
+    const run = await startRun({ allies: ALLIES });
+    const units = allies(run);
+    // The light tank and a squad of riflemen.
+    expect(units.length).toBe(1 + 1 + (ALLIES[1]?.followers?.length ?? 0));
+    for (const unit of units) {
+      expect(unit.faction).toBe('player');
+      expect(unit.controller instanceof PlayerController).toBe(false);
+      expect(unit.transform.position.z).toBeLessThan(SLICE_ARENA.playerStart.position.z);
+    }
+    expect(run.mode.status.enemiesLeft).toBe(1); // wave 1's one tank
+    run.simulation.dispose();
+  });
+
+  it('a destroyed ally is back at the checkpoint, not at a breather', async () => {
+    const run = await startRun({ def: ENDLESS, startWave: 4, allies: [LIGHT] });
+    const [tank] = allies(run);
+    if (tank === undefined) throw new Error('no ally');
+    run.simulation.world.remove(tank.id);
+    run.step(1);
+    clearWave(run); // wave 4
+    run.step(seconds(10));
+    expect(run.mode.status.wave).toBe(5);
+    expect(allies(run)).toEqual([]);
+    clearWave(run); // wave 5: the checkpoint
+    expect(run.mode.status.phase).toBe('checkpoint');
+    const back = allies(run);
+    expect(back).toHaveLength(1);
+    expect(back[0]?.id).not.toBe(tank.id);
+    run.simulation.dispose();
+  });
+
+  it("allies left standing don't keep the run going once your tank is gone", async () => {
+    const run = await startRun({ allies: ALLIES });
+    run.step(30);
+    run.simulation.world.remove(playerOf(run).id);
+    run.step(1);
+    expect(run.ended).toEqual([{ outcome: 'defeat', wave: 1 }]);
+    run.simulation.dispose();
   });
 });

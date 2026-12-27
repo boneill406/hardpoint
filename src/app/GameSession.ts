@@ -37,6 +37,7 @@ import { RoomClearMode, type RoomStatus } from '../sim/modes/RoomClearMode';
 import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import type { RunStatus } from '../ui/waveHud';
 import { ENDLESS_WAVES, SLICE_WAVES } from '../sim/defs/waves';
+import { ALLIES } from '../sim/defs/allies';
 import type { RunOutcome } from '../sim/modes/GameMode';
 import { WaveSurvivalMode } from '../sim/modes/WaveSurvivalMode';
 import { RapierPhysicsWorld } from '../sim/physics/RapierPhysicsWorld';
@@ -165,6 +166,8 @@ export class GameSession {
    * (both machines run the same game, so nothing crosses the network for them).
    */
   readonly partnerStats: RunStats | undefined;
+  /** The computer allies' numbers together (their kills for the kill board and summary). */
+  readonly allyStats: RunStats | undefined;
   private readonly waves: WaveSurvivalMode | undefined;
   private readonly rooms: RoomClearMode | undefined;
   private readonly telegraphs: TelegraphSigns;
@@ -224,6 +227,7 @@ export class GameSession {
               partners: deps.coopSeats?.slice(1) ?? [],
               startWave: debug.wave,
               crowd: deps.coopSeats === undefined ? 1 : COOP_CROWD,
+              allies: debug.allies ? ALLIES : [],
             },
           )
         : undefined;
@@ -285,6 +289,10 @@ export class GameSession {
             partner.mounts.map((mount) => mount.weapon.def.name),
             isDeployableName,
           );
+    const ally = this.simulation.world
+      .ofType(Vehicle)
+      .find((vehicle) => this.waves?.isAlly(vehicle.id) === true);
+    this.allyStats = ally === undefined ? undefined : new RunStats(ally.id, [], isDeployableName);
     this.telegraphs = new TelegraphSigns(document.body);
     this.overlay = debug.hp ? new HealthOverlay(document.body) : undefined;
     this.aiLabels = debug.ai ? new AiStateLabels(document.body) : undefined;
@@ -473,6 +481,10 @@ export class GameSession {
       }
       this.stats.onVehicleSeen(id, entity.def.name);
       this.partnerStats?.onVehicleSeen(id, entity.def.name);
+      this.allyStats?.onVehicleSeen(id, entity.def.name);
+      if (this.waves?.isAlly(id) === true) {
+        this.allyStats?.onPlayerVehicle(id);
+      }
       const { controller } = entity;
       if (controller instanceof PlayerController && controller.playerId === this.deps.playerId) {
         this.stats.onPlayerVehicle(id);
@@ -782,6 +794,7 @@ export class GameSession {
       const { sentry, point } = deployed;
       this.stats.onSentryDeployed(deployed);
       this.partnerStats?.onSentryDeployed(deployed);
+      this.allyStats?.onSentryDeployed(deployed);
       this.sentries.add(sentry);
       renderer.sentryDeployed(point);
     });
@@ -829,6 +842,7 @@ export class GameSession {
       this.telegraphs.end(shot.shooter, shot.hardpoint);
       this.stats.onShotFired(shot);
       this.partnerStats?.onShotFired(shot);
+      this.allyStats?.onShotFired(shot);
     });
     events.on('Hit', (hit) => {
       const small = hit.target === this.playerTank.id && hit.damage < SMALL_HIT;
@@ -841,6 +855,7 @@ export class GameSession {
       this.overlay?.noteHit(hit.target);
       this.stats.onHit(hit);
       this.partnerStats?.onHit(hit);
+      this.allyStats?.onHit(hit);
       this.feelHit(hit);
       // Afterburn is no shot: it only counts when it kills.
       if (this.stats.hitSource(hit) === 'weapon' && (hit.burning !== true || hit.destroyed)) {
@@ -868,6 +883,7 @@ export class GameSession {
     events.on('RunEnded', ({ outcome }) => {
       this.stats.setTicks(this.simulation.tickCount);
       this.partnerStats?.setTicks(this.simulation.tickCount);
+      this.allyStats?.setTicks(this.simulation.tickCount);
       onRunEnded(outcome);
     });
   }

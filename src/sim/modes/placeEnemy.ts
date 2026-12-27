@@ -2,6 +2,7 @@ import { Squad, type Team } from '../ai/Squad';
 import type { SquadAiDef } from '../ai/SquadAiDef';
 import type { Transform } from '../core/Transform';
 import { Vec2 } from '../core/Vec2';
+import type { Faction } from '../vehicles/Faction';
 import type { Vehicle } from '../vehicles/Vehicle';
 import { createEnemyController } from '../vehicles/controllers/createEnemyController';
 import { createVehicle } from '../vehicles/VehicleFactory';
@@ -17,11 +18,13 @@ const MOST_RANKS = 8;
  * abreast in ranks (P2b): the first in the middle of the rank at
  * `transform`, the others out to either side and in ranks ahead of it, each
  * where `isOpen` says a man can stand. One burst can't drop them all.
+ * `faction` 'player' makes them allies (the AI fights whoever is of the other side).
  */
 export function placeEnemy(
   enemy: Omit<EnemyDef, 'threat'>,
   transform: Transform,
   isOpen: (point: Vec2) => boolean = () => true,
+  faction: Faction = 'insurgent',
 ): Vehicle[] {
   const { vehicle, ai, followers = [] } = enemy;
   const members = [{ vehicle, ai, team: enemy.team }, ...followers];
@@ -30,7 +33,7 @@ export function placeEnemy(
   return members.map((soldier, i) =>
     createVehicle(soldier.vehicle, {
       transform: { position: places[i] ?? transform.position, heading: transform.heading },
-      faction: 'insurgent',
+      faction,
       controller: createEnemyController(soldier.ai, squad, soldier.team),
     }),
   );

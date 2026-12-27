@@ -57,6 +57,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Computer allies (2026-12-26)
+Brendan: "create computer allies. also keep in mind the 5 wave rule for when they respawn".
+- **Built:** a wave run (solo or co-op) starts with a light tank and a rifle squad on your side (`defs/allies`), behind your line, the enemies' own kinds and AI (`placeEnemy` takes a side; the AI fights whoever is of the other side), in your colors. They don't count toward clearing a wave, and they don't keep a run going once your tanks are gone. A unit wholly destroyed is back at the next checkpoint (every fifth wave); survivors are repaired there (T-264). Their kills: an "Allies" row on the kill board (Tab) and a table in the summary (`GameSession.allyStats`). `?allies=off` (dev panel, Game) leaves them out.
+- **Checked:** `WaveSurvivalMode.test.ts` (placed behind you on your side, AI-driven, outside the wave's count; back at the checkpoint, not a breather; the run lost with only allies left). Headless Chrome: the riflemen advancing to cover and the tank flanking in wave 2; the board's Allies row. Lint, typecheck, tests, build.
+
+
 ### Endless waves, the co-op arena and kill counts (2026-12-26)
 Brendan: "make the multiplayer map bigger and less haphazard. also make it keep track of stats on screen with the enemy profiles and in. thje summary"; then "make it so infinite waves hta progressively get harder. or every 5 waves you can choose to keep going" … "every 5th wave is a checkpoint. do with that what you wish in terms of health and utitlities and weapomns. i auto approve your plan". Picks: lanes and a center; the board while Tab is held; 1.5× enemies in co-op; endless and checkpoints both, more and tougher, in solo and co-op.
 - **Built:**

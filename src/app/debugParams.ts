@@ -91,6 +91,8 @@ export interface DebugParams {
   readonly coop: boolean;
   /** `?wrecks=off`: destroyed tanks and Humvees vanish, as before wrecks plan W1; on by default. */
   readonly wrecks: boolean;
+  /** `?allies=off`: a wave run without computer allies (a light tank and riflemen on your side); on by default. */
+  readonly allies: boolean;
   /** `?ai=on` draws each enemy's path, firing spot and state. */
   readonly ai: boolean;
   /** `?nav=on` tints the cells enemies may not drive on. */
@@ -286,6 +288,14 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     kind: 'toggle',
     default: 'on',
     help: 'Sandbox only: your tank comes back 2 s after it is destroyed, same weapons',
+  },
+  {
+    name: 'allies',
+    label: 'Allies',
+    group: 'Game',
+    kind: 'toggle',
+    default: 'on',
+    help: 'Wave runs: a computer light tank and rifle squad fight on your side; destroyed, back at the next checkpoint',
   },
   {
     name: 'wrecks',
@@ -626,6 +636,7 @@ export function readDebugParams(search: string): DebugParams {
     'invincible',
     'coop',
     'wrecks',
+    'allies',
     'ai',
     'nav',
     'perf',
@@ -666,6 +677,7 @@ export function readDebugParams(search: string): DebugParams {
     invincible: params.get('invincible') === 'on',
     coop: params.get('coop') === 'on',
     wrecks: params.get('wrecks') !== 'off',
+    allies: params.get('allies') !== 'off',
     ai: params.get('ai') === 'on',
     nav: params.get('nav') === 'on',
     perf: params.get('perf') !== 'off',
