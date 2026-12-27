@@ -129,6 +129,8 @@ export interface DebugParams {
   readonly assist: boolean;
   /** Sun shadows (M6-7a); `?shadows=off` for the performance check. */
   readonly shadows: boolean;
+  /** `?quality=low` (slower Macs): resolution, shadows, bloom and ragdolls default to their cheapest; each still set on its own wins. */
+  readonly quality: Quality;
   /** Hit-stop on the player's kills (M6-1b, plan D7); `?hitstop=off` to compare. */
   readonly hitstop: boolean;
   /** Problems with the URL (unknown names or values), for the console. Defaults are used instead. */
@@ -365,6 +367,15 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     help: 'Controller only',
   },
   {
+    name: 'quality',
+    label: 'Quality',
+    group: 'Feel',
+    kind: 'choice',
+    options: ['full', 'low'],
+    default: 'full',
+    help: 'Low, for slower Macs: render resolution 1, no shadows, no bloom, no ragdolls. Any of those four set below wins over it',
+  },
+  {
     name: 'shadows',
     label: 'Shadows',
     group: 'Feel',
@@ -515,6 +526,16 @@ const MAX_ENEMIES = 3;
 const FACE_RULES: readonly FaceRule[] = ['direction', 'struck'];
 const ON_OFF = ['on', 'off'];
 
+/** The quality presets (`?quality=`). */
+export type Quality = 'full' | 'low';
+const QUALITIES: readonly Quality[] = ['full', 'low'];
+/** Low quality's pixel density: one pixel per screen point, under half the default's pixels. */
+const LOW_RES = 1;
+
+function isQuality(value: string): value is Quality {
+  return (QUALITIES as readonly string[]).includes(value);
+}
+
 /**
  * Parses the query string. Invalid values fall back to defaults rather than
  * breaking startup, but are reported in `warnings` so a typo isn't silent.
@@ -545,6 +566,18 @@ export function readDebugParams(search: string): DebugParams {
   if (pad !== null && !padValid) {
     warn('pad', pad, Object.keys(PAD_SCHEMES).join(' | '));
   }
+
+  const qualityText = params.get('quality');
+  const qualityValid = qualityText !== null && isQuality(qualityText);
+  if (qualityText !== null && !qualityValid) {
+    warn('quality', qualityText, QUALITIES.join(' | '));
+  }
+  const low = qualityText === 'low';
+  /** A render option that low quality turns off, unless the URL sets it itself. */
+  const onUnlessLow = (name: string): boolean => {
+    const value = params.get(name);
+    return value === null ? !low : value !== 'off';
+  };
 
   const resText = params.get('res');
   const resValid = resText !== null && RESOLUTIONS.includes(resText);
@@ -724,13 +757,14 @@ export function readDebugParams(search: string): DebugParams {
     perf: params.get('perf') !== 'off',
     shake: params.get('shake') !== 'off',
     hitstop: params.get('hitstop') !== 'off',
-    shadows: params.get('shadows') !== 'off',
+    shadows: onUnlessLow('shadows'),
+    quality: low ? 'low' : 'full',
     assist: params.get('assist') !== 'off',
-    bloom: params.get('bloom') !== 'off',
+    bloom: onUnlessLow('bloom'),
     silhouette: silhouetteValid ? silhouette : 'flat',
     body: bodyValid ? body : 'model',
-    ragdoll: params.get('ragdoll') !== 'off',
-    res: resValid ? Number(resText) : DEFAULT_RES,
+    ragdoll: onUnlessLow('ragdoll'),
+    res: resValid ? Number(resText) : low ? LOW_RES : DEFAULT_RES,
     warnings,
   };
 }

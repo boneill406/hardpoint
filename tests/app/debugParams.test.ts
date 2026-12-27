@@ -37,6 +37,7 @@ describe('readDebugParams', () => {
       shake: false,
       hitstop: false,
       shadows: false,
+      quality: 'full',
       assist: false,
       bloom: false,
       silhouette: 'outline',
@@ -101,6 +102,7 @@ describe('readDebugParams', () => {
       shake: true,
       hitstop: true,
       shadows: true,
+      quality: 'full',
       assist: true,
       bloom: true,
       silhouette: 'flat',
@@ -109,6 +111,22 @@ describe('readDebugParams', () => {
       res: 1.5,
       warnings: [],
     });
+  });
+
+  it('low quality turns resolution, shadows, bloom and ragdolls down, unless one is set on its own', () => {
+    expect(readDebugParams('?quality=low')).toMatchObject({
+      quality: 'low',
+      res: 1,
+      shadows: false,
+      bloom: false,
+      ragdoll: false,
+    });
+    expect(readDebugParams('?quality=low&shadows=on&res=1.5')).toMatchObject({
+      res: 1.5,
+      shadows: true,
+      bloom: false,
+    });
+    expect(readDebugParams('?quality=potato').warnings).toHaveLength(1);
   });
 
   it('warns about ? used instead of &, and falls back to the default', () => {

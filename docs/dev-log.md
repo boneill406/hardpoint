@@ -58,6 +58,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Low quality preset: `?quality=low` (2026-12-27)
+Brendan: Liam gets at most 16 fps in co-op (68 ms frames: sim 0.5 ms, the rest 50 ms) on a 2019 MacBook Air (dual-core 1.6 GHz i5, Intel UHD 617); "make the low-quality preset in the dev panel".
+- **Built:** a Quality choice in the dev panel (Feel group): low sets render resolution 1 (under half the default's pixels), no shadows, no bloom, no ragdolls. Any of the four set on its own still wins, so `?quality=low&shadows=on` keeps shadows. Each page has its own options, so his page can run low while Brendan's stays full; none of them change the game, so co-op doesn't compare them.
+- **Checked:** `debugParams.test.ts` (low's four, one set on its own winning, a bad value warned); headless Chrome: the panel's new row, shadows gone. Lint, typecheck, tests, build.
+
 ### Campaign, unlocks: stars buy weapons for good (2026-12-27)
 Step 5 of the [campaign plan](plans/campaign.md) (D8). Brendan's picks: the unlock screen from the title and the summary; stars from the campaign and wave runs; in co-op, each player's cards follow their own unlocks.
 - **Built:** a run earns stars (`starsFor`: a star a room taken, a star per five waves cleared, a star per 25 of your kills, +3 for a win; `defs/unlocks` `STAR_RULES`), counted once on the summary ("+4 ★ this run · 9 ★ to spend") and kept on this Mac (`app/unlocks`, localStorage `hardpoint.unlocks`, T-275). The title screen is now a menu (Start, Unlocks; was "press any key"); the summary gains Unlocks, and Back returns to where you came from (`GameFlow` `unlocks`). The unlock screen lists the 20 weapons beyond the slice's light cannon, MG and mine layer, at 2 to 8 stars (83 in all), in three columns (`MenuContent.columnLength`); Enter or a click buys. Once you've bought one, the loadout screen comes before a solo run and the picker (L) opens in wave runs and the campaign, both offering only unlocked weapons (`WeaponPicker.setChoices`, `nextWeaponId`'s `allowed`). Each run's first tick carries this player's unlocked weapons (`unlocks` action, T-274), so the campaign's weapon cards offer each player only theirs, on both co-op machines alike; a player who sent none (the playground) may be offered any.
