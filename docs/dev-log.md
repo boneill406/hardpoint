@@ -57,6 +57,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Co-op: a reloaded page keeps its seat (2026-12-26)
+Brendan: "if i go to the dev panel and change options to reload the page in multiplayer game, it acts as tho im another player. for example, it kicked me and then said "there are already 2 players in the game" or if he didnt join yet, it treats me as both players and freezes".
+- **Issue:** the relay seated pages by connection, and a reloaded page's new connection can join before its old one closes: with both seats held it was turned away as a third; alone, it took seat 2 beside its own ghost in seat 1, and lockstep waited for the ghost's inputs.
+- **Built:** each tab joins with a key it keeps in `sessionStorage` (`CoopLink`; not `crypto.randomUUID`, which plain http over the network lacks). The relay remembers whose each seat is: a page with a seat's key takes it back (the old connection's close is then ignored) and a new run is dealt to both; a new tab takes a seat nobody has held first.
+- **Then:** "does that allow us to change the dev options (ex turning on playground, adjusting resolution?" Picture options (resolution, shadows, bloom, look, view, camera…) are each page's own. The ones that change the game (wave, map, allies, wrecks, armor, invincible) must match: each page now sends them with its `hello` (`coopRules`) and a mismatch is shown on both, since the games would drift apart. The playground stays off in co-op (refits don't cross the wire).
+- **Checked:** `tests/tooling/coopRelay.test.ts` (reload before the old connection closes: seat 1 again, a new run, no "left"; reload alone: still player 1; a third tab turned away). Headless Chrome: a page reloaded alone stays player 1 and pairs when the other joins; reloaded mid-run, it is player 1 again and both start run 2. Lint, typecheck, tests, build.
+
 ### Summary fits the screen; allies follow you between waves (2026-12-26)
 Brendan: "on the summary screen things get pushed off the screen, like the buttons" … "when a wave ends, during that bufferbetwen the waves, your allies freeze, then start moving again once the next wave starts. can you make it so they stay active the whole time".
 - **Built:** the menu's tables sit side by side and wrap (`.menu-tables`), and only they scroll, so a co-op summary (two players, allies, performance) keeps its title and buttons on screen. With no enemy left, an AI unit on a side with players (an ally: tank, scout or soldier) goes to its place behind the nearest player and follows as they drive (`ai/Rally`, from `VehicleView.piloted`), on its own path follower; in the next fight its own plans take over (T-266).

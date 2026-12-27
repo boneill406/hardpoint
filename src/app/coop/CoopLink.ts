@@ -12,7 +12,12 @@ export type CoopMessage =
       readonly inputs: readonly (readonly TickInput[])[];
     }
   /** Each page's way of playing, at the start of a run, so a mismatch is told. */
-  | { readonly type: 'hello'; readonly net: CoopNet };
+  | {
+      readonly type: 'hello';
+      readonly net: CoopNet;
+      /** The options that change the game itself; both pages need the same. */
+      readonly rules: Readonly<Record<string, string>>;
+    };
 
 /**
  * How the two pages keep one game (ADR-0010, ADR-0011): `lockstep`, each
@@ -66,7 +71,7 @@ export class CoopLink {
     });
     hot.on('hp:coop:left', () => handlers.onLeft());
     hot.on('hp:coop:full', () => handlers.onFull());
-    hot.send('hp:coop:join', {});
+    hot.send('hp:coop:join', { key: tabKey() });
   }
 
   send(message: CoopMessage): void {
@@ -77,4 +82,20 @@ export class CoopLink {
   restart(): void {
     import.meta.hot?.send('hp:coop:restart', {});
   }
+}
+
+/**
+ * This tab's key, kept across reloads (sessionStorage is per tab), so the relay
+ * gives a reloaded page its own seat back. Not `crypto.randomUUID`: the other
+ * Mac opens the game over plain http, where browsers don't offer it.
+ */
+function tabKey(): string {
+  const name = 'hardpoint.coopKey';
+  const kept = sessionStorage.getItem(name);
+  if (kept !== null) {
+    return kept;
+  }
+  const key = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  sessionStorage.setItem(name, key);
+  return key;
 }

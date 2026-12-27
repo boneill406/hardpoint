@@ -69,6 +69,8 @@ export class CoopPlay {
     private readonly onPause: (on: boolean) => void,
     /** How the two pages keep one game: lockstep, or player 1 hosting. */
     readonly net: CoopNet = 'lockstep',
+    /** This page's options that change the game itself (`coopRules`): the other page must match. */
+    private readonly rules: Readonly<Record<string, string>> = {},
   ) {
     status.show('Co-op: connecting…');
     this.firstRun = new Promise((resolve) => {
@@ -100,12 +102,20 @@ export class CoopPlay {
               ),
             );
             break;
-          case 'hello':
+          case 'hello': {
+            const differ = Object.keys({ ...this.rules, ...message.rules }).filter(
+              (name) => this.rules[name] !== message.rules[name],
+            );
+            if (differ.length > 0) {
+              this.trouble = `The two pages have different game options (${differ.join(', ')}): the games will drift apart. Set them the same on both (dev panel), then reload.`;
+              status.show(this.trouble, true);
+            }
             if (message.net !== net) {
               this.trouble = `The other page plays co-op as ${message.net}, this one as ${net}: open both with the same link (?coop=${net === 'host' ? 'host' : 'on'}).`;
               status.show(this.trouble, true);
             }
             break;
+          }
           case 'print':
             this.lockstep?.printRemote(message.tick, message.print);
             break;
@@ -288,7 +298,7 @@ export class CoopPlay {
     this.budget = 0;
     this.guestCommand = encodeCommand(IDLE_COMMAND);
     this.guestActions = [];
-    this.link.send({ type: 'hello', net: this.net });
+    this.link.send({ type: 'hello', net: this.net, rules: this.rules });
     this.trouble = undefined;
     this.status.show(undefined);
     if (this.resolveFirst !== undefined) {

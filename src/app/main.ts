@@ -238,6 +238,22 @@ function coopParams(debug: DebugParams): DebugParams {
   return { ...debug, mode: 'waves', arsenal: false, hitstop: false, chassis: 'tank' };
 }
 
+/**
+ * The options that change the simulation, not just the picture: in co-op both
+ * pages run one game, so these must match (the pages compare them). Picture
+ * options (resolution, shadows, look, view…) are each player's own.
+ */
+function coopRules(debug: DebugParams): Record<string, string> {
+  return {
+    wave: String(debug.wave),
+    map: debug.map ?? 'generated',
+    allies: String(debug.allies),
+    wrecks: String(debug.wrecks),
+    armor: debug.armor ?? 'per def',
+    invincible: String(debug.invincible),
+  };
+}
+
 function seedFor(debug: DebugParams): number {
   return debug.seed ?? Math.floor(Math.random() * 2 ** 31);
 }
@@ -446,6 +462,7 @@ async function start(): Promise<void> {
           coopStatus,
           (on) => (on ? flow.pause() : flow.resume()),
           debug.coop === 'host' ? 'host' : 'lockstep',
+          coopRules(debug),
         );
 
   const canvas = getCanvas();
