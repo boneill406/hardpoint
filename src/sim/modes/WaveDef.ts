@@ -118,3 +118,20 @@ export interface EndlessDef {
   /** Fraction of max armor repaired in the breather after a generated wave. */
   readonly repair: number;
 }
+
+/**
+ * Computer allies (Brendan, 2026-12-26): "the level of allies scales up with
+ * your wave # in multiples of 5 … not fixed, but random just like how the
+ * waves are picked. there's a power limit per spawn and it could be divvied
+ * up in different ways". Tier n is waves 5n − 4 to 5n; its limit is the
+ * allies' total power, and each arrival (the start, then every checkpoint)
+ * brings what the survivors leave of it, as a random mix (`drawAllies`).
+ */
+export interface AllyDef {
+  /** What an ally may be, and the first tier it may come in (1: from the start). */
+  readonly kinds: readonly { readonly unit: EnemyDef; readonly fromTier: number }[];
+  /** The allies' power limit at tier 1, and how much more each tier after. */
+  readonly power: { readonly first: number; readonly perTier: number };
+  /** The most allied units out at once. */
+  readonly mostUnits: number;
+}

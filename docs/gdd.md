@@ -24,7 +24,7 @@ Summary → Restart (instant, new arena) | Title
 | Breather | 5 s countdown. Armor repairs (see §4; set per wave). Destroyed crates stay destroyed |
 | Checkpoint | Wave 5 cleared, and every fifth wave after (endless waves, Brendan, 2026-12-26): "CHECKPOINT", armor full, weapons fresh, a fallen co-op partner back; keep going (Enter) or end the run (Backspace) |
 | Victory | The run ended at a checkpoint → summary |
-| Allies | A computer light tank and rifle squad on your side from the start (Brendan, 2026-12-26); destroyed, back at the next checkpoint |
+| Allies | Computer units on your side (Brendan, 2026-12-26): "the level of allies scales up with your wave # in multiples of 5. it starts with squads"; "random just like how the waves are picked. there's a power limit per spawn". Each tier (waves 1–5, 6–10, …) has a power limit (20, then 18 more each tier; power = an enemy's threat, seconds to beat × damage per second: a rifle squad 15, a light tank 7, a heavy 50), at most 6 units. They arrive at the start and at each checkpoint, a random mix spending what the survivors leave of the limit. Squads only in tier 1; light tanks and scout cars from tier 2; heavies from tier 3. Survivors are repaired at a checkpoint |
 | Endless waves | Past wave 5 each wave is generated (`generateFight`) about 15% harder than the one before, from wave 5's average score; more enemies, groups and heavies allowed as it goes (`defs/waves.ts` `ENDLESS_WAVES`) |
 | Defeat | Player armor reaches 0 → brief destruction moment → summary |
 

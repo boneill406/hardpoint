@@ -9,7 +9,7 @@ import { createVehicle } from '../../../src/sim/vehicles/VehicleFactory';
 import { SLICE_ARENA } from '../../../src/sim/defs/arenas';
 import { GUN_SQUAD, LIGHT, RIFLE_SQUAD, ROCKET_TEAM } from '../../../src/sim/defs/enemies';
 import { closestPointOnHull } from '../../../src/sim/combat/splash';
-import type { EnemyDef } from '../../../src/sim/modes/WaveDef';
+import type { AllyDef, EnemyDef } from '../../../src/sim/modes/WaveDef';
 import { INSURGENT_TANK, PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { WRECKS } from '../../../src/sim/defs/wrecks';
 import { Health } from '../../../src/sim/combat/Health';
@@ -22,6 +22,7 @@ import { PlayerController } from '../../../src/sim/vehicles/controllers/PlayerCo
 import { TestBench } from '../../../src/sim/debug/TestBench';
 import { ENDLESS_WAVES } from '../../../src/sim/defs/waves';
 import { ALLIES } from '../../../src/sim/defs/allies';
+import { unitPower } from '../../../src/sim/modes/drawAllies';
 import { seconds } from '../physics/overlap';
 
 // M5-1 against real Rapier on the slice arena. The player is made unkillable;
@@ -109,7 +110,7 @@ async function startRun(
     start?: Vec2;
     partners?: readonly number[];
     crowd?: number;
-    allies?: readonly EnemyDef[];
+    allies?: AllyDef;
   } = {},
 ): Promise<Run> {
   const mode = new WaveSurvivalMode(
@@ -712,13 +713,20 @@ describe('WaveSurvivalMode: computer allies', () => {
     throw new Error('the wave never cleared');
   }
 
-  it('start behind you on your side, driven by the AI, and count for nothing in the wave', async () => {
+  /** Allies of only these kinds, at these limits. */
+  const only = (
+    kinds: { unit: EnemyDef; fromTier: number }[],
+    first: number,
+    perTier: number,
+  ): AllyDef => ({ kinds, power: { first, perTier }, mostUnits: 6 });
+
+  it('start as squads behind you on your side within the first power limit, driven by the AI, counting for nothing in the wave', async () => {
     const run = await startRun({ allies: ALLIES });
     const units = allies(run);
-    // The light tank and a squad of riflemen.
-    expect(units.length).toBe(1 + 1 + (ALLIES[1]?.followers?.length ?? 0));
+    expect(units.length).toBeGreaterThan(0);
     for (const unit of units) {
       expect(unit.faction).toBe('player');
+      expect(unit.infantry).toBeDefined(); // squads only in waves 1 to 5
       expect(unit.controller instanceof PlayerController).toBe(false);
       expect(unit.transform.position.z).toBeLessThan(SLICE_ARENA.playerStart.position.z);
     }
@@ -726,8 +734,9 @@ describe('WaveSurvivalMode: computer allies', () => {
     run.simulation.dispose();
   });
 
-  it('a destroyed ally is back at the checkpoint, not at a breather', async () => {
-    const run = await startRun({ def: ENDLESS, startWave: 4, allies: [LIGHT] });
+  it('a destroyed ally is made up for at the checkpoint, not at a breather', async () => {
+    const tanks = only([{ unit: LIGHT, fromTier: 1 }], unitPower(LIGHT), 0);
+    const run = await startRun({ def: ENDLESS, startWave: 4, allies: tanks });
     const [tank] = allies(run);
     if (tank === undefined) throw new Error('no ally');
     run.simulation.world.remove(tank.id);
@@ -750,6 +759,29 @@ describe('WaveSurvivalMode: computer allies', () => {
     run.simulation.world.remove(playerOf(run).id);
     run.step(1);
     expect(run.ended).toEqual([{ outcome: 'defeat', wave: 1 }]);
+    run.simulation.dispose();
+  });
+
+  it('grow at each checkpoint: the survivors stay and the next limit is topped up, with kinds the tier allows', async () => {
+    // Tier 1: one rifle squad (15.2 of 16). Tier 2: 23, so 7.8 left: only a light tank fits.
+    const grow = only(
+      [
+        { unit: RIFLE_SQUAD, fromTier: 1 },
+        { unit: LIGHT, fromTier: 2 },
+      ],
+      16,
+      7,
+    );
+    const run = await startRun({ def: ENDLESS, startWave: 5, allies: grow });
+    const tanks = () => allies(run).filter((v) => v.infantry === undefined);
+    const squad = allies(run).map((v) => v.id);
+    expect(squad).toHaveLength(1 + (RIFLE_SQUAD.followers?.length ?? 0));
+    expect(tanks()).toEqual([]);
+    clearWave(run);
+    expect(run.mode.status.phase).toBe('checkpoint');
+    expect(tanks()).toHaveLength(1);
+    expect(allies(run).filter((v) => squad.includes(v.id))).toHaveLength(squad.length);
+
     run.simulation.dispose();
   });
 });

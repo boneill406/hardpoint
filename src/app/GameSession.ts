@@ -227,7 +227,7 @@ export class GameSession {
               partners: deps.coopSeats?.slice(1) ?? [],
               startWave: debug.wave,
               crowd: deps.coopSeats === undefined ? 1 : COOP_CROWD,
-              allies: debug.allies ? ALLIES : [],
+              ...(debug.allies ? { allies: ALLIES } : {}),
             },
           )
         : undefined;
