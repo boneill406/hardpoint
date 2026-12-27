@@ -57,6 +57,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Allies' health over their heads; host mode waits for the guest (2026-12-27)
+Brendan: "show allies' health bars over their heads too. both multiplayer modes worked but host mode was the least problematic. on host mode my game ran at 60 fps but Liam's ran at 30-40 most of the time, except beginning of the game it was 9-15 fps."
+- **Built:** `HealthOverlay` draws every ally's bar all the time (enemies' still only for ~2 s after a hit): a tank's with its armor number, a soldier's short and unnumbered just over his head. Host mode: the host doesn't tick a run until the guest's first input arrives (`guestReady`); before, a page still loading came in far behind and ran 10 ticks a frame to catch up, the likely cause of the 9–15 fps at the start. The rest (30–40 fps) is his Mac drawing the game; `&res=1&shadows=off` on his link only is the first thing to try.
+- **Issue:** the scratchpad clone lost most of its files and `node_modules` overnight (a cleanup, not git); everything was committed, so `git restore .` and `npm ci` brought it back.
+- **Checked:** headless Chrome: co-op in host mode with the guest opening 6 s late, both in step; allied riflemen with bars. Lint, typecheck, tests, build.
+
 ### Team on the HUD: your partner's and allies' health (2026-12-26)
 Brendan: "make it so i can see on the hud p2's health and the health of my allies".
 - **Built:** a Team section at the bottom of the HUD panel: the other player (P1 or P2) with their armor, "down" while their tank is gone; each allied unit by its spawn button's name, a tank with its armor, a squad with its men left ("3 / 5 men") and a bar of its health over what it came with, men lost counting as empty. Bars turn amber at 60%, red at 30%. Hidden with nobody beside you. Data: `WaveSurvivalMode.allyGroups` (read-only), `GameSession.teamUnits`, pure `teamRows`.

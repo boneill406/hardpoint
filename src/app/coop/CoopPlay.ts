@@ -61,6 +61,8 @@ export class CoopPlay {
   /** Host mode, on the host: the guest's latest command, and actions not yet run. */
   private guestCommand: WireCommand = encodeCommand(IDLE_COMMAND);
   private guestActions: WireAction[] = [];
+  /** Host mode, on the host: the guest's page is playing this run (its first input came). */
+  private guestReady = false;
   /** The first run the relay deals, once both players are in. */
   readonly firstRun: Promise<CoopRun>;
 
@@ -89,6 +91,7 @@ export class CoopPlay {
         switch (message.type) {
           case 'input':
             if (this.hosting) {
+              this.guestReady = true;
               this.guestCommand = message.input.command;
               this.guestActions.push(...message.input.actions);
             } else {
@@ -217,6 +220,12 @@ export class CoopPlay {
     queued: SimDebugAction[],
     nowMs: number,
   ): number {
+    // Not before the guest is playing too: a page still loading would come in far behind,
+    // running ten ticks a frame to catch up (Liam's 9–15 fps at the start).
+    if (!this.guestReady) {
+      this.showState(lockstep, false, nowMs);
+      return 0;
+    }
     this.budget = Math.min(this.budget + steps, MAX_CATCH_UP);
     const from = lockstep.tick;
     const sent: TickInput[][] = [];
@@ -298,6 +307,7 @@ export class CoopPlay {
     this.budget = 0;
     this.guestCommand = encodeCommand(IDLE_COMMAND);
     this.guestActions = [];
+    this.guestReady = false;
     this.link.send({ type: 'hello', net: this.net, rules: this.rules });
     this.trouble = undefined;
     this.status.show(undefined);
@@ -322,7 +332,13 @@ export class CoopPlay {
     } else if (this.trouble !== undefined) {
       this.status.show(this.trouble, true);
     } else if (nowMs - this.lastTickMs > SAY_WAITING_MS) {
-      this.status.show(this.following ? 'Waiting for the host…' : 'Waiting for the other player…');
+      this.status.show(
+        this.following
+          ? 'Waiting for the host…'
+          : this.hosting && !this.guestReady
+            ? 'Waiting for the other player to load…'
+            : 'Waiting for the other player…',
+      );
     } else {
       this.status.show(undefined);
     }

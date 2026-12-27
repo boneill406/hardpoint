@@ -414,7 +414,7 @@ export class GameSession {
     const { renderer } = this.deps;
     const vehicles = this.simulation.world.ofType(Vehicle);
     const projector = {
-      vehicle: (id: EntityId) => renderer.screenPositionOf(id, 1.6),
+      vehicle: (id: EntityId, height = 1.6) => renderer.screenPositionOf(id, height),
       point: (point: Vec2, height: number) => renderer.groundToScreen(point, height),
     };
     for (const { point, damage } of this.tally.update(frameSeconds)) {
@@ -425,7 +425,8 @@ export class GameSession {
     const enemies = vehicles.filter(
       (vehicle) => vehicle.faction !== this.playerTank.faction && vehicle.infantry === undefined,
     );
-    this.overlay?.update(enemies, projector, frameSeconds);
+    const allies = vehicles.filter((vehicle) => this.waves?.isAlly(vehicle.id) === true);
+    this.overlay?.update(enemies, projector, frameSeconds, allies);
     this.aiLabels?.update(vehicles, projector.vehicle);
     this.paintMarkers.update(
       this.playerTank.mounts.flatMap((mount) => mount.painter?.targets ?? []),
