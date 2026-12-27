@@ -1,19 +1,12 @@
 import type { EntityId } from '../core/Entity';
 import { secondsToTicks, TICK_RATE } from '../core/time';
-import type { Transform } from '../core/Transform';
-import { Vec2 } from '../core/Vec2';
-import { Prop } from '../arena/Prop';
-import { PlayerController } from '../vehicles/controllers/PlayerController';
-import { Vehicle } from '../vehicles/Vehicle';
+import type { Vec2 } from '../core/Vec2';
 import type { PlayerId } from '../vehicles/VehicleCommand';
-import { createVehicle } from '../vehicles/VehicleFactory';
 import { GateSpawner } from './GateSpawner';
-import { openGround } from './openGround';
-import { roomFor } from './roomFor';
-import { placeEnemy } from './placeEnemy';
 import type { GameMode, ModeContext, RunOutcome } from './GameMode';
-import type { AllyDef, EndlessDef, EnemyDef, WaveDef, WaveSurvivalDef } from './WaveDef';
-import { allyPowerLimit, allyTier, drawAllies, unitPower } from './drawAllies';
+import type { AllyDef, EndlessDef, WaveDef, WaveSurvivalDef } from './WaveDef';
+import { allyTier } from './drawAllies';
+import { Team, type AllyGroup, type AlliedRun } from './Team';
 import { averageScore, crowded, endlessEncounter, endlessTarget } from './endlessWave';
 import { generateFight, mixOf } from './generateFight';
 
@@ -60,33 +53,6 @@ export interface WaveSurvivalOptions {
   readonly allies?: AllyDef;
 }
 
-/** Allies start this far (u) behind the players' line, this far apart across it. */
-const ALLY_PLACE = { behind: 5, spacing: 6 } as const;
-
-/** An allied unit as others read it: what it is, how many it came with, who it is. */
-export interface AllyGroup {
-  readonly def: EnemyDef;
-  readonly size: number;
-  readonly members: readonly EntityId[];
-}
-
-/** One allied unit, and its members still in the world. */
-interface AllyUnit {
-  readonly def: EnemyDef;
-  /** How many it came with (a squad's soldiers), for its power left. */
-  readonly size: number;
-  members: EntityId[];
-}
-
-/** How far apart (u) the players' tanks start, side by side. */
-const SEAT_SPACING = 4;
-
-/** One player in the run, and the tank they drive now (none while they wait to come back). */
-interface Seat {
-  readonly playerId: PlayerId;
-  vehicle: EntityId | undefined;
-}
-
 /**
  * The slice's game mode (GDD §2): survive five waves of insurgents. Each wave
  * is a list of timed spawn groups (M5 plan D2); the wave is cleared when every
@@ -97,7 +63,7 @@ interface Seat {
  * Time is counted in ticks and gates are picked with the simulation's `Rng`,
  * so the same seed and inputs give the same run.
  */
-export class WaveSurvivalMode implements GameMode {
+export class WaveSurvivalMode implements GameMode, AlliedRun {
   private phase: WavePhase = 'banner';
   private waveIndex: number;
   /** Ticks since the current phase began (wave phases count from the wave's start). */
@@ -105,10 +71,8 @@ export class WaveSurvivalMode implements GameMode {
   /** Enemies spawned this wave; dead ones are dropped as they leave the world. */
   private readonly enemies = new Set<EntityId>();
   private readonly spawner: GateSpawner;
-  private readonly seats: readonly Seat[];
+  private readonly team: Team;
   private readonly crowd: number;
-  private allyUnits: AllyUnit[] = [];
-  private readonly allies: AllyDef | undefined;
   /** The wave being fought when it is a generated one (endless waves). */
   private generated: WaveDef | undefined;
   /** Mixes of enemies generated waves have had, so the next one differs. */
@@ -137,12 +101,12 @@ export class WaveSurvivalMode implements GameMode {
       throw new RangeError(`startWave must be 1–${def.waves.length}, got ${start}`);
     }
     this.waveIndex = start - 1;
-    this.seats = [options.playerId, ...(options.partners ?? [])].map((playerId) => ({
-      playerId,
-      vehicle: undefined,
-    }));
+    this.team = new Team(
+      def.player,
+      [options.playerId, ...(options.partners ?? [])],
+      options.allies,
+    );
     this.crowd = options.crowd ?? 1;
-    this.allies = options.allies;
     this.spawner = new GateSpawner(def);
     this.ticks = {
       banner: secondsToTicks(def.timing.banner),
@@ -157,7 +121,7 @@ export class WaveSurvivalMode implements GameMode {
 
   /** The first player's tank id (undefined before `start`, or while they wait to come back). */
   get playerId(): EntityId | undefined {
-    return this.seats[0]?.vehicle;
+    return this.team.firstVehicle;
   }
 
   get status(): WaveStatus {
@@ -171,14 +135,14 @@ export class WaveSurvivalMode implements GameMode {
     };
   }
 
-  /** Whether `id` is one of the computer allies (for their stats). */
   /** The allied units out now, each with its members (some may be gone since): for the HUD. */
   get allyGroups(): readonly AllyGroup[] {
-    return this.allyUnits.map(({ def, size, members }) => ({ def, size, members: [...members] }));
+    return this.team.allyGroups;
   }
 
+  /** Whether `id` is one of the computer allies (for their stats). */
   isAlly(id: EntityId): boolean {
-    return this.allyUnits.some((unit) => unit.members.includes(id));
+    return this.team.isAlly(id);
   }
 
   /** True while the playtest panel holds the run (`hold`). */
@@ -248,8 +212,9 @@ export class WaveSurvivalMode implements GameMode {
   }
 
   start(context: ModeContext): void {
-    this.seats.forEach((seat, index) => this.seat(context, seat, index));
-    this.reinforceAllies(context, this.waveIndex + 1);
+    const start = context.arena.def.playerStart;
+    this.team.seatAll(context, start);
+    this.team.reinforce(context, allyTier(this.waveIndex + 1), start);
     this.beginWave(context);
   }
 
@@ -257,7 +222,7 @@ export class WaveSurvivalMode implements GameMode {
     if (this.ended !== undefined) {
       return;
     }
-    const standing = this.standing(context);
+    const standing = this.team.standing(context);
     if (standing.length === 0) {
       this.end(context, 'defeat');
       return;
@@ -344,111 +309,6 @@ export class WaveSurvivalMode implements GameMode {
     return this.def.endless;
   }
 
-  /** The players' tanks still in the world; a seat whose tank is gone waits for the breather. */
-  private standing(context: ModeContext): Vehicle[] {
-    const vehicles: Vehicle[] = [];
-    for (const seat of this.seats) {
-      const vehicle = seat.vehicle === undefined ? undefined : context.world.get(seat.vehicle);
-      if (vehicle instanceof Vehicle) {
-        vehicles.push(vehicle);
-      } else {
-        seat.vehicle = undefined;
-      }
-    }
-    return vehicles;
-  }
-
-  /**
-   * Puts `seat`'s player in a new tank: the first at the arena's start, the
-   * others beside it (to the right, `SEAT_SPACING` apart), each moved to the
-   * nearest open ground if something stands there.
-   */
-  private seat(context: ModeContext, seat: Seat, index: number): void {
-    const start = context.arena.def.playerStart;
-    const forward = Vec2.fromHeading(start.heading);
-    const right = Vec2.fromHeading(start.heading + Math.PI / 2);
-    const wanted = start.position.add(right.scale(SEAT_SPACING * index));
-    const open = openGround(
-      context.arena,
-      context.world.ofType(Prop),
-      context.world.ofType(Vehicle),
-    );
-    const found = roomFor(this.def.player.hull, wanted, wanted.add(forward.scale(10)), open);
-    const transform: Transform = found ?? { position: wanted, heading: start.heading };
-    const vehicle = context.world.add(
-      createVehicle(this.def.player, {
-        transform,
-        faction: 'player',
-        controller: new PlayerController(seat.playerId),
-      }),
-    );
-    seat.vehicle = vehicle.id;
-  }
-
-  /**
-   * Puts an allied unit behind the players' line: units side by side across
-   * it, middle first, each at the nearest open ground; a squad in ranks.
-   */
-  private placeAlly(context: ModeContext, unit: AllyUnit, place: number): void {
-    const start = context.arena.def.playerStart;
-    const forward = Vec2.fromHeading(start.heading);
-    const right = Vec2.fromHeading(start.heading + Math.PI / 2);
-    const players = this.seats.length;
-    const middle = start.position.add(right.scale((SEAT_SPACING * (players - 1)) / 2));
-    const across = (place % 2 === 0 ? 1 : -1) * Math.ceil(place / 2);
-    const wanted = middle
-      .sub(forward.scale(ALLY_PLACE.behind))
-      .add(right.scale(across * ALLY_PLACE.spacing + ALLY_PLACE.spacing / 2));
-    const open = openGround(
-      context.arena,
-      context.world.ofType(Prop),
-      context.world.ofType(Vehicle),
-    );
-    const found = roomFor(unit.def.vehicle.hull, wanted, wanted.add(forward.scale(10)), open);
-    const transform: Transform = found ?? { position: wanted, heading: start.heading };
-    unit.members = placeEnemy(unit.def, transform, open, 'player').map(
-      (vehicle) => context.world.add(vehicle).id,
-    );
-  }
-
-  /**
-   * Allies arrive for 1-based `wave`'s tier: a random mix spending what the
-   * units still out leave of the tier's power limit (a squad counts by the
-   * share of its men still up), at most `mostUnits` in all.
-   */
-  private reinforceAllies(context: ModeContext, wave: number): void {
-    const def = this.allies;
-    if (def === undefined) {
-      return;
-    }
-    const tier = allyTier(wave);
-    const out = this.allyUnits.reduce(
-      (sum, unit) => sum + (unitPower(unit.def) * unit.members.length) / unit.size,
-      0,
-    );
-    const room = def.mostUnits - this.allyUnits.length;
-    const arrivals = drawAllies(context.rng, def, tier, allyPowerLimit(def, tier) - out, room);
-    arrivals.forEach((unit, index) => {
-      const placed: AllyUnit = { def: unit, size: 1 + (unit.followers?.length ?? 0), members: [] };
-      this.placeAlly(context, placed, index);
-      this.allyUnits.push(placed);
-    });
-  }
-
-  /** At a checkpoint: the allies still out are repaired; units with no one left are gone. */
-  private repairAllies(context: ModeContext): void {
-    for (const unit of this.allyUnits) {
-      unit.members = unit.members.filter((id) => context.world.get(id) !== undefined);
-      for (const id of unit.members) {
-        const member = context.world.get(id);
-        if (member instanceof Vehicle) {
-          member.health.repair(member.health.max);
-        }
-      }
-    }
-    this.allyUnits = this.allyUnits.filter((unit) => unit.members.length > 0);
-  }
-
   /** Banner and fighting: spawn what is due, drop the dead, check for a clear. */
   private updateWave(context: ModeContext, player: readonly Vec2[]): void {
     if (this.phase === 'banner' && this.phaseTicks >= this.ticks.banner) {
@@ -492,13 +352,8 @@ export class WaveSurvivalMode implements GameMode {
    */
   private startBreather(context: ModeContext): void {
     this.enter('breather');
-    this.standing(context);
-    this.seats.forEach((seat, index) => {
-      if (seat.vehicle === undefined) {
-        this.seat(context, seat, index);
-      }
-    });
-    for (const vehicle of this.standing(context)) {
+    this.team.seatAll(context, context.arena.def.playerStart);
+    for (const vehicle of this.team.standing(context)) {
       const repaired = vehicle.health.repair(this.wave.repair * vehicle.health.max);
       context.events.emit('BreatherStarted', {
         wave: this.waveIndex + 1,
@@ -516,15 +371,11 @@ export class WaveSurvivalMode implements GameMode {
    */
   private reachCheckpoint(context: ModeContext): void {
     this.enter('checkpoint');
-    this.repairAllies(context);
-    this.reinforceAllies(context, this.waveIndex + 2); // the coming wave's tier
-    this.standing(context);
-    this.seats.forEach((seat, index) => {
-      if (seat.vehicle === undefined) {
-        this.seat(context, seat, index);
-      }
-    });
-    for (const vehicle of this.standing(context)) {
+    const start = context.arena.def.playerStart;
+    this.team.repairAllies(context);
+    this.team.reinforce(context, allyTier(this.waveIndex + 2), start); // the coming wave's tier
+    this.team.seatAll(context, start);
+    for (const vehicle of this.team.standing(context)) {
       vehicle.health.repair(vehicle.health.max);
       vehicle.rearm();
       for (const mount of vehicle.mounts) {

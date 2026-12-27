@@ -2,28 +2,34 @@ import { PathFollower } from '../../src/sim/ai/PathFollower';
 import type { Simulation } from '../../src/sim/core/Simulation';
 import { INSURGENT_AI } from '../../src/sim/defs/ai';
 import { TICK_SECONDS } from '../../src/sim/core/time';
-import type { RoomClearMode } from '../../src/sim/modes/RoomClearMode';
+import type { FloorDef } from '../../src/sim/arena/FloorDef';
 import type { Vehicle } from '../../src/sim/vehicles/Vehicle';
 import { IDLE_COMMAND, type VehicleCommand } from '../../src/sim/vehicles/VehicleCommand';
+/** A run on a floor of rooms (rooms mode, the campaign), as the explorer reads it. */
+export interface FloorRun {
+  readonly floor: FloorDef;
+  /** The rooms cleared or held so far. */
+  readonly clearedRooms: readonly number[];
+}
+
 /**
  * Drives to an uncleared room that has a way in, the way an enemy tank drives:
  * steering alone would hang on a crate's corner for good (seed 51 did).
  */
 export function createExplorer(): (
   sim: Simulation,
-  mode: RoomClearMode,
+  run: FloorRun,
   player: Vehicle,
 ) => VehicleCommand {
   const follower = new PathFollower(INSURGENT_AI.driving, TICK_SECONDS);
   let goal = -1;
   let planned = -Infinity;
-  return (sim, mode, player) => {
+  return (sim, { floor, clearedRooms }, player) => {
     const { position } = player.transform;
-    const { clearedRooms } = mode.status;
-    const next = mode.floor.rooms.find(
+    const next = floor.rooms.find(
       (room) =>
         !clearedRooms.includes(room.id) &&
-        mode.floor.doors.some(
+        floor.doors.some(
           (door) =>
             door.rooms.includes(room.id) && door.rooms.some((id) => clearedRooms.includes(id)),
         ),

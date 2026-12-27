@@ -34,6 +34,9 @@ import { Rng } from '../sim/core/Rng';
 import { NAV_GRID } from '../sim/defs/ai';
 import { ROOM_FLOOR, ROOM_RUN } from '../sim/defs/rooms';
 import { RoomClearMode, type RoomStatus } from '../sim/modes/RoomClearMode';
+import { CampaignMode } from '../sim/modes/CampaignMode';
+import type { AlliedRun } from '../sim/modes/Team';
+import { CAMPAIGN, CAMPAIGN_FLOOR } from '../sim/defs/campaign';
 import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import type { RunStatus } from '../ui/waveHud';
 import { ENDLESS_WAVES, SLICE_WAVES } from '../sim/defs/waves';
@@ -172,6 +175,7 @@ export class GameSession {
   readonly allyStats: RunStats | undefined;
   private readonly waves: WaveSurvivalMode | undefined;
   private readonly rooms: RoomClearMode | undefined;
+  private readonly campaign: CampaignMode | undefined;
   private readonly telegraphs: TelegraphSigns;
   private readonly overlay: HealthOverlay | undefined;
   /** Flame and burn damage summed into a few numbers a second. */
@@ -234,12 +238,26 @@ export class GameSession {
           )
         : undefined;
     this.rooms = debug.mode === 'rooms' ? roomRun(seed, player, playerId) : undefined;
-    const run = this.waves ?? this.rooms;
+    this.campaign =
+      debug.mode === 'campaign'
+        ? new CampaignMode(
+            { ...CAMPAIGN, player },
+            generateFloor(new Rng(seed), CAMPAIGN_FLOOR, NAV_GRID),
+            {
+              playerId: deps.coopSeats?.[0] ?? playerId,
+              partners: deps.coopSeats?.slice(1) ?? [],
+              crowd: deps.coopSeats === undefined ? 1 : COOP_CROWD,
+              ...(debug.allies ? { allies: ALLIES } : {}),
+            },
+          )
+        : undefined;
+    const run = this.waves ?? this.rooms ?? this.campaign;
     this.simulation = new Simulation({
       seed,
       physics,
       arena:
         this.rooms?.floor.arena ??
+        this.campaign?.floor.arena ??
         (this.waves === undefined
           ? SLICE_ARENA
           : deps.coopSeats !== undefined
@@ -276,7 +294,9 @@ export class GameSession {
       wrecks: debug.wrecks,
       bench: new TestBench({
         gates: SLICE_WAVES,
-        ...(this.waves === undefined ? {} : { waves: this.waves }),
+        ...(this.waves === undefined && this.campaign === undefined
+          ? {}
+          : { waves: this.waves ?? this.campaign }),
         invincible: debug.invincible,
       }),
     });
@@ -293,7 +313,7 @@ export class GameSession {
           );
     const ally = this.simulation.world
       .ofType(Vehicle)
-      .find((vehicle) => this.waves?.isAlly(vehicle.id) === true);
+      .find((vehicle) => this.allied?.isAlly(vehicle.id) === true);
     this.allyStats = ally === undefined ? undefined : new RunStats(ally.id, [], isDeployableName);
     this.telegraphs = new TelegraphSigns(document.body);
     this.overlay = debug.hp ? new HealthOverlay(document.body) : undefined;
@@ -329,7 +349,7 @@ export class GameSession {
       const tank = this.partnerTanks()[0];
       units.push({ label: `P${partner}`, size: 1, alive: tank === undefined ? [] : [tank.health] });
     }
-    for (const group of this.waves?.allyGroups ?? []) {
+    for (const group of this.allied?.allyGroups ?? []) {
       const alive = group.members.flatMap((id) => {
         const member = this.simulation.world.get(id);
         return member instanceof Vehicle && !member.health.depleted ? [member.health] : [];
@@ -399,11 +419,19 @@ export class GameSession {
 
   /** The run's status for the HUD; undefined in the sandbox. */
   get status(): RunStatus | undefined {
-    return this.waves?.status ?? this.rooms?.status;
+    return this.waves?.status ?? this.rooms?.status ?? this.campaign?.status;
+  }
+
+  /** The run with computer allies in it (a wave run or the campaign); undefined in others. */
+  private get allied(): AlliedRun | undefined {
+    return this.waves ?? this.campaign;
   }
 
   /** The floor of rooms and where the run is on it, for the map; undefined in other modes. */
   get roomRun(): { readonly floor: FloorDef; readonly status: RoomStatus } | undefined {
+    if (this.campaign !== undefined) {
+      return { floor: this.campaign.floor, status: this.campaign.mapStatus };
+    }
     return this.rooms && { floor: this.rooms.floor, status: this.rooms.status };
   }
 
@@ -425,7 +453,7 @@ export class GameSession {
     const enemies = vehicles.filter(
       (vehicle) => vehicle.faction !== this.playerTank.faction && vehicle.infantry === undefined,
     );
-    const allies = vehicles.filter((vehicle) => this.waves?.isAlly(vehicle.id) === true);
+    const allies = vehicles.filter((vehicle) => this.allied?.isAlly(vehicle.id) === true);
     this.overlay?.update(enemies, projector, frameSeconds, allies);
     this.aiLabels?.update(vehicles, projector.vehicle);
     this.paintMarkers.update(
@@ -509,7 +537,7 @@ export class GameSession {
       this.stats.onVehicleSeen(id, entity.def.name);
       this.partnerStats?.onVehicleSeen(id, entity.def.name);
       this.allyStats?.onVehicleSeen(id, entity.def.name);
-      if (this.waves?.isAlly(id) === true) {
+      if (this.allied?.isAlly(id) === true) {
         this.allyStats?.onPlayerVehicle(id);
       }
       const { controller } = entity;

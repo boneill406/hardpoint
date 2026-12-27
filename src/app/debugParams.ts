@@ -132,7 +132,7 @@ export interface DebugParams {
   readonly warnings: readonly string[];
 }
 
-export type GameModeName = 'waves' | 'sandbox' | 'rooms';
+export type GameModeName = 'waves' | 'sandbox' | 'rooms' | 'campaign';
 
 /** Brendan's pick after trying all three in play (M2 close). */
 const DEFAULT_PAD_SCHEME: PadSchemeName = 'triggers';
@@ -182,9 +182,9 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     label: 'Mode',
     group: 'Game',
     kind: 'choice',
-    options: ['waves', 'rooms', 'sandbox'],
+    options: ['waves', 'rooms', 'campaign', 'sandbox'],
     default: 'waves',
-    help: 'Wave run, a floor of connected rooms (after Robokill), or the test scene (sandbox)',
+    help: 'Wave run, a floor of connected rooms (after Robokill), the campaign (big rooms of five waves each, co-op too), or the test scene (sandbox)',
   },
   {
     name: 'wave',
@@ -489,7 +489,7 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
 ];
 
 const KNOWN = DEBUG_PARAM_SPECS.map((spec) => spec.name);
-const MODES: readonly GameModeName[] = ['waves', 'sandbox', 'rooms'];
+const MODES: readonly GameModeName[] = ['waves', 'sandbox', 'rooms', 'campaign'];
 /** Must match the number of waves in `defs/waves.ts` (a test checks). */
 export const MAX_WAVE = 5;
 const DEFAULT_ENEMIES = 1;

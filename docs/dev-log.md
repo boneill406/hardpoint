@@ -11,6 +11,7 @@ Debt taken on deliberately, each with the condition that clears it.
 
 | Item | Trade-off | Clear when | From |
 |---|---|---|---|
+| A route search to a goal no route reaches covers everything reachable: costly on the campaign's floor (T-268 avoids the one case found) | T-268 | A cheaper failure in `Pathfinder` (stop early when the goal's region isn't the start's) if another case shows up in a soak or a profile | Campaign 2 |
 | TypeScript pinned to 6.0.x (7.x is out) | T-01 | typescript-eslint supports TS 7 | M0-1 |
 | `SliceCamera` angle/distance are first guesses | T-19 | M2-5: tune with a real tank on screen, then record values in the GDD | M0-3 |
 | Bundle ~9.7 MB (2.7 MB gzip) | T-17, T-23 | Only if load time matters: Babylon per-module imports, non-compat Rapier | M0-3, M0-4 |
@@ -56,6 +57,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+### Campaign, room after room: `?mode=campaign` (2026-12-27)
+Step 2 of the [campaign plan](plans/campaign.md) (Brendan: "a multiplayer rooms mode where each room is the larger arena, and in each room you get more allies … each room has 5 waves … the further you get from start the harder the enemies are"; approved, and "i auto approve all the changes we discussed").
+- **Built:** `CampaignMode`: a generated floor of ten 52 × 44 rooms on a 4 × 4 grid (`defs/campaign`). You start in a quiet room; drive into any room beside one you hold and, once every player is in it (T-269), its doors shut and five waves come from its own gates: each generated to `waveTarget` (the room's difficulty, 9 nearest the start to 39 farthest, × 1.35 a wave, × 1.5 in co-op; T-270), a breather with 20% repair and a fallen partner back between them. Beat the fifth and the room is held: everyone full armor and fresh weapons, allies repaired and a tier more drawn, its doors open. Win by holding all nine; lose when every player's tank is gone at once. Co-op (`?coop=host&mode=campaign`, both pages) and allies work as in wave runs; the room map from rooms mode shows where you are; the HUD says "Room 2 / 9 · Wave 3 / 5"; the summary counts rooms taken and waves; the playtest panel's hold and skip work (`WaveControls`).
+- **Refactor:** the players' tanks and the allies moved out of `WaveSurvivalMode` into `modes/Team`, shared by both modes (same `Rng` draws, so wave runs play as before).
+- **Issue:** the first fight cost ~390 ms a frame. The ally squad had stayed in the room behind, the doors shut, and it and the enemies kept searching for routes to each other that don't exist; each failed search covers everything reachable, most of a 211 × 179 floor. Allies outside are now brought in behind the players as the doors shut (`Team.gather`, T-268): under 1 ms a tick, 3.7 ms a frame in the browser. The whole-floor soak then found allies who joined after a room was held standing in the next room: they were placed behind the player by the way the tank faced, through a wall. Everyone placed in the campaign now stands behind the player toward the room's middle, and inside the room (`Team`'s `keepIn`).
+- **Checked:** `CampaignMode.test.ts` (doors at the start, a room shutting with its waves from its own gates, waiting for the partner, allies brought in as hurt as they were, a room held after five waves, harder waves, defeat), `campaignHud.test.ts`; a three-room campaign soak in `npm test`, two whole campaigns with `CAMPAIGN_SEEDS=2`. Headless Chrome: start room, a door shut behind, the first wave on the map. Lint, typecheck, tests, build.
 
 ### Room sketcher: room shapes, warnings only; the game reads its layouts (2026-12-27)
 Brendan: "can you make it so that the room sketcher allows you to adjust the size and shapes of the rooms itself? and so it's a bit less constraining about where you can place blocks… it still shows that but its only a warning". He picked resize plus rectangle shapes; first step of the [campaign plan](plans/campaign.md) (approved: "approved, go ahead with the sketcher first").

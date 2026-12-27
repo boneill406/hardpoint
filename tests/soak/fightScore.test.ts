@@ -121,7 +121,7 @@ async function damageTaken(lineup: LineupDef, seed: number, kind: PilotKind): Pr
       }
       const command =
         mode.status.phase === 'exploring'
-          ? explore(sim, mode, tank)
+          ? explore(sim, { floor: mode.floor, clearedRooms: mode.status.clearedRooms }, tank)
           : pilot.decide(tick, tank, sim.queries);
       sim.tick(new Map([[1, command]]));
       sim.events.flush();

@@ -1,13 +1,18 @@
+import type { CampaignStatus } from '../sim/modes/CampaignMode';
 import type { RoomStatus } from '../sim/modes/RoomClearMode';
 import type { WaveStatus } from '../sim/modes/WaveSurvivalMode';
+import { campaignHudState } from './campaignHud';
 import { roomHudState } from './roomHud';
 
 /** Where a run is, whichever mode it is. */
-export type RunStatus = WaveStatus | RoomStatus;
+export type RunStatus = WaveStatus | RoomStatus | CampaignStatus;
 
-/** The run line and banner for either mode. */
+/** The run line and banner for any mode. */
 export function runHudState(status: RunStatus): WaveHudState {
-  return 'kind' in status ? roomHudState(status) : waveHudState(status);
+  if (!('kind' in status)) {
+    return waveHudState(status);
+  }
+  return status.kind === 'rooms' ? roomHudState(status) : campaignHudState(status);
 }
 
 /** The big center text, and how it should look. */

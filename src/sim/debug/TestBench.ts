@@ -1,6 +1,7 @@
 import { burnOutWreck, standingWrecks } from '../arena/burnOutWreck';
 import { Prop } from '../arena/Prop';
 import { closestPointOnHull } from '../combat/splash';
+import type { EntityId } from '../core/Entity';
 import type { SimDebugAction } from '../core/SimDebugAction';
 import { Vec2 } from '../core/Vec2';
 import type { ModeContext } from '../modes/GameMode';
@@ -8,7 +9,6 @@ import { GateSpawner } from '../modes/GateSpawner';
 import { openGround } from '../modes/openGround';
 import { hullPoints, roomFor } from '../modes/roomFor';
 import type { EnemyDef, WaveSurvivalDef } from '../modes/WaveDef';
-import type { WaveSurvivalMode } from '../modes/WaveSurvivalMode';
 import { PlayerController } from '../vehicles/controllers/PlayerController';
 import { Vehicle } from '../vehicles/Vehicle';
 
@@ -20,11 +20,21 @@ export interface BenchContext extends ModeContext {
   coverChanged(): void;
 }
 
+/** What the bench holds and skips: a run of waves (`WaveSurvivalMode`, `CampaignMode`). */
+export interface WaveControls {
+  hold(on: boolean): void;
+  /** The players' answer at a checkpoint. */
+  choose(context: ModeContext, keepGoing: boolean): void;
+  /** This wave's enemies still in the world. */
+  readonly waveEnemies: readonly EntityId[];
+  skip(context: ModeContext): void;
+}
+
 export interface TestBenchOptions {
   /** How gate spawns warn and where they come out (the wave run's own numbers). */
   readonly gates: Pick<WaveSurvivalDef, 'timing' | 'slots'>;
-  /** The wave run, for holding and skipping; undefined outside one. */
-  readonly waves?: WaveSurvivalMode;
+  /** The run of waves, for holding and skipping; undefined outside one. */
+  readonly waves?: WaveControls;
   /** Invincible from the start (`?invincible=on`). */
   readonly invincible?: boolean;
 }

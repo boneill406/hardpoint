@@ -236,7 +236,9 @@ function coopParams(debug: DebugParams): DebugParams {
     console.warn('Co-op needs the dev server (npm run dev -- --host): playing alone');
     return { ...debug, coop: 'off' };
   }
-  return { ...debug, mode: 'waves', hitstop: false, chassis: 'tank' };
+  // Co-op plays a wave run or the campaign; rooms mode and the sandbox are one player's.
+  const mode = debug.mode === 'campaign' ? 'campaign' : 'waves';
+  return { ...debug, mode, hitstop: false, chassis: 'tank' };
 }
 
 /**
@@ -246,6 +248,7 @@ function coopParams(debug: DebugParams): DebugParams {
  */
 function coopRules(debug: DebugParams): Record<string, string> {
   return {
+    mode: debug.mode,
     wave: String(debug.wave),
     map: debug.map ?? 'generated',
     allies: String(debug.allies),
@@ -269,6 +272,30 @@ function logDebug(debug: DebugParams): void {
   }
 }
 
+/** How far the run got, in its mode's terms. */
+function runRows(stats: RunStatsSummary, run: RunStatus | undefined): [string, MenuValue][] {
+  if (run !== undefined && 'kind' in run) {
+    return run.kind === 'rooms'
+      ? [
+          ['Rooms cleared', `${stats.wavesCleared} / ${run.fights}`],
+          // The armor the floor should cost, to compare with the damage taken (P63).
+          ['Floor difficulty', `${Math.round(run.difficulty)}`],
+        ]
+      : [
+          ['Rooms taken', `${run.conquered} / ${run.fights}`],
+          ['Waves cleared', String(stats.wavesCleared)],
+        ];
+  }
+  return [
+    [
+      'Waves cleared',
+      run?.endless === true
+        ? String(stats.wavesCleared)
+        : `${stats.wavesCleared} / ${SLICE_WAVES.waves.length}`,
+    ],
+  ];
+}
+
 /** The summary's stats as label–value rows (GDD §9). */
 function summaryRows(
   stats: RunStatsSummary,
@@ -281,18 +308,7 @@ function summaryRows(
     ...(defeatedBy === undefined
       ? []
       : [['Defeated by', { pictures: picture(defeatedBy, defeatedBy) }] as [string, MenuValue]]),
-    run !== undefined && 'kind' in run
-      ? ['Rooms cleared', `${stats.wavesCleared} / ${run.fights}`]
-      : [
-          'Waves cleared',
-          run?.endless === true
-            ? String(stats.wavesCleared)
-            : `${stats.wavesCleared} / ${SLICE_WAVES.waves.length}`,
-        ],
-    // The armor the floor should cost, to compare with the damage taken (P63).
-    ...(run !== undefined && 'kind' in run
-      ? [['Floor difficulty', `${Math.round(run.difficulty)}`] as [string, MenuValue]]
-      : []),
+    ...runRows(stats, run),
     ['Time', formatRunTime(stats.seconds)],
     [
       'Kills',
@@ -510,7 +526,8 @@ async function start(): Promise<void> {
   );
   const hud = new Hud(document.body);
   const banner = new Banner(document.body);
-  const roomMap = debug.mode === 'rooms' ? new RoomMap(document.body) : undefined;
+  const roomMap =
+    debug.mode === 'rooms' || debug.mode === 'campaign' ? new RoomMap(document.body) : undefined;
   // The sandbox has no run to start or end: straight into play.
   const hitStop = new HitStop(debug.hitstop);
   // Co-op starts both players together, so it has no title screen either.
@@ -553,7 +570,7 @@ async function start(): Promise<void> {
   const testPanel = new TestPanel(document.body, {
     spawns: TEST_SPAWNS.map(({ label }) => label),
     invincible: debug.invincible,
-    waves: debug.mode === 'waves',
+    waves: debug.mode === 'waves' || debug.mode === 'campaign',
     onRequest: (request) => {
       if (request.kind === 'spawn' && request.place === 'cursor') {
         setPlacing(placing === request.index ? undefined : request.index);

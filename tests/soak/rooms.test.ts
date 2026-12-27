@@ -39,7 +39,7 @@ describe('soak: whole floors of rooms', () => {
           }
           const exploring = mode.status.phase === 'exploring';
           const command = exploring
-            ? explore(sim, mode, player)
+            ? explore(sim, { floor, clearedRooms: mode.status.clearedRooms }, player)
             : pilot.decide(tick, player, sim.queries);
           sim.tick(new Map([[1, command]]));
           if (!exploring) {
