@@ -56,7 +56,7 @@ export interface MenuContent {
 
 const CSS = `
 .menu { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 14px; background: rgba(10, 11, 10, 0.62); color: #e6e6dc;
+  justify-content: center; gap: 14px; padding: 24px 16px; box-sizing: border-box; background: rgba(10, 11, 10, 0.62); color: #e6e6dc;
   font: 14px/1.3 ui-monospace, Menlo, monospace; letter-spacing: 0.08em; user-select: none; }
 .menu[hidden] { display: none; }
 .menu-title { font: 700 48px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.2em; color: #f2e6b8;
@@ -66,6 +66,9 @@ const CSS = `
 .menu-line { opacity: 0.85; text-transform: uppercase; }
 .menu-table { display: grid; grid-template-columns: auto auto; gap: 6px 28px; margin-top: 6px;
   padding: 12px 18px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.1); }
+.menu-tables { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start;
+  gap: 14px 24px; max-width: 100%; min-height: 0; flex: 0 1 auto; overflow-y: auto; }
+.menu-block { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .menu-heading { text-transform: uppercase; color: #f2e6b8; margin-top: 4px; }
 .menu-lead { margin-bottom: 18px; }
 .menu-label { text-transform: uppercase; opacity: 0.75; align-self: center; }
@@ -126,12 +129,17 @@ export class MenuScreen {
     title.className = `menu-title ${content.tone ?? 'info'}`;
     title.textContent = content.title;
     this.root.append(title);
+    // Side by side, wrapping, and only they scroll: the title and buttons always fit.
+    const tables = document.createElement('div');
+    tables.className = 'menu-tables';
     for (const { heading, lead, rows } of content.tables ?? []) {
+      const block = document.createElement('div');
+      block.className = 'menu-block';
       if (heading !== undefined) {
         const name = document.createElement('div');
         name.className = 'menu-heading';
         name.textContent = heading;
-        this.root.append(name);
+        block.append(name);
       }
       const table = document.createElement('div');
       table.className = 'menu-table';
@@ -156,7 +164,11 @@ export class MenuScreen {
           table.append(galleryOf(value.pictures));
         }
       }
-      this.root.append(table);
+      block.append(table);
+      tables.append(block);
+    }
+    if (tables.childElementCount > 0) {
+      this.root.append(tables);
     }
     for (const text of content.lines ?? []) {
       const line = document.createElement('div');

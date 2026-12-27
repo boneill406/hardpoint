@@ -1,6 +1,7 @@
 import { allyInLineOfFire, canSee, leadPoint, nearestHostile, onlyClear } from '../../ai/gunnery';
 import { mindSoldiers } from '../../ai/mindSoldiers';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
+import { Rally } from '../../ai/Rally';
 import { allyBefore, SmokeWatch } from '../../ai/SmokeWatch';
 import type { ScoutAiDef } from '../../ai/ScoutAiDef';
 import { angleDelta, degToRad } from '../../core/angles';
@@ -38,6 +39,8 @@ const RING_OFFSETS = ringOffsets(RING_STEP);
  */
 export class ScoutController implements EnemyController {
   private readonly follower: PathFollower;
+  /** Between fights: after the nearest player of its side (allies). */
+  private readonly rally = new Rally();
   private spot: Vec2 | undefined;
   /** Which way round: 1 = clockwise from above. Set from its id, so a pair splits up. */
   private direction: 1 | -1 | undefined;
@@ -69,9 +72,17 @@ export class ScoutController implements EnemyController {
 
   private choose({ tick, vehicle, world }: ControllerContext): VehicleCommand {
     const target = nearestHostile(world, vehicle);
-    this.idle = target === undefined;
     if (target === undefined) {
-      return IDLE_COMMAND;
+      this.idle = true;
+      const step = this.rally.step(tick, vehicle, world, this.follower, () =>
+        onlyClear(world, vehicle, 1),
+      );
+      return step === undefined ? IDLE_COMMAND : this.stowed(vehicle, step);
+    }
+    if (this.idle) {
+      this.idle = false;
+      this.rally.reset();
+      this.spot = undefined; // its way round the target, not to the player
     }
     this.watchSmoke(vehicle, target, world);
     return {
@@ -116,6 +127,11 @@ export class ScoutController implements EnemyController {
       this.pickPoint(self, target, world);
       step = this.follow(self, world);
     }
+    return this.stowed(self, step);
+  }
+
+  /** Driving with the gun straight ahead over the hull. */
+  private stowed(self: VehicleView, step: FollowStep): VehicleCommand {
     const { position, heading } = self.transform;
     const aimPoint = position.add(Vec2.fromHeading(heading).scale(STOW_DISTANCE));
     return { ...IDLE_COMMAND, throttle: step.throttle, turn: step.turn, aimPoint };

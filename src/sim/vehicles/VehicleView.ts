@@ -29,6 +29,8 @@ export interface VehicleView {
   readonly flameRange: number;
   /** A soldier face down after a near miss or a tank: he can't move or fire. Always false for vehicles. */
   readonly pinned: boolean;
+  /** A player drives it (its controller is a `PlayerController`): who allies rally on between fights. */
+  readonly piloted: boolean;
   /** Where the turret pivots now: where sight and aim are measured from. */
   turretPivot(): Vec2;
 }

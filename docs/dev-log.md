@@ -57,6 +57,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Summary fits the screen; allies follow you between waves (2026-12-26)
+Brendan: "on the summary screen things get pushed off the screen, like the buttons" … "when a wave ends, during that bufferbetwen the waves, your allies freeze, then start moving again once the next wave starts. can you make it so they stay active the whole time".
+- **Built:** the menu's tables sit side by side and wrap (`.menu-tables`), and only they scroll, so a co-op summary (two players, allies, performance) keeps its title and buttons on screen. With no enemy left, an AI unit on a side with players (an ally: tank, scout or soldier) goes to its place behind the nearest player and follows as they drive (`ai/Rally`, from `VehicleView.piloted`), on its own path follower; in the next fight its own plans take over (T-266).
+- **Checked:** `Rally.test.ts` (the place behind the nearest player of its side; none for enemies; each kind of controller comes after you, waits in its place, and an enemy with nobody left stands). Headless Chrome: the summary at 1280 × 720 and 800 × 600 with four tables. A breather check in the browser was inconclusive (wave 2 began before the tank had driven off). Lint, typecheck, tests, build.
+
 ### Co-op host mode (2026-12-26)
 Brendan: "could you create selectable multiplayer modes, so that if it doesnt work out in lockstep for some reason i can try it with me as the host?"
 - **Built:** `?coop=host` beside `?coop=on` (dev panel: Co-op, a choice now). The first page to join hosts: it ticks at its own pace with the guest's latest command and sends the inputs of each tick it ran; the guest's page replays them, catching up while more than 2 wait (ADR-0011, T-265). A page in the other mode is told on screen. Status line: "player 1 (host)" / "player 2 (guest)", "Waiting for the host…".

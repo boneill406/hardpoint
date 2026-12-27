@@ -3,6 +3,7 @@ import { chooseCoverSpot } from '../../ai/CoverSpots';
 import { chooseFiringSpot } from '../../ai/FiringSpots';
 import { mindSoldiers } from '../../ai/mindSoldiers';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
+import { Rally } from '../../ai/Rally';
 import { allyInLineOfFire, canSee, leadPoint, nearestHostile, onlyClear } from '../../ai/gunnery';
 import { pinnedFrom } from '../../ai/pinnedFrom';
 import { allyBefore, SmokeWatch } from '../../ai/SmokeWatch';
@@ -38,6 +39,8 @@ const LOADED = 1 - 1e-6;
 export class AiController implements EnemyController {
   private mode: AiState = 'advance';
   private spot: Vec2 | undefined;
+  /** Between fights: after the nearest player of its side (allies). */
+  private readonly rally = new Rally();
   private readonly follower: PathFollower;
   private ticksWithoutSight = 0;
   /** Holding the trigger last tick (a windup may be running). */
@@ -84,8 +87,12 @@ export class AiController implements EnemyController {
     const target = nearestHostile(world, vehicle);
     if (target === undefined) {
       this.mode = 'idle';
-      return IDLE_COMMAND;
+      const step = this.rally.step(tick, vehicle, world, this.follower, () =>
+        onlyClear(world, vehicle, 1),
+      );
+      return step === undefined ? IDLE_COMMAND : this.drive(vehicle, step);
     }
+    this.rally.reset();
     if (this.mode === 'idle') {
       this.mode = 'advance';
       this.needsSpot = true;

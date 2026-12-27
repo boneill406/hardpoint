@@ -41,6 +41,7 @@ export function fakeVehicle(
     health: { current: 60, max: 60, depleted: false },
     turret: { heading },
     pinned: false,
+    piloted: false,
     flameRange: 0,
     gunSpent: false,
     mainGunReload: 1,

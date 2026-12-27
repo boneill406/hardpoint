@@ -4,6 +4,7 @@ import { inFire, inFlamerReach, wayOut } from '../../ai/fireSense';
 import { closestPointOnHull } from '../../combat/splash';
 import { friendInFlame } from '../../ai/friendlyLines';
 import { Grenadier } from '../../ai/Grenadier';
+import { Rally } from '../../ai/Rally';
 import { allyInLineOfFire, canSee, leadPoint, nearestHostile } from '../../ai/gunnery';
 import type { InfantryAiDef } from '../../ai/InfantryAiDef';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
@@ -79,6 +80,8 @@ type Aim = Pick<VehicleCommand, 'aimPoint' | 'firePrimary'>;
  */
 export class InfantryController implements EnemyController {
   private readonly follower: PathFollower;
+  /** Between fights: after the nearest player of his side (allies). */
+  private readonly rally = new Rally();
   private readonly smoke = new SmokeWatch();
   /** Only for a soldier with grenades (P3). */
   private readonly grenadier: Grenadier | undefined;
@@ -148,7 +151,14 @@ export class InfantryController implements EnemyController {
     if (target === undefined) {
       this.enter('idle');
       this.squad.report(vehicle.id, this.team, undefined, false, false);
-      return IDLE_COMMAND;
+      const step = this.rally.step(tick, vehicle, world, this.follower);
+      return step === undefined
+        ? IDLE_COMMAND
+        : walk(vehicle, world, this.squad, step, this.follower.remaining, false);
+    }
+    this.rally.reset();
+    if (this.mode === 'idle') {
+      this.follower.stop(); // the way to the player isn't the way to the fight
     }
     this.modeTicks++;
     this.squad.update(world, vehicle, this.team, target, tick);

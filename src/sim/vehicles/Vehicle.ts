@@ -9,6 +9,7 @@ import type { Transform } from '../core/Transform';
 import { Vec2 } from '../core/Vec2';
 import type { BodyState, Segment } from '../physics/PhysicsWorld';
 import type { Controller } from './controllers/Controller';
+import { PlayerController } from './controllers/PlayerController';
 import type { Faction } from './Faction';
 import type { Locomotion, LocomotionSnapshot } from './locomotion/Locomotion';
 import { Turret, type TurretSnapshot } from './Turret';
@@ -136,6 +137,10 @@ export class Vehicle extends Entity implements VehicleView {
 
   get flameRange(): number {
     return Math.max(0, ...this.mounts.map((mount) => mount.weapon.def.cone?.range ?? 0));
+  }
+
+  get piloted(): boolean {
+    return this.controller instanceof PlayerController;
   }
 
   get pinned(): boolean {
