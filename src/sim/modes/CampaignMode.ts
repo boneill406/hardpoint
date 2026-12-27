@@ -2,6 +2,7 @@ import type { GateDef } from '../arena/ArenaDef';
 import type { DoorDef, FloorDef, RoomDef } from '../arena/FloorDef';
 import { Prop } from '../arena/Prop';
 import type { EntityId } from '../core/Entity';
+import type { WeaponDef } from '../combat/WeaponDef';
 import { secondsToTicks, TICK_RATE } from '../core/time';
 import type { Transform } from '../core/Transform';
 import { Vec2 } from '../core/Vec2';
@@ -17,6 +18,8 @@ import { generateFight, mixOf } from './generateFight';
 import type { RoomStatus } from './RoomClearMode';
 import { Team, type AllyGroup, type AlliedRun } from './Team';
 import type { AllyDef, LineupDef, SpawnSlotsDef, WaveTimingDef } from './WaveDef';
+import type { CardDef } from './CardDef';
+import { cardApplies, cardAt, drawCards, offeredBy } from './boons';
 
 /** Everything a campaign is made of, besides its floor (rule 8: content is data). */
 export interface CampaignDef {
@@ -33,6 +36,10 @@ export interface CampaignDef {
   readonly repair: number;
   /** How far (u) inside a new room the players must be before its doors shut. */
   readonly enterDepth: number;
+  /** What a player may be offered after each room held (plan D7); none, no card phase. */
+  readonly cards: readonly CardDef[];
+  /** How many are offered each time, to pick one. */
+  readonly cardsOffered: number;
 }
 
 export interface CampaignOptions {
@@ -75,7 +82,29 @@ export function waveTarget(
  * `conquered`: its last wave beaten, for a moment before its doors open.
  */
 export type CampaignPhase =
-  'exploring' | 'banner' | 'fighting' | 'cleared' | 'breather' | 'conquered' | 'victory' | 'defeat';
+  | 'exploring'
+  | 'banner'
+  | 'fighting'
+  | 'cleared'
+  | 'breather'
+  | 'conquered'
+  | 'cards'
+  | 'victory'
+  | 'defeat';
+
+/** A card as the HUD shows it. */
+export interface CardFace {
+  readonly id: string;
+  readonly name: string;
+  readonly text: string;
+}
+
+/** One player's offer after a room is held, and what they picked. */
+export interface CardOffer {
+  readonly player: PlayerId;
+  readonly cards: readonly CardFace[];
+  readonly picked: string | undefined;
+}
 
 /** What the HUD shows. Plain, read-only. */
 export interface CampaignStatus {
@@ -91,6 +120,8 @@ export interface CampaignStatus {
   readonly secondsLeft: number;
   /** One player is in a new room and its doors wait for the others. */
   readonly waiting: boolean;
+  /** In the card phase: each player's three cards and their pick. */
+  readonly offers: readonly CardOffer[];
 }
 
 /**
@@ -129,6 +160,8 @@ export class CampaignMode implements GameMode, AlliedRun {
   private readonly seenMixes = new Set<string>();
   private ended: RunOutcome | undefined;
   private held = false;
+  /** The card phase's offers, by player, with the full cards; empty outside it. */
+  private offers: { player: PlayerId; cards: CardDef[]; picked: string | undefined }[] = [];
   private readonly ticks: {
     readonly banner: number;
     readonly cleared: number;
@@ -183,6 +216,11 @@ export class CampaignMode implements GameMode, AlliedRun {
     return this.team.isAlly(id);
   }
 
+  /** A refit of a player's tank (the playground's picker): kept for the tank they come back in (`Team`). */
+  fitting(vehicle: EntityId, hardpoint: string, weapon: WeaponDef): WeaponDef {
+    return this.team.fitting(vehicle, hardpoint, weapon);
+  }
+
   get status(): CampaignStatus {
     return {
       kind: 'campaign',
@@ -196,6 +234,11 @@ export class CampaignMode implements GameMode, AlliedRun {
         : 0,
       secondsLeft: this.secondsLeft(),
       waiting: this.waiting,
+      offers: this.offers.map(({ player, cards, picked }) => ({
+        player,
+        cards: cards.map(({ id, name, text }) => ({ id, name, text })),
+        picked,
+      })),
     };
   }
 
@@ -259,6 +302,9 @@ export class CampaignMode implements GameMode, AlliedRun {
         this.nextWave(context);
         break;
       case 'conquered':
+        this.offerCards(context);
+        break;
+      case 'cards':
         this.openUp(context);
         break;
       case 'exploring':
@@ -325,9 +371,11 @@ export class CampaignMode implements GameMode, AlliedRun {
         break;
       case 'conquered':
         if (this.phaseTicks >= this.ticks.conquered) {
-          this.openUp(context);
+          this.offerCards(context);
         }
         break;
+      case 'cards':
+        break; // waits for every player's pick (`pick`)
       case 'victory':
       case 'defeat':
         break;
@@ -512,9 +560,58 @@ export class CampaignMode implements GameMode, AlliedRun {
     }
   }
 
+  /**
+   * "ROOM TAKEN" is over: each player is offered `cardsOffered` cards that
+   * would do something for them, drawn for each alone (they may share some,
+   * all or none), with the sim's `Rng` so co-op peers agree. With none to offer, the doors open at once.
+   */
+  private offerCards(context: ModeContext): void {
+    this.offers = this.team.players.map((player) => ({
+      player,
+      cards: drawCards(context.rng, this.cardsNow(), this.def.cardsOffered, (card) =>
+        cardApplies(card, this.team.tankOf(player)),
+      ),
+      picked: undefined,
+    }));
+    this.offers = this.offers.filter((offer) => offer.cards.length > 0);
+    if (this.offers.length === 0) {
+      this.openUp(context);
+      return;
+    }
+    this.enter('cards');
+  }
+
+  /** The cards that may be offered now, each as strong as the rooms held make it. */
+  private cardsNow(): CardDef[] {
+    const held = this.conqueredFights;
+    return this.def.cards.filter((card) => offeredBy(card, held)).map((card) => cardAt(card, held));
+  }
+
+  /**
+   * `player` picks `card` from their offer (a tick action, so co-op peers
+   * both get it): it is played at once, and once every player has picked,
+   * the doors open. Anything not on offer is ignored.
+   */
+  pick(context: ModeContext, player: PlayerId, card: string): void {
+    if (this.phase !== 'cards') {
+      return;
+    }
+    const offer = this.offers.find((candidate) => candidate.player === player);
+    const chosen = offer?.cards.find((candidate) => candidate.id === card);
+    if (offer === undefined || chosen === undefined || offer.picked !== undefined) {
+      return;
+    }
+    offer.picked = chosen.id;
+    this.team.playCard(context, player, chosen, this.rallyPoint(context), this.keepIn);
+    if (this.offers.every((candidate) => candidate.picked !== undefined)) {
+      this.openUp(context);
+    }
+  }
+
   /** "ROOM CONQUERED" is over: its doors open, and the rooms beside it can be taken. */
   private openUp(context: ModeContext): void {
     this.enter('exploring');
+    this.offers = [];
     this.toShut.clear();
     for (const door of this.doorsOf(this.room)) {
       this.openDoor(context, door);

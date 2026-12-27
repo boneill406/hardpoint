@@ -128,7 +128,7 @@ export class Hud {
     const state = hudState(player);
     const { armor } = state;
     this.armor.fill.style.width = percent(armor.fraction);
-    this.armor.value.textContent = `${amountLabel(armor.current)} / ${armor.max}`;
+    this.armor.value.textContent = `${amountLabel(armor.current)} / ${amountLabel(armor.max)}`;
     this.armor.root.classList.toggle('critical', armor.critical);
 
     state.weapons.forEach((gauge, index) => {

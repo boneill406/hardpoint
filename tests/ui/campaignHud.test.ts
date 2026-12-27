@@ -13,6 +13,7 @@ const status = (over: Partial<CampaignStatus>): CampaignStatus => ({
   enemiesLeft: 0,
   secondsLeft: 0,
   waiting: false,
+  offers: [],
   ...over,
 });
 

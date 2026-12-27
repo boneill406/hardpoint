@@ -297,7 +297,8 @@ export class GameSession {
         gates: SLICE_WAVES,
         ...(this.waves === undefined && this.campaign === undefined
           ? {}
-          : { waves: this.waves ?? this.campaign }),
+          : { waves: this.waves ?? this.campaign, loadouts: this.waves ?? this.campaign }),
+        ...(this.campaign === undefined ? {} : { cards: this.campaign }),
         invincible: debug.invincible,
       }),
     });
@@ -416,6 +417,11 @@ export class GameSession {
       amount = Math.max(amount, Math.min(1, Math.max(0, inside / SMOKE_OUTLINE.ramp)));
     }
     return new Map<EntityId, number>(amount > 0 ? [[tank.id, amount]] : []);
+  }
+
+  /** Whether the mode keeps the players' weapons for the tanks they come back in (wave runs, the campaign). */
+  get keepsLoadouts(): boolean {
+    return this.waves !== undefined || this.campaign !== undefined;
   }
 
   /** The run's status for the HUD; undefined in the sandbox. */

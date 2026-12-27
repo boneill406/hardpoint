@@ -124,7 +124,7 @@ export class HealthOverlay {
       const tag = this.tagFor(ally.id, width);
       tag.root.style.transform = `translate(${point.x - width / 2}px, ${point.y}px)`;
       tag.fill.style.width = `${(current / max) * 100}%`;
-      tag.label.textContent = soldier ? '' : `${amountLabel(current)}/${max}`;
+      tag.label.textContent = soldier ? '' : `${amountLabel(current)}/${amountLabel(max)}`;
       fadeBar(tag, 1, current / max > 0.3);
     }
     for (const vehicle of vehicles) {
@@ -139,7 +139,7 @@ export class HealthOverlay {
       const tag = this.tagFor(vehicle.id);
       tag.root.style.transform = `translate(${point.x - BAR_WIDTH / 2}px, ${point.y}px)`;
       tag.fill.style.width = `${(current / max) * 100}%`;
-      tag.label.textContent = `${amountLabel(current)}/${max}`;
+      tag.label.textContent = `${amountLabel(current)}/${amountLabel(max)}`;
       fadeBar(tag, alpha, current / max > 0.3);
     }
     for (const [id, tag] of this.tags) {

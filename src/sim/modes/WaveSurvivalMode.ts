@@ -1,4 +1,5 @@
 import type { EntityId } from '../core/Entity';
+import type { WeaponDef } from '../combat/WeaponDef';
 import { secondsToTicks, TICK_RATE } from '../core/time';
 import type { Vec2 } from '../core/Vec2';
 import type { PlayerId } from '../vehicles/VehicleCommand';
@@ -143,6 +144,11 @@ export class WaveSurvivalMode implements GameMode, AlliedRun {
   /** Whether `id` is one of the computer allies (for their stats). */
   isAlly(id: EntityId): boolean {
     return this.team.isAlly(id);
+  }
+
+  /** A refit of a player's tank (the playground's picker): kept for the tank they come back in (`Team`). */
+  fitting(vehicle: EntityId, hardpoint: string, weapon: WeaponDef): WeaponDef {
+    return this.team.fitting(vehicle, hardpoint, weapon);
   }
 
   /** True while the playtest panel holds the run (`hold`). */

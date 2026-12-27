@@ -8,6 +8,7 @@ import { CAMPAIGN, CAMPAIGN_FLOOR } from '../../src/sim/defs/campaign';
 import { CampaignMode, type CampaignDoors } from '../../src/sim/modes/CampaignMode';
 import { RapierPhysicsWorld } from '../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../src/sim/vehicles/Vehicle';
+import { TestBench } from '../../src/sim/debug/TestBench';
 import { createExplorer } from './explorer';
 import { createPilot } from './pilots';
 
@@ -40,7 +41,10 @@ describe('soak: whole campaigns', () => {
         doors,
       });
       const physics = await RapierPhysicsWorld.create();
-      const sim = new Simulation({ seed, physics, arena: floor.arena, mode });
+      const bench = new TestBench({ gates: CAMPAIGN, waves: mode, cards: mode });
+      const sim = new Simulation({ seed, physics, arena: floor.arena, mode, bench });
+      const picks = new Rng(seed * 7 + 1);
+      const played: string[] = [];
       const pilot = createPilot('hunter', seed);
       const explore = createExplorer();
       const problems: string[] = [];
@@ -58,7 +62,15 @@ describe('soak: whole campaigns', () => {
           const command = between
             ? explore(sim, { floor, clearedRooms: map.clearedRooms }, player)
             : pilot.decide(tick, player, sim.queries);
-          sim.tick(new Map([[1, command]]));
+          // Cards: a different one each time, so every kind is played.
+          const offer = mode.status.offers.find((o) => o.player === 1 && o.picked === undefined);
+          const pick = offer?.cards[picks.int(0, offer.cards.length - 1)];
+          if (pick !== undefined) {
+            played.push(pick.id);
+          }
+          const actions =
+            pick === undefined ? [] : [{ kind: 'pickCard', player: 1, card: pick.id } as const];
+          sim.tick(new Map([[1, command]]), actions);
           const after = mode.mapStatus;
           // With doors open, the fight may spread over every room held.
           if (after.phase === 'fighting' && doors === 'shut') {
@@ -80,8 +92,11 @@ describe('soak: whole campaigns', () => {
       }
       expect(problems.slice(0, 5)).toEqual([]);
       expect(mode.status).toMatchObject({ phase: 'victory', conquered: mode.status.fights });
+      expect(played).toHaveLength(mode.status.fights - 1); // a card after every room but the last
       if (WHOLE) {
-        console.log(`seed ${seed}: ${(tick / 3600).toFixed(1)} min of play`);
+        console.log(
+          `seed ${seed}: ${(tick / 3600).toFixed(1)} min of play; cards ${played.join(', ')}`,
+        );
       }
     },
     WHOLE ? 600_000 : 120_000,

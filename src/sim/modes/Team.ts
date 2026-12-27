@@ -13,6 +13,9 @@ import { openGround } from './openGround';
 import { placeEnemy } from './placeEnemy';
 import { roomFor } from './roomFor';
 import type { AllyDef, EnemyDef } from './WaveDef';
+import type { CardDef } from './CardDef';
+import { boonedTank, boonedWeapon, NO_BOONS, withCard, type Boons } from './boons';
+import type { WeaponDef } from '../combat/WeaponDef';
 
 /** An allied unit as others read it: what it is, how many it came with, who it is. */
 export interface AllyGroup {
@@ -41,6 +44,14 @@ interface AllyUnit {
 interface Seat {
   readonly playerId: PlayerId;
   vehicle: EntityId | undefined;
+  /** What their cards have done to their tank (the campaign); none elsewhere. */
+  boons: Boons;
+  /**
+   * The weapons they carry, by hardpoint, before their boons: the vehicle's
+   * own, then what they picked (the playground's picker) or won (cards).
+   * Kept here, so a tank they come back in carries them too.
+   */
+  weapons: Readonly<Record<string, WeaponDef>>;
 }
 
 /** How far apart (u) the players' tanks stand, side by side. */
@@ -61,13 +72,114 @@ const ANYWHERE: KeepIn = (wanted) => wanted;
 export class Team implements AlliedRun {
   private readonly seats: readonly Seat[];
   private allyUnits: AllyUnit[] = [];
+  /** × every ally's armor (the campaign's field armor cards). */
+  private allyArmor = 1;
 
   constructor(
     private readonly player: VehicleDef,
     players: readonly PlayerId[],
     private readonly allies: AllyDef | undefined,
   ) {
-    this.seats = players.map((playerId) => ({ playerId, vehicle: undefined }));
+    this.seats = players.map((playerId) => ({
+      playerId,
+      vehicle: undefined,
+      boons: NO_BOONS,
+      weapons: player.loadout,
+    }));
+  }
+
+  /** Every player in the run, first first. */
+  get players(): readonly PlayerId[] {
+    return this.seats.map((seat) => seat.playerId);
+  }
+
+  /** The tank `player` drives, as their cards have made it. */
+  tankOf(player: PlayerId): VehicleDef {
+    const seat = this.seats.find((candidate) => candidate.playerId === player);
+    return seat === undefined ? this.player : this.tankFor(seat);
+  }
+
+  /**
+   * A weapon fitted to a player's tank (the playground's picker, a tick
+   * action): kept as what they carry, and given their boons. Returns what to
+   * fit; a vehicle that is no player's gets `weapon` as it is.
+   */
+  fitting(vehicle: EntityId, hardpoint: string, weapon: WeaponDef): WeaponDef {
+    const seat = this.seats.find((candidate) => candidate.vehicle === vehicle);
+    if (seat === undefined) {
+      return weapon;
+    }
+    seat.weapons = { ...seat.weapons, [hardpoint]: weapon };
+    return boonedWeapon(weapon, seat.boons);
+  }
+
+  /**
+   * `player` plays `card` (the campaign): on their tank, it changes it now and
+   * every tank they come back in; on allies, every ally now and later, or a
+   * unit joins behind the players' line at `start`.
+   */
+  playCard(
+    context: ModeContext,
+    player: PlayerId,
+    card: CardDef,
+    start: Transform,
+    keepIn: KeepIn = ANYWHERE,
+  ): void {
+    const { effect } = card;
+    if (effect.kind === 'squad') {
+      const unit: AllyUnit = {
+        def: effect.unit,
+        size: 1 + (effect.unit.followers?.length ?? 0),
+        slots: [],
+        members: [],
+      };
+      this.placeAlly(context, unit, this.allyUnits.length, start, keepIn);
+      this.allyUnits.push(unit);
+      return;
+    }
+    if (effect.kind === 'allyArmor') {
+      this.allyArmor *= 1 + effect.share;
+      for (const member of this.allyVehicles(context)) {
+        member.health.grow(member.health.max * effect.share);
+      }
+      return;
+    }
+    const seat = this.seats.find((candidate) => candidate.playerId === player);
+    if (seat === undefined) {
+      return;
+    }
+    const before = this.tankFor(seat);
+    if (effect.kind === 'weapon') {
+      seat.weapons = { ...seat.weapons, [effect.hardpoint]: effect.weapon };
+    } else {
+      seat.boons = withCard(seat.boons, effect);
+    }
+    const after = this.tankFor(seat);
+    const tank = seat.vehicle === undefined ? undefined : context.world.get(seat.vehicle);
+    if (!(tank instanceof Vehicle)) {
+      return; // waiting to come back: the tank they come back in has it
+    }
+    tank.health.grow(after.health - before.health);
+    for (const hardpoint of refittedBy(effect, after)) {
+      const weapon = after.loadout[hardpoint];
+      if (weapon !== undefined) {
+        tank.refit(hardpoint, weapon);
+        context.events.emit('VehicleRefitted', {
+          vehicle: tank.id,
+          hardpoint,
+          weapon: weapon.name,
+        });
+      }
+    }
+  }
+
+  /** The tank a seat's player drives: their vehicle, with the weapons they carry and their boons. */
+  private tankFor(seat: Seat): VehicleDef {
+    const armed =
+      seat.weapons === this.player.loadout
+        ? this.player
+        : { ...this.player, loadout: seat.weapons };
+    return boonedTank(armed, seat.boons);
   }
 
   /** The first player's tank id (undefined before it is placed, or while they wait to come back). */
@@ -215,7 +327,7 @@ export class Team implements AlliedRun {
     const found = roomFor(this.player.hull, wanted, wanted.add(forward.scale(10)), open);
     const transform: Transform = found ?? { position: wanted, heading: start.heading };
     const vehicle = context.world.add(
-      createVehicle(this.player, {
+      createVehicle(this.tankFor(seat), {
         transform,
         faction: 'player',
         controller: new PlayerController(seat.playerId),
@@ -252,9 +364,24 @@ export class Team implements AlliedRun {
     );
     const found = roomFor(unit.def.vehicle.hull, wanted, wanted.add(forward.scale(10)), open);
     const transform: Transform = found ?? { position: wanted, heading: start.heading };
-    unit.slots = placeEnemy(unit.def, transform, open, 'player').map(
-      (vehicle) => context.world.add(vehicle).id,
-    );
+    unit.slots = placeEnemy(unit.def, transform, open, 'player').map((vehicle) => {
+      vehicle.health.grow(vehicle.health.max * (this.allyArmor - 1));
+      return context.world.add(vehicle).id;
+    });
     unit.members = [...unit.slots];
+  }
+}
+
+/** The hardpoints a card changes the weapon on: its own, every one for a weapon's numbers, none for armor. */
+function refittedBy(effect: CardDef['effect'], tank: VehicleDef): readonly string[] {
+  switch (effect.kind) {
+    case 'weapon':
+      return [effect.hardpoint];
+    case 'reload':
+    case 'cooling':
+    case 'charges':
+      return Object.keys(tank.loadout);
+    default:
+      return [];
   }
 }

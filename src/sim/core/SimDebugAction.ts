@@ -1,5 +1,6 @@
 import type { WeaponDef } from '../combat/WeaponDef';
 import type { EnemyDef } from '../modes/WaveDef';
+import type { PlayerId } from '../vehicles/VehicleCommand';
 import type { EntityId } from './Entity';
 import type { Vec2 } from './Vec2';
 
@@ -37,7 +38,9 @@ export type SimDebugAction =
    * the run a victory. Not a debug action, but a choice made outside a tick,
    * so it rides the same way in (T-263).
    */
-  | { readonly kind: 'checkpoint'; readonly keepGoing: boolean };
+  | { readonly kind: 'checkpoint'; readonly keepGoing: boolean }
+  /** A player's card, picked after a campaign room is held: a choice outside a tick, as above. */
+  | { readonly kind: 'pickCard'; readonly player: PlayerId; readonly card: string };
 
 /** A weapon swapped onto a hardpoint (the walker spike's weapon picker, a soldier's kit). */
 export interface RefitAction {

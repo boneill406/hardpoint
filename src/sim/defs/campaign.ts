@@ -1,5 +1,6 @@
 import type { FloorPlanDef } from '../arena/FloorDef';
 import type { CampaignDef } from '../modes/CampaignMode';
+import { CARDS, CARDS_OFFERED } from './cards';
 import { ROOM_FLOOR } from './rooms';
 import { PLAYER_TANK } from './vehicles';
 import { ENDLESS_WAVES, SLICE_WAVES } from './waves';
@@ -32,4 +33,6 @@ export const CAMPAIGN: CampaignDef = {
   waveGrowth: 1.35,
   repair: ENDLESS_WAVES.repair,
   enterDepth: 3.5,
+  cards: CARDS,
+  cardsOffered: CARDS_OFFERED,
 };

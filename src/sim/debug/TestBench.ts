@@ -2,7 +2,8 @@ import { burnOutWreck, standingWrecks } from '../arena/burnOutWreck';
 import { Prop } from '../arena/Prop';
 import { closestPointOnHull } from '../combat/splash';
 import type { EntityId } from '../core/Entity';
-import type { SimDebugAction } from '../core/SimDebugAction';
+import type { RefitAction, SimDebugAction } from '../core/SimDebugAction';
+import type { WeaponDef } from '../combat/WeaponDef';
 import { Vec2 } from '../core/Vec2';
 import type { ModeContext } from '../modes/GameMode';
 import { GateSpawner } from '../modes/GateSpawner';
@@ -11,6 +12,7 @@ import { hullPoints, roomFor } from '../modes/roomFor';
 import type { EnemyDef, WaveSurvivalDef } from '../modes/WaveDef';
 import { PlayerController } from '../vehicles/controllers/PlayerController';
 import { Vehicle } from '../vehicles/Vehicle';
+import type { PlayerId } from '../vehicles/VehicleCommand';
 
 /** What the bench may do beyond a mode: what only the simulation can (its damage and nav grids). */
 export interface BenchContext extends ModeContext {
@@ -30,11 +32,26 @@ export interface WaveControls {
   skip(context: ModeContext): void;
 }
 
+/** Where the bench hands a player's card pick: the campaign. */
+export interface CardPicker {
+  pick(context: ModeContext, player: PlayerId, card: string): void;
+}
+
+/** Who keeps the players' weapons in a run (`Team`, through its mode): a refit of their tank goes through it. */
+export interface LoadoutKeeper {
+  /** Records `weapon` on `vehicle` if it is a player's, and returns what to fit (their boons in it). */
+  fitting(vehicle: EntityId, hardpoint: string, weapon: WeaponDef): WeaponDef;
+}
+
 export interface TestBenchOptions {
   /** How gate spawns warn and where they come out (the wave run's own numbers). */
   readonly gates: Pick<WaveSurvivalDef, 'timing' | 'slots'>;
   /** The run of waves, for holding and skipping; undefined outside one. */
   readonly waves?: WaveControls;
+  /** The campaign, for card picks; undefined outside it. */
+  readonly cards?: CardPicker;
+  /** The run's players' weapons, for the weapon picker's refits; undefined outside a run. */
+  readonly loadouts?: LoadoutKeeper;
   /** Invincible from the start (`?invincible=on`). */
   readonly invincible?: boolean;
 }
@@ -62,6 +79,14 @@ export class TestBench {
   /** Whether your vehicles are invincible now. */
   get isInvincible(): boolean {
     return this.invincible;
+  }
+
+  /** The weapon a refit fits: the one asked for, or as the run's players' keeper has it. */
+  fitting(action: RefitAction): WeaponDef {
+    return (
+      this.options.loadouts?.fitting(action.vehicle, action.hardpoint, action.weapon) ??
+      action.weapon
+    );
   }
 
   /** At the start of the tick: one of the panel's actions. */
@@ -96,6 +121,9 @@ export class TestBench {
         break;
       case 'checkpoint':
         this.options.waves?.choose(context, action.keepGoing);
+        break;
+      case 'pickCard':
+        this.options.cards?.pick(context, action.player, action.card);
         break;
     }
   }

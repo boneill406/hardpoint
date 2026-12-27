@@ -32,6 +32,8 @@ export class PhysicsBridge {
   private readonly barrels = new Map<EntityId, Map<string, ColliderHandle>>();
   /** Every barrel collider, for telling a barrel hit from a hull hit. */
   private readonly barrelColliders = new Set<ColliderHandle>();
+  /** Each vehicle's `refitCount` when its barrels were built. */
+  private readonly builtAt = new Map<EntityId, number>();
 
   constructor(private readonly physics: PhysicsWorld) {}
 
@@ -39,6 +41,9 @@ export class PhysicsBridge {
   sync(world: World): void {
     const live = new Set<EntityId>();
     for (const entity of world.all()) {
+      if (entity instanceof Vehicle && this.builtAt.get(entity.id) !== entity.refitCount) {
+        this.rebuild(entity.id); // a refit: its barrels may differ
+      }
       if (!this.bodies.has(entity.id)) {
         const handle = this.createBody(entity);
         if (handle === undefined) {
@@ -48,6 +53,7 @@ export class PhysicsBridge {
         this.owners.set(handle, entity);
         if (entity instanceof Vehicle) {
           this.addBarrels(entity, handle);
+          this.builtAt.set(entity.id, entity.refitCount);
         }
       }
       live.add(entity.id);
@@ -61,6 +67,7 @@ export class PhysicsBridge {
           this.barrelColliders.delete(collider);
         }
         this.barrels.delete(id);
+        this.builtAt.delete(id);
       }
     }
   }

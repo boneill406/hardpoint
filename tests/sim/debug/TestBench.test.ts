@@ -9,6 +9,7 @@ import { LIGHT, RIFLE_SQUAD } from '../../../src/sim/defs/enemies';
 import { SLICE_ARENA } from '../../../src/sim/defs/arenas';
 import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { SLICE_WAVES } from '../../../src/sim/defs/waves';
+import { AUTOCANNON, HEAVY_CANNON } from '../../../src/sim/defs/weapons';
 import { WaveSurvivalMode } from '../../../src/sim/modes/WaveSurvivalMode';
 import { RapierPhysicsWorld } from '../../../src/sim/physics/RapierPhysicsWorld';
 import { PlayerController } from '../../../src/sim/vehicles/controllers/PlayerController';
@@ -226,6 +227,41 @@ describe('TestBench: holding and skipping waves', () => {
     expect(waves.status.phase).toBe('breather');
     run(simulation, 1, [{ kind: 'skipWave' }]);
     expect(waves.status).toMatchObject({ phase: 'banner', wave: 2 });
+    simulation.dispose();
+  });
+});
+
+describe('TestBench: refits in a run', () => {
+  it("hands a refit of a player's tank to the run's keeper, which fits what it returns", async () => {
+    const asked: string[] = [];
+    const simulation = new Simulation({
+      seed: 3,
+      physics: await RapierPhysicsWorld.create(),
+      arena: SLICE_ARENA,
+      populate: (sim) =>
+        sim.world.add(
+          createVehicle(PLAYER_TANK, {
+            transform: START,
+            faction: 'player',
+            controller: new PlayerController(1),
+          }),
+        ),
+      bench: new TestBench({
+        gates: SLICE_WAVES,
+        loadouts: {
+          fitting: (_vehicle, hardpoint, weapon) => {
+            asked.push(`${hardpoint}:${weapon.name}`);
+            return AUTOCANNON;
+          },
+        },
+      }),
+    });
+    const tank = player(simulation);
+    run(simulation, 1, [
+      { kind: 'refit', vehicle: tank.id, hardpoint: 'main', weapon: HEAVY_CANNON },
+    ]);
+    expect(asked).toEqual([`main:${HEAVY_CANNON.name}`]);
+    expect(tank.mounts.find((m) => m.hardpoint.id === 'main')?.weapon.def).toBe(AUTOCANNON);
     simulation.dispose();
   });
 });

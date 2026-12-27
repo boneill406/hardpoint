@@ -9,7 +9,7 @@ export interface WeaponTuning {
   readonly damage?: number;
   /** × the shot's speed. */
   readonly shotSpeed?: number;
-  /** × the time between shots: 0.8 fires faster. */
+  /** × every reload (a cannon's, a magazine's or volley's, the recharge after a release): 0.8 fires faster. */
   readonly reload?: number;
   /** Added to the spread cone (rad): a factor would leave a perfectly straight gun straight. */
   readonly addSpread?: number;
@@ -27,6 +27,8 @@ export interface WeaponTuning {
   readonly noKnockback?: boolean;
   /** A barrel cut to fit the vehicle. */
   readonly barrel?: Partial<BarrelDef>;
+  /** Added to a deployable's charges (campaign cards: +1 mine). */
+  readonly addCharges?: number;
 }
 
 /**
@@ -52,9 +54,21 @@ export function tuneWeapon(base: WeaponDef, tuning: WeaponTuning): WeaponDef {
   };
 }
 
-function tuneLimiter(limiter: LimiterDef, { reload = 1, heat = {} }: WeaponTuning): LimiterDef {
+function tuneLimiter(
+  limiter: LimiterDef,
+  { reload = 1, heat = {}, addCharges = 0 }: WeaponTuning,
+): LimiterDef {
+  if (limiter.kind === 'stock') {
+    return { ...limiter, charges: limiter.charges + addCharges };
+  }
   if (limiter.kind === 'reload') {
     return { ...limiter, seconds: wholeTicks(limiter.seconds * reload) };
+  }
+  if (limiter.kind === 'magazine' || limiter.kind === 'volley') {
+    return { ...limiter, reloadSeconds: wholeTicks(limiter.reloadSeconds * reload) };
+  }
+  if (limiter.kind === 'release') {
+    return { ...limiter, rechargeSeconds: wholeTicks(limiter.rechargeSeconds * reload) };
   }
   if (limiter.kind === 'heat') {
     const { capacity = 1, cooling = 1, rearmAt = limiter.rearmAt } = heat;
@@ -70,4 +84,15 @@ function tuneLimiter(limiter: LimiterDef, { reload = 1, heat = {} }: WeaponTunin
 
 function wholeTicks(seconds: number): number {
   return Math.max(1, Math.round(seconds * TICK_RATE)) / TICK_RATE;
+}
+
+/** Whether `reload` tuning changes `weapon`: it has a reload, a magazine's or a volley's, or a recharge after release. */
+export function reloads(weapon: WeaponDef): boolean {
+  return weapon.limiters.some(
+    (limiter) =>
+      limiter.kind === 'reload' ||
+      limiter.kind === 'magazine' ||
+      limiter.kind === 'volley' ||
+      limiter.kind === 'release',
+  );
 }

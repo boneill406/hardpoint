@@ -56,6 +56,8 @@ export class Vehicle extends Entity implements VehicleView {
   readonly turret: Turret;
   /** Guns fitted, in hardpoint order; replaced only by `refit`. */
   private mountList: WeaponMount[];
+  /** Counts refits, so the physics bridge knows to rebuild its barrels. */
+  private refits = 0;
   /** Hit points; at 0 the simulation removes the vehicle (M3-4). */
   readonly health: Health;
   /** Which face a hit counts against, and its multiplier. */
@@ -101,12 +103,18 @@ export class Vehicle extends Entity implements VehicleView {
     return this.mountList;
   }
 
+  /** How many times a weapon has been refitted: a change means its barrels may differ. */
+  get refitCount(): number {
+    return this.refits;
+  }
+
   /**
    * Debug weapon swap (walker spike weapon picker): fits `weapon` to
    * `hardpointId`, replacing what was there, ready to fire. Skips the size
-   * check `createVehicle` makes, so any weapon can be tried anywhere. Only
-   * `Simulation` calls it, inside a tick (CLAUDE.md rule 3), and the sandbox's
-   * `PlayerRespawn` on a tank it hasn't added yet.
+   * check `createVehicle` makes, so any weapon can be tried anywhere. Called
+   * only inside a tick (CLAUDE.md rule 3): by `Simulation`, a mode's `Team`
+   * (a card) and the sandbox's `PlayerRespawn` on a tank it hasn't added yet.
+   * The physics bridge rebuilds the barrels on its next sync (`refitCount`).
    */
   refit(hardpointId: string, weapon: WeaponDef): void {
     const hardpoint = this.def.hardpoints.find((candidate) => candidate.id === hardpointId);
@@ -114,6 +122,7 @@ export class Vehicle extends Entity implements VehicleView {
       throw new RangeError(`${this.def.name} has no hardpoint "${hardpointId}"`);
     }
     const mount = new WeaponMount(hardpoint, weapon, this.reactor);
+    this.refits += 1;
     this.mountList = [
       ...this.mountList.filter((existing) => existing.hardpoint.id !== hardpointId),
       mount,
@@ -126,9 +135,11 @@ export class Vehicle extends Entity implements VehicleView {
    * the physics bodies need no rebuild.
    */
   rearm(): void {
+    const refits = this.refits;
     for (const mount of [...this.mountList]) {
       this.refit(mount.hardpoint.id, mount.weapon.def);
     }
+    this.refits = refits;
   }
 
   private hardpointIndex(mount: WeaponMount): number {

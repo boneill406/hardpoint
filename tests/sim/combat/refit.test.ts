@@ -91,4 +91,14 @@ describe('Simulation debug refit', () => {
     // The old body (and its barrels) is gone; the new one carries the coax barrel only.
     expect(physics.barrels.size).toBe(1);
   });
+
+  it("rebuilds them after a refit the mode made (a card's gun), on the next tick", () => {
+    const physics = new FakePhysicsWorld();
+    const tank = playerTank();
+    const simulation = new Simulation({ seed: 1, physics, populate: (sim) => sim.world.add(tank) });
+    simulation.tick(new Map());
+    tank.refit('main', MISSILE_POD);
+    simulation.tick(new Map());
+    expect(physics.barrels.size).toBe(1);
+  });
 });

@@ -11,6 +11,7 @@ import { TestBench } from '../../../src/sim/debug/TestBench';
 import { NAV_GRID } from '../../../src/sim/defs/ai';
 import { ALLIES } from '../../../src/sim/defs/allies';
 import { CAMPAIGN, CAMPAIGN_FLOOR } from '../../../src/sim/defs/campaign';
+import { CARDS } from '../../../src/sim/defs/cards';
 import {
   CampaignMode,
   waveTarget,
@@ -45,7 +46,7 @@ async function setUp(options: Partial<CampaignOptions> = {}, seed = 3): Promise<
   const floor = floorFor(seed);
   const mode = new CampaignMode(CAMPAIGN, floor, { playerId: 1, ...options });
   const physics = await RapierPhysicsWorld.create();
-  const bench = new TestBench({ gates: CAMPAIGN, waves: mode });
+  const bench = new TestBench({ gates: CAMPAIGN, waves: mode, cards: mode });
   const sim = new Simulation({ seed, physics, arena: floor.arena, mode, bench });
   const started: SimEvents['WaveStarted'][] = [];
   const cleared: SimEvents['WaveCleared'][] = [];
@@ -116,6 +117,19 @@ const inRoom = (room: RoomDef, at: Vec2): boolean =>
 /** Beats the wave in progress at once, through the playtest panel's skip. */
 function beatWave(run: Run): void {
   act(run, [{ kind: 'skipWave' }]);
+}
+
+/** Drives every player into the room beside the start and beats its five waves, to the card phase. */
+function takeRoom(run: Run, players: readonly PlayerId[] = [1]): void {
+  driveTo(run, neighbor(run).center, players);
+  for (let wave = 1; wave <= 5; wave++) {
+    beatWave(run);
+    if (wave < 5) {
+      beatWave(run);
+      beatWave(run);
+    }
+  }
+  beatWave(run); // "ROOM TAKEN" over
 }
 
 describe('CampaignMode', () => {
@@ -213,7 +227,9 @@ describe('CampaignMode', () => {
     const tank = tankOf(run, 1);
     expect(tank.health.current).toBe(tank.health.max);
     expect(run.mode.allyGroups.length).toBeGreaterThanOrEqual(alliesAtStart);
-    beatWave(run); // "ROOM CONQUERED" over
+    beatWave(run); // "ROOM TAKEN" over
+    expect(run.mode.status.phase).toBe('cards');
+    beatWave(run); // no card taken
     expect(run.mode.status.phase).toBe('exploring');
     expect(run.mode.mapStatus.clearedRooms).toContain(room.id);
     const leadingOn = run.floor.doors.filter((door) =>
@@ -238,6 +254,42 @@ describe('CampaignMode', () => {
     expect(run.mode.status).toMatchObject({ phase: 'banner', wave: 1, waiting: false });
     expect(doors(run)).toHaveLength(shutBefore);
     expect(run.mode.mapStatus).toMatchObject({ phase: 'fighting', doorsStayOpen: true });
+  });
+
+  it('offers each player their own three cards once a room is taken, and plays the one picked', async () => {
+    const run = await setUp({ partners: [2] });
+    takeRoom(run, [1, 2]);
+    const { offers } = run.mode.status;
+    expect(run.mode.status.phase).toBe('cards');
+    expect(offers.map((offer) => offer.player)).toEqual([1, 2]);
+    for (const offer of offers) {
+      expect(new Set(offer.cards.map((c) => c.id)).size).toBe(3);
+    }
+    const tank = tankOf(run, 1);
+    const before = tank.health.max;
+    const first = offers[0]?.cards[0]?.id ?? '';
+    act(run, [{ kind: 'pickCard', player: 1, card: first }]);
+    expect(run.mode.status.offers[0]?.picked).toBe(first);
+    expect(run.mode.status.phase).toBe('cards'); // P2 still picking
+    act(run, [{ kind: 'pickCard', player: 1, card: offers[0]?.cards[1]?.id ?? '' }]);
+    expect(run.mode.status.offers[0]?.picked).toBe(first); // one pick each
+    act(run, [{ kind: 'pickCard', player: 2, card: 'not-offered' }]);
+    expect(run.mode.status.phase).toBe('cards');
+    act(run, [{ kind: 'pickCard', player: 2, card: offers[1]?.cards[2]?.id ?? '' }]);
+    expect(run.mode.status.phase).toBe('exploring');
+    if (first === 'armor') {
+      expect(tank.health.max).toBeGreaterThan(before);
+    }
+  });
+
+  it('only offers the cards the rooms taken allow, at their strength then', async () => {
+    const run = await setUp();
+    takeRoom(run);
+    for (const face of run.mode.status.offers[0]?.cards ?? []) {
+      const def = CARDS.find((c) => c.id === face.id);
+      expect(def?.fromRoom ?? 1).toBeLessThanOrEqual(1);
+      expect(face.text).not.toContain('{n}');
+    }
   });
 
   it('is lost when every player tank is gone at once', async () => {

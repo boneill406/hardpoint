@@ -4,6 +4,7 @@
  */
 export class Health {
   private value: number;
+  private most: number;
 
   /**
    * `lowest`: what hits can bring it down to; 1 for an invincible vehicle
@@ -11,13 +12,30 @@ export class Health {
    * reaches 0.
    */
   constructor(
-    readonly max: number,
+    max: number,
     private lowest = 0,
   ) {
     if (!(max > 0)) {
       throw new RangeError(`Health needs a positive max, got ${max}`);
     }
+    this.most = max;
     this.value = max;
+  }
+
+  get max(): number {
+    return this.most;
+  }
+
+  /**
+   * Raises the max by `amount` and the health with it (the campaign's armor
+   * cards): what is missing stays missing.
+   */
+  grow(amount: number): void {
+    if (!(amount > 0) || this.depleted) {
+      return;
+    }
+    this.most += amount;
+    this.value += amount;
   }
 
   get current(): number {

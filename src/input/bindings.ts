@@ -208,3 +208,6 @@ export const KILL_BOARD_KEY = 'Tab';
 
 /** An endless run's checkpoint (`ui/CheckpointPrompt`): keep going, or end the run a victory. */
 export const CHECKPOINT_KEYS = { keepGoing: 'Enter', end: 'Backspace' } as const;
+
+/** A campaign room held (`ui/CardPick`): the first, second and third card. */
+export const CARD_KEYS = ['Digit1', 'Digit2', 'Digit3'] as const;

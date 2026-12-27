@@ -25,6 +25,8 @@ function countdownOf(status: CampaignStatus): string | undefined {
       return `Next wave in ${Math.max(1, Math.ceil(status.secondsLeft))}`;
     case 'exploring':
       return status.waiting ? 'Waiting for partner' : 'Drive into the next room';
+    case 'cards':
+      return 'Pick a card';
     default:
       return undefined;
   }
@@ -46,6 +48,7 @@ function bannerOf({ phase, wave, waves, waiting }: CampaignStatus): BannerState 
       return waiting ? { text: 'WAITING FOR PARTNER', tone: 'info' } : undefined;
     case 'fighting':
     case 'breather':
+    case 'cards':
       return undefined;
   }
 }

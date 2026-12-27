@@ -67,6 +67,7 @@ import { COOP_SEATS, CoopPlay } from './coop/CoopPlay';
 import { CoopStatus } from '../ui/CoopStatus';
 import { teamRows } from '../ui/teamHud';
 import { KillBoard, type KillBoardRow } from '../ui/KillBoard';
+import { CardPick } from '../ui/CardPick';
 import { CheckpointPrompt } from '../ui/CheckpointPrompt';
 import { KILL_BOARD_KEY } from '../input/bindings';
 import { Toast } from '../ui/Toast';
@@ -592,6 +593,10 @@ async function start(): Promise<void> {
   // An endless run's checkpoint: the choice goes in as a tick action, so in co-op both get it.
   const checkpoint = new CheckpointPrompt(document.body, (keepGoing) =>
     pendingDebug.push({ kind: 'checkpoint', keepGoing }),
+  );
+  // A campaign room held: this player's card pick goes in as a tick action, so in co-op both get it.
+  const cardPick = new CardPick(document.body, (card) =>
+    pendingDebug.push({ kind: 'pickCard', player: session.playerId, card }),
   );
   // Tab held: the kill board.
   const killBoard = new KillBoard(document.body);
@@ -1255,10 +1260,11 @@ async function start(): Promise<void> {
         : { ...wanted, move: moveFacing(wanted.move, lookAim.heading) };
     const command = steadyPlay ? fireLatch.apply(faced) : IDLE_COMMAND;
     runPerformance.frame(elapsedSeconds, flow.ticking);
-    // Your tank back after being destroyed (co-op) comes with its def's guns: fit your picks again.
+    // Your tank back after being destroyed (the sandbox) comes with its def's guns: fit your picks
+    // again. A run's team keeps them itself, with any won from cards (`Team.fitting`).
     const tankNow = session.playerTank.id;
     if (tankNow !== fittedTank) {
-      if (fittedTank !== undefined && weaponPicker !== undefined) {
+      if (fittedTank !== undefined && weaponPicker !== undefined && !session.keepsLoadouts) {
         pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
       }
       fittedTank = tankNow;
@@ -1346,6 +1352,15 @@ async function start(): Promise<void> {
         ? status.wave
         : undefined,
     );
+    const offers =
+      inPlay && status !== undefined && 'kind' in status && status.kind === 'campaign'
+        ? status.offers
+        : [];
+    const mine = offers.find((offer) => offer.player === session.playerId);
+    const picking = offers.find(
+      (offer) => offer.player !== session.playerId && offer.picked === undefined,
+    );
+    cardPick.update(mine, picking === undefined ? undefined : `P${picking.player}`);
     killBoard.update(
       'KILLS',
       boardHeld && (inPlay || flow.state === 'paused')

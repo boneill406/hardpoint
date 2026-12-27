@@ -444,12 +444,13 @@ export class Simulation {
       if (!(vehicle instanceof Vehicle)) {
         continue;
       }
-      vehicle.refit(action.hardpoint, action.weapon);
-      this.bodies.rebuild(vehicle.id);
+      // A player's tank in a run keeps what they pick, with their cards' numbers (`Team`).
+      const weapon = this.bench?.fitting(action) ?? action.weapon;
+      vehicle.refit(action.hardpoint, weapon);
       this.events.emit('VehicleRefitted', {
         vehicle: vehicle.id,
         hardpoint: action.hardpoint,
-        weapon: action.weapon.name,
+        weapon: weapon.name,
       });
     }
   }
