@@ -249,6 +249,7 @@ function coopParams(debug: DebugParams): DebugParams {
 function coopRules(debug: DebugParams): Record<string, string> {
   return {
     mode: debug.mode,
+    doors: debug.doors,
     wave: String(debug.wave),
     map: debug.map ?? 'generated',
     allies: String(debug.allies),

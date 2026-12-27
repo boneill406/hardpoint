@@ -247,6 +247,7 @@ export class GameSession {
               playerId: deps.coopSeats?.[0] ?? playerId,
               partners: deps.coopSeats?.slice(1) ?? [],
               crowd: deps.coopSeats === undefined ? 1 : COOP_CROWD,
+              doors: debug.doors,
               ...(debug.allies ? { allies: ALLIES } : {}),
             },
           )

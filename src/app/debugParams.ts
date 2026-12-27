@@ -5,6 +5,7 @@ import { CAMERA_PRESETS, type CameraPresetName } from '../render/camera/SliceCam
 import type { FaceRule } from '../sim/combat/ArmorDef';
 import { CHASSIS, SANDBOX_CHASSIS, type ChassisName } from './playerVehicle';
 import type { ViewMode } from '../render/camera/lookPose';
+import type { CampaignDoors } from '../sim/modes/CampaignMode';
 import { isLook, LOOKS, type Look } from '../render/toy/toyLook';
 import type { SilhouetteStyle } from '../render/views/tank/TankSilhouette';
 import { SOLDIER_BODIES, type SoldierBodies } from '../render/views/infantry/soldierModel';
@@ -61,6 +62,8 @@ export interface DebugParams {
    * `rooms` (post-slice, its first version): clear a generated floor room by room.
    */
   readonly mode: GameModeName;
+  /** `?doors=open`: the campaign's held rooms stay open to the fight (default `shut`). */
+  readonly doors: CampaignDoors;
   /** `?wave=N` starts the run at wave N (1–5), for testing later waves. */
   readonly wave: number;
   /**
@@ -176,6 +179,8 @@ export type DebugParamGroup = 'Game' | 'Feel' | 'Debug views' | 'Camera and cont
  * Every URL option, in one list: the dev panel is built from it and the parser
  * accepts exactly these names (a test keeps them in step). Add new options here.
  */
+const CAMPAIGN_DOORS: readonly CampaignDoors[] = ['shut', 'open'];
+
 export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
   {
     name: 'mode',
@@ -185,6 +190,15 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     options: ['waves', 'rooms', 'campaign', 'sandbox'],
     default: 'waves',
     help: 'Wave run, a floor of connected rooms (after Robokill), the campaign (big rooms of five waves each, co-op too), or the test scene (sandbox)',
+  },
+  {
+    name: 'doors',
+    label: 'Campaign doors',
+    group: 'Game',
+    kind: 'choice',
+    options: CAMPAIGN_DOORS,
+    default: 'shut',
+    help: 'Campaign only: shut, room after room; open, the rooms you hold stay open to the fight',
   },
   {
     name: 'wave',
@@ -488,6 +502,10 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
   },
 ];
 
+function isCampaignDoors(value: string): value is CampaignDoors {
+  return (CAMPAIGN_DOORS as readonly string[]).includes(value);
+}
+
 const KNOWN = DEBUG_PARAM_SPECS.map((spec) => spec.name);
 const MODES: readonly GameModeName[] = ['waves', 'sandbox', 'rooms', 'campaign'];
 /** Must match the number of waves in `defs/waves.ts` (a test checks). */
@@ -538,6 +556,12 @@ export function readDebugParams(search: string): DebugParams {
   const silhouetteValid = silhouette !== null && isSilhouetteStyle(silhouette);
   if (silhouette !== null && !silhouetteValid) {
     warn('silhouette', silhouette, SILHOUETTE_STYLES.join(' | '));
+  }
+
+  const doors = params.get('doors');
+  const doorsValid = doors !== null && isCampaignDoors(doors);
+  if (doors !== null && !doorsValid) {
+    warn('doors', doors, CAMPAIGN_DOORS.join(' | '));
   }
 
   const cam = params.get('cam');
@@ -680,6 +704,7 @@ export function readDebugParams(search: string): DebugParams {
     armor: armorValid ? armor : undefined,
     hp: params.get('hp') !== 'off',
     mode: modeValid ? mode : 'waves',
+    doors: doorsValid ? doors : 'shut',
     wave: waveValid ? wave : 1,
     arsenal,
     chassis: chassisValid && !needsArsenal && !needsSandbox ? chassis : 'tank',

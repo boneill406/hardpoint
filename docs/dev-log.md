@@ -58,6 +58,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Campaign, growing battlefield: `?doors=open` (2026-12-27)
+Step 3 of the [campaign plan](plans/campaign.md) (D1).
+- **Built:** `CampaignOptions.doors` (`?doors=shut|open`, in the dev panel; compared between co-op pages). Open: a room's waves start as soon as one player is well inside it, with no waiting for the others and no bringing allies in, and every door between it and a room you hold stays open, so the fight spreads over all of it. Doors to rooms nobody holds stay shut, as before. The room map draws the fought-over room's doors open (`RoomStatus.doorsStayOpen`).
+- **Checked:** `CampaignMode.test.ts` (open doors: a room starts with the partner still outside and no door shuts), `roomHud.test.ts`; the campaign soak in `npm test` now plays three-room floors both ways. Lint, typecheck, tests, build.
+
 ### Campaign, room after room: `?mode=campaign` (2026-12-27)
 Step 2 of the [campaign plan](plans/campaign.md) (Brendan: "a multiplayer rooms mode where each room is the larger arena, and in each room you get more allies … each room has 5 waves … the further you get from start the harder the enemies are"; approved, and "i auto approve all the changes we discussed").
 - **Built:** `CampaignMode`: a generated floor of ten 52 × 44 rooms on a 4 × 4 grid (`defs/campaign`). You start in a quiet room; drive into any room beside one you hold and, once every player is in it (T-269), its doors shut and five waves come from its own gates: each generated to `waveTarget` (the room's difficulty, 9 nearest the start to 39 farthest, × 1.35 a wave, × 1.5 in co-op; T-270), a breather with 20% repair and a fallen partner back between them. Beat the fifth and the room is held: everyone full armor and fresh weapons, allies repaired and a tier more drawn, its doors open. Win by holding all nine; lose when every player's tank is gone at once. Co-op (`?coop=host&mode=campaign`, both pages) and allies work as in wave runs; the room map from rooms mode shows where you are; the HUD says "Room 2 / 9 · Wave 3 / 5"; the summary counts rooms taken and waves; the playtest panel's hold and skip work (`WaveControls`).

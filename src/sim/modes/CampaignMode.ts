@@ -43,7 +43,15 @@ export interface CampaignOptions {
   readonly crowd?: number;
   /** Computer allies: tier 1 at the start, a tier more for each room conquered. */
   readonly allies?: AllyDef;
+  /**
+   * `shut` (default): a room's doors shut while it is fought for, room after
+   * room. `open`: the rooms you hold stay open to it, a growing battlefield
+   * where allies and enemies roam all of it.
+   */
+  readonly doors?: CampaignDoors;
 }
+
+export type CampaignDoors = 'shut' | 'open';
 
 /** Units placed in a room stand at least this far (u) from its walls. */
 const KEEP_FROM_WALLS = 3;
@@ -115,6 +123,7 @@ export class CampaignMode implements GameMode, AlliedRun {
   private readonly spawner: GateSpawner;
   private readonly team: Team;
   private readonly crowd: number;
+  private readonly doors: CampaignDoors;
   private readonly fights: number;
   /** Mixes of enemies waves have had, so the next one differs if it can. */
   private readonly seenMixes = new Set<string>();
@@ -147,6 +156,7 @@ export class CampaignMode implements GameMode, AlliedRun {
       options.allies,
     );
     this.crowd = options.crowd ?? 1;
+    this.doors = options.doors ?? 'shut';
     this.spawner = new GateSpawner(def);
     this.ticks = {
       banner: secondsToTicks(def.timing.banner),
@@ -207,6 +217,7 @@ export class CampaignMode implements GameMode, AlliedRun {
       justCleared: false,
       room: this.room.id,
       clearedRooms: [...this.conquered],
+      ...(this.doors === 'open' ? { doorsStayOpen: true } : {}),
     };
   }
 
@@ -339,8 +350,9 @@ export class CampaignMode implements GameMode, AlliedRun {
 
   /**
    * No fight on: notes the room the first player is in, and once a player is
-   * well inside a room not yet held, and every other player is in it too,
-   * shuts its doors and starts its waves. Until then the others are waited for.
+   * well inside a room not yet held starts its waves. Doors shut: only once
+   * every other player is in it too (they are waited for), and its doors shut
+   * behind them. Doors open: at once, and the rooms you hold stay open to it.
    */
   private explore(context: ModeContext, standing: readonly Vehicle[]): void {
     const [first] = standing;
@@ -353,6 +365,13 @@ export class CampaignMode implements GameMode, AlliedRun {
       .find((room) => room !== undefined && !this.conquered.has(room.id));
     if (entered === undefined) {
       this.waiting = false;
+      return;
+    }
+    if (this.doors === 'open') {
+      this.room = entered;
+      this.waiting = false;
+      this.waveIndex = 0;
+      this.beginWave(context);
       return;
     }
     const all = standing.every((vehicle) => this.inside(entered, vehicle.transform.position, 1));

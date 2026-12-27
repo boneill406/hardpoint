@@ -55,6 +55,8 @@ export interface RoomStatus {
   /** The room the player is in, by id. */
   readonly room: number;
   readonly clearedRooms: readonly number[];
+  /** The doors of the room being fought for stay open (the campaign's open doors). */
+  readonly doorsStayOpen?: true;
 }
 
 /**

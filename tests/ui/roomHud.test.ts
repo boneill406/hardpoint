@@ -72,4 +72,12 @@ describe('roomMapState', () => {
     expect(fighting.rooms[2]?.state).toBe('fighting');
     expect(fighting.doors.map(({ open }) => open)).toEqual([true, false]);
   });
+
+  it("draws a fought-for room's doors open when they stay open (the campaign's open doors)", () => {
+    const open = roomMapState(FLOOR, {
+      ...status({ phase: 'fighting', room: 2 }),
+      doorsStayOpen: true,
+    });
+    expect(open.doors.map(({ open: isOpen }) => isOpen)).toEqual([true, true]);
+  });
 });

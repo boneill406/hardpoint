@@ -5,7 +5,7 @@ import { Simulation } from '../../src/sim/core/Simulation';
 import { NAV_GRID } from '../../src/sim/defs/ai';
 import { ALLIES } from '../../src/sim/defs/allies';
 import { CAMPAIGN, CAMPAIGN_FLOOR } from '../../src/sim/defs/campaign';
-import { CampaignMode } from '../../src/sim/modes/CampaignMode';
+import { CampaignMode, type CampaignDoors } from '../../src/sim/modes/CampaignMode';
 import { RapierPhysicsWorld } from '../../src/sim/physics/RapierPhysicsWorld';
 import { Vehicle } from '../../src/sim/vehicles/Vehicle';
 import { createExplorer } from './explorer';
@@ -15,7 +15,7 @@ import { createPilot } from './pilots';
 // destroyed, with allies: every room must be reachable and winnable, and no
 // one may be outside the room being fought over. In `npm test`, a floor of
 // three rooms; `CAMPAIGN_SEEDS=4 npx vitest run tests/soak/campaign.test.ts`
-// plays whole floors of ten (about 2 min each).
+// plays whole floors of ten (about 2 min each); `CAMPAIGN_DOORS=open` with open doors.
 
 const env = import.meta.env as Readonly<Record<string, string | undefined>>;
 const WHOLE = env.CAMPAIGN_SEEDS !== undefined;
@@ -23,15 +23,21 @@ const SEEDS = Array.from({ length: Number(env.CAMPAIGN_SEEDS ?? 1) }, (_, i) => 
 const PLAN = WHOLE ? CAMPAIGN_FLOOR : { ...CAMPAIGN_FLOOR, rooms: 3 };
 const MAX_TICKS = 60 * 60 * 60;
 
+const RULES: readonly CampaignDoors[] = WHOLE
+  ? [env.CAMPAIGN_DOORS === 'open' ? 'open' : 'shut']
+  : ['shut', 'open'];
+const CASES = RULES.flatMap((doors) => SEEDS.map((seed) => [seed, doors] as const));
+
 describe('soak: whole campaigns', () => {
-  it.each(SEEDS)(
-    'seed %i: every room can be reached and held',
-    async (seed) => {
+  it.each(CASES)(
+    'seed %i, doors %s: every room can be reached and held',
+    async (seed, doors) => {
       const floor = generateFloor(new Rng(seed), PLAN, NAV_GRID);
       const tough = { ...CAMPAIGN.player, health: 1e9 };
       const mode = new CampaignMode({ ...CAMPAIGN, player: tough }, floor, {
         playerId: 1,
         allies: ALLIES,
+        doors,
       });
       const physics = await RapierPhysicsWorld.create();
       const sim = new Simulation({ seed, physics, arena: floor.arena, mode });
@@ -54,7 +60,8 @@ describe('soak: whole campaigns', () => {
             : pilot.decide(tick, player, sim.queries);
           sim.tick(new Map([[1, command]]));
           const after = mode.mapStatus;
-          if (after.phase === 'fighting') {
+          // With doors open, the fight may spread over every room held.
+          if (after.phase === 'fighting' && doors === 'shut') {
             const room = floor.rooms[after.room];
             const here = sim.world.ofType(Vehicle).filter((v) => !sim.world.isRemoving(v.id));
             for (const vehicle of here) {

@@ -147,7 +147,7 @@ Options and trade-offs for the bigger directions: [`design/expansion.md`](design
 - `AmmoLimiter` and resupply
 - Machine gun pushes light crates (physics-driven cover)
 - Room-clearing mode (Robokill-style): first playable version built 2026-12-16 behind `?mode=rooms` ([`plans/rooms.md`](plans/rooms.md)); not part of the slice
-- Campaign: rooms of five waves each, solo or co-op, built 2026-12-27 behind `?mode=campaign` ([`plans/campaign.md`](plans/campaign.md)); still to come: open doors, cards, unlocks
+- Campaign: rooms of five waves each, solo or co-op, built 2026-12-27 behind `?mode=campaign` ([`plans/campaign.md`](plans/campaign.md)); `?doors=open` keeps held rooms open to the fight; still to come: cards, unlocks
 - Co-op: wave runs over a home network built 2026-12-26 (ADR-0010, `?coop=on`, lockstep through the dev server). Still to come: rooms mode, choosing vehicles, couch co-op on one screen, internet play
 - More enemy types (infantry, technicals), aliens faction
 - Settings, key rebinding, save data, music

@@ -80,7 +80,8 @@ export function roomMapState(floor: FloorDef, status: RoomStatus): RoomMapState 
     if (from === undefined || to === undefined || !(cleared.has(a) || cleared.has(b))) {
       return [];
     }
-    const shut = fighting && (a === status.room || b === status.room);
+    const shut =
+      fighting && status.doorsStayOpen !== true && (a === status.room || b === status.room);
     return [{ from, to, open: !shut }];
   });
   return {

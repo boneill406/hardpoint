@@ -230,6 +230,16 @@ describe('CampaignMode', () => {
     expect(waveTarget(CAMPAIGN, 9, 1, 1.5)).toBeCloseTo(13.5);
   });
 
+  it('with open doors, starts a room at once and keeps the rooms you hold open to it', async () => {
+    const run = await setUp({ partners: [2], doors: 'open' });
+    const room = neighbor(run);
+    const shutBefore = doors(run).length;
+    driveTo(run, room.center, [1]);
+    expect(run.mode.status).toMatchObject({ phase: 'banner', wave: 1, waiting: false });
+    expect(doors(run)).toHaveLength(shutBefore);
+    expect(run.mode.mapStatus).toMatchObject({ phase: 'fighting', doorsStayOpen: true });
+  });
+
   it('is lost when every player tank is gone at once', async () => {
     const run = await setUp({ partners: [2] });
     for (const player of [1, 2] as const) {

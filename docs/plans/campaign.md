@@ -1,6 +1,6 @@
 # Campaign: rooms of waves, cards and unlocks
 
-_Asked for by Brendan 2026-12-27, for co-op first. Post-slice (backlog): a new mode, `?mode=campaign`; the slice, waves and rooms modes are unchanged. Status: **approved** 2026-12-27 ("approved, go ahead with the sketcher first"); steps 1–2 done._
+_Asked for by Brendan 2026-12-27, for co-op first. Post-slice (backlog): a new mode, `?mode=campaign`; the slice, waves and rooms modes are unchanged. Status: **approved** 2026-12-27 ("approved, go ahead with the sketcher first"); steps 1–3 done._
 
 Brendan: "a multiplayer rooms mode where each room is the larger arena, and in each room you get more allies (carries through to the next room too), and also each room has 5 waves … the further you get from start the harder the enemies are" and "you have the starter room, and then the next room is a waves mode. every 5 waves a new room opens, and you have to conquer all the rooms (up to 10 rooms maybe)? … a lot bigger battlefields". He picked: **both, as two modes**; progression: **both** (cards during a run, then unlocks between runs); the room sketcher: **resize + rectangle shapes**, red lines only a warning.
 
@@ -35,7 +35,7 @@ stateDiagram-v2
 ## Build order
 1. ✅ **Sketcher** (the artifact): resize, rectangle shapes, gates and doors anywhere along a wall, warnings only, new export ("Hardpoint room v2"); the game reads it with `arena/arenaFromSketch` (T-267), so a drawn room becomes a `waveMaps` entry or a campaign room.
 2. ✅ **`CampaignMode`**, doors shut: floor, 5 waves per room by depth, allies by room, room map, `?mode=campaign`, co-op; soak run of whole campaigns (`tests/soak/campaign.test.ts`). A room shuts once every player is in it; allies still outside are brought in (T-268).
-3. ⬜ **Growing battlefield**: `doors: 'open'`, enemies by the new room's gates, camera bounds over the whole conquered area.
+3. ✅ **Growing battlefield**: `?doors=open` (`CampaignOptions.doors`): a room's waves start as soon as a player is well inside, nobody is waited for or brought in, and the rooms you hold stay open to it; enemies come by the new room's gates. The camera already frames the whole floor, so its bounds needed nothing.
 4. ⬜ **Cards**: defs, effects, the pick screen (keyboard, mouse, pad), co-op over the wire.
 5. ⬜ **Unlocks**: stars, the unlock screen from the title and summary, the picker limited to what's unlocked.
 
