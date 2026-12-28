@@ -56,6 +56,18 @@ export interface CoopHandlers {
   readonly onFull: () => void;
   /** The hosted relay closed this page's connection for good: the room closed, or a limit was broken. */
   readonly onClosed: (reason: string) => void;
+  /** This page's connection dropped; it is reconnecting (`SocketTransport`). */
+  readonly onDown: () => void;
+  /** Reconnected into the run under way (T-279); `partner`: whether the other page is there too. */
+  readonly onResumed: (partner: boolean) => void;
+  /** The other page, whose connection had dropped, is back in the run. */
+  readonly onBack: () => void;
+}
+
+/** A message on its way, as `CoopLink` sends it: numbered, with what this page has had from the other. */
+interface Numbered {
+  readonly seq: number;
+  readonly message: CoopMessage;
 }
 
 /**
@@ -64,11 +76,25 @@ export interface CoopHandlers {
  * on Vite's own websocket), or a hosted one at `VITE_RELAY_URL` (hosting plan).
  * Each message carries its run's number, so one left over from a run just
  * restarted is dropped.
+ *
+ * Messages are numbered within a run (`seq`), and each carries the last number
+ * this page has had from the other (`ack`). Until the other has it, a message
+ * is kept; when a dropped connection comes back in the same run (the relay's
+ * `hp:coop:resume`, or `hp:coop:back` for the page that stayed), each page
+ * sends again what the other hasn't had, so the run carries on where it was
+ * (T-279). A message out of order (one after a lost one) or already had is
+ * dropped: the one before it comes again.
  */
 export class CoopLink {
   private run = 0;
   private seat = 0;
   private droppedCount = 0;
+  /** The number of this page's last message this run. */
+  private sentSeq = 0;
+  /** The number of the other page's last message this page has had, in order. */
+  private heardSeq = 0;
+  /** This page's messages the other hasn't said it has had, oldest first. */
+  private unacked: Numbered[] = [];
 
   /** Whether there is a relay to reach: the dev server's, or a hosted one built in. */
   static available(): boolean {
@@ -78,6 +104,8 @@ export class CoopLink {
   constructor(
     handlers: CoopHandlers,
     private readonly transport: CoopTransport = defaultTransport(),
+    /** What this page joins with: its tab's key and the query it loaded (tests give their own). */
+    page: () => { readonly key: string; readonly query: string } = thisPage,
   ) {
     const on = <T>(event: string, handle: (data: T) => void): void =>
       transport.on(event, (data) => handle(data as T));
@@ -89,27 +117,70 @@ export class CoopLink {
     on<{ query: string }>('hp:coop:launch', ({ query }) => handlers.onLaunch(query));
     on<CoopRun>('hp:coop:run', (run) => {
       this.run = run.run;
+      this.sentSeq = 0;
+      this.heardSeq = 0;
+      this.unacked = [];
       handlers.onRun(run);
     });
-    on<{ run?: unknown; message?: unknown }>('hp:coop:msg', (data) => {
-      // From the other machine: checked before the game sees it (`checkMessage`).
-      const partner: PlayerId = this.seat === 1 ? 2 : 1;
-      const message = checkMessage(data?.message, COOP_SEATS, partner);
-      if (message === undefined) {
-        this.dropped(data?.message);
-      } else if (data?.run === this.run) {
-        handlers.onMessage(message);
+    on<Readonly<Record<string, unknown>> | null>('hp:coop:msg', (data) => {
+      if (data?.run === this.run) {
+        this.heard(data, handlers);
       }
     });
+    on<{ partner?: unknown }>('hp:coop:resume', (data) => {
+      this.resend();
+      handlers.onResumed(data?.partner === true);
+    });
+    on('hp:coop:back', () => {
+      this.resend();
+      handlers.onBack();
+    });
+    on('hp:coop:down', () => handlers.onDown());
     on('hp:coop:left', () => handlers.onLeft());
     on('hp:coop:full', () => handlers.onFull());
     on<{ reason?: unknown }>('hp:coop:closed', (data) =>
       handlers.onClosed(typeof data?.reason === 'string' ? data.reason : ''),
     );
     // Again on each reconnection: the relay gives this tab its seat back by its key.
-    transport.connect(() =>
-      transport.send('hp:coop:join', { key: tabKey(), query: window.location.search }),
-    );
+    // With the run this page is in, so one whose connection dropped carries on in it.
+    transport.connect(() => transport.send('hp:coop:join', { ...page(), run: this.run }));
+  }
+
+  /** A message of this run from the other page: its ack first, then the message, if it is the next. */
+  private heard(data: Readonly<Record<string, unknown>>, handlers: CoopHandlers): void {
+    if (isCount(data.ack)) {
+      const ack = data.ack;
+      this.unacked = this.unacked.filter((kept) => kept.seq > ack);
+    }
+    if (data.message === undefined || data.seq !== this.heardSeq + 1) {
+      return; // only an ack, or out of order, or had already
+    }
+    // From the other machine: checked before the game sees it (`checkMessage`).
+    const partner: PlayerId = this.seat === 1 ? 2 : 1;
+    const message = checkMessage(data.message, COOP_SEATS, partner);
+    this.heardSeq++;
+    if (message === undefined) {
+      this.dropped(data.message);
+    } else {
+      handlers.onMessage(message);
+    }
+  }
+
+  /** Back together after a drop: says what this page has had, and sends again what the other hasn't. */
+  private resend(): void {
+    this.transport.send('hp:coop:msg', { run: this.run, ack: this.heardSeq });
+    for (const kept of this.unacked) {
+      this.post(kept);
+    }
+  }
+
+  private post(numbered: Numbered): void {
+    this.transport.send('hp:coop:msg', {
+      run: this.run,
+      seq: numbered.seq,
+      ack: this.heardSeq,
+      message: numbered.message,
+    });
   }
 
   /** A message that failed its check: said in the console (the first few), so a real one wrongly dropped shows. */
@@ -125,7 +196,15 @@ export class CoopLink {
   }
 
   send(message: CoopMessage): void {
-    this.transport.send('hp:coop:msg', { run: this.run, message });
+    this.sentSeq++;
+    const numbered: Numbered = { seq: this.sentSeq, message };
+    this.unacked.push(numbered);
+    this.post(numbered);
+  }
+
+  /** How many of this page's messages wait for the other to have them (tests, and a check on growth). */
+  get waiting(): number {
+    return this.unacked.length;
   }
 
   /** Lobby, player 2: ready or not. */
@@ -154,6 +233,11 @@ export class CoopLink {
   }
 }
 
+/** A message number: a whole number, 0 or more. */
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
 /** The hosted relay's address, if the build was given one (`VITE_RELAY_URL`). */
 function relayUrl(): string | undefined {
   const url: unknown = import.meta.env.VITE_RELAY_URL;
@@ -170,6 +254,11 @@ function defaultTransport(): CoopTransport {
     throw new Error('Co-op needs the dev server or a hosted relay');
   }
   return new SocketTransport(url);
+}
+
+/** This page as it joins: its tab's key and its query. */
+function thisPage(): { key: string; query: string } {
+  return { key: tabKey(), query: window.location.search };
 }
 
 /**

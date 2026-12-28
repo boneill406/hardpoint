@@ -28,6 +28,22 @@ const GUEST_CUSHION = 2;
 const SAY_WAITING_MS = 600;
 
 /**
+ * Host mode: the other page silent this long (ms) counts as gone for now. The
+ * host stops ticking, so the guest's tank isn't left standing in the fight
+ * while its connection is lost (hold for both, T-279); the guest sends its
+ * input only every `QUIET_SEND_MS`, enough to bring the host back if it was
+ * only a hiccup, few enough not to pile up while it is away.
+ */
+const SILENT_MS = 1000;
+const QUIET_SEND_MS = 500;
+
+/** Waiting for a dropped page longer than this (s) offers the way out: pause, Lobby. */
+const OFFER_LOBBY_S = 60;
+
+/** Who is away: this page's connection, or the other page's. */
+type Away = 'self' | 'partner';
+
+/**
  * The input as the other machine will read it. JSON loses the sign of zero,
  * so this machine's own input goes through it too, or a −0 here and a 0 there
  * could set the two games apart.
@@ -67,6 +83,15 @@ export class CoopPlay {
   private guestActions: WireAction[] = [];
   /** Host mode, on the host: the guest's page is playing this run (its first input came). */
   private guestReady = false;
+  /** A connection dropped mid-run: who, and since when (ms; set on the next step). */
+  private away: Away | undefined;
+  private awaySinceMs: number | undefined;
+  /** Host mode: something came from the other page since the last step, and when it last did (ms). */
+  private heardPartner = false;
+  private lastHeardMs = 0;
+  /** Host mode, the guest: whether the host has sent any ticks this run, and when this page last sent (ms). */
+  private hostStarted = false;
+  private lastSentMs = 0;
   /** This page's seat, once the relay has given it one. */
   readonly seated: Promise<PlayerId>;
 
@@ -106,6 +131,7 @@ export class CoopPlay {
       },
       onRun: (run) => this.begin(run),
       onMessage: (message) => {
+        this.heardPartner = true;
         switch (message.type) {
           case 'input':
             if (this.hosting) {
@@ -117,6 +143,7 @@ export class CoopPlay {
             }
             break;
           case 'ticks':
+            this.hostStarted = true;
             message.inputs.forEach((inputs, index) =>
               inputs.forEach((input, seat) =>
                 this.lockstep?.receive(COOP_SEATS[seat] ?? 0, message.from + index, input),
@@ -145,11 +172,10 @@ export class CoopPlay {
             break;
         }
       },
-      onLeft: () => {
-        this.trouble =
-          'The other player left. When their page opens again, a new run starts (or pause, Lobby).';
-        status.show(this.trouble, true);
-      },
+      onLeft: () => this.setAway('partner'),
+      onDown: () => this.setAway('self'),
+      onResumed: (partner) => this.setAway(partner ? undefined : 'partner'),
+      onBack: () => this.setAway(undefined),
       onFull: () => status.show('Co-op is full: two players are already in.', true),
       onClosed: (reason) => {
         this.trouble = `Co-op: the relay closed the connection (${reason || 'no reason given'}). Open co-op again for a new room.`;
@@ -249,6 +275,18 @@ export class CoopPlay {
     if (lockstep === undefined || this.pendingRun !== undefined) {
       return 0;
     }
+    if (this.away !== undefined) {
+      // Hold for both (T-279): nothing runs or is sent until the dropped page is back.
+      this.awaySinceMs ??= nowMs;
+      this.budget = 0;
+      this.lastTickMs = nowMs;
+      this.status.show(this.awayText(nowMs), true);
+      return 0;
+    }
+    if (this.heardPartner) {
+      this.heardPartner = false;
+      this.lastHeardMs = nowMs;
+    }
     if (this.hosting) {
       return this.host(lockstep, simulation, steps, command, queued, nowMs);
     }
@@ -283,6 +321,12 @@ export class CoopPlay {
     // Not before the guest is playing too: a page still loading would come in far behind,
     // running ten ticks a frame to catch up (Liam's 9–15 fps at the start).
     if (!this.guestReady) {
+      this.showState(lockstep, false, nowMs);
+      return 0;
+    }
+    if (nowMs - this.lastHeardMs > SILENT_MS) {
+      // The guest has gone quiet (its connection may have died without closing): wait for it.
+      this.budget = 0;
       this.showState(lockstep, false, nowMs);
       return 0;
     }
@@ -325,12 +369,16 @@ export class CoopPlay {
     queued: SimDebugAction[],
     nowMs: number,
   ): number {
-    const actions = queued.splice(0).flatMap((action) => encodeAction(action) ?? []);
-    this.link.send({
-      type: 'input',
-      tick: lockstep.tick,
-      input: { command: encodeCommand(command), actions },
-    });
+    const quiet = this.hostStarted && nowMs - this.lastHeardMs > SILENT_MS;
+    if (!quiet || nowMs - this.lastSentMs >= QUIET_SEND_MS) {
+      const actions = queued.splice(0).flatMap((action) => encodeAction(action) ?? []);
+      this.link.send({
+        type: 'input',
+        tick: lockstep.tick,
+        input: { command: encodeCommand(command), actions },
+      });
+      this.lastSentMs = nowMs;
+    }
     const waiting = lockstep.readyAhead();
     const extra = Math.max(0, waiting - steps - GUEST_CUSHION);
     const due = Math.min(waiting, steps + extra, GUEST_CATCH_UP);
@@ -368,11 +416,54 @@ export class CoopPlay {
     this.guestCommand = encodeCommand(IDLE_COMMAND);
     this.guestActions = [];
     this.guestReady = false;
+    this.hostStarted = false;
+    this.heardPartner = false;
+    this.away = undefined;
+    this.awaySinceMs = undefined;
     this.link.send({ type: 'hello', net: this.net, rules: this.rules });
     this.trouble = undefined;
     this.status.show(undefined);
     this.phaseNow = 'match';
     this.pendingRun = run;
+  }
+
+  /** A connection dropped (or came back, `undefined`): the game holds until both are in. */
+  private setAway(away: Away | undefined): void {
+    if (this.lockstep === undefined) {
+      // No run yet, nothing to hold: the relay starts one once both pages are in.
+      if (away === 'self') {
+        this.status.show('Co-op: connection lost, reconnecting…', true);
+      } else if (away === 'partner') {
+        this.status.show('The other player left. When their page opens again, the run starts.');
+      }
+      return;
+    }
+    this.away = away;
+    this.awaySinceMs = undefined;
+    if (away === undefined) {
+      this.heardPartner = true; // count from now, not from before the drop
+      this.status.show(undefined);
+    } else {
+      this.status.show(this.awayText(undefined), true);
+    }
+  }
+
+  /** What the hold says: whose connection, how long, and after a minute, the way out. */
+  private awayText(nowMs: number | undefined): string {
+    const seconds =
+      nowMs === undefined || this.awaySinceMs === undefined
+        ? 0
+        : Math.floor((nowMs - this.awaySinceMs) / 1000);
+    const what =
+      this.away === 'self'
+        ? 'Connection lost: reconnecting'
+        : 'The other player dropped out: waiting for them';
+    const time = seconds > 0 ? ` (${seconds} s)` : '';
+    const out =
+      seconds >= OFFER_LOBBY_S
+        ? ' Pause and pick Lobby to stop waiting.'
+        : ' The run carries on when it is back.';
+    return `${what}…${time}${out}`;
   }
 
   private showState(lockstep: Lockstep, moving: boolean, nowMs: number): void {

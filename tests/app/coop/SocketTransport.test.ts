@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { decodeFrame, encodeFrame } from '../../../src/app/coop/relayFrame';
-import { RECONNECT, SocketTransport, type SocketLike } from '../../../src/app/coop/SocketTransport';
+import {
+  HEARTBEAT,
+  RECONNECT,
+  SocketTransport,
+  type SocketLike,
+} from '../../../src/app/coop/SocketTransport';
 
 const DROPPED = { code: 1006, reason: '' };
 
@@ -10,9 +15,14 @@ class FakeSocket implements SocketLike {
   onmessage: ((message: { readonly data: unknown }) => void) | null = null;
   onclose: ((event: { readonly code: number; readonly reason: string }) => void) | null = null;
   readonly sent: string[] = [];
+  closed = false;
 
   send(text: string): void {
     this.sent.push(text);
+  }
+
+  close(): void {
+    this.closed = true;
   }
 
   deliver(event: string, data: unknown): void {
@@ -127,5 +137,55 @@ describe('socket transport (hosting plan step 2)', () => {
     sockets.at(-1)?.onclose?.(DROPPED);
     advance(RECONNECT.first);
     expect(sockets).toHaveLength(10);
+  });
+
+  it('says it is down each time it starts reconnecting', () => {
+    const { transport, sockets, advance } = setUp();
+    let downs = 0;
+    transport.on('hp:coop:down', () => downs++);
+    transport.connect(() => undefined);
+    sockets[0]?.onopen?.();
+    sockets[0]?.onclose?.(DROPPED);
+    expect(downs).toBe(1);
+    advance(RECONNECT.first);
+    sockets[1]?.onclose?.(DROPPED);
+    expect(downs).toBe(2);
+  });
+
+  it('pings while open and keeps a socket that hears back', () => {
+    const { transport, sockets, advance, events } = setUp();
+    transport.connect(() => undefined);
+    sockets[0]?.onopen?.();
+    for (let i = 0; i < HEARTBEAT.missed * 3; i++) {
+      advance(HEARTBEAT.every);
+      sockets[0]?.deliver('hp:coop:pong', {});
+    }
+    expect(events(sockets[0]).filter((event) => event === 'hp:coop:ping')).toHaveLength(
+      HEARTBEAT.missed * 3,
+    );
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]?.closed).toBe(false);
+  });
+
+  it('gives up a socket that has gone silent without closing, and reconnects', () => {
+    const { transport, sockets, advance, events } = setUp();
+    let downs = 0;
+    transport.on('hp:coop:down', () => downs++);
+    transport.connect(() => transport.send('hp:coop:join', { key: 'k' }));
+    sockets[0]?.onopen?.();
+    for (let i = 0; i < HEARTBEAT.missed; i++) {
+      advance(HEARTBEAT.every); // a ping each time, never answered
+    }
+    expect(downs).toBe(0);
+    advance(HEARTBEAT.every);
+    expect(sockets[0]?.closed).toBe(true);
+    expect(downs).toBe(1);
+    transport.send('hp:coop:msg', { run: 1 }); // waits for the new socket
+    advance(RECONNECT.first);
+    sockets[1]?.onopen?.();
+    expect(events(sockets[1])).toEqual(['hp:coop:join', 'hp:coop:msg']);
+    sockets[0]?.onclose?.(DROPPED); // the old one's close, late: ignored
+    expect(downs).toBe(1);
+    expect(sockets).toHaveLength(2);
   });
 });

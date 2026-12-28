@@ -7,6 +7,7 @@ export interface SocketLike {
   onmessage: ((message: { readonly data: unknown }) => void) | null;
   onclose: ((event: { readonly code: number; readonly reason: string }) => void) | null;
   send(text: string): void;
+  close(): void;
 }
 
 export interface SocketTransportOptions {
@@ -23,17 +24,29 @@ export const CLOSED_FOR_GOOD = { from: 4000, to: 4999 } as const;
 export const RECONNECT = { first: 0.5, most: 8 } as const;
 
 /**
+ * The heartbeat (s): a ping this often, which the relay answers. A socket that
+ * has heard nothing for `missed` pings in a row counts as dropped: a browser
+ * can take minutes to notice a connection that died on a wifi change.
+ */
+export const HEARTBEAT = { every: 2, missed: 3 } as const;
+
+/**
  * Co-op over a websocket of its own (hosting plan step 2), to the hosted
  * relay. Frames are `relayFrame`'s JSON. Sends made while it isn't open wait
  * and go out once it is, after `onOpen` (which joins again: the relay gives
  * the tab its seat back by its key). A dropped connection is tried again,
  * waiting longer each time; one the relay closed on purpose (4000–4999) is
  * not, and is told as the event `hp:coop:closed` ({ code, reason }).
+ * Each time it starts reconnecting it says so with the event `hp:coop:down`,
+ * so the game can hold (T-279). A heartbeat (`HEARTBEAT`) finds connections
+ * that died without closing.
  */
 export class SocketTransport implements CoopTransport {
   private socket: SocketLike | undefined;
   private isOpen = false;
   private wait: number = RECONNECT.first;
+  /** Heartbeats since the open socket last heard anything. */
+  private silent = 0;
   private readonly queued: string[] = [];
   private readonly handlers = new Map<string, ((data: unknown) => void)[]>();
   private readonly open: (url: string) => SocketLike;
@@ -53,12 +66,17 @@ export class SocketTransport implements CoopTransport {
     socket.onopen = (): void => {
       this.isOpen = true;
       this.wait = RECONNECT.first;
+      this.silent = 0;
       onOpen();
       for (const text of this.queued.splice(0)) {
         socket.send(text);
       }
+      this.after(HEARTBEAT.every, () => this.beat(socket, onOpen));
     };
     socket.onmessage = ({ data }): void => {
+      if (this.socket === socket) {
+        this.silent = 0;
+      }
       const frame = decodeFrame(data);
       if (frame !== undefined) {
         this.handlers.get(frame.event)?.forEach((handler) => handler(frame.data));
@@ -74,10 +92,34 @@ export class SocketTransport implements CoopTransport {
         this.handlers.get('hp:coop:closed')?.forEach((handler) => handler({ code, reason }));
         return;
       }
-      const wait = this.wait;
-      this.wait = Math.min(RECONNECT.most, wait * 2);
-      this.after(wait, () => this.connect(onOpen));
+      this.lost(onOpen);
     };
+  }
+
+  /** One heartbeat of `socket`: a ping, unless it has been silent too long, when it is given up. */
+  private beat(socket: SocketLike, onOpen: () => void): void {
+    if (this.socket !== socket || !this.isOpen) {
+      return;
+    }
+    this.silent++;
+    if (this.silent > HEARTBEAT.missed) {
+      // Dead without closing: its close, whenever it comes, is ignored (`this.socket` moves on).
+      this.socket = undefined;
+      this.isOpen = false;
+      socket.close();
+      this.lost(onOpen);
+      return;
+    }
+    socket.send(encodeFrame('hp:coop:ping', {}));
+    this.after(HEARTBEAT.every, () => this.beat(socket, onOpen));
+  }
+
+  /** The connection dropped: say so, and try again after the wait, doubled for next time. */
+  private lost(onOpen: () => void): void {
+    this.handlers.get('hp:coop:down')?.forEach((handler) => handler({}));
+    const wait = this.wait;
+    this.wait = Math.min(RECONNECT.most, wait * 2);
+    this.after(wait, () => this.connect(onOpen));
   }
 
   on(event: string, handler: (data: unknown) => void): void {
@@ -102,6 +144,7 @@ function browserSocket(url: string): SocketLike {
     onmessage: null,
     onclose: null,
     send: (text) => socket.send(text),
+    close: () => socket.close(),
   };
   socket.onopen = (): void => like.onopen?.();
   socket.onmessage = (message): void => like.onmessage?.({ data: message.data });

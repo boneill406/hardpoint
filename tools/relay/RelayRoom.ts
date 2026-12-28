@@ -21,6 +21,7 @@ export const RELAY_EVENTS = [
   'hp:coop:lobby',
   'hp:coop:restart',
   'hp:coop:msg',
+  'hp:coop:ping',
 ] as const;
 
 export type RelayEvent = (typeof RELAY_EVENTS)[number];
@@ -43,7 +44,9 @@ export type RelayEvent = (typeof RELAY_EVENTS)[number];
  *
  * Each tab joins with a key it keeps across reloads (`CoopLink`), so a page
  * reloaded takes its own seat back, even before its old connection has
- * closed. Everything a page sends is checked: on the hosted relay it comes
+ * closed. A page whose connection dropped (not reloaded) joins with the run
+ * it is in: it carries on in it (`hp:coop:resume`, the other told
+ * `hp:coop:back`), with no new run. Everything a page sends is checked: on the hosted relay it comes
  * from the internet.
  */
 export class RelayRoom {
@@ -96,6 +99,10 @@ export class RelayRoom {
       case 'hp:coop:msg':
         this.pass(client, fields);
         return;
+      case 'hp:coop:ping':
+        // A page's heartbeat (`SocketTransport`): answered, so it knows the connection is alive.
+        client.send('hp:coop:pong', {});
+        return;
       default:
         return;
     }
@@ -143,11 +150,36 @@ export class RelayRoom {
     this.inMatch[seat] = false;
     client.send('hp:coop:seat', { seat: seat + 1, phase: this.phase });
     this.log(`player ${seat + 1} joined`);
+    const query = typeof data.query === 'string' ? data.query : '';
+    if (this.resumes(data.run, query)) {
+      // Its connection dropped, not its page: it still has the run, so it carries on
+      // (T-279). Both pages resend what the other hasn't confirmed.
+      this.inMatch[seat] = true;
+      const other = 1 - seat;
+      client.send('hp:coop:resume', {
+        run: this.run,
+        partner: this.seats[other] !== undefined && this.inMatch[other] === true,
+      });
+      this.seats[other]?.send('hp:coop:back', {});
+      this.log(`player ${seat + 1} back in run ${this.run}`);
+      return;
+    }
     if (this.phase === 'lobby') {
       this.showLobby();
     } else {
-      this.enterMatch(seat, typeof data.query === 'string' ? data.query : '');
+      this.enterMatch(seat, query);
     }
+  }
+
+  /** Whether a page joining with `run` comes back to the run under way, rather than loading the match afresh. */
+  private resumes(run: unknown, query: string): boolean {
+    return (
+      this.phase === 'match' &&
+      this.run > 0 &&
+      run === this.run &&
+      this.match !== undefined &&
+      sameQuery(query, this.match.query)
+    );
   }
 
   private setReady(client: RelayClient, on: boolean): void {

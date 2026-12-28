@@ -100,4 +100,64 @@ describe('relay room (hosting plan step 1)', () => {
     });
     expect(room.empty).toBe(false);
   });
+
+  it('takes a page whose connection dropped back into the run under way, with no new run (T-279)', () => {
+    const room = new RelayRoom();
+    const [mine, his] = playing(room);
+    room.leave(his);
+    expect(count(mine, 'hp:coop:left')).toBe(1);
+    const back = page();
+    room.receive(back, 'hp:coop:join', { key: 'his', query: MATCH, run: 1 });
+    expect(last(back, 'hp:coop:resume')).toEqual({ run: 1, partner: true });
+    expect(count(mine, 'hp:coop:back')).toBe(1);
+    expect(count(mine, 'hp:coop:run')).toBe(1);
+    expect(count(back, 'hp:coop:run')).toBe(0);
+    // Messages pass both ways again, and a Restart still deals to both.
+    room.receive(mine, 'hp:coop:msg', { run: 1, seq: 9 });
+    expect(last(back, 'hp:coop:msg')).toEqual({ run: 1, seq: 9 });
+    room.receive(back, 'hp:coop:restart', {});
+    expect(last(mine, 'hp:coop:run')).toMatchObject({ run: 2 });
+    expect(last(back, 'hp:coop:run')).toMatchObject({ run: 2 });
+  });
+
+  it('resumes a page whose old connection the room never saw close, and says if its partner is away', () => {
+    const room = new RelayRoom();
+    const [mine, his] = playing(room);
+    room.leave(mine);
+    const back = page();
+    room.receive(back, 'hp:coop:join', { key: 'his', query: MATCH, run: 1 }); // his old one still open
+    expect(last(back, 'hp:coop:resume')).toEqual({ run: 1, partner: false });
+    room.leave(his); // the old one's close, late
+    expect(count(back, 'hp:coop:left')).toBe(0);
+  });
+
+  it('starts a new run for a reloaded page, or one with another run or match', () => {
+    const room = new RelayRoom();
+    const [mine] = playing(room);
+    for (const join of [
+      { key: 'his', query: MATCH }, // reloaded: knows no run
+      { key: 'his', query: MATCH, run: 7 },
+      { key: 'his', query: MATCH, run: '1' },
+    ]) {
+      const again = page();
+      room.receive(again, 'hp:coop:join', join);
+      expect(count(again, 'hp:coop:resume')).toBe(0);
+      expect(count(again, 'hp:coop:run')).toBe(1);
+    }
+    expect(count(mine, 'hp:coop:back')).toBe(0);
+    const elsewhere = page();
+    room.receive(elsewhere, 'hp:coop:join', { key: 'his', query: '?coop=on', run: 4 });
+    expect(count(elsewhere, 'hp:coop:resume')).toBe(0);
+    expect(last(elsewhere, 'hp:coop:launch')).toEqual({ query: MATCH });
+  });
+
+  it('answers every ping', () => {
+    const room = new RelayRoom();
+    const [mine] = playing(room);
+    const stranger = page();
+    room.receive(mine, 'hp:coop:ping', {});
+    room.receive(stranger, 'hp:coop:ping', {});
+    expect(count(mine, 'hp:coop:pong')).toBe(1);
+    expect(count(stranger, 'hp:coop:pong')).toBe(1);
+  });
 });
