@@ -160,4 +160,66 @@ describe('relay room (hosting plan step 1)', () => {
     expect(count(mine, 'hp:coop:pong')).toBe(1);
     expect(count(stranger, 'hp:coop:pong')).toBe(1);
   });
+
+  describe('one build only (hosting plan step 5)', () => {
+    const OLD = { build: 'abc1234-1', built: 1000 };
+    const NEW = { build: 'def5678-2', built: 2000 };
+
+    it('refuses a page on another build than its partner, telling both whose is older', () => {
+      const room = new RelayRoom();
+      const [mine, his] = [page(), page()];
+      room.receive(mine, 'hp:coop:join', { key: 'mine', ...OLD });
+      room.receive(his, 'hp:coop:join', { key: 'his', ...NEW });
+      expect(count(his, 'hp:coop:seat')).toBe(0);
+      expect(last(his, 'hp:coop:version')).toEqual({ yours: 'newer' });
+      expect(last(mine, 'hp:coop:version')).toEqual({ yours: 'older' });
+      // Not seated: nothing it sends counts, and the lobby still shows one player.
+      room.receive(his, 'hp:coop:ready', { on: true });
+      expect(last(mine, 'hp:coop:lobby')).toEqual({
+        players: [
+          { present: true, ready: false },
+          { present: false, ready: false },
+        ],
+        match: undefined,
+      });
+    });
+
+    it('seats the page once it reloads onto its partner\u2019s build', () => {
+      const room = new RelayRoom();
+      const [mine, his] = [page(), page()];
+      room.receive(mine, 'hp:coop:join', { key: 'mine', ...NEW });
+      room.receive(his, 'hp:coop:join', { key: 'his', ...OLD });
+      const reloaded = page();
+      room.receive(reloaded, 'hp:coop:join', { key: 'his', ...NEW });
+      expect(last(reloaded, 'hp:coop:seat')).toEqual({ seat: 2, phase: 'lobby' });
+    });
+
+    it('treats a page that says no build as another build, the older one', () => {
+      const room = new RelayRoom();
+      const [mine, his] = [page(), page()];
+      room.receive(mine, 'hp:coop:join', { key: 'mine' });
+      room.receive(his, 'hp:coop:join', { key: 'his', ...NEW });
+      expect(last(his, 'hp:coop:version')).toEqual({ yours: 'newer' });
+      expect(last(mine, 'hp:coop:version')).toEqual({ yours: 'older' });
+    });
+
+    it('lets the first page of a room in on any build, and its own reload onto a new one', () => {
+      const room = new RelayRoom();
+      const mine = page();
+      room.receive(mine, 'hp:coop:join', { key: 'mine', ...OLD });
+      const reloaded = page();
+      room.receive(reloaded, 'hp:coop:join', { key: 'mine', ...NEW });
+      expect(last(reloaded, 'hp:coop:seat')).toEqual({ seat: 1, phase: 'lobby' });
+      expect(count(reloaded, 'hp:coop:version')).toBe(0);
+    });
+
+    it('says "different" for two builds stamped at the same moment', () => {
+      const room = new RelayRoom();
+      const [mine, his] = [page(), page()];
+      room.receive(mine, 'hp:coop:join', { key: 'mine', build: 'a', built: 5 });
+      room.receive(his, 'hp:coop:join', { key: 'his', build: 'b', built: 5 });
+      expect(last(his, 'hp:coop:version')).toEqual({ yours: 'different' });
+      expect(last(mine, 'hp:coop:version')).toEqual({ yours: 'different' });
+    });
+  });
 });

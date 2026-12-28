@@ -9,9 +9,23 @@ const menusFor = (search: string): TitleMenus =>
 const indexOf = (name: string): number => MODE_ENTRIES.findIndex((entry) => entry.name === name);
 
 describe('title menus', () => {
+  it('Credits shows a box for each model and engine, and Back or Esc returns to the main menu', () => {
+    const menus = menusFor('');
+    expect(menus.choose(3)).toEqual({ kind: 'none' });
+    const credits = menus.content();
+    expect(credits.title).toBe('CREDITS');
+    expect(credits.tables?.map((table) => table.heading)).toContain('Russian Soldier');
+    expect(credits.items).toEqual(['Back']);
+    menus.choose(0);
+    expect(menus.content().title).toBe('HARDPOINT');
+    menus.choose(3);
+    expect(menus.back()).toEqual({ kind: 'none' });
+    expect(menus.content().title).toBe('HARDPOINT');
+  });
+
   it('Play lists every mode; a mode shows its own options, then Start, highlighted first', () => {
     const menus = menusFor('');
-    expect(menus.content().items).toEqual(['Play', 'Store', 'Settings']);
+    expect(menus.content().items).toEqual(['Play', 'Store', 'Settings', 'Credits']);
     menus.choose(0);
     expect(menus.content().items).toEqual([...MODE_ENTRIES.map((entry) => entry.name), 'Back']);
     menus.choose(indexOf('Campaign'));
@@ -193,7 +207,7 @@ describe('title menus', () => {
 
     it('the main menu has Co-op, whose screen offers Host and Join', () => {
       const menus = hostedMenus();
-      expect(menus.content().items).toEqual(['Play', 'Co-op', 'Store', 'Settings']);
+      expect(menus.content().items).toEqual(['Play', 'Co-op', 'Store', 'Settings', 'Credits']);
       menus.choose(1);
       expect(menus.content().title).toBe('CO-OP');
       expect(menus.content().items).toEqual(['Host', 'Join', 'Back']);

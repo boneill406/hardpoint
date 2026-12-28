@@ -1,6 +1,7 @@
 import type { PlayerId } from '../../sim/vehicles/VehicleCommand';
+import { thisBuild, type BuildStamp } from './buildStamp';
 import { checkMessage } from './checkMessage';
-import type { LobbyState } from './LobbyState';
+import type { BuildAge, LobbyState } from './LobbyState';
 import type { CoopTransport } from './CoopTransport';
 import { HmrTransport } from './HmrTransport';
 import { relayBase, roomSocketUrl } from './hostedRooms';
@@ -55,6 +56,8 @@ export interface CoopHandlers {
   readonly onMessage: (message: CoopMessage) => void;
   readonly onLeft: () => void;
   readonly onFull: () => void;
+  /** The relay won't seat this page with its partner: their builds differ, and `yours` says which is older. */
+  readonly onVersion: (yours: BuildAge) => void;
   /** The hosted relay closed this page's connection for good: the room closed, or a limit was broken. */
   readonly onClosed: (reason: string) => void;
   /** This page's connection dropped; it is reconnecting (`SocketTransport`). */
@@ -112,6 +115,8 @@ export class CoopLink {
     private readonly transport: CoopTransport = coopTransport(undefined),
     /** What this page joins with: its tab's key and the query it loaded (tests give their own). */
     page: () => { readonly key: string; readonly query: string } = thisPage,
+    /** Which build this page runs, so the relay seats it only with the same (hosting plan step 5). */
+    build: BuildStamp = thisBuild(),
   ) {
     const on = <T>(event: string, handle: (data: T) => void): void =>
       transport.on(event, (data) => handle(data as T));
@@ -144,12 +149,22 @@ export class CoopLink {
     on('hp:coop:down', () => handlers.onDown());
     on('hp:coop:left', () => handlers.onLeft());
     on('hp:coop:full', () => handlers.onFull());
+    on<{ yours?: unknown }>('hp:coop:version', (data) =>
+      handlers.onVersion(isBuildAge(data?.yours) ? data.yours : 'different'),
+    );
     on<{ reason?: unknown }>('hp:coop:closed', (data) =>
       handlers.onClosed(typeof data?.reason === 'string' ? data.reason : ''),
     );
     // Again on each reconnection: the relay gives this tab its seat back by its key.
     // With the run this page is in, so one whose connection dropped carries on in it.
-    transport.connect(() => transport.send('hp:coop:join', { ...page(), run: this.run }));
+    transport.connect(() =>
+      transport.send('hp:coop:join', {
+        ...page(),
+        run: this.run,
+        build: build.id,
+        built: build.at,
+      }),
+    );
   }
 
   /** A message of this run from the other page: its ack first, then the message, if it is the next. */
@@ -237,6 +252,10 @@ export class CoopLink {
   restart(): void {
     this.transport.send('hp:coop:restart', {});
   }
+}
+
+function isBuildAge(value: unknown): value is BuildAge {
+  return value === 'newer' || value === 'older' || value === 'different';
 }
 
 /** A message number: a whole number, 0 or more. */

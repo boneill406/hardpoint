@@ -1,8 +1,33 @@
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import { coopRelay } from './tools/coopRelay';
 
+/**
+ * This build's id: its commit and when it was built (hosting plan step 5).
+ * Co-op pages send it as they join, so the relay never seats two builds
+ * together: their simulations would drift apart at once.
+ */
+function buildStamp(): { readonly id: string; readonly at: number } {
+  const at = Date.now();
+  let commit = 'unknown';
+  try {
+    commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+  } catch {
+    // Not a git checkout: the build time alone tells builds apart.
+  }
+  return { id: `${commit}-${at.toString(36)}`, at };
+}
+
+const build = buildStamp();
+
 export default defineConfig({
   plugins: [coopRelay()],
+  define: {
+    'import.meta.env.VITE_BUILD_ID': JSON.stringify(build.id),
+    'import.meta.env.VITE_BUILD_AT': JSON.stringify(String(build.at)),
+  },
   build: {
     target: 'es2022',
     sourcemap: true,

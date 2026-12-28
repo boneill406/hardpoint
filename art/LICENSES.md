@@ -1,6 +1,6 @@
 # Art credits
 
-Third-party models used, or being tried, in Hardpoint. CC BY 4.0 asks for credit: keep each line here, and in the game's credits once there is a screen for them. The downloads themselves sit in `art/source/` (gitignored until picked and finished); processed copies go in `public/models/`.
+Third-party models used, or being tried, in Hardpoint. CC BY 4.0 asks for credit: keep each line here, and in the game's Credits screen (main menu → Credits, `src/app/credits.ts`; a test keeps the two in step). The downloads themselves sit in `art/source/` (gitignored until picked and finished); processed copies go in `public/models/`.
 
 | Model | Author | Source | License | Use |
 |---|---|---|---|---|

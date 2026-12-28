@@ -13,3 +13,9 @@ export interface LobbyState {
   /** Player 1's match in words ("Campaign · Doors: open"), once chosen. */
   readonly match: string | undefined;
 }
+
+/**
+ * How a page's build stands against its partner's (hosting plan step 5), as the
+ * relay says in `hp:coop:version` when it won't seat the two together.
+ */
+export type BuildAge = 'newer' | 'older' | 'different';

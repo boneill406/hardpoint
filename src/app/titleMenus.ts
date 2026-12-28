@@ -5,6 +5,7 @@ import { DEBUG_PARAM_SPECS, type DebugParamSpec, type GameModeName } from './deb
 import { devQuery } from './devQuery';
 import { SETTING_NAMES, settingValues, type Settings } from './settings';
 import { isCode, readCode, ROOM_CODE } from './coop/roomCode';
+import { creditsContent } from './credits';
 
 /** A mode as the Play screen offers it: which options its match screen shows (names in `DEBUG_PARAM_SPECS`). */
 export interface ModeEntry {
@@ -77,10 +78,10 @@ const SETTING_LABELS: Readonly<Record<string, string>> = {
 const LOW_QUALITY: Readonly<Record<string, string>> = { res: '1', shadows: 'off', bloom: 'off' };
 
 /** The main menu's items. */
-export const MAIN_ITEMS = ['Play', 'Store', 'Settings'] as const;
+export const MAIN_ITEMS = ['Play', 'Store', 'Settings', 'Credits'] as const;
 
 /** The main menu on the hosted site, where co-op is by room code (hosting plan step 4). */
-export const HOSTED_MAIN_ITEMS = ['Play', 'Co-op', 'Store', 'Settings'] as const;
+export const HOSTED_MAIN_ITEMS = ['Play', 'Co-op', 'Store', 'Settings', 'Credits'] as const;
 
 /** The Co-op screen's items, and the Join screen's (hosted site). */
 const COOP_ITEMS = { host: 'Host', join: 'Join' } as const;
@@ -147,7 +148,9 @@ type Screen =
   /** Hosted site: Host or Join. */
   | { readonly kind: 'coop' }
   /** Hosted site: typing the code of a room to join. */
-  | { readonly kind: 'join' };
+  | { readonly kind: 'join' }
+  /** Who made the models and engines (hosting plan step 5). */
+  | { readonly kind: 'credits' };
 
 const NONE: TitleAction = { kind: 'none' };
 
@@ -241,6 +244,8 @@ export class TitleMenus {
           items: [COOP_ITEMS.host, COOP_ITEMS.join, BACK],
           selected: selected ?? 0,
         };
+      case 'credits':
+        return creditsContent(BACK);
       case 'join':
         return {
           title: 'JOIN',
@@ -315,6 +320,8 @@ export class TitleMenus {
           } else if (item === 'Settings') {
             this.screen = { kind: 'settings' };
             this.settingsChanged = false;
+          } else if (item === 'Credits') {
+            this.go({ kind: 'credits' });
           }
           return item === 'Store' ? { kind: 'store' } : NONE;
         }
@@ -328,6 +335,9 @@ export class TitleMenus {
         } else {
           this.go({ kind: 'main' });
         }
+        return NONE;
+      case 'credits':
+        this.go({ kind: 'main' });
         return NONE;
       case 'join':
         if (index === 0) {
@@ -411,6 +421,7 @@ export class TitleMenus {
       case 'main':
         return undefined;
       case 'coop':
+      case 'credits':
         this.go({ kind: 'main' });
         return NONE;
       case 'join':

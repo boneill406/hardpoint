@@ -1,4 +1,4 @@
-import type { LobbyState } from '../../src/app/coop/LobbyState';
+import type { BuildAge, LobbyState } from '../../src/app/coop/LobbyState';
 
 /** A page connected to the relay, as the room sees it: something to send to. */
 export interface RelayClient {
@@ -48,11 +48,18 @@ export type RelayEvent = (typeof RELAY_EVENTS)[number];
  * it is in: it carries on in it (`hp:coop:resume`, the other told
  * `hp:coop:back`), with no new run. Everything a page sends is checked: on the hosted relay it comes
  * from the internet.
+ *
+ * Both pages must run the same build (hosting plan step 5), or their games
+ * drift apart at once: a page joining with another build than its partner's
+ * isn't seated, and each is told whose build is older (`hp:coop:version`), so
+ * that one reloads.
  */
 export class RelayRoom {
   private readonly seats: (RelayClient | undefined)[] = [undefined, undefined];
   /** Whose each seat is, kept after they leave, so a reloaded page gets its own back. */
   private readonly keys: (string | undefined)[] = [undefined, undefined];
+  /** The build each seat's page runs, as it said when it joined. */
+  private readonly builds: (PageBuild | undefined)[] = [undefined, undefined];
   private readonly ready = [false, false];
   /** In the match: which seats' pages have loaded it. */
   private readonly inMatch = [false, false];
@@ -142,6 +149,11 @@ export class RelayRoom {
       client.send('hp:coop:full', {});
       return;
     }
+    const build = buildOf(data);
+    if (!this.sameBuildAsPartner(seat, client, build)) {
+      return;
+    }
+    this.builds[seat] = build;
     if (this.seats[seat] !== undefined) {
       this.log(`player ${seat + 1} reloaded`);
     }
@@ -169,6 +181,24 @@ export class RelayRoom {
     } else {
       this.enterMatch(seat, query);
     }
+  }
+
+  /**
+   * Whether a page joining `seat` with `build` runs the same build as the page in
+   * the other seat (if any). If not, it isn't seated, and both are told whose is older.
+   */
+  private sameBuildAsPartner(seat: number, client: RelayClient, build: PageBuild): boolean {
+    const other = 1 - seat;
+    const theirs = this.builds[other];
+    if (this.seats[other] === undefined || theirs === undefined || theirs.id === build.id) {
+      return true;
+    }
+    const yours: BuildAge =
+      build.at > theirs.at ? 'newer' : build.at < theirs.at ? 'older' : 'different';
+    client.send('hp:coop:version', { yours });
+    this.seats[other]?.send('hp:coop:version', { yours: opposite(yours) });
+    this.log(`player ${seat + 1} refused: build ${build.id}, partner's ${theirs.id}`);
+    return false;
   }
 
   /** Whether a page joining with `run` comes back to the run under way, rather than loading the match afresh. */
@@ -270,6 +300,26 @@ export class RelayRoom {
   private seatOf(client: RelayClient): number {
     return this.seats.indexOf(client);
   }
+}
+
+/** A page's build as it joined: the id it was stamped with and when it was built (`buildStamp`). */
+interface PageBuild {
+  readonly id: string;
+  readonly at: number;
+}
+
+/** The longest build id kept: a stamp is about 20 characters; anything longer is cut, not trusted. */
+const BUILD_ID_LENGTH = 64;
+
+/** The build a join says it is; a page that says none (one built before the check) is build "". */
+function buildOf(data: Readonly<Record<string, unknown>>): PageBuild {
+  const id = typeof data.build === 'string' ? data.build.slice(0, BUILD_ID_LENGTH) : '';
+  const at = typeof data.built === 'number' && Number.isFinite(data.built) ? data.built : 0;
+  return { id, at };
+}
+
+function opposite(age: BuildAge): BuildAge {
+  return age === 'newer' ? 'older' : age === 'older' ? 'newer' : 'different';
 }
 
 function isRecord(data: unknown): data is Readonly<Record<string, unknown>> {

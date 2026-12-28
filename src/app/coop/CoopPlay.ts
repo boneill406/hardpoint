@@ -11,6 +11,7 @@ import {
   type CoopPhase,
   type CoopRun,
 } from './CoopLink';
+import { buildMismatchText } from './buildStamp';
 import type { LobbyState } from './LobbyState';
 import { Lockstep, type TickInput } from './Lockstep';
 import { encodeAction, encodeCommand, type WireAction, type WireCommand } from './wire';
@@ -187,6 +188,10 @@ export class CoopPlay {
         onResumed: (partner) => this.setAway(partner ? undefined : 'partner'),
         onBack: () => this.setAway(undefined),
         onFull: () => status.show('Co-op is full: two players are already in.', true),
+        onVersion: (yours) => {
+          this.trouble = buildMismatchText(yours);
+          status.show(this.trouble, true);
+        },
         onClosed: (reason) => {
           this.trouble = `Co-op: the relay closed the connection (${reason || 'no reason given'}). From the main menu, Co-op → Host makes a new room.`;
           status.show(this.trouble, true);
