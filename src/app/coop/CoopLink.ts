@@ -1,3 +1,5 @@
+import type { PlayerId } from '../../sim/vehicles/VehicleCommand';
+import { checkMessage } from './checkMessage';
 import type { CoopTransport } from './CoopTransport';
 import { HmrTransport } from './HmrTransport';
 import type { TickInput } from './Lockstep';
@@ -15,6 +17,9 @@ export interface LobbyState {
   /** Player 1's match in words ("Campaign · Doors: open"), once chosen. */
   readonly match: string | undefined;
 }
+
+/** The two players, in seat order (the relay seats the first page to join as 1). */
+export const COOP_SEATS: readonly PlayerId[] = [1, 2];
 
 /** Where the relay is: both pages in the lobby, or a match being played (menus plan D6). */
 export type CoopPhase = 'lobby' | 'match';
@@ -72,6 +77,8 @@ export interface CoopHandlers {
  */
 export class CoopLink {
   private run = 0;
+  private seat = 0;
+  private droppedCount = 0;
 
   /** Whether there is a relay to reach: the dev server's, or a hosted one built in. */
   static available(): boolean {
@@ -84,18 +91,24 @@ export class CoopLink {
   ) {
     const on = <T>(event: string, handle: (data: T) => void): void =>
       transport.on(event, (data) => handle(data as T));
-    on<{ seat: number; phase: CoopPhase }>('hp:coop:seat', ({ seat, phase }) =>
-      handlers.onSeat(seat, phase),
-    );
+    on<{ seat: number; phase: CoopPhase }>('hp:coop:seat', ({ seat, phase }) => {
+      this.seat = seat;
+      handlers.onSeat(seat, phase);
+    });
     on<LobbyState>('hp:coop:lobby', (state) => handlers.onLobby(state));
     on<{ query: string }>('hp:coop:launch', ({ query }) => handlers.onLaunch(query));
     on<CoopRun>('hp:coop:run', (run) => {
       this.run = run.run;
       handlers.onRun(run);
     });
-    on<{ run: number; message: CoopMessage }>('hp:coop:msg', (data) => {
-      if (data.run === this.run) {
-        handlers.onMessage(data.message);
+    on<{ run?: unknown; message?: unknown }>('hp:coop:msg', (data) => {
+      // From the other machine: checked before the game sees it (`checkMessage`).
+      const partner: PlayerId = this.seat === 1 ? 2 : 1;
+      const message = checkMessage(data?.message, COOP_SEATS, partner);
+      if (message === undefined) {
+        this.dropped(data?.message);
+      } else if (data?.run === this.run) {
+        handlers.onMessage(message);
       }
     });
     on('hp:coop:left', () => handlers.onLeft());
@@ -104,6 +117,18 @@ export class CoopLink {
     transport.connect(() =>
       transport.send('hp:coop:join', { key: tabKey(), query: window.location.search }),
     );
+  }
+
+  /** A message that failed its check: said in the console (the first few), so a real one wrongly dropped shows. */
+  private dropped(message: unknown): void {
+    this.droppedCount++;
+    if (this.droppedCount <= 5) {
+      const type =
+        typeof message === 'object' && message !== null && 'type' in message ? message.type : '?';
+      console.warn(
+        `co-op: dropped a message from the other page that failed its check (${String(type)})`,
+      );
+    }
   }
 
   send(message: CoopMessage): void {

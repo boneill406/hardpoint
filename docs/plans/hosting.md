@@ -88,6 +88,12 @@ flowchart TB
   link --> ws["SocketTransport<br/>(browser WebSocket, reconnects)"]
 ```
 
+## Added 2026-12-28 (Brendan's questions on security)
+
+- **Check partner messages** (before step 3): `checkMessage` drops anything from the other page that is malformed, out of range or oversized, or that picks a card, boost or unlocks for the other seat. ✅
+- **Step 3's security:** room codes of 6 characters (Brendan's pick) with limits on new rooms and joins per address; a message size and rate cap per connection; malformed frames close the connection; an origin check on the socket; security headers on the site (a Content-Security-Policy, no framing, `nosniff`, a strict referrer policy).
+- **Resume after drops** (after step 3, T-279): numbered messages, each carrying what it has received; each page keeps what the other hasn't confirmed and resends it after a reconnect; a page that rejoins its run gets its seat back without a new run; both games hold while either is away (Brendan's pick), with Lobby offered after 60 s. A reload still starts a new run.
+
 ## Build order
 
 Each step is its own branch, merged on green CI as usual.

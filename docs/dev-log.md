@@ -58,6 +58,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · Co-op: the other page's messages checked before use
+
+Brendan asked what was done for security, since co-op will cross the internet. An audit of what the other page can reach: player 1's match query is applied with `window.location.search = …`, which can't leave our own address or run script; the lobby's match label is never set as HTML. But every message from the other page (commands, panel actions, host-mode tick batches, hellos) was used as TypeScript said it was, with no check at run time. `checkMessage` (`src/app/coop/`, pure) now checks each one in `CoopLink` before the game sees it: every field's type, throttle and turn within ±1.5 (±1 with room, since dropping a real one would stall lockstep), points finite and within 10,000 u, at most 16 actions a tick, 600 ticks a batch, 256 characters a string, and a card, boost or unlocks only for the sender's own seat (in a host's batch, each seat's for that seat). A message fails whole or passes whole; the first five dropped are said in the console. `COOP_SEATS` moved to `CoopLink` (it is imported there now; `CoopPlay` imports `CoopLink`). Tests: 3 in `tests/app/coop/checkMessage.test.ts` (everything the game sends passes, after JSON; choices for the other seat and 21 malformed, out-of-range or oversized messages are dropped). Checked in two headless pages, lockstep and host-scheduled, on a fresh relay each: a run dealt, played on, nothing dropped, no exceptions, no "Out of sync".
+
 ### 2026-12-28 · The ragdoll timing test: 8 ms on CI
 
 `RagdollWorld.test.ts` "fifteen falling at once" times 60 real steps of fifteen bodies against a wall-clock budget of 4 ms a frame (about 1 ms on a laptop). CI's shared machines, running every test file at once, went over it twice in two days (4.96 and 4.82 ms) on branches that didn't touch the ragdolls. Brendan's pick: 8 ms on CI (`CI=true`, which GitHub sets), still under half a 16.7 ms frame; 4 ms locally, as before.

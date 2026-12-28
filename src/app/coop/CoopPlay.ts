@@ -3,13 +3,17 @@ import type { Simulation } from '../../sim/core/Simulation';
 import type { PlayerId, VehicleCommand } from '../../sim/vehicles/VehicleCommand';
 import type { CoopStatus } from '../../ui/CoopStatus';
 import { IDLE_COMMAND } from '../../sim/vehicles/VehicleCommand';
-import { CoopLink, type CoopNet, type CoopPhase, type CoopRun, type LobbyState } from './CoopLink';
+import {
+  COOP_SEATS,
+  CoopLink,
+  type CoopNet,
+  type CoopPhase,
+  type CoopRun,
+  type LobbyState,
+} from './CoopLink';
 import { Lockstep, type TickInput } from './Lockstep';
 import { encodeAction, encodeCommand, type WireAction, type WireCommand } from './wire';
 import { worldPrint } from './worldPrint';
-
-/** The two players, in seat order (the relay seats the first page to join as 1). */
-export const COOP_SEATS: readonly PlayerId[] = [1, 2];
 
 /** How many ticks ahead each machine's input is sent: 4 ticks, 67 ms, room for wifi's jitter. */
 const INPUT_DELAY = 4;
