@@ -1,4 +1,5 @@
-import type { MenuChoice, MenuContent } from '../ui/MenuScreen';
+import type { MenuCard, MenuChoice, MenuContent } from '../ui/MenuScreen';
+import { mapCards, mapDetails, type MapCard } from './mapCards';
 import type { LobbyState } from './coop/CoopLink';
 import { DEBUG_PARAM_SPECS, type DebugParamSpec, type GameModeName } from './debugParams';
 import { devQuery } from './devQuery';
@@ -42,6 +43,12 @@ export const MODE_ENTRIES: readonly ModeEntry[] = [
     options: ['enemies', 'infantry', 'squad', 'dummies', 'chassis'],
   },
 ];
+
+/** The option the map browser picks, shown as a row that opens it rather than a choice. */
+const MAP_OPTION = 'map';
+
+/** How many map cards a row of the browser holds. */
+const MAP_COLUMNS = 5;
 
 /** The modes two players can play together (`coopParams`): the lobby offers only these. */
 const COOP_MODES: readonly GameModeName[] = ['waves', 'campaign'];
@@ -115,6 +122,8 @@ type Screen =
   | { readonly kind: 'main' }
   | { readonly kind: 'modes' }
   | { readonly kind: 'setup'; readonly entry: ModeEntry }
+  /** The map browser (menus plan step 5), opened from a mode's Map row. */
+  | { readonly kind: 'maps'; readonly entry: ModeEntry }
   | { readonly kind: 'settings' };
 
 const NONE: TitleAction = { kind: 'none' };
@@ -134,6 +143,8 @@ export class TitleMenus {
   private lobbyView: LobbyView | undefined;
   /** Co-op, player 1: the match chosen (the URL's mode until then). */
   private matchEntry: ModeEntry;
+  /** The map browser's cards, made when first shown (the generated one takes a moment). */
+  private cards: MapCard[] | undefined;
 
   /** `values`: every option as the URL has it now (`currentDevValues`); the match screens start from them. */
   constructor(
@@ -141,6 +152,8 @@ export class TitleMenus {
     /** What Settings saved (menus plan D4). */
     settings: Settings = {},
     private readonly specs: readonly DebugParamSpec[] = DEBUG_PARAM_SPECS,
+    /** A map's picture for its card (drawn by the UI; none in tests). */
+    private readonly mapPicture: (card: MapCard) => string = () => '',
   ) {
     this.values = { ...values };
     this.settings = { ...settings };
@@ -185,13 +198,33 @@ export class TitleMenus {
           items: [...SETTING_NAMES.map((name) => this.settingChoice(name)), BACK],
           selected: selected ?? 0,
         };
+      case 'maps': {
+        const cards = this.mapList();
+        const current = cards.findIndex((card) => card.id === this.mapValue());
+        return {
+          title: 'MAPS',
+          lines: ['Arrows: choose · Enter: play on it'],
+          items: [
+            ...cards.map((card): MenuCard => ({
+              label: card.name,
+              picture: this.mapPicture(card),
+            })),
+            BACK,
+          ],
+          hints: cards.map(mapDetails),
+          columns: MAP_COLUMNS,
+          selected: selected ?? Math.max(0, current),
+        };
+      }
       case 'setup': {
         const { entry } = this.screen;
         return {
           title: entry.name.toUpperCase(),
           lines: [entry.about, ...(entry.options.length > 0 ? ['Left / right: change'] : [])],
           items: [
-            ...entry.options.map((name) => this.choice(name)),
+            ...entry.options.map((name) =>
+              name === MAP_OPTION ? this.mapRow() : this.choice(name),
+            ),
             this.lobbyView === undefined ? START : DONE,
             BACK,
           ],
@@ -222,8 +255,20 @@ export class TitleMenus {
         this.screen = entry === undefined ? { kind: 'main' } : { kind: 'setup', entry };
         return NONE;
       }
+      case 'maps': {
+        const card = this.mapList()[index];
+        if (card !== undefined) {
+          this.values[MAP_OPTION] = card.id;
+        }
+        this.screen = { kind: 'setup', entry: this.screen.entry };
+        return NONE;
+      }
       case 'setup': {
         const { entry } = this.screen;
+        if (entry.options[index] === MAP_OPTION) {
+          this.screen = { kind: 'maps', entry };
+          return NONE;
+        }
         if (index === entry.options.length && this.lobbyView !== undefined) {
           this.matchEntry = entry;
           this.screen = { kind: 'main' };
@@ -278,6 +323,9 @@ export class TitleMenus {
         return this.leaveSettings();
       case 'setup':
         this.screen = { kind: 'modes' };
+        return NONE;
+      case 'maps':
+        this.screen = { kind: 'setup', entry: this.screen.entry };
         return NONE;
       case 'modes':
         this.screen = { kind: 'main' };
@@ -349,9 +397,31 @@ export class TitleMenus {
     }
   }
 
+  /** The maps on offer: co-op's own arena first in the lobby, else generated cover. */
+  private mapList(): MapCard[] {
+    this.cards ??= mapCards(this.lobbyView !== undefined);
+    return this.cards;
+  }
+
+  private mapValue(): string {
+    return this.values[MAP_OPTION] || 'generated';
+  }
+
+  /** The Map row: the map chosen, opening the browser. */
+  private mapRow(): string {
+    return `Map: ${this.mapName()} ▸`;
+  }
+
+  private mapName(): string {
+    return this.mapList().find((card) => card.id === this.mapValue())?.name ?? this.mapValue();
+  }
+
   /** A match in words: its mode and its options ("Campaign · Doors: open · Allies: on"). */
   private matchLabel(entry: ModeEntry): string {
     const options = entry.options.map((name) => {
+      if (name === MAP_OPTION) {
+        return `Map: ${this.mapName()}`;
+      }
       const { label, value } = this.choice(name);
       return `${label}: ${value}`;
     });

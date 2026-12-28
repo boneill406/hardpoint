@@ -261,8 +261,8 @@ export class GameSession {
         this.campaign?.floor.arena ??
         (this.waves === undefined
           ? SLICE_ARENA
-          : deps.coopSeats !== undefined
-            ? COOP_ARENA
+          : deps.coopSeats !== undefined && debug.map === undefined
+            ? COOP_ARENA // co-op's own, unless a map was picked (menus plan step 5)
             : waveArena(seed, debug.map)),
       ...(run === undefined
         ? {

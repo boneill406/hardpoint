@@ -41,6 +41,15 @@ export interface MenuChoice {
   readonly value: string;
 }
 
+/** A button with a picture over its label: a map on the map browser (menus plan step 5). */
+export interface MenuCard {
+  readonly label: string;
+  /** The picture's source (a data URL). */
+  readonly picture: string;
+  /** A short line under the label. */
+  readonly note?: string;
+}
+
 /** What a screen shows: a heading, optional lines under it, and the choices. */
 export interface MenuContent {
   readonly title: string;
@@ -49,11 +58,13 @@ export interface MenuContent {
   /** The run summary's stats, shown under the title, above the lines. */
   readonly tables?: readonly MenuTable[];
   /** Buttons and choices, top to bottom. Empty for "press any key". */
-  readonly items: readonly (string | MenuChoice)[];
+  readonly items: readonly (string | MenuChoice | MenuCard)[];
   /** The item highlighted at first; the first one if not given. */
   readonly selected?: number;
   /** Lays the items out in columns this many long, top to bottom, then left to right (a long list). */
   readonly columnLength?: number;
+  /** Lays the items out in rows this many wide (cards); every arrow key moves through the grid. */
+  readonly columns?: number;
   /** A line under the items about the highlighted one, by index (the store's weapons); none for the rest. */
   readonly hints?: readonly (string | undefined)[];
 }
@@ -94,6 +105,9 @@ const CSS = `
 .menu-choice { display: grid; grid-template-columns: 110px 24px 200px 24px; align-items: center; text-align: left; }
 .menu-choice > :not(:first-child) { text-align: center; }
 .menu-item.selected { background: #f2e6b8; color: #141414; border-color: #f2e6b8; }
+.menu-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; }
+.menu-card img { display: block; image-rendering: pixelated; }
+.menu-card small { opacity: 0.7; font-size: 11px; letter-spacing: 0.05em; text-transform: none; }
 `;
 
 /**
@@ -109,6 +123,7 @@ export class MenuScreen {
   /** Which items are choices rather than buttons. */
   private choices: boolean[] = [];
   private hints: readonly (string | undefined)[] = [];
+  private columns: number | undefined;
   private hint: HTMLDivElement | undefined;
 
   constructor(
@@ -185,7 +200,14 @@ export class MenuScreen {
     }
     const list = document.createElement('div');
     list.className = 'menu-items';
-    if (content.columnLength !== undefined) {
+    this.columns = content.columns;
+    if (content.columns !== undefined) {
+      Object.assign(list.style, {
+        display: 'grid',
+        gridTemplateColumns: `repeat(${content.columns}, auto)`,
+        gap: '10px',
+      });
+    } else if (content.columnLength !== undefined) {
       Object.assign(list.style, {
         display: 'grid',
         gridTemplateRows: `repeat(${content.columnLength}, auto)`,
@@ -193,10 +215,14 @@ export class MenuScreen {
         columnGap: '12px',
       });
     }
-    this.choices = content.items.map((item) => typeof item !== 'string');
+    this.choices = content.items.map((item) => typeof item !== 'string' && 'value' in item);
     this.buttons = content.items.map((item, index) => {
       const button =
-        typeof item === 'string' ? this.plainButton(item, index) : this.choiceButton(item, index);
+        typeof item === 'string'
+          ? this.plainButton(item, index)
+          : 'value' in item
+            ? this.choiceButton(item, index)
+            : this.cardButton(item, index);
       button.addEventListener('pointerenter', () => this.highlight(index));
       list.append(button);
       return button;
@@ -225,16 +251,27 @@ export class MenuScreen {
     this.root.hidden = true;
   }
 
-  /** Arrow keys, D-pad or stick. */
+  /** Up / down (arrow keys, D-pad or stick): in a grid, a row at a time, past either end to the last item and on round. */
   move(delta: number): void {
+    const last = this.buttons.length - 1;
+    const index = this.navigator.index;
+    if (this.columns !== undefined) {
+      const target = index + delta * this.columns;
+      const wrapped = index === last && delta > 0 ? 0 : last;
+      this.highlight(target >= 0 && target <= last ? target : wrapped);
+      return;
+    }
     this.navigator.move(delta);
     this.highlight(this.navigator.index);
   }
 
-  /** Left / right: change the highlighted choice. Does nothing on a button. */
+  /** Left / right: change the highlighted choice; in a grid, the next or previous item. Else nothing. */
   step(step: 1 | -1): void {
     if (this.choices[this.navigator.index] === true) {
       this.onStep(this.navigator.index, step);
+    } else if (this.columns !== undefined) {
+      this.navigator.move(step);
+      this.highlight(this.navigator.index);
     }
   }
 
@@ -250,6 +287,24 @@ export class MenuScreen {
   dispose(): void {
     this.root.remove();
     this.style.remove();
+  }
+
+  private cardButton(card: MenuCard, index: number): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.className = 'menu-item menu-card';
+    const image = document.createElement('img');
+    image.src = card.picture;
+    image.alt = card.label;
+    const label = document.createElement('span');
+    label.textContent = card.label;
+    button.append(image, label);
+    if (card.note !== undefined) {
+      const note = document.createElement('small');
+      note.textContent = card.note;
+      button.append(note);
+    }
+    button.addEventListener('click', () => this.onChoose(index));
+    return button;
   }
 
   private plainButton(label: string, index: number): HTMLButtonElement {

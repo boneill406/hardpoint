@@ -148,4 +148,36 @@ describe('title menus', () => {
       expect(menus.content().items).toEqual(['Match', 'Start', 'Store', 'Settings']);
     });
   });
+
+  it("a mode's Map row opens the map browser; a card picks the map and goes back", () => {
+    const menus = menusFor('');
+    menus.choose(0);
+    menus.choose(indexOf('Wave survival'));
+    expect(menus.content().items[0]).toBe('Map: Generated ▸');
+    menus.choose(0);
+    const browser = menus.content();
+    expect(browser.title).toBe('MAPS');
+    expect(browser.columns).toBe(5);
+    expect(browser.selected).toBe(0);
+    expect(browser.hints?.[1]).toBe('40 × 34 · 8 gates · some cover');
+    menus.choose(1); // Courtyard
+    expect(menus.content().items[0]).toBe('Map: Courtyard ▸');
+    const start = menus.choose(2);
+    expect(start.kind === 'start' && start.query).toContain('map=courtyard');
+    menus.choose(0);
+    expect(menus.content().selected).toBe(1); // the browser opens on the map chosen
+    menus.back();
+    expect(menus.content().title).toBe('WAVE SURVIVAL');
+  });
+
+  it('in the co-op lobby the browser starts with the co-op arena, and the match names the map', () => {
+    const menus = menusFor('?coop=on');
+    menus.setLobby({ seat: 1, loadout: false, state: undefined });
+    expect(menus.matchSetup().label).toBe('Wave survival · Map: Co-op arena · Allies: on');
+    menus.choose(0); // Match
+    menus.choose(0); // Wave survival
+    menus.choose(0); // Map
+    const browser = menus.content();
+    expect(browser.items[0]).toEqual({ label: 'Co-op arena', picture: '' });
+  });
 });

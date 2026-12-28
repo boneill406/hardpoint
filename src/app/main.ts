@@ -99,6 +99,7 @@ import {
 import { HitStop } from './HitStop';
 import { starsLine, summaryItems, UNLOCK_ORDER, unlocksMenu } from './progressMenus';
 import { TitleMenus, type TitleAction } from './titleMenus';
+import { mapPreview } from '../ui/mapPreview';
 import { parseSettings, serializeSettings, SETTINGS_KEY, withSettings } from './settings';
 import {
   buy,
@@ -202,6 +203,8 @@ const COOP_SUMMARY_ITEMS = ['Restart', 'Lobby'] as const;
 const COOP_LOADOUT = 'hardpoint.coopLoadout';
 /** Set just before the main menu's Start reloads the page: the new page starts the match at once. */
 const MATCH_STARTING = 'hardpoint.matchStarting';
+/** How wide (px) a map's picture is on the map browser's cards. */
+const MAP_PICTURE_WIDTH = 168;
 /** The loadout screen's rows, top to bottom. */
 const LOADOUT_SLOTS: readonly { readonly slot: WeaponSlot; readonly label: string }[] = [
   { slot: 'primary', label: 'Primary' },
@@ -616,9 +619,17 @@ async function start(): Promise<void> {
   // Debug weapon picker (playground): picks become refits, applied on the next tick and kept on restart.
   const weaponChoice: WeaponChoice = {};
   // The title's menus: Play (a mode, its match options), the Store (menus plan).
+  const mapPictures = new Map<string, string>();
   const titleMenus = new TitleMenus(
     currentDevValues(window.location.search, DEBUG_PARAM_SPECS),
     settings,
+    DEBUG_PARAM_SPECS,
+    // The map browser's cards (menus plan step 5): each drawn once, from above.
+    (card) => {
+      const drawn = mapPictures.get(card.id) ?? mapPreview(card.arena, MAP_PICTURE_WIDTH);
+      mapPictures.set(card.id, drawn);
+      return drawn;
+    },
   );
   /** What a title menu choice asks for: the store, a match, settings saved and applied, or the lobby's own. */
   const titleAction = (action: TitleAction): void => {
