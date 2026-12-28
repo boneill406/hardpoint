@@ -3,7 +3,7 @@ import type { Simulation } from '../../sim/core/Simulation';
 import type { PlayerId, VehicleCommand } from '../../sim/vehicles/VehicleCommand';
 import type { CoopStatus } from '../../ui/CoopStatus';
 import { IDLE_COMMAND } from '../../sim/vehicles/VehicleCommand';
-import { CoopLink, type CoopNet, type CoopRun } from './CoopLink';
+import { CoopLink, type CoopNet, type CoopPhase, type CoopRun, type LobbyState } from './CoopLink';
 import { Lockstep, type TickInput } from './Lockstep';
 import { encodeAction, encodeCommand, type WireAction, type WireCommand } from './wire';
 import { worldPrint } from './worldPrint';
@@ -42,7 +42,9 @@ function onWire(input: TickInput): TickInput {
  * This machine's side of a co-op run (ADR-0010): joins the relay, takes the
  * runs it deals (seed and number), and steps the simulation in lockstep with
  * the other machine. The app calls `step` instead of ticking the sim itself,
- * and restarts when `takeRun` hands it a new run.
+ * and restarts when `takeRun` hands it a new run. Before a match, the lobby
+ * (menus plan D6): `takeLobby` hands the app each change to show, and the
+ * relay's launch reloads the page into the match (`onLaunch`).
  *
  * In host mode (`?coop=host`, ADR-0011) player 1's page is the host: it ticks
  * as its own clock allows, never waiting, with the guest's latest command, and
@@ -55,7 +57,11 @@ export class CoopPlay {
   private lockstep: Lockstep | undefined;
   private budget = 0;
   private pendingRun: CoopRun | undefined;
-  private resolveFirst: ((run: CoopRun) => void) | undefined;
+  private resolveSeat: ((seat: PlayerId) => void) | undefined;
+  /** The lobby as the relay last sent it, until the app takes it (`takeLobby`). */
+  private pendingLobby: LobbyState | undefined;
+  private lobbyState: LobbyState | undefined;
+  private phaseNow: CoopPhase | undefined;
   private lastTickMs = 0;
   private trouble: string | undefined;
   /** Host mode, on the host: the guest's latest command, and actions not yet run. */
@@ -63,8 +69,8 @@ export class CoopPlay {
   private guestActions: WireAction[] = [];
   /** Host mode, on the host: the guest's page is playing this run (its first input came). */
   private guestReady = false;
-  /** The first run the relay deals, once both players are in. */
-  readonly firstRun: Promise<CoopRun>;
+  /** This page's seat, once the relay has given it one. */
+  readonly seated: Promise<PlayerId>;
 
   constructor(
     private readonly status: CoopStatus,
@@ -73,18 +79,32 @@ export class CoopPlay {
     readonly net: CoopNet = 'lockstep',
     /** This page's options that change the game itself (`coopRules`): the other page must match. */
     private readonly rules: Readonly<Record<string, string>> = {},
+    /** The relay says load this query (the match started, or under way): the app reloads with it. */
+    onLaunch: (query: string) => void = () => undefined,
   ) {
     status.show('Co-op: connecting…');
-    this.firstRun = new Promise((resolve) => {
-      this.resolveFirst = resolve;
+    this.seated = new Promise((resolve) => {
+      this.resolveSeat = resolve;
     });
     this.link = new CoopLink({
-      onSeat: (seat) => {
+      onSeat: (seat, phase) => {
         this.seatNumber = seat;
-        const role = net === 'host' ? (seat === 1 ? ' (host)' : ' (guest)') : '';
-        status.show(
-          `Co-op: you are player ${seat}${role}. Waiting for the other player: on their Mac, open the Network address "npm run dev -- --host" printed, with ?coop=on`,
-        );
+        this.phaseNow = phase;
+        // The lobby shows who is in; a match being joined says what it waits for.
+        status.show(phase === 'lobby' ? undefined : 'Co-op: joining the match…');
+        this.resolveSeat?.(seat);
+        this.resolveSeat = undefined;
+      },
+      onLobby: (state) => {
+        this.phaseNow = 'lobby';
+        this.lobbyState = state;
+        this.pendingLobby = state;
+        this.trouble = undefined;
+        status.show(undefined);
+      },
+      onLaunch: (query) => {
+        this.phaseNow = 'match';
+        onLaunch(query);
       },
       onRun: (run) => this.begin(run),
       onMessage: (message) => {
@@ -128,7 +148,8 @@ export class CoopPlay {
         }
       },
       onLeft: () => {
-        this.trouble = 'The other player left. When their page opens again, a new run starts.';
+        this.trouble =
+          'The other player left. When their page opens again, a new run starts (or pause, Lobby).';
         status.show(this.trouble, true);
       },
       onFull: () => status.show('Co-op is full: two players are already in.', true),
@@ -162,7 +183,44 @@ export class CoopPlay {
     return run;
   }
 
-  /** Asks for a new run for both (Restart, Title). */
+  /** Lobby or match, as the relay last said; undefined before it has. */
+  get phase(): CoopPhase | undefined {
+    return this.phaseNow;
+  }
+
+  /** The lobby as it stands (players, ready, player 1's match), once the relay has sent it. */
+  get lobby(): LobbyState | undefined {
+    return this.lobbyState;
+  }
+
+  /** The lobby, if it changed since the last call (or a match just ended): the app shows it. */
+  takeLobby(): LobbyState | undefined {
+    const state = this.pendingLobby;
+    this.pendingLobby = undefined;
+    return state;
+  }
+
+  /** Lobby, player 2: ready or not. */
+  ready(on: boolean): void {
+    this.link.ready(on);
+  }
+
+  /** Lobby, player 1: the match chosen (the query both load, and its words for player 2). */
+  setup(query: string, label: string): void {
+    this.link.setup(query, label);
+  }
+
+  /** Lobby, player 1: Start. */
+  launch(): void {
+    this.link.launch();
+  }
+
+  /** Ends the match for both: back to the lobby. */
+  toLobby(): void {
+    this.link.toLobby();
+  }
+
+  /** Asks for a new run for both (Restart). */
   restart(): void {
     this.link.restart();
   }
@@ -311,12 +369,8 @@ export class CoopPlay {
     this.link.send({ type: 'hello', net: this.net, rules: this.rules });
     this.trouble = undefined;
     this.status.show(undefined);
-    if (this.resolveFirst !== undefined) {
-      this.resolveFirst(run);
-      this.resolveFirst = undefined;
-    } else {
-      this.pendingRun = run;
-    }
+    this.phaseNow = 'match';
+    this.pendingRun = run;
   }
 
   private showState(lockstep: Lockstep, moving: boolean, nowMs: number): void {

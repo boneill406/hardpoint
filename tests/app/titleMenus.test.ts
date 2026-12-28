@@ -82,4 +82,70 @@ describe('title menus', () => {
     menus.choose(2);
     expect(menus.content().items[3]).toEqual({ label: 'Bloom', value: 'off' }); // as low quality has it
   });
+
+  describe('co-op lobby', () => {
+    const lobby = (seat: number, ready: boolean, present = true) => ({
+      seat,
+      loadout: true,
+      state: {
+        players: [
+          { present: true, ready: false },
+          { present, ready },
+        ],
+        match: 'Campaign · Doors: open · Allies: on',
+      },
+    });
+
+    it('player 1 sets the match, from the co-op modes only, and Done sends it without starting', () => {
+      const menus = menusFor('?coop=on&res=2&mode=campaign');
+      menus.setLobby(lobby(1, false));
+      const shown = menus.content();
+      expect(shown.title).toBe('CO-OP LOBBY');
+      expect(shown.items).toEqual(['Match', 'Start', 'Loadout', 'Store', 'Settings']);
+      expect(shown.lines?.[0]).toBe('Match: Campaign · Doors: shut · Allies: on');
+      expect(menus.choose(1)).toEqual({ kind: 'none' }); // Start waits for player 2
+      menus.choose(0);
+      expect(menus.content().items).toEqual(['Wave survival', 'Campaign', 'Back']);
+      menus.choose(1);
+      expect(menus.content().items.at(-2)).toBe('Done');
+      menus.step(0, 1); // doors open
+      const done = menus.choose(2);
+      expect(done.kind).toBe('setup');
+      if (done.kind === 'setup') {
+        expect(done.label).toBe('Campaign · Doors: open · Allies: on');
+        expect(done.query).toContain('coop=on');
+        expect(done.query).toContain('doors=open');
+        expect(done.query).not.toContain('res='); // each Mac's own settings stay its own
+      }
+      expect(menus.content().title).toBe('CO-OP LOBBY');
+    });
+
+    it('player 1 starts once player 2 is ready', () => {
+      const menus = menusFor('?coop=on');
+      menus.setLobby(lobby(1, true));
+      expect(menus.content().lines).toContain('Player 2: ready');
+      expect(menus.choose(1)).toEqual({ kind: 'launch' });
+    });
+
+    it("player 2 sees player 1's match and says ready, or not", () => {
+      const menus = menusFor('?coop=on');
+      menus.setLobby(lobby(2, false));
+      const shown = menus.content();
+      expect(shown.items).toEqual(['Ready', 'Loadout', 'Store', 'Settings']);
+      expect(shown.lines?.[0]).toBe('Match: Campaign · Doors: open · Allies: on');
+      expect(shown.lines).toContain('Player 2 (you): not ready');
+      expect(menus.choose(0)).toEqual({ kind: 'ready', on: true });
+      menus.setLobby(lobby(2, true));
+      expect(menus.content().items[0]).toBe('Not ready');
+      expect(menus.choose(0)).toEqual({ kind: 'ready', on: false });
+      expect(menus.choose(1)).toEqual({ kind: 'loadout' });
+    });
+
+    it('says when player 2 is not here yet, and leaves out Loadout with nothing to choose', () => {
+      const menus = menusFor('?coop=on');
+      menus.setLobby({ ...lobby(1, false, false), loadout: false });
+      expect(menus.content().lines).toContain('Player 2: not here yet');
+      expect(menus.content().items).toEqual(['Match', 'Start', 'Store', 'Settings']);
+    });
+  });
 });

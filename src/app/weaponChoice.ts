@@ -148,3 +148,35 @@ export function nextWeaponId(
   const next = at < 0 ? 0 : (at + step + ids.length) % ids.length;
   return ids[next];
 }
+
+/** The triggers a kept loadout may name. */
+const CHOICE_SLOTS: readonly WeaponSlot[] = ['primary', 'secondary', 'utility'];
+
+/**
+ * A loadout kept as JSON (co-op: chosen in the lobby, before the page reloads
+ * into the match), read back: only known triggers and weapons, and of those
+ * only ones you may pick (`allowed`; every weapon when undefined, the
+ * playground). Anything unreadable is no choice.
+ */
+export function keptLoadout(
+  text: string | null,
+  allowed: ReadonlySet<string> | undefined,
+): WeaponChoice {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text ?? 'null');
+  } catch {
+    return {};
+  }
+  if (typeof parsed !== 'object' || parsed === null) {
+    return {};
+  }
+  const kept: WeaponChoice = {};
+  for (const slot of CHOICE_SLOTS) {
+    const id = (parsed as Record<string, unknown>)[slot];
+    if (typeof id === 'string' && WEAPONS[id] !== undefined && (allowed?.has(id) ?? true)) {
+      kept[slot] = id;
+    }
+  }
+  return kept;
+}

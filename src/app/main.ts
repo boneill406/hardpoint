@@ -89,6 +89,7 @@ import {
   nextWeaponId,
   refitsFor,
   refitsForChoice,
+  keptLoadout,
   shownWeapons,
   slotSize,
   slotsOn,
@@ -193,6 +194,12 @@ const FOOT_LABEL: Readonly<Record<ViewMode, string>> = {
 const PLAYER_ID: PlayerId = 1;
 
 const PAUSE_ITEMS = ['Resume', 'Restart', 'Title'] as const;
+/** Co-op: the title is the lobby (menus plan D6), for both players. */
+const COOP_PAUSE_ITEMS = ['Resume', 'Restart', 'Lobby'] as const;
+/** Co-op: a match's summary; the Store and Loadout are the lobby's. */
+const COOP_SUMMARY_ITEMS = ['Restart', 'Lobby'] as const;
+/** Co-op: the weapons chosen in the lobby, kept across the reload into the match (per tab). */
+const COOP_LOADOUT = 'hardpoint.coopLoadout';
 /** Set just before the main menu's Start reloads the page: the new page starts the match at once. */
 const MATCH_STARTING = 'hardpoint.matchStarting';
 /** The loadout screen's rows, top to bottom. */
@@ -359,6 +366,7 @@ function slotLabel(label: string, size: HardpointSize | undefined): string {
 function loadoutMenu(
   vehicle: VehicleDef,
   weapons: WeaponChoice,
+  last: string,
   selected = LOADOUT_SLOTS.length,
 ): MenuContent {
   const rows = LOADOUT_SLOTS.map(({ slot, label }) => ({
@@ -368,7 +376,7 @@ function loadoutMenu(
   return {
     title: 'LOADOUT',
     lines: ['Up / down: slot · Left / right: weapon'],
-    items: [...rows, 'Start'],
+    items: [...rows, last],
     selected,
   };
 }
@@ -381,6 +389,9 @@ interface MenuProgress {
   /** Stars this run earned, once it has ended; undefined for a run that earns none. */
   readonly earned: number | undefined;
   readonly summaryItems: readonly string[];
+  readonly pauseItems: readonly string[];
+  /** The loadout screen's last item: Start (solo) or Done (the co-op lobby's). */
+  readonly loadoutLast: string;
 }
 
 /** What the menu shows on each screen; undefined = no menu. */
@@ -397,11 +408,11 @@ function menuFor(
     case 'title':
       return progress.title;
     case 'loadout':
-      return loadoutMenu(session.playerTank.def, weapons);
+      return loadoutMenu(session.playerTank.def, weapons, progress.loadoutLast);
     case 'unlocks':
       return unlocksMenu(progress.unlocks);
     case 'paused':
-      return { title: 'PAUSED', items: PAUSE_ITEMS };
+      return { title: 'PAUSED', items: progress.pauseItems };
     case 'summary': {
       const picture = (vehicle: string, note: string): MenuPicture[] => {
         const def = session.vehicleDefs.get(vehicle);
@@ -498,6 +509,15 @@ function vehiclePicture(def: VehicleDef, renderer: Renderer): MenuPicture {
   return { ...renderer.vehicleProfile(def), name, note: name };
 }
 
+/** Loads the page with this query (or reloads it, if it already has it). */
+function loadQuery(query: string): void {
+  if (query === window.location.search) {
+    window.location.reload();
+  } else {
+    window.location.search = query;
+  }
+}
+
 async function start(): Promise<void> {
   // Settings (menus plan D4) apply under the URL: an option in the address wins.
   const settings = parseSettings(localStorage.getItem(SETTINGS_KEY));
@@ -513,6 +533,7 @@ async function start(): Promise<void> {
           (on) => (on ? flow.pause() : flow.resume()),
           debug.coop === 'host' ? 'host' : 'lockstep',
           coopRules(debug),
+          loadQuery, // the lobby's Start: both pages load the match
         );
 
   const canvas = getCanvas();
@@ -562,9 +583,13 @@ async function start(): Promise<void> {
     debug.mode === 'rooms' || debug.mode === 'campaign' ? new RoomMap(document.body) : undefined;
   // The sandbox has no run to start or end: straight into play.
   const hitStop = new HitStop(debug.hitstop);
-  // Co-op starts both players together, so it has no title screen either.
-  const flow = new GameFlow(debug.mode === 'sandbox' || coop !== undefined ? 'playing' : 'title');
-  const firstCoopRun = coop === undefined ? undefined : await coop.firstRun;
+  // Co-op opens on the lobby (the title's place, menus plan D6); the relay deals each run.
+  const flow = new GameFlow(debug.mode === 'sandbox' && coop === undefined ? 'playing' : 'title');
+  if (coop !== undefined) {
+    await coop.seated; // the session's player is this page's seat
+  }
+  /** The loadout screen's last item: Start, or in the co-op lobby Done. */
+  const loadoutLast = coop === undefined ? 'Start' : 'Done';
 
   const deps = {
     debug,
@@ -577,7 +602,7 @@ async function start(): Promise<void> {
     onPlayerHit: (kill: boolean) => crosshair.flashHit(kill),
   };
   // Physics loads asynchronously; the first session must exist before the first frame.
-  let session = await GameSession.create(firstCoopRun?.seed ?? seedFor(debug), deps);
+  let session = await GameSession.create(seedFor(debug), deps);
   /** A generated floor is the session's own, so each run brings its arena. */
   const showArena = (): void => {
     const { arena } = session.simulation;
@@ -595,10 +620,19 @@ async function start(): Promise<void> {
     currentDevValues(window.location.search, DEBUG_PARAM_SPECS),
     settings,
   );
-  /** What a title menu choice asks for: the store, a match, or settings saved and applied. */
+  /** What a title menu choice asks for: the store, a match, settings saved and applied, or the lobby's own. */
   const titleAction = (action: TitleAction): void => {
     if (action.kind === 'store') {
       flow.openUnlocks();
+    } else if (action.kind === 'loadout') {
+      flow.openLoadout();
+    } else if (action.kind === 'ready') {
+      coop?.ready(action.on);
+    } else if (action.kind === 'setup') {
+      coop?.setup(action.query, action.label);
+      menu.show(titleMenus.content());
+    } else if (action.kind === 'launch') {
+      coop?.launch();
     } else if (action.kind === 'start') {
       startMatch(action.query);
     } else if (action.kind === 'settings') {
@@ -705,10 +739,15 @@ async function start(): Promise<void> {
           })),
           (slot, weaponId) => {
             weaponChoice[slot] = weaponId;
+            keepLoadout();
             pendingDebug.push(...refitsFor(session.playerTank, slot, weaponId));
             if (flow.state === 'loadout') {
               menu.show(
-                loadoutMenu(session.playerTank.def, shownWeapons(session.playerTank, weaponChoice)),
+                loadoutMenu(
+                  session.playerTank.def,
+                  shownWeapons(session.playerTank, weaponChoice),
+                  loadoutLast,
+                ),
               );
             }
           },
@@ -721,6 +760,10 @@ async function start(): Promise<void> {
   const limitPicker = (): void =>
     weaponPicker?.setChoices(pickable(), debug.arsenal || hasUnlocked(unlocks));
   limitPicker();
+  // Co-op: the weapons chosen in the lobby before this page reloaded into the match.
+  if (coop !== undefined) {
+    Object.assign(weaponChoice, keptLoadout(sessionStorage.getItem(COOP_LOADOUT), pickable()));
+  }
   const showWeapons = (): void =>
     weaponPicker?.show(shownWeapons(session.playerTank, weaponChoice));
   showWeapons();
@@ -772,7 +815,8 @@ async function start(): Promise<void> {
   };
   // Co-op: the relay deals the new run to both machines, and each starts it (`takeRun`).
   const restart = (): void => (coop === undefined ? void newRun('playing') : coop.restart());
-  const toTitle = (): void => (coop === undefined ? void newRun('title') : coop.restart());
+  // Co-op: the title is the lobby, for both (menus plan D6).
+  const toTitle = (): void => (coop === undefined ? void newRun('title') : coop.toLobby());
   const toLoadout = (): void => void newRun('loadout');
   /**
    * The loadout screen: the playground's, or once weapons are unlocked; not in
@@ -780,9 +824,13 @@ async function start(): Promise<void> {
    */
   const loadoutScreen = (): boolean =>
     coop === undefined && !onFoot && (debug.arsenal || hasUnlocked(unlocks));
+  /** The lobby's Loadout (co-op): as the loadout screen, for weapons chosen before the match. */
+  const lobbyLoadout = (): boolean => !onFoot && (debug.arsenal || hasUnlocked(unlocks));
   /** Whether this run earns stars: wave runs and the campaign. */
   const earnsStars = (): boolean => session.keepsLoadouts;
-  const summaryChoices = (): string[] => summaryItems(loadoutScreen(), earnsStars());
+  // Co-op: the Store and Loadout are the lobby's, so a match's summary goes back there.
+  const summaryChoices = (): string[] =>
+    coop === undefined ? summaryItems(loadoutScreen(), earnsStars()) : [...COOP_SUMMARY_ITEMS];
   const begin = (): void => {
     if (loadoutScreen()) flow.openLoadout();
     else flow.start();
@@ -793,15 +841,50 @@ async function start(): Promise<void> {
    */
   const startMatch = (query: string): void => {
     sessionStorage.setItem(MATCH_STARTING, 'yes');
-    if (query === window.location.search) {
-      window.location.reload();
-    } else {
-      window.location.search = query;
+    loadQuery(query);
+  };
+  /** Co-op, player 1: tells the relay the match as it is chosen now, if player 2 sees another. */
+  const syncSetup = (): void => {
+    if (coop?.seat !== 1 || coop.phase !== 'lobby') {
+      return;
+    }
+    const setup = titleMenus.matchSetup();
+    if (coop.lobby?.match !== setup.label) {
+      coop.setup(setup.query, setup.label);
+    }
+  };
+  /** Co-op: the lobby view as it stands (the relay's last word, and whether there are weapons to choose). */
+  const refreshLobby = (): void => {
+    if (coop !== undefined) {
+      titleMenus.setLobby({ seat: coop.seat, state: coop.lobby, loadout: lobbyLoadout() });
+    }
+  };
+  refreshLobby();
+  /**
+   * The relay sent the lobby: shown, and a match being played ends for it (either player chose
+   * Lobby). Returns whether a new session is being built.
+   */
+  const showLobby = (): boolean => {
+    refreshLobby();
+    syncSetup();
+    if (flow.state === 'title') {
+      menu.show(titleMenus.content(menu.selectedIndex));
+    }
+    if (flow.state === 'title' || flow.state === 'loadout' || flow.state === 'unlocks') {
+      return false;
+    }
+    void newRun('title');
+    return true;
+  };
+  /** Co-op: the lobby's weapons, kept for the match the page reloads into. */
+  const keepLoadout = (): void => {
+    if (coop !== undefined) {
+      sessionStorage.setItem(COOP_LOADOUT, JSON.stringify(weaponChoice));
     }
   };
   if (sessionStorage.getItem(MATCH_STARTING) !== null) {
     sessionStorage.removeItem(MATCH_STARTING);
-    if (flow.state === 'title') {
+    if (flow.state === 'title' && coop === undefined) {
       begin();
     }
   }
@@ -822,6 +905,7 @@ async function start(): Promise<void> {
     if (flow.state === 'title') {
       titleMenus.step(row, step);
       menu.show(titleMenus.content(row));
+      syncSetup();
       return;
     }
     const slot = LOADOUT_SLOTS[row]?.slot;
@@ -834,10 +918,16 @@ async function start(): Promise<void> {
       return; // this vehicle has no such hardpoint
     }
     weaponChoice[slot] = next;
+    keepLoadout();
     queueChoice();
     showWeapons();
     menu.show(
-      loadoutMenu(session.playerTank.def, shownWeapons(session.playerTank, weaponChoice), row),
+      loadoutMenu(
+        session.playerTank.def,
+        shownWeapons(session.playerTank, weaponChoice),
+        loadoutLast,
+        row,
+      ),
     );
   };
 
@@ -849,13 +939,23 @@ async function start(): Promise<void> {
       if (chosen === 'Restart') restart();
       else if (chosen === 'Loadout') toLoadout();
       else if (chosen === 'Store') flow.openUnlocks();
-      else if (chosen === 'Title') toTitle();
+      else if (chosen === 'Title' || chosen === 'Lobby') toTitle();
     } else if (flow.state === 'title') {
-      titleAction(titleMenus.choose(index));
+      const before = titleMenus.screenKind;
+      const action = titleMenus.choose(index);
+      if (action.kind === 'none' && titleMenus.screenKind === before) {
+        menu.show(titleMenus.content(index)); // nothing happened (Start, player 2 not ready): stay on it
+      } else {
+        titleAction(action);
+      }
     } else if (flow.state === 'unlocks') {
       if (index >= UNLOCK_ORDER.length) flow.leaveUnlocks();
       else buyAt(index);
     } else if (flow.state === 'loadout' && index === LOADOUT_SLOTS.length) {
+      if (coop !== undefined) {
+        flow.leaveLoadout(); // the lobby's Loadout: Done, back to the lobby
+        return;
+      }
       flow.start();
       gate.block(); // a click lands between frames, so the frame loop can't see the change
     }
@@ -1010,9 +1110,11 @@ async function start(): Promise<void> {
         if (has('down')) menu.move(1);
         if (has('left')) menu.step(-1);
         if (has('right')) menu.step(1);
-        if (has('pause'))
-          flow.start(); // the pad's Start button
-        else if (has('confirm')) menu.confirm();
+        if (has('pause')) {
+          if (coop === undefined)
+            flow.start(); // the pad's Start button
+          else flow.leaveLoadout();
+        } else if (has('confirm')) menu.confirm();
         break;
       case 'playing':
         if (has('back') || has('pause')) flow.pause();
@@ -1371,6 +1473,10 @@ async function start(): Promise<void> {
       void newRun('playing', coopRun.seed); // the other machine starts it too
       return;
     }
+    const lobby = coop?.takeLobby();
+    if (lobby !== undefined && showLobby()) {
+      return; // a match just ended: back to the lobby
+    }
     const before = flow.state;
     handleMenu(menuInput.read());
     if (switching) {
@@ -1459,6 +1565,7 @@ async function start(): Promise<void> {
       shownState = flow.state;
       if (flow.state === 'title') {
         titleMenus.toMain();
+        refreshLobby(); // a weapon bought in the Store brings the lobby's Loadout
       }
       const content = menuFor(
         flow.state,
@@ -1466,7 +1573,14 @@ async function start(): Promise<void> {
         flow,
         debug.perf ? performanceTable(runPerformance.summary()) : undefined,
         shownWeapons(session.playerTank, weaponChoice),
-        { title: titleMenus.content(), unlocks, earned, summaryItems: summaryChoices() },
+        {
+          title: titleMenus.content(),
+          unlocks,
+          earned,
+          summaryItems: summaryChoices(),
+          pauseItems: coop === undefined ? PAUSE_ITEMS : COOP_PAUSE_ITEMS,
+          loadoutLast,
+        },
         renderer,
       );
       if (content === undefined) {

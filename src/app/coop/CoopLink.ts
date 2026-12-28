@@ -1,5 +1,21 @@
 import type { TickInput } from './Lockstep';
 
+/** One seat as the lobby shows it. */
+export interface LobbySeat {
+  readonly present: boolean;
+  readonly ready: boolean;
+}
+
+/** What both pages see of the lobby (menus plan D6): who is in, who is ready, player 1's match. */
+export interface LobbyState {
+  readonly players: readonly LobbySeat[];
+  /** Player 1's match in words ("Campaign · Doors: open"), once chosen. */
+  readonly match: string | undefined;
+}
+
+/** Where the relay is: both pages in the lobby, or a match being played (menus plan D6). */
+export type CoopPhase = 'lobby' | 'match';
+
 /** What one co-op page tells the other. */
 export type CoopMessage =
   | { readonly type: 'input'; readonly tick: number; readonly input: TickInput }
@@ -33,7 +49,11 @@ export interface CoopRun {
 }
 
 export interface CoopHandlers {
-  readonly onSeat: (seat: number) => void;
+  readonly onSeat: (seat: number, phase: CoopPhase) => void;
+  /** The lobby as it stands now: sent on every change, and when a match ends. */
+  readonly onLobby: (state: LobbyState) => void;
+  /** Load this query: the match player 1 started, or the one under way when this page joined. */
+  readonly onLaunch: (query: string) => void;
   readonly onRun: (run: CoopRun) => void;
   readonly onMessage: (message: CoopMessage) => void;
   readonly onLeft: () => void;
@@ -59,7 +79,11 @@ export class CoopLink {
     if (hot === undefined) {
       throw new Error('Co-op needs the dev server');
     }
-    hot.on('hp:coop:seat', ({ seat }: { seat: number }) => handlers.onSeat(seat));
+    hot.on('hp:coop:seat', ({ seat, phase }: { seat: number; phase: CoopPhase }) =>
+      handlers.onSeat(seat, phase),
+    );
+    hot.on('hp:coop:lobby', (state: LobbyState) => handlers.onLobby(state));
+    hot.on('hp:coop:launch', ({ query }: { query: string }) => handlers.onLaunch(query));
     hot.on('hp:coop:run', (run: CoopRun) => {
       this.run = run.run;
       handlers.onRun(run);
@@ -71,11 +95,31 @@ export class CoopLink {
     });
     hot.on('hp:coop:left', () => handlers.onLeft());
     hot.on('hp:coop:full', () => handlers.onFull());
-    hot.send('hp:coop:join', { key: tabKey() });
+    hot.send('hp:coop:join', { key: tabKey(), query: window.location.search });
   }
 
   send(message: CoopMessage): void {
     import.meta.hot?.send('hp:coop:msg', { run: this.run, message });
+  }
+
+  /** Lobby, player 2: ready or not. */
+  ready(on: boolean): void {
+    import.meta.hot?.send('hp:coop:ready', { on });
+  }
+
+  /** Lobby, player 1: the match chosen, as the query to load and in words for player 2. */
+  setup(query: string, label: string): void {
+    import.meta.hot?.send('hp:coop:setup', { query, label });
+  }
+
+  /** Lobby, player 1: Start (the relay waits for player 2 to be ready). */
+  launch(): void {
+    import.meta.hot?.send('hp:coop:launch', {});
+  }
+
+  /** End the match: both pages back to the lobby. */
+  toLobby(): void {
+    import.meta.hot?.send('hp:coop:lobby', {});
   }
 
   /** Asks the relay for a new run; both pages restart when it deals one. */

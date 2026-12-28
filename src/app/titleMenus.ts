@@ -1,4 +1,5 @@
 import type { MenuChoice, MenuContent } from '../ui/MenuScreen';
+import type { LobbyState } from './coop/CoopLink';
 import { DEBUG_PARAM_SPECS, type DebugParamSpec, type GameModeName } from './debugParams';
 import { devQuery } from './devQuery';
 import { SETTING_NAMES, settingValues, type Settings } from './settings';
@@ -42,6 +43,9 @@ export const MODE_ENTRIES: readonly ModeEntry[] = [
   },
 ];
 
+/** The modes two players can play together (`coopParams`): the lobby offers only these. */
+const COOP_MODES: readonly GameModeName[] = ['waves', 'campaign'];
+
 /** Shorter names than the dev panel's, where the mode already says what they're for. */
 const MENU_LABELS: Readonly<Record<string, string>> = {
   map: 'Map',
@@ -69,6 +73,26 @@ export const MAIN_ITEMS = ['Play', 'Store', 'Settings'] as const;
 
 const BACK = 'Back';
 const START = 'Start';
+/** A lobby match screen's last word: the match is set, and the lobby shows it. */
+const DONE = 'Done';
+
+/** The lobby's items (menus plan D6): player 1 sets the match and starts it, player 2 says ready. */
+const LOBBY = {
+  match: 'Match',
+  start: 'Start',
+  ready: 'Ready',
+  notReady: 'Not ready',
+  loadout: 'Loadout',
+  store: 'Store',
+  settings: 'Settings',
+} as const;
+
+/** The co-op lobby as this page sees it: its seat, what the relay last said, and whether there are weapons to choose. */
+export interface LobbyView {
+  readonly seat: number;
+  readonly state: LobbyState | undefined;
+  readonly loadout: boolean;
+}
 
 /** What a choice on the title menus asks the app to do. */
 export type TitleAction =
@@ -77,7 +101,15 @@ export type TitleAction =
   /** Reload into a match with this query (the URL's other options kept). */
   | { readonly kind: 'start'; readonly query: string }
   /** Settings were changed: save these and reload, so they take effect. */
-  | { readonly kind: 'settings'; readonly settings: Settings };
+  | { readonly kind: 'settings'; readonly settings: Settings }
+  /** Lobby: choose weapons for the match. */
+  | { readonly kind: 'loadout' }
+  /** Lobby, player 2: ready or not. */
+  | { readonly kind: 'ready'; readonly on: boolean }
+  /** Lobby, player 1: the match is set: its query, and in words for player 2. */
+  | { readonly kind: 'setup'; readonly query: string; readonly label: string }
+  /** Lobby, player 1: Start, player 2 being ready. */
+  | { readonly kind: 'launch' };
 
 type Screen =
   | { readonly kind: 'main' }
@@ -98,6 +130,10 @@ export class TitleMenus {
   private readonly settings: Record<string, string>;
   /** Whether Settings changed anything since it was opened. */
   private settingsChanged = false;
+  /** Co-op: the lobby replaces the main menu. */
+  private lobbyView: LobbyView | undefined;
+  /** Co-op, player 1: the match chosen (the URL's mode until then). */
+  private matchEntry: ModeEntry;
 
   /** `values`: every option as the URL has it now (`currentDevValues`); the match screens start from them. */
   constructor(
@@ -108,18 +144,38 @@ export class TitleMenus {
   ) {
     this.values = { ...values };
     this.settings = { ...settings };
+    this.matchEntry =
+      MODE_ENTRIES.find((entry) => entry.mode === values.mode && COOP_MODES.includes(entry.mode)) ??
+      (MODE_ENTRIES[0] as ModeEntry);
+  }
+
+  /** Which screen is up, so a choice that leaves it there can keep the highlight. */
+  get screenKind(): Screen['kind'] {
+    return this.screen.kind;
+  }
+
+  /** Co-op: show the lobby as the relay says it stands, in place of the main menu. */
+  setLobby(view: LobbyView): void {
+    this.lobbyView = view;
+  }
+
+  /** Co-op, player 1: the match as it is chosen now, for the relay (sent as the lobby opens). */
+  matchSetup(): { readonly query: string; readonly label: string } {
+    return { query: this.query(this.matchEntry), label: this.matchLabel(this.matchEntry) };
   }
 
   /** What the menu shows now; `selected` keeps the highlight on a row (after a change), else the screen's first choice. */
   content(selected?: number): MenuContent {
     switch (this.screen.kind) {
       case 'main':
-        return { title: 'HARDPOINT', items: MAIN_ITEMS, selected: selected ?? 0 };
+        return this.lobbyView === undefined
+          ? { title: 'HARDPOINT', items: MAIN_ITEMS, selected: selected ?? 0 }
+          : this.lobbyContent(this.lobbyView, selected);
       case 'modes':
         return {
-          title: 'PLAY',
+          title: this.lobbyView === undefined ? 'PLAY' : 'MATCH',
           lines: ['Choose a mode'],
-          items: [...MODE_ENTRIES.map((entry) => entry.name), BACK],
+          items: [...this.modes().map((entry) => entry.name), BACK],
           selected: selected ?? 0,
         };
       case 'settings':
@@ -134,7 +190,11 @@ export class TitleMenus {
         return {
           title: entry.name.toUpperCase(),
           lines: [entry.about, ...(entry.options.length > 0 ? ['Left / right: change'] : [])],
-          items: [...entry.options.map((name) => this.choice(name)), START, BACK],
+          items: [
+            ...entry.options.map((name) => this.choice(name)),
+            this.lobbyView === undefined ? START : DONE,
+            BACK,
+          ],
           selected: selected ?? entry.options.length, // Start first: Enter twice plays
         };
       }
@@ -145,6 +205,9 @@ export class TitleMenus {
   choose(index: number): TitleAction {
     switch (this.screen.kind) {
       case 'main':
+        if (this.lobbyView !== undefined) {
+          return this.chooseInLobby(this.lobbyView, index);
+        }
         if (MAIN_ITEMS[index] === 'Play') {
           this.screen = { kind: 'modes' };
         } else if (MAIN_ITEMS[index] === 'Settings') {
@@ -155,12 +218,17 @@ export class TitleMenus {
       case 'settings':
         return index === SETTING_NAMES.length ? this.leaveSettings() : NONE;
       case 'modes': {
-        const entry = MODE_ENTRIES[index];
+        const entry = this.modes()[index];
         this.screen = entry === undefined ? { kind: 'main' } : { kind: 'setup', entry };
         return NONE;
       }
       case 'setup': {
         const { entry } = this.screen;
+        if (index === entry.options.length && this.lobbyView !== undefined) {
+          this.matchEntry = entry;
+          this.screen = { kind: 'main' };
+          return { kind: 'setup', ...this.matchSetup() };
+        }
         if (index === entry.options.length) {
           return { kind: 'start', query: this.query(entry) };
         }
@@ -217,6 +285,79 @@ export class TitleMenus {
     }
   }
 
+  /** The modes the Play (or lobby's Match) screen lists. */
+  private modes(): readonly ModeEntry[] {
+    return this.lobbyView === undefined
+      ? MODE_ENTRIES
+      : MODE_ENTRIES.filter((entry) => COOP_MODES.includes(entry.mode));
+  }
+
+  private lobbyItems(view: LobbyView): string[] {
+    const ready = view.state?.players[1]?.ready === true;
+    const first =
+      view.seat === 1 ? [LOBBY.match, LOBBY.start] : [ready ? LOBBY.notReady : LOBBY.ready];
+    return [...first, ...(view.loadout ? [LOBBY.loadout] : []), LOBBY.store, LOBBY.settings];
+  }
+
+  private lobbyContent(view: LobbyView, selected: number | undefined): MenuContent {
+    const players = view.state?.players ?? [];
+    const partnerIn = players[1]?.present === true;
+    const partnerReady = players[1]?.ready === true;
+    const you = (seat: number): string => (seat === view.seat ? ' (you)' : '');
+    const match =
+      view.seat === 1
+        ? this.matchLabel(this.matchEntry)
+        : (view.state?.match ?? 'player 1 is choosing');
+    const second = !partnerIn ? 'not here yet' : partnerReady ? 'ready' : 'not ready';
+    const next =
+      view.seat !== 1
+        ? 'Player 1 starts the match'
+        : !partnerIn
+          ? 'Waiting for player 2: on their Mac, the same address, ?coop=on'
+          : partnerReady
+            ? 'Both ready: Start'
+            : 'Start once player 2 is ready';
+    return {
+      title: 'CO-OP LOBBY',
+      lines: [`Match: ${match}`, `Player 1${you(1)}: here`, `Player 2${you(2)}: ${second}`, next],
+      items: this.lobbyItems(view),
+      selected: selected ?? 0,
+    };
+  }
+
+  private chooseInLobby(view: LobbyView, index: number): TitleAction {
+    switch (this.lobbyItems(view)[index]) {
+      case LOBBY.match:
+        this.screen = { kind: 'modes' };
+        return NONE;
+      case LOBBY.start:
+        return view.state?.players[1]?.ready === true ? { kind: 'launch' } : NONE;
+      case LOBBY.ready:
+        return { kind: 'ready', on: true };
+      case LOBBY.notReady:
+        return { kind: 'ready', on: false };
+      case LOBBY.loadout:
+        return { kind: 'loadout' };
+      case LOBBY.store:
+        return { kind: 'store' };
+      case LOBBY.settings:
+        this.screen = { kind: 'settings' };
+        this.settingsChanged = false;
+        return NONE;
+      default:
+        return NONE;
+    }
+  }
+
+  /** A match in words: its mode and its options ("Campaign · Doors: open · Allies: on"). */
+  private matchLabel(entry: ModeEntry): string {
+    const options = entry.options.map((name) => {
+      const { label, value } = this.choice(name);
+      return `${label}: ${value}`;
+    });
+    return [entry.name, ...options].join(' · ');
+  }
+
   private leaveSettings(): TitleAction {
     this.screen = { kind: 'main' };
     return this.settingsChanged ? { kind: 'settings', settings: { ...this.settings } } : NONE;
@@ -243,13 +384,19 @@ export class TitleMenus {
    * The query for a match: the URL's options as they are, with this mode and
    * its chosen options. The playground follows the mode: on for the sandbox,
    * off otherwise (turn it on from the dev panel); the enemies' vehicles to
-   * drive are the sandbox's only.
+   * drive are the sandbox's only. In the co-op lobby, without the settings.
    */
   private query(entry: ModeEntry): string {
     const sandbox = entry.mode === 'sandbox';
+    // Co-op: both pages load player 1's match, so each Mac's own settings stay out of it (T-277).
+    const own =
+      this.lobbyView === undefined
+        ? {}
+        : Object.fromEntries(SETTING_NAMES.map((name) => [name, '']));
     return devQuery(
       {
         ...this.values,
+        ...own,
         mode: entry.mode,
         arsenal: sandbox ? 'on' : 'off',
         ...(sandbox ? {} : { chassis: 'tank' }),

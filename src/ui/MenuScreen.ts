@@ -216,6 +216,11 @@ export class MenuScreen {
     this.root.hidden = false;
   }
 
+  /** The item highlighted now, to keep it when the same screen is shown again (the lobby's changes). */
+  get selectedIndex(): number {
+    return this.navigator.index;
+  }
+
   hide(): void {
     this.root.hidden = true;
   }

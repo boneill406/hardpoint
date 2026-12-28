@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   blockedSlots,
   fittedWeaponId,
+  keptLoadout,
   nextWeaponId,
   refitsFor,
   refitsForChoice,
@@ -146,5 +147,20 @@ describe('weapon picker choices (walker spike)', () => {
     expect(nextWeaponId(SCOUT, 'utility', undefined, 1)).toBeUndefined();
     expect(slotSize(PLAYER_TANK, 'primary')).toBe('large');
     expect(slotSize(SCOUT, 'utility')).toBeUndefined();
+  });
+});
+
+describe('keptLoadout', () => {
+  it("reads back the lobby's picks, only known triggers and weapons you may pick", () => {
+    const text = JSON.stringify({
+      primary: 'railgun',
+      secondary: 'machine-gun',
+      utility: 'nope',
+      hull: 'laser',
+    });
+    expect(keptLoadout(text, undefined)).toEqual({ primary: 'railgun', secondary: 'machine-gun' });
+    expect(keptLoadout(text, new Set(['machine-gun']))).toEqual({ secondary: 'machine-gun' });
+    expect(keptLoadout(null, undefined)).toEqual({});
+    expect(keptLoadout('not json', undefined)).toEqual({});
   });
 });
