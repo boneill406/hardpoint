@@ -61,6 +61,12 @@ export class Pathfinder {
     if (start === undefined || goal === undefined) {
       return undefined;
     }
+    // Open cells join only within a region, so a search between two would
+    // fail, but only after visiting every cell it can reach: an ally whose
+    // place is behind a shut door, a dozen at once, took 200 ms (2026-12-28).
+    if (grid.regionOf(start) !== grid.regionOf(goal)) {
+      return undefined;
+    }
     const cells = search(grid, start, goal, extraCost);
     if (cells === undefined) {
       return undefined;
