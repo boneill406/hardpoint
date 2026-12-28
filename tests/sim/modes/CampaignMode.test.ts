@@ -50,7 +50,7 @@ async function setUp(
   const floor = floorFor(seed);
   const mode = new CampaignMode(def, floor, { playerId: 1, ...options });
   const physics = await RapierPhysicsWorld.create();
-  const bench = new TestBench({ gates: CAMPAIGN, waves: mode, cards: mode });
+  const bench = new TestBench({ gates: CAMPAIGN, waves: mode, cards: mode, boosts: mode });
   const sim = new Simulation({ seed, physics, arena: floor.arena, mode, bench });
   const started: SimEvents['WaveStarted'][] = [];
   const cleared: SimEvents['WaveCleared'][] = [];
@@ -317,5 +317,32 @@ describe('CampaignMode', () => {
     tick(run, 2);
     expect(run.mode.status.phase).toBe('defeat');
     expect(run.mode.outcome).toBe('defeat');
+  });
+});
+
+describe('CampaignMode: boosts (boosts plan)', () => {
+  it('the head start offers cards before the first room, as if one were held; the pick plays it and play goes on', async () => {
+    const run = await setUp();
+    tick(run, 1);
+    act(run, [{ kind: 'boost', player: 1, boost: 'boost-head-start' }]);
+    const status = run.mode.status;
+    expect(status.phase).toBe('cards');
+    const offer = status.offers.find((candidate) => candidate.player === 1);
+    expect(offer?.cards.length).toBe(CAMPAIGN.cardsOffered);
+    act(run, [{ kind: 'pickCard', player: 1, card: offer?.cards[0]?.id ?? '' }]);
+    expect(run.mode.status.phase).toBe('exploring');
+    expect(run.mode.status.offers).toEqual([]);
+    run.sim.dispose();
+  });
+
+  it('an ally boost brings its unit beside you at the start', async () => {
+    const run = await setUp();
+    tick(run, 1);
+    const allies = (): number =>
+      run.sim.world.ofType(Vehicle).filter((v) => v.faction === 'player' && !v.piloted).length;
+    const before = allies();
+    act(run, [{ kind: 'boost', player: 1, boost: 'boost-rifles' }]);
+    expect(allies()).toBeGreaterThan(before);
+    run.sim.dispose();
   });
 });

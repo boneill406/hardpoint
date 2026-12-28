@@ -1,3 +1,4 @@
+import { BOOST_CAP, boostById, BOOSTS } from '../sim/defs/boosts';
 import { STAR_RULES, STARTING_WEAPONS, WEAPON_COSTS, type StarRules } from '../sim/defs/unlocks';
 
 /** One machine's progress between runs (campaign plan D8): stars to spend, weapons bought with them. */
@@ -5,6 +6,8 @@ export interface Unlocks {
   readonly stars: number;
   /** Bought weapons, ids in `WEAPONS`, in the order bought. */
   readonly bought: readonly string[];
+  /** Boosts held, by id in `BOOSTS`, each 1..`BOOST_CAP` (boosts plan B2); none when left out. */
+  readonly boosts?: Readonly<Record<string, number>>;
 }
 
 export const NO_UNLOCKS: Unlocks = { stars: 0, bought: [] };
@@ -48,7 +51,44 @@ export function buy(unlocks: Unlocks, weapon: string): Unlocks | undefined {
   if (cost === undefined || unlocks.bought.includes(weapon) || cost > unlocks.stars) {
     return undefined;
   }
-  return { stars: unlocks.stars - cost, bought: [...unlocks.bought, weapon] };
+  return { ...unlocks, stars: unlocks.stars - cost, bought: [...unlocks.bought, weapon] };
+}
+
+/** How many of `boost` this machine holds. */
+export function boostCount(unlocks: Unlocks, boost: string): number {
+  return unlocks.boosts?.[boost] ?? 0;
+}
+
+/** The boosts held, in the store's order: the loadout's Boost row steps through these. */
+export function heldBoosts(unlocks: Unlocks): string[] {
+  return BOOSTS.map((boost) => boost.id).filter((id) => boostCount(unlocks, id) > 0);
+}
+
+/** The unlocks after buying one `boost`; undefined if it isn't sold, `BOOST_CAP` are held, or it costs more than the stars. */
+export function buyBoost(unlocks: Unlocks, boost: string): Unlocks | undefined {
+  const def = boostById(boost);
+  const held = boostCount(unlocks, boost);
+  if (def === undefined || held >= BOOST_CAP || def.price > unlocks.stars) {
+    return undefined;
+  }
+  return {
+    ...unlocks,
+    stars: unlocks.stars - def.price,
+    boosts: { ...unlocks.boosts, [boost]: held + 1 },
+  };
+}
+
+/** The unlocks after a run started with `boost` (B4); unchanged if none is held. */
+export function spendBoost(unlocks: Unlocks, boost: string): Unlocks {
+  const held = boostCount(unlocks, boost);
+  if (held <= 0) {
+    return unlocks;
+  }
+  const boosts: Record<string, number> = { ...unlocks.boosts, [boost]: held - 1 };
+  if (held === 1) {
+    delete boosts[boost];
+  }
+  return { ...unlocks, boosts };
 }
 
 /** The unlocks after a run's stars. */
@@ -66,15 +106,41 @@ export function parseUnlocks(text: string | null): Unlocks {
     if (typeof data !== 'object' || data === null) {
       return NO_UNLOCKS;
     }
-    const { stars, bought } = data as { stars?: unknown; bought?: unknown };
+    const { stars, bought, boosts } = data as {
+      stars?: unknown;
+      bought?: unknown;
+      boosts?: unknown;
+    };
     const count = typeof stars === 'number' && Number.isFinite(stars) ? Math.max(0, stars) : 0;
     const ids = Array.isArray(bought)
       ? bought.filter((id): id is string => typeof id === 'string' && id in WEAPON_COSTS)
       : [];
-    return { stars: Math.floor(count), bought: [...new Set(ids)] };
+    const held = parseBoosts(boosts);
+    return {
+      stars: Math.floor(count),
+      bought: [...new Set(ids)],
+      ...(Object.keys(held).length === 0 ? {} : { boosts: held }),
+    };
   } catch {
     return NO_UNLOCKS;
   }
+}
+
+/** Boosts as saved: only ones still sold, whole counts within 1..`BOOST_CAP`. */
+function parseBoosts(data: unknown): Record<string, number> {
+  const held: Record<string, number> = {};
+  if (typeof data !== 'object' || data === null) {
+    return held;
+  }
+  for (const [id, value] of Object.entries(data)) {
+    if (boostById(id) !== undefined && typeof value === 'number' && Number.isFinite(value)) {
+      const count = Math.min(BOOST_CAP, Math.floor(value));
+      if (count > 0) {
+        held[id] = count;
+      }
+    }
+  }
+  return held;
 }
 
 export function serializeUnlocks(unlocks: Unlocks): string {

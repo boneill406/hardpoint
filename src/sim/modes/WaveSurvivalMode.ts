@@ -6,6 +6,7 @@ import type { PlayerId } from '../vehicles/VehicleCommand';
 import { GateSpawner } from './GateSpawner';
 import type { GameMode, ModeContext, RunOutcome } from './GameMode';
 import type { AllyDef, EndlessDef, WaveDef, WaveSurvivalDef } from './WaveDef';
+import { boostById } from '../defs/boosts';
 import { allyTier } from './drawAllies';
 import { Team, type AllyGroup, type AlliedRun } from './Team';
 import { averageScore, crowded, endlessEncounter, endlessTarget } from './endlessWave';
@@ -66,6 +67,8 @@ export interface WaveSurvivalOptions {
  */
 export class WaveSurvivalMode implements GameMode, AlliedRun {
   private phase: WavePhase = 'banner';
+  /** The players who have played their boost this match (one each). */
+  private readonly boosted = new Set<PlayerId>();
   private waveIndex: number;
   /** Ticks since the current phase began (wave phases count from the wave's start). */
   private phaseTicks = 0;
@@ -215,6 +218,39 @@ export class WaveSurvivalMode implements GameMode, AlliedRun {
     } else {
       this.end(context, 'victory');
     }
+  }
+
+  /**
+   * `player`'s boost for this match (boosts plan, a first-tick action): an
+   * ally or a buff is played as a card; the head start, while wave 1 is still
+   * on its banner, moves the run on to its wave with that wave's allies (the
+   * waves skipped are never cleared, so they earn no stars). One per player;
+   * the star booster is the app's.
+   */
+  boost(context: ModeContext, player: PlayerId, id: string): void {
+    const boost = boostById(id);
+    if (boost === undefined || this.boosted.has(player) || this.ended !== undefined) {
+      return;
+    }
+    this.boosted.add(player);
+    const start = context.arena.def.playerStart;
+    const { effect } = boost;
+    if (effect.kind === 'card') {
+      this.team.playCard(context, player, effect.card, start);
+    } else if (effect.kind === 'headStart') {
+      this.headStart(context, effect.wave);
+    }
+  }
+
+  private headStart(context: ModeContext, wave: number): void {
+    const reachable = wave <= this.def.waves.length || this.def.endless !== undefined;
+    const fresh = this.waveIndex === 0 && this.phase === 'banner' && this.enemies.size === 0;
+    if (!reachable || !fresh || wave <= 1) {
+      return;
+    }
+    this.waveIndex = wave - 1;
+    this.team.reinforce(context, allyTier(wave), context.arena.def.playerStart);
+    this.beginWave(context);
   }
 
   start(context: ModeContext): void {

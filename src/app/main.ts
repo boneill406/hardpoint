@@ -74,6 +74,7 @@ import { Toast } from '../ui/Toast';
 import { WeaponPicker } from '../ui/WeaponPicker';
 import {
   MenuScreen,
+  type MenuChoice,
   type MenuContent,
   type MenuPicture,
   type MenuTable,
@@ -97,14 +98,27 @@ import {
   type WeaponChoice,
 } from './weaponChoice';
 import { HitStop } from './HitStop';
-import { starsLine, summaryItems, UNLOCK_ORDER, unlocksMenu } from './progressMenus';
+import {
+  boostChoice,
+  boostsMenu,
+  nextBoost,
+  starsLine,
+  summaryItems,
+  UNLOCK_ORDER,
+  unlocksMenu,
+} from './progressMenus';
+import { BOOSTS, boostById } from '../sim/defs/boosts';
 import { TitleMenus, type TitleAction } from './titleMenus';
 import { mapPreview } from '../ui/mapPreview';
 import { parseSettings, serializeSettings, SETTINGS_KEY, withSettings } from './settings';
 import {
+  boostCount,
   buy,
+  buyBoost,
   earn,
   hasUnlocked,
+  heldBoosts,
+  spendBoost,
   parseUnlocks,
   serializeUnlocks,
   starsFor,
@@ -201,6 +215,8 @@ const COOP_PAUSE_ITEMS = ['Resume', 'Restart', 'Lobby'] as const;
 const COOP_SUMMARY_ITEMS = ['Restart', 'Lobby'] as const;
 /** Co-op: the weapons chosen in the lobby, kept across the reload into the match (per tab). */
 const COOP_LOADOUT = 'hardpoint.coopLoadout';
+/** Co-op: the boost chosen in the lobby, kept across the reload into the match (per tab). */
+const COOP_BOOST = 'hardpoint.coopBoost';
 /** Set just before the main menu's Start reloads the page: the new page starts the match at once. */
 const MATCH_STARTING = 'hardpoint.matchStarting';
 /** How wide (px) a map's picture is on the map browser's cards. */
@@ -370,17 +386,20 @@ function loadoutMenu(
   vehicle: VehicleDef,
   weapons: WeaponChoice,
   last: string,
-  selected = LOADOUT_SLOTS.length,
+  /** The Boost row (boosts plan), when there are boosts to take. */
+  boost: MenuChoice | undefined,
+  selected?: number,
 ): MenuContent {
-  const rows = LOADOUT_SLOTS.map(({ slot, label }) => ({
+  const rows: MenuChoice[] = LOADOUT_SLOTS.map(({ slot, label }) => ({
     label: slotLabel(label, slotSize(vehicle, slot)),
     value: WEAPONS[weapons[slot] ?? '']?.name ?? '—',
   }));
+  const choices = boost === undefined ? rows : [...rows, boost];
   return {
     title: 'LOADOUT',
     lines: ['Up / down: slot · Left / right: weapon'],
-    items: [...rows, last],
-    selected,
+    items: [...choices, last],
+    selected: selected ?? choices.length,
   };
 }
 
@@ -395,6 +414,10 @@ interface MenuProgress {
   readonly pauseItems: readonly string[];
   /** The loadout screen's last item: Start (solo) or Done (the co-op lobby's). */
   readonly loadoutLast: string;
+  /** The loadout's Boost row, when there are boosts to take. */
+  readonly boostRow: MenuChoice | undefined;
+  /** The star booster's factor on this run's stars (1 without it). */
+  readonly starFactor: number;
 }
 
 /** What the menu shows on each screen; undefined = no menu. */
@@ -411,7 +434,7 @@ function menuFor(
     case 'title':
       return progress.title;
     case 'loadout':
-      return loadoutMenu(session.playerTank.def, weapons, progress.loadoutLast);
+      return loadoutMenu(session.playerTank.def, weapons, progress.loadoutLast, progress.boostRow);
     case 'unlocks':
       return unlocksMenu(progress.unlocks);
     case 'paused':
@@ -448,7 +471,9 @@ function menuFor(
           ...(performanceShown === undefined ? [] : [performanceShown]),
         ],
         lines: [
-          ...(progress.earned === undefined ? [] : [starsLine(progress.earned, progress.unlocks)]),
+          ...(progress.earned === undefined
+            ? []
+            : [starsLine(progress.earned, progress.unlocks, progress.starFactor)]),
           `Seed ${session.seed}`,
         ],
         items: progress.summaryItems,
@@ -753,13 +778,7 @@ async function start(): Promise<void> {
             keepLoadout();
             pendingDebug.push(...refitsFor(session.playerTank, slot, weaponId));
             if (flow.state === 'loadout') {
-              menu.show(
-                loadoutMenu(
-                  session.playerTank.def,
-                  shownWeapons(session.playerTank, weaponChoice),
-                  loadoutLast,
-                ),
-              );
+              menu.show(loadoutContent());
             }
           },
           ...(debug.arsenal ? [] : ['Your unlocked weapons: swaps at once, kept on restart.']),
@@ -775,6 +794,33 @@ async function start(): Promise<void> {
   if (coop !== undefined) {
     Object.assign(weaponChoice, keptLoadout(sessionStorage.getItem(COOP_LOADOUT), pickable()));
   }
+  /** The boost to take into the next run (boosts plan), kept across restarts while one is held. */
+  let chosenBoost: string | undefined =
+    coop === undefined ? undefined : (sessionStorage.getItem(COOP_BOOST) ?? undefined);
+  /** The boost on this run's first tick, until that tick runs and spends it. */
+  let boostQueued: string | undefined;
+  /** The boost this run was started with (its star booster counts at the summary). */
+  let runBoost: string | undefined;
+  /** Whether this run can take a boost: wave runs and the campaign, with one held. */
+  const boostsHere = (): boolean => session.keepsLoadouts && heldBoosts(unlocks).length > 0;
+  const boostRow = (): MenuChoice | undefined =>
+    boostsHere() ? boostChoice(unlocks, chosenBoost) : undefined;
+  /** The loadout screen as it stands, the highlight on `row` (else Start). */
+  const loadoutContent = (row?: number): MenuContent =>
+    loadoutMenu(
+      session.playerTank.def,
+      shownWeapons(session.playerTank, weaponChoice),
+      loadoutLast,
+      boostRow(),
+      row,
+    );
+  const keepBoost = (): void => {
+    if (coop !== undefined) {
+      sessionStorage.setItem(COOP_BOOST, chosenBoost ?? '');
+    }
+  };
+  /** Which page of the Store is up. */
+  let storePage: 'weapons' | 'boosts' = 'weapons';
   const showWeapons = (): void =>
     weaponPicker?.show(shownWeapons(session.playerTank, weaponChoice));
   showWeapons();
@@ -802,6 +848,12 @@ async function start(): Promise<void> {
     if (testPanel.holding) {
       pendingDebug.push({ kind: 'holdWaves', on: true });
     }
+    // The boost goes last, after the unlocks a head start's cards are drawn by (boosts plan B3).
+    boostQueued = undefined;
+    if (chosenBoost !== undefined && boostsHere() && boostCount(unlocks, chosenBoost) > 0) {
+      pendingDebug.push({ kind: 'boost', player: session.playerId, boost: chosenBoost });
+      boostQueued = chosenBoost;
+    }
     if (onFoot) {
       pendingDebug.push(kitRefit(session.playerTank, soldierKit));
     }
@@ -817,6 +869,7 @@ async function start(): Promise<void> {
     faceTurret();
     runPerformance = new RunPerformance();
     earned = undefined;
+    runBoost = undefined;
     queueChoice();
     hud.resetWeapons();
     showWeapons();
@@ -834,9 +887,15 @@ async function start(): Promise<void> {
    * co-op, where a run starts for both at once (pick with L instead).
    */
   const loadoutScreen = (): boolean =>
-    coop === undefined && !onFoot && (debug.arsenal || hasUnlocked(unlocks));
+    coop === undefined && !onFoot && (debug.arsenal || hasUnlocked(unlocks) || boostsHere());
   /** The lobby's Loadout (co-op): as the loadout screen, for weapons chosen before the match. */
-  const lobbyLoadout = (): boolean => !onFoot && (debug.arsenal || hasUnlocked(unlocks));
+  const lobbyLoadout = (): boolean =>
+    !onFoot && (debug.arsenal || hasUnlocked(unlocks) || boostsHere());
+  /** The star booster's factor on this run's stars, if it was started with one (boosts plan B5). */
+  const starFactor = (): number => {
+    const effect = runBoost === undefined ? undefined : boostById(runBoost)?.effect;
+    return effect?.kind === 'stars' ? effect.factor : 1;
+  };
   /** Whether this run earns stars: wave runs and the campaign. */
   const earnsStars = (): boolean => session.keepsLoadouts;
   // Co-op: the Store and Loadout are the lobby's, so a match's summary goes back there.
@@ -911,12 +970,35 @@ async function start(): Promise<void> {
     limitPicker();
     menu.show(unlocksMenu(unlocks, index));
   };
+  /** The boosts page's Enter: buys one of the highlighted boost if the stars cover it. */
+  const buyBoostAt = (index: number): void => {
+    const boost = BOOSTS[index];
+    const after = boost === undefined ? undefined : buyBoost(unlocks, boost.id);
+    if (after === undefined) {
+      return;
+    }
+    unlocks = after;
+    saveUnlocks();
+    menu.show(boostsMenu(unlocks, index));
+  };
+  /** The Store's other page, or back out of it. */
+  const showStorePage = (page: 'weapons' | 'boosts'): void => {
+    storePage = page;
+    menu.show(page === 'boosts' ? boostsMenu(unlocks) : unlocksMenu(unlocks, UNLOCK_ORDER.length));
+  };
   /** The loadout screen's left / right (P26): the next or previous weapon for that row's slot. */
   const stepWeapon = (row: number, step: 1 | -1): void => {
     if (flow.state === 'title') {
       titleMenus.step(row, step);
       menu.show(titleMenus.content(row));
       syncSetup();
+      return;
+    }
+    if (flow.state === 'loadout' && row === LOADOUT_SLOTS.length && boostRow() !== undefined) {
+      chosenBoost = nextBoost(unlocks, chosenBoost, step);
+      keepBoost();
+      queueChoice();
+      menu.show(loadoutContent(row));
       return;
     }
     const slot = LOADOUT_SLOTS[row]?.slot;
@@ -932,14 +1014,7 @@ async function start(): Promise<void> {
     keepLoadout();
     queueChoice();
     showWeapons();
-    menu.show(
-      loadoutMenu(
-        session.playerTank.def,
-        shownWeapons(session.playerTank, weaponChoice),
-        loadoutLast,
-        row,
-      ),
-    );
+    menu.show(loadoutContent(row));
   };
 
   const chooseItem = (index: number): void => {
@@ -959,10 +1034,17 @@ async function start(): Promise<void> {
       } else {
         titleAction(action);
       }
+    } else if (flow.state === 'unlocks' && storePage === 'boosts') {
+      if (index < BOOSTS.length) buyBoostAt(index);
+      else showStorePage('weapons');
     } else if (flow.state === 'unlocks') {
-      if (index >= UNLOCK_ORDER.length) flow.leaveUnlocks();
-      else buyAt(index);
-    } else if (flow.state === 'loadout' && index === LOADOUT_SLOTS.length) {
+      if (index < UNLOCK_ORDER.length) buyAt(index);
+      else if (index === UNLOCK_ORDER.length) showStorePage('boosts');
+      else flow.leaveUnlocks();
+    } else if (
+      flow.state === 'loadout' &&
+      index === LOADOUT_SLOTS.length + (boostRow() === undefined ? 0 : 1)
+    ) {
       if (coop !== undefined) {
         flow.leaveLoadout(); // the lobby's Loadout: Done, back to the lobby
         return;
@@ -1105,7 +1187,8 @@ async function start(): Promise<void> {
         break;
       case 'unlocks':
         if (has('back')) {
-          flow.leaveUnlocks();
+          if (storePage === 'boosts') showStorePage('weapons');
+          else flow.leaveUnlocks();
           break;
         }
         if (has('up')) menu.move(-1);
@@ -1563,8 +1646,19 @@ async function start(): Promise<void> {
     }
     simulation.events.flush();
     flow.update(elapsedSeconds);
+    // The run's first tick has carried the boost: it is spent (boosts plan B4).
+    if (boostQueued !== undefined && !pendingDebug.some((action) => action.kind === 'boost')) {
+      runBoost = boostQueued;
+      boostQueued = undefined;
+      unlocks = spendBoost(unlocks, runBoost);
+      saveUnlocks();
+      if (boostCount(unlocks, runBoost) === 0) {
+        chosenBoost = undefined;
+        keepBoost();
+      }
+    }
     if (flow.state === 'summary' && earned === undefined && earnsStars()) {
-      earned = runStars();
+      earned = runStars() * starFactor();
       unlocks = earn(unlocks, earned);
       saveUnlocks();
     }
@@ -1574,6 +1668,9 @@ async function start(): Promise<void> {
         keyboard.setLooking(view !== 'top'); // the cursor was on a menu: wait for it to move
       }
       shownState = flow.state;
+      if (flow.state === 'unlocks') {
+        storePage = 'weapons'; // the Store opens on its weapons
+      }
       if (flow.state === 'title') {
         titleMenus.toMain();
         refreshLobby(); // a weapon bought in the Store brings the lobby's Loadout
@@ -1591,6 +1688,8 @@ async function start(): Promise<void> {
           summaryItems: summaryChoices(),
           pauseItems: coop === undefined ? PAUSE_ITEMS : COOP_PAUSE_ITEMS,
           loadoutLast,
+          boostRow: boostRow(),
+          starFactor: starFactor(),
         },
         renderer,
       );

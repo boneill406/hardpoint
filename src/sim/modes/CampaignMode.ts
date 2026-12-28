@@ -21,6 +21,7 @@ import { Team, type AllyGroup, type AlliedRun } from './Team';
 import type { AllyDef, LineupDef, SpawnSlotsDef, WaveTimingDef } from './WaveDef';
 import type { CardDef } from './CardDef';
 import { cardApplies, cardAt, drawCards, offeredBy } from './boons';
+import { boostById } from '../defs/boosts';
 
 /** Everything a campaign is made of, besides its floor (rule 8: content is data). */
 export interface CampaignDef {
@@ -142,6 +143,8 @@ export interface CampaignStatus {
  */
 export class CampaignMode implements GameMode, AlliedRun {
   private phase: CampaignPhase = 'exploring';
+  /** The players who have played their boost this match (one each). */
+  private readonly boosted = new Set<PlayerId>();
   private phaseTicks = 0;
   private room: RoomDef;
   private waveIndex = 0;
@@ -314,6 +317,47 @@ export class CampaignMode implements GameMode, AlliedRun {
       case 'victory':
       case 'defeat':
         break;
+    }
+  }
+
+  /**
+   * `player`'s boost for this match (boosts plan, a first-tick action): an
+   * ally or a buff is played as a card; the head start, before any room is
+   * taken, offers them cards as if one room were held, picked as after a
+   * room. One per player; the star booster is the app's.
+   */
+  boost(context: ModeContext, player: PlayerId, id: string): void {
+    const boost = boostById(id);
+    if (boost === undefined || this.boosted.has(player) || this.ended !== undefined) {
+      return;
+    }
+    this.boosted.add(player);
+    const { effect } = boost;
+    if (effect.kind === 'card') {
+      this.team.playCard(context, player, effect.card, this.rallyPoint(context), this.keepIn);
+    } else if (effect.kind === 'headStart') {
+      this.headStart(context, player);
+    }
+  }
+
+  private headStart(context: ModeContext, player: PlayerId): void {
+    const fresh =
+      this.conqueredFights === 0 && (this.phase === 'exploring' || this.phase === 'cards');
+    if (!fresh) {
+      return;
+    }
+    const cards = drawCards(
+      context.rng,
+      this.cardsAt(1),
+      this.def.cardsOffered,
+      (card) => cardApplies(card, this.team.tankOf(player)) && this.owns(player, card),
+    );
+    if (cards.length === 0) {
+      return;
+    }
+    this.offers = [...this.offers, { player, cards, picked: undefined }];
+    if (this.phase !== 'cards') {
+      this.enter('cards');
     }
   }
 
@@ -610,7 +654,11 @@ export class CampaignMode implements GameMode, AlliedRun {
 
   /** The cards that may be offered now, each as strong as the rooms held make it. */
   private cardsNow(): CardDef[] {
-    const held = this.conqueredFights;
+    return this.cardsAt(this.conqueredFights);
+  }
+
+  /** The cards on offer once `held` rooms are held, at their shares then. */
+  private cardsAt(held: number): CardDef[] {
     return this.def.cards.filter((card) => offeredBy(card, held)).map((card) => cardAt(card, held));
   }
 

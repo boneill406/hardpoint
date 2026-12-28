@@ -8,8 +8,14 @@ import {
   serializeUnlocks,
   starsFor,
   unlockedWeapons,
+  boostCount,
+  buyBoost,
+  heldBoosts,
+  spendBoost,
+  type Unlocks,
 } from '../../src/app/unlocks';
 import { STARTING_WEAPONS, WEAPON_COSTS, WEAPON_LINES } from '../../src/sim/defs/unlocks';
+import { BOOST_CAP, BOOSTS } from '../../src/sim/defs/boosts';
 import { WEAPONS } from '../../src/sim/defs/weapons';
 
 describe('unlocks', () => {
@@ -56,5 +62,47 @@ describe('unlocks', () => {
     expect(prices).toEqual([...prices].sort((a, b) => a - b));
     expect(Object.keys(WEAPON_LINES).sort()).toEqual(Object.keys(WEAPON_COSTS).sort());
     expect(WEAPON_COSTS.flamethrower).toBeGreaterThanOrEqual(14);
+  });
+});
+
+describe('boosts (boosts plan B2, B4)', () => {
+  it('buys boosts with stars up to three of each, and spends one as a run starts', () => {
+    let unlocks: Unlocks | undefined = earn(NO_UNLOCKS, 40);
+    unlocks = buyBoost(unlocks, 'boost-rifles');
+    expect(unlocks).toEqual({ stars: 34, bought: [], boosts: { 'boost-rifles': 1 } });
+    unlocks = unlocks && buyBoost(unlocks, 'boost-rifles');
+    unlocks = unlocks && buyBoost(unlocks, 'boost-rifles');
+    expect(unlocks && boostCount(unlocks, 'boost-rifles')).toBe(BOOST_CAP);
+    expect(unlocks && buyBoost(unlocks, 'boost-rifles')).toBeUndefined(); // at the cap
+    expect(unlocks && buyBoost(unlocks, 'no-such')).toBeUndefined();
+    expect(buyBoost(NO_UNLOCKS, 'boost-rifles')).toBeUndefined(); // no stars
+    const spent = unlocks && spendBoost(unlocks, 'boost-rifles');
+    expect(spent && boostCount(spent, 'boost-rifles')).toBe(2);
+    expect(spendBoost(NO_UNLOCKS, 'boost-rifles')).toBe(NO_UNLOCKS);
+  });
+
+  it('keeps boosts through a weapon bought, lists those held in store order, and drops the last one spent', () => {
+    const held = { stars: 20, bought: [], boosts: { 'boost-stars': 1, 'boost-rifles': 2 } };
+    expect(buy(held, 'mortar')?.boosts).toEqual(held.boosts);
+    expect(heldBoosts(held)).toEqual(['boost-rifles', 'boost-stars']);
+    expect(spendBoost(held, 'boost-stars').boosts).toEqual({ 'boost-rifles': 2 });
+  });
+
+  it('reads saved boosts back: only ones sold, whole counts within the cap', () => {
+    const saved = { stars: 1, bought: [], boosts: { 'boost-armor': 2 } };
+    expect(parseUnlocks(serializeUnlocks(saved))).toEqual(saved);
+    expect(
+      parseUnlocks(
+        '{"stars":0,"bought":[],"boosts":{"boost-armor":9,"gone":1,"boost-coolant":0.5}}',
+      ),
+    ).toEqual({ stars: 0, bought: [], boosts: { 'boost-armor': BOOST_CAP } });
+  });
+
+  it('sells every boost at a price, each id once', () => {
+    const ids = BOOSTS.map((boost) => boost.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const boost of BOOSTS) {
+      expect(boost.price, boost.id).toBeGreaterThan(0);
+    }
   });
 });

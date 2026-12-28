@@ -38,6 +38,11 @@ export interface CardPicker {
   unlock(player: PlayerId, weapons: readonly string[]): void;
 }
 
+/** Who plays a player's boost (boosts plan B3): a wave run or the campaign. */
+export interface BoostPlayer {
+  boost(context: ModeContext, player: PlayerId, boost: string): void;
+}
+
 /** Who keeps the players' weapons in a run (`Team`, through its mode): a refit of their tank goes through it. */
 export interface LoadoutKeeper {
   /** Records `weapon` on `vehicle` if it is a player's, and returns what to fit (their boons in it). */
@@ -51,6 +56,8 @@ export interface TestBenchOptions {
   readonly waves?: WaveControls;
   /** The campaign, for card picks; undefined outside it. */
   readonly cards?: CardPicker;
+  /** Where a player's boost goes: the run's mode; undefined outside a run. */
+  readonly boosts?: BoostPlayer;
   /** The run's players' weapons, for the weapon picker's refits; undefined outside a run. */
   readonly loadouts?: LoadoutKeeper;
   /** Invincible from the start (`?invincible=on`). */
@@ -128,6 +135,9 @@ export class TestBench {
         break;
       case 'unlocks':
         this.options.cards?.unlock(action.player, action.weapons);
+        break;
+      case 'boost':
+        this.options.boosts?.boost(context, action.player, action.boost);
         break;
     }
   }

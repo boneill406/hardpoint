@@ -134,7 +134,7 @@ async function startRun(
         ? SLICE_ARENA
         : { ...SLICE_ARENA, playerStart: { position: options.start, heading: 0 } },
     mode,
-    bench: new TestBench({ gates: SLICE_WAVES, waves: mode, invincible: false }),
+    bench: new TestBench({ gates: SLICE_WAVES, waves: mode, boosts: mode, invincible: false }),
   });
   const run = new Run(simulation, mode);
   simulation.events.flush();
@@ -782,6 +782,64 @@ describe('WaveSurvivalMode: computer allies', () => {
     expect(tanks()).toHaveLength(1);
     expect(allies(run).filter((v) => squad.includes(v.id))).toHaveLength(squad.length);
 
+    run.simulation.dispose();
+  });
+});
+
+describe('WaveSurvivalMode: boosts (boosts plan)', () => {
+  const ENDLESS: WaveSurvivalDef = { ...FIRST_LINEUPS, endless: ENDLESS_WAVES };
+  const boost = (run: Run, id: string, player = 1): void => {
+    run.simulation.tick(new Map(), [{ kind: 'boost', player, boost: id }]);
+    run.tick++;
+    run.simulation.events.flush();
+  };
+  const allies = (run: Run): Vehicle[] =>
+    run.simulation.world
+      .ofType(Vehicle)
+      .filter((v) => v.faction === 'player' && !(v.controller instanceof PlayerController));
+  const player = (run: Run): Vehicle => {
+    const tank = run.simulation.world
+      .ofType(Vehicle)
+      .find((v) => v.controller instanceof PlayerController);
+    if (tank === undefined) throw new Error('no player tank');
+    return tank;
+  };
+
+  it('an ally boost brings its unit at the start; a second boost from the same player does nothing', async () => {
+    const run = await startRun();
+    const before = allies(run).length;
+    boost(run, 'boost-light-tank');
+    const after = allies(run);
+    expect(after).toHaveLength(before + 1);
+    expect(after.at(-1)?.def.name).toBe(LIGHT.vehicle.name);
+    boost(run, 'boost-heavy-tank');
+    expect(allies(run)).toHaveLength(before + 1);
+    run.simulation.dispose();
+  });
+
+  it('a buff boost works on your tank for the match: thicker armor raises its max', async () => {
+    const run = await startRun({ playerHealth: 100 });
+    boost(run, 'boost-armor');
+    expect(player(run).health.max).toBeCloseTo(120, 6);
+    expect(player(run).health.current).toBeCloseTo(120, 6);
+    run.simulation.dispose();
+  });
+
+  it('the head start moves a fresh run on to wave 6, with its allies; the waves skipped were never cleared', async () => {
+    const run = await startRun({ def: ENDLESS, allies: ALLIES });
+    const alliesBefore = allies(run).length;
+    boost(run, 'boost-head-start');
+    expect(run.mode.status).toMatchObject({ phase: 'banner', wave: 6 });
+    expect(allies(run).length).toBeGreaterThan(alliesBefore);
+    expect(run.log.filter((line) => line.includes('cleared'))).toEqual([]);
+    run.simulation.dispose();
+  });
+
+  it('the head start does nothing once wave 1 is under way', async () => {
+    const run = await startRun({ def: ENDLESS });
+    run.step(BANNER + 1);
+    boost(run, 'boost-head-start');
+    expect(run.mode.status.wave).toBe(1);
     run.simulation.dispose();
   });
 });

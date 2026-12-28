@@ -38,6 +38,7 @@ export type WireAction =
   | { readonly kind: 'checkpoint'; readonly keepGoing: boolean }
   | { readonly kind: 'pickCard'; readonly player: number; readonly card: string }
   | { readonly kind: 'unlocks'; readonly player: number; readonly weapons: readonly string[] }
+  | { readonly kind: 'boost'; readonly player: number; readonly boost: string }
   | {
       readonly kind: 'refit';
       readonly vehicle: number;

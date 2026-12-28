@@ -297,7 +297,11 @@ export class GameSession {
         gates: SLICE_WAVES,
         ...(this.waves === undefined && this.campaign === undefined
           ? {}
-          : { waves: this.waves ?? this.campaign, loadouts: this.waves ?? this.campaign }),
+          : {
+              waves: this.waves ?? this.campaign,
+              loadouts: this.waves ?? this.campaign,
+              boosts: this.waves ?? this.campaign,
+            }),
         ...(this.campaign === undefined ? {} : { cards: this.campaign }),
         invincible: debug.invincible,
       }),

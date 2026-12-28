@@ -46,7 +46,12 @@ export type SimDebugAction =
    * sent on a run's first tick: the campaign offers them only those weapon
    * cards. A tick action, so in co-op both machines learn both players'.
    */
-  | { readonly kind: 'unlocks'; readonly player: PlayerId; readonly weapons: readonly string[] };
+  | { readonly kind: 'unlocks'; readonly player: PlayerId; readonly weapons: readonly string[] }
+  /**
+   * The boost a player takes into the match (boosts plan B3, id in `BOOSTS`),
+   * sent on a run's first tick, after their unlocks: the mode plays it.
+   */
+  | { readonly kind: 'boost'; readonly player: PlayerId; readonly boost: string };
 
 /** A weapon swapped onto a hardpoint (the walker spike's weapon picker, a soldier's kit). */
 export interface RefitAction {
