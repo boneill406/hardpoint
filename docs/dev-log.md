@@ -58,6 +58,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · Hosting 1: the relay's rules as a pure class
+
+[Hosting plan](plans/hosting.md) step 1. The co-op relay's state and rules moved out of the Vite plugin into `tools/relay/RelayRoom`: told a page joined, sent an event or left, it answers by sending to the pages; no sockets, no Vite. Everything a page sends is checked before use (`isRecord`, typed fields), since on the hosted relay it comes from the internet. `tools/coopRelay` is now an adapter: Vite hands each event a fresh client object, so it keeps one `RelayClient` per socket (a `WeakMap`) and calls `leave` when that socket closes; a page's reload makes a new socket, so a closing old one finds no seat, as before. Tests: the plugin's existing 7 pass unchanged, through the adapter, and 6 direct ones in `tests/tooling/RelayRoom.test.ts`. Nothing changes for players.
+
 ### 2026-12-28 · Campaign: allies fewer and slower to grow, rooms harder
 
 Brendan's answer on the "too easy" campaign: pull all four levers. Allies grow a tier every second room held (`CampaignDef.roomsPerAllyTier` 2, was every room), get half their armor back when a room is held (`allyRepair` 0.5, `Team.repairAllies(share)`; wave runs still repair fully), and are at most 4 units at once (`CAMPAIGN_ALLIES`; wave runs keep 6). Rooms are about a fifth harder (`CAMPAIGN_FLOOR.difficulty` 11 to 48, was 9 to 39). In the headless campaign (seed 1, an invincible hunter pilot) allies on the field at once went from 14 to 19 against 5 to 8 enemies, to 6 to 14 against 4 to 9, and 4 against 8 by the last room; rooms take longer late on. Two whole campaigns (`CAMPAIGN_SEEDS=2`) still play through. Test: an ally at 10% is at 60% once the room is held. Whether it now feels right is Brendan's playtest.

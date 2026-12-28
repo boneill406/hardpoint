@@ -1,6 +1,6 @@
 # Plan: hosting the game (co-op over the internet)
 
-_Status: **approved** 2026-12-28 (Brendan: Cloudflare, unlisted with room codes, the other defaults as recommended; `wrangler` approved as a dev dependency with Cloudflare). Steps: 1 ⬜ 2 ⬜ 3 ⬜ 4 ⬜ 5 ⬜ 6 ⬜ 7 ⬜._
+_Status: **approved** 2026-12-28 (Brendan: Cloudflare, unlisted with room codes, the other defaults as recommended; `wrangler` approved as a dev dependency with Cloudflare). Steps: 1 ✅ 2 ⬜ 3 ⬜ 4 ⬜ 5 ⬜ 6 ⬜ 7 ⬜._
 
 **Goal:** Brendan and Liam play co-op from different houses. Each opens one link, with nothing running on either Mac. Solo play works from the same link.
 
@@ -96,6 +96,7 @@ Each step is its own branch, merged on green CI as usual.
    - Move the plugin's state and rules into `RelayRoom`. It takes "a client joined, sent this, left" and calls back "send this to that client"; it holds no sockets and never calls Vite.
    - The plugin becomes a thin adapter.
    - Tests: seating and reseating by key, the lobby and ready, setup only from seat 1, launch only with player 2 ready, a run dealt once both are in the match, back to the lobby. Plus the third page being refused (`hp:coop:full`).
+  - Done 2026-12-28: `tools/relay/RelayRoom.ts`. The plugin's own 7 tests (`tests/tooling/coopRelay.test.ts`, which this plan missed) pass unchanged through the adapter; `RelayRoom.test.ts` adds 6 direct ones (messages passed to the other page only, malformed input ignored, seeds, leaving, a replaced connection closing).
    - Nothing changes for players.
 2. **Transport in `CoopLink`.**
    - `CoopLink` sends and receives through a `CoopTransport`: `HmrTransport` (today's) or `SocketTransport` (a plain browser `WebSocket` to the relay URL).

@@ -1,0 +1,250 @@
+import type { LobbyState } from '../../src/app/coop/CoopLink';
+
+/** A page connected to the relay, as the room sees it: something to send to. */
+export interface RelayClient {
+  send(event: string, data: unknown): void;
+}
+
+/** What the room needs from where it runs: a log line, and random numbers for seeds. */
+export interface RelayRoomOptions {
+  readonly log?: (text: string) => void;
+  /** 0 ≤ n < 1; seeds are dealt from it. `Math.random` by default. */
+  readonly random?: () => number;
+}
+
+/** The events a page may send (`hp:coop:` and a name), each handled by `receive`. */
+export const RELAY_EVENTS = [
+  'hp:coop:join',
+  'hp:coop:ready',
+  'hp:coop:setup',
+  'hp:coop:launch',
+  'hp:coop:lobby',
+  'hp:coop:restart',
+  'hp:coop:msg',
+] as const;
+
+export type RelayEvent = (typeof RELAY_EVENTS)[number];
+
+/**
+ * One co-op room's rules (ADR-0010, menus plan D6), with no sockets in it, so
+ * the same rules run in the dev server's relay (`tools/coopRelay`, over Vite's
+ * websocket) and in the hosted one (hosting plan step 3), and are tested
+ * directly. Whoever runs it tells it a page joined, sent something or left;
+ * it answers by sending to the pages.
+ *
+ * Two seats. Two phases. The **lobby**: both pages show it; player 1 chooses
+ * the match (`hp:coop:setup`), player 2 says ready, and player 1's Start
+ * (`hp:coop:launch`, only with player 2 ready) sends both pages the match's
+ * query to reload with. The **match**: a page that joins with that query is
+ * in it, one with any other is told to load it; once both are in, the room
+ * deals a run (number and seed), so both games start alike, and again on each
+ * Restart. Either page's `hp:coop:lobby` ends the match: both go back to the
+ * lobby, not ready.
+ *
+ * Each tab joins with a key it keeps across reloads (`CoopLink`), so a page
+ * reloaded takes its own seat back, even before its old connection has
+ * closed. Everything a page sends is checked: on the hosted relay it comes
+ * from the internet.
+ */
+export class RelayRoom {
+  private readonly seats: (RelayClient | undefined)[] = [undefined, undefined];
+  /** Whose each seat is, kept after they leave, so a reloaded page gets its own back. */
+  private readonly keys: (string | undefined)[] = [undefined, undefined];
+  private readonly ready = [false, false];
+  /** In the match: which seats' pages have loaded it. */
+  private readonly inMatch = [false, false];
+  private phase: 'lobby' | 'match' = 'lobby';
+  private match: { readonly query: string; readonly label: string } | undefined;
+  private run = 0;
+  private readonly log: (text: string) => void;
+  private readonly random: () => number;
+
+  constructor(options: RelayRoomOptions = {}) {
+    this.log = options.log ?? ((): void => undefined);
+    this.random = options.random ?? Math.random;
+  }
+
+  /** Whether anyone holds a seat: a hosted room with none can be forgotten. */
+  get empty(): boolean {
+    return this.seats.every((seat) => seat === undefined);
+  }
+
+  /** A message from `client`; unknown events and malformed data are ignored. */
+  receive(client: RelayClient, event: string, data: unknown): void {
+    const fields = isRecord(data) ? data : {};
+    switch (event) {
+      case 'hp:coop:join':
+        this.join(client, fields);
+        return;
+      case 'hp:coop:ready':
+        this.setReady(client, fields.on === true);
+        return;
+      case 'hp:coop:setup':
+        this.setup(client, fields);
+        return;
+      case 'hp:coop:launch':
+        this.launch(client);
+        return;
+      case 'hp:coop:lobby':
+        this.toLobby(client);
+        return;
+      case 'hp:coop:restart':
+        if (this.seatOf(client) >= 0) {
+          this.startRun();
+        }
+        return;
+      case 'hp:coop:msg':
+        this.pass(client, fields);
+        return;
+      default:
+        return;
+    }
+  }
+
+  /** `client`'s connection closed. A seat it no longer holds (taken back by its reload) is left alone. */
+  leave(client: RelayClient): void {
+    const seat = this.seatOf(client);
+    if (seat < 0) {
+      return;
+    }
+    this.seats[seat] = undefined;
+    this.inMatch[seat] = false;
+    this.ready[seat] = false;
+    this.log(`player ${seat + 1} left`);
+    if (this.phase === 'lobby') {
+      this.showLobby();
+    } else {
+      this.seats[1 - seat]?.send('hp:coop:left', {});
+    }
+  }
+
+  private join(client: RelayClient, data: Readonly<Record<string, unknown>>): void {
+    if (this.seatOf(client) >= 0) {
+      return;
+    }
+    const key = typeof data.key === 'string' ? data.key : undefined;
+    const own = key === undefined ? -1 : this.keys.indexOf(key);
+    // Its own seat (taken over if its old page hasn't let go yet), else an empty one,
+    // one nobody has held first.
+    const unclaimed = this.seats.findIndex(
+      (seat, i) => seat === undefined && this.keys[i] === undefined,
+    );
+    const empty = this.seats.findIndex((seat) => seat === undefined);
+    const seat = own >= 0 ? own : unclaimed >= 0 ? unclaimed : empty;
+    if (seat < 0) {
+      client.send('hp:coop:full', {});
+      return;
+    }
+    if (this.seats[seat] !== undefined) {
+      this.log(`player ${seat + 1} reloaded`);
+    }
+    this.seats[seat] = client;
+    this.keys[seat] = key;
+    this.inMatch[seat] = false;
+    client.send('hp:coop:seat', { seat: seat + 1, phase: this.phase });
+    this.log(`player ${seat + 1} joined`);
+    if (this.phase === 'lobby') {
+      this.showLobby();
+    } else {
+      this.enterMatch(seat, typeof data.query === 'string' ? data.query : '');
+    }
+  }
+
+  private setReady(client: RelayClient, on: boolean): void {
+    const seat = this.seatOf(client);
+    if (seat >= 0 && this.phase === 'lobby') {
+      this.ready[seat] = on;
+      this.showLobby();
+    }
+  }
+
+  private setup(client: RelayClient, data: Readonly<Record<string, unknown>>): void {
+    if (this.seatOf(client) !== 0 || this.phase !== 'lobby') {
+      return;
+    }
+    if (typeof data.query === 'string' && typeof data.label === 'string') {
+      this.match = { query: data.query, label: data.label };
+      this.showLobby();
+    }
+  }
+
+  /** Player 1's Start: with player 2 in and ready, both pages load the match. */
+  private launch(client: RelayClient): void {
+    const match = this.match;
+    if (this.seatOf(client) !== 0 || this.phase !== 'lobby' || match === undefined) {
+      return;
+    }
+    if (this.seats[1] === undefined || !this.ready[1]) {
+      return;
+    }
+    this.phase = 'match';
+    this.inMatch.fill(false);
+    this.seats.forEach((seat) => seat?.send('hp:coop:launch', { query: match.query }));
+    this.log(`match: ${match.label}`);
+  }
+
+  private toLobby(client: RelayClient): void {
+    if (this.seatOf(client) < 0 || this.phase !== 'match') {
+      return;
+    }
+    this.phase = 'lobby';
+    this.ready.fill(false);
+    this.inMatch.fill(false);
+    this.showLobby();
+    this.log('back to the lobby');
+  }
+
+  /** A message for the other page, passed on as it came. */
+  private pass(client: RelayClient, data: Readonly<Record<string, unknown>>): void {
+    const seat = this.seatOf(client);
+    if (seat >= 0) {
+      this.seats[1 - seat]?.send('hp:coop:msg', data);
+    }
+  }
+
+  /** A page in the match phase: in it if it loaded the match's query, else told to load it. */
+  private enterMatch(seat: number, query: string): void {
+    if (this.match !== undefined && sameQuery(query, this.match.query)) {
+      this.inMatch[seat] = true;
+      this.startRun();
+    } else {
+      this.inMatch[seat] = false;
+      this.seats[seat]?.send('hp:coop:launch', { query: this.match?.query ?? '' });
+    }
+  }
+
+  private startRun(): void {
+    const everyoneIn = this.seats.every((seat, i) => seat !== undefined && this.inMatch[i]);
+    if (this.phase !== 'match' || !everyoneIn) {
+      return;
+    }
+    this.run++;
+    const seed = Math.floor(this.random() * 2 ** 31);
+    this.seats.forEach((seat) => seat?.send('hp:coop:run', { run: this.run, seed }));
+    this.log(`run ${this.run}, seed ${seed}`);
+  }
+
+  private showLobby(): void {
+    const state: LobbyState = {
+      players: this.seats.map((seat, i) => ({
+        present: seat !== undefined,
+        ready: this.ready[i] ?? false,
+      })),
+      match: this.match?.label,
+    };
+    this.seats.forEach((seat) => seat?.send('hp:coop:lobby', state));
+  }
+
+  private seatOf(client: RelayClient): number {
+    return this.seats.indexOf(client);
+  }
+}
+
+function isRecord(data: unknown): data is Readonly<Record<string, unknown>> {
+  return typeof data === 'object' && data !== null;
+}
+
+/** Two URL queries alike, with or without their "?". */
+function sameQuery(a: string, b: string): boolean {
+  return a.replace(/^\?/, '') === b.replace(/^\?/, '');
+}
