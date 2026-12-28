@@ -205,6 +205,26 @@ describe('CampaignMode', () => {
     );
   });
 
+  it('puts allies brought in beside the players, not in the way into the room', async () => {
+    for (const seed of [1, 2, 3]) {
+      const run = await setUp({ allies: ALLIES }, seed);
+      const room = neighbor(run);
+      driveTo(run, room.center);
+      expect(run.mode.status.phase).toBe('banner');
+      const player = tankOf(run, 1).transform.position;
+      const inward = room.center.sub(player).normalize();
+      const members = run.mode.allyGroups.flatMap((group) =>
+        group.members.map((id) => run.sim.world.get(id)),
+      );
+      expect(members.length).toBeGreaterThan(0);
+      for (const member of members) {
+        const ahead = (member?.transform.position ?? player).sub(player).dot(inward);
+        // A tank's length from the wall at most: never out in front.
+        expect(ahead).toBeLessThan(3);
+      }
+    }
+  });
+
   it('waits for every player before shutting a room', async () => {
     const run = await setUp({ partners: [2] });
     driveTo(run, neighbor(run).center, [1], 25);

@@ -17,6 +17,11 @@ export class World {
   private readonly entities = new Map<EntityId, Entity>();
   private readonly pendingRemovals = new Set<EntityId>();
   private nextId: EntityId = 1;
+  /**
+   * `ofType`'s answers, kept until an entity comes or goes: asked many times
+   * a tick by every controller, over hundreds of props (2026-12-28 profile).
+   */
+  private readonly byType = new Map<EntityClass<Entity>, Entity[]>();
 
   constructor(private readonly events: EventBus<SimEvents>) {}
 
@@ -25,6 +30,7 @@ export class World {
     const id = this.nextId++;
     entity.assignId(id);
     this.entities.set(id, entity);
+    this.byType.clear();
     this.events.emit('EntitySpawned', { id });
     return entity;
   }
@@ -52,19 +58,25 @@ export class World {
 
   /** Entities that are instances of `type` (subclasses included), in insertion order. */
   ofType<T extends Entity>(type: EntityClass<T>): T[] {
-    const matches: T[] = [];
-    for (const entity of this.entities.values()) {
-      if (entity instanceof type) {
-        matches.push(entity);
+    let matches = this.byType.get(type) as T[] | undefined;
+    if (matches === undefined) {
+      matches = [];
+      for (const entity of this.entities.values()) {
+        if (entity instanceof type) {
+          matches.push(entity);
+        }
       }
+      this.byType.set(type, matches);
     }
-    return matches;
+    // A copy, as before: callers sort and filter what they get.
+    return matches.slice();
   }
 
   /** Called by `Simulation` at the end of each tick. Queues `EntityDestroyed` in removal order. */
   applyRemovals(): void {
     for (const id of this.pendingRemovals) {
       this.entities.delete(id);
+      this.byType.clear();
       this.events.emit('EntityDestroyed', { id });
     }
     this.pendingRemovals.clear();

@@ -476,7 +476,7 @@ export class CampaignMode implements GameMode, AlliedRun {
       this.waiting = false;
       this.team.gather(
         context,
-        this.rallyPoint(context),
+        this.entryRally(context, entered),
         (at) => this.inside(entered, at, 0),
         this.keepIn,
       );
@@ -706,6 +706,27 @@ export class CampaignMode implements GameMode, AlliedRun {
     const at = first.transform.position;
     const out = at.sub(this.room.center);
     return { position: at, heading: out.length() > 0.1 ? out.heading() : first.transform.heading };
+  }
+
+  /**
+   * Where allies left outside are put down as a room shuts: by the first
+   * player, facing into the room, so "behind" the line is back toward the
+   * door they came in by (held off the wall by `keepIn`): beside the players,
+   * never in their way. `rallyPoint`'s line faces out of the room, which here,
+   * a step inside the door, would put them in the players' path (Brendan's
+   * playtest, 2026-12-28: he drove into his own allies every room).
+   */
+  private entryRally(context: ModeContext, room: RoomDef): Transform {
+    const [first] = this.team.standing(context);
+    if (first === undefined) {
+      return { position: room.center, heading: 0 };
+    }
+    const at = first.transform.position;
+    const inward = room.center.sub(at);
+    return {
+      position: at,
+      heading: inward.length() > 0.1 ? inward.heading() : first.transform.heading,
+    };
   }
 
   /** A spot pulled inside the room being fought for, a tank's length from its walls. */

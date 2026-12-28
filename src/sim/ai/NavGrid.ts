@@ -48,12 +48,15 @@ export class NavGrid {
   /** Each open cell's region (open cells joined side to side), worked out when first asked; 0 = blocked. */
   private regions: Int32Array | undefined;
   private regionSizes: number[] = [];
+  /** Each obstacle's world bounds with the sight margin, minX, maxX, minZ, maxZ in turn: `clearLine`'s quick rejection. */
+  private readonly sightBounds: Float64Array;
 
   constructor(
     readonly bounds: FloorBounds,
     private readonly obstacles: readonly BoxDef[],
     readonly options: NavGridOptions,
   ) {
+    this.sightBounds = sightBoundsOf(obstacles);
     const { cellSize } = options;
     this.cols = Math.ceil((bounds.maxX - bounds.minX) / cellSize);
     this.rows = Math.ceil((bounds.maxZ - bounds.minZ) / cellSize);
@@ -140,7 +143,30 @@ export class NavGrid {
    * for questions asked of hundreds of places at once (corners, exposure).
    */
   clearLine(from: Vec2, to: Vec2): boolean {
-    return !this.obstacles.some((box) => crossesBox(from, to, box));
+    // A campaign floor has hundreds of boxes and nearly all are nowhere near the
+    // line: skipping those on bounds first, with no allocation, is most of the
+    // cost of stealthy routes saved (2026-12-28 profile).
+    const lowX = Math.min(from.x, to.x);
+    const highX = Math.max(from.x, to.x);
+    const lowZ = Math.min(from.z, to.z);
+    const highZ = Math.max(from.z, to.z);
+    const bounds = this.sightBounds;
+    for (let i = 0; i < this.obstacles.length; i++) {
+      const at = i * 4;
+      if (
+        highX < (bounds[at] ?? 0) ||
+        lowX > (bounds[at + 1] ?? 0) ||
+        highZ < (bounds[at + 2] ?? 0) ||
+        lowZ > (bounds[at + 3] ?? 0)
+      ) {
+        continue;
+      }
+      const box = this.obstacles[i];
+      if (box !== undefined && crossesBox(from, to, box)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** The walls and cover the grid was built from. */
@@ -315,6 +341,24 @@ function inBoxFrame(point: Vec2, box: BoxDef): Vec2 {
   const forward = Vec2.fromHeading(heading);
   const right = Vec2.fromHeading(heading + Math.PI / 2);
   return new Vec2(offset.dot(right), offset.dot(forward));
+}
+
+/**
+ * Each box's world bounds grown by a little more than `SIGHT_MARGIN`, so a
+ * line outside them can't pass within the margin of the box: `crossesBox`
+ * would say no too.
+ */
+function sightBoundsOf(boxes: readonly BoxDef[]): Float64Array {
+  const bounds = new Float64Array(boxes.length * 4);
+  const grow = SIGHT_MARGIN * 1.5;
+  boxes.forEach((box, i) => {
+    const half = halfExtents(box);
+    bounds[i * 4] = box.center.x - half.x - grow;
+    bounds[i * 4 + 1] = box.center.x + half.x + grow;
+    bounds[i * 4 + 2] = box.center.z - half.z - grow;
+    bounds[i * 4 + 3] = box.center.z + half.z + grow;
+  });
+  return bounds;
 }
 
 /** Half the box's extent along the world's x and z, turned as it stands. */
