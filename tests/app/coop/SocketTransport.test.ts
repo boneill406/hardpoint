@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { decodeFrame, encodeFrame } from '../../../src/app/coop/relayFrame';
 import { RECONNECT, SocketTransport, type SocketLike } from '../../../src/app/coop/SocketTransport';
 
+const DROPPED = { code: 1006, reason: '' };
+
 /** A socket that opens, delivers and closes when the test says. */
 class FakeSocket implements SocketLike {
   onopen: (() => void) | null = null;
   onmessage: ((message: { readonly data: unknown }) => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((event: { readonly code: number; readonly reason: string }) => void) | null = null;
   readonly sent: string[] = [];
 
   send(text: string): void {
@@ -86,13 +88,13 @@ describe('socket transport (hosting plan step 2)', () => {
     const { transport, sockets, advance, events } = setUp();
     transport.connect(() => transport.send('hp:coop:join', { key: 'k' }));
     sockets[0]?.onopen?.();
-    sockets[0]?.onclose?.();
+    sockets[0]?.onclose?.(DROPPED);
     transport.send('hp:coop:msg', { run: 1 }); // while it's down: waits
     advance(RECONNECT.first - 0.01);
     expect(sockets).toHaveLength(1);
     advance(0.01);
     expect(sockets).toHaveLength(2);
-    sockets[1]?.onclose?.(); // failed again: twice the wait
+    sockets[1]?.onclose?.(DROPPED); // failed again: twice the wait
     advance(RECONNECT.first * 2 - 0.01);
     expect(sockets).toHaveLength(2);
     advance(0.01);
@@ -100,16 +102,29 @@ describe('socket transport (hosting plan step 2)', () => {
     expect(events(sockets[2])).toEqual(['hp:coop:join', 'hp:coop:msg']);
   });
 
+  it('stays closed when the relay closed it on purpose, and says why', () => {
+    const { transport, sockets, advance, pending } = setUp();
+    const closed: unknown[] = [];
+    transport.on('hp:coop:closed', (data) => closed.push(data));
+    transport.connect(() => undefined);
+    sockets[0]?.onopen?.();
+    sockets[0]?.onclose?.({ code: 4000, reason: 'The room closed' });
+    advance(RECONNECT.most * 4);
+    expect(sockets).toHaveLength(1);
+    expect(pending()).toBe(0);
+    expect(closed).toEqual([{ code: 4000, reason: 'The room closed' }]);
+  });
+
   it('never waits longer than the most, and starts over once connected', () => {
     const { transport, sockets, advance } = setUp();
     transport.connect(() => undefined);
     for (let i = 0; i < 8; i++) {
-      sockets.at(-1)?.onclose?.();
+      sockets.at(-1)?.onclose?.(DROPPED);
       advance(RECONNECT.most);
     }
     expect(sockets).toHaveLength(9);
     sockets.at(-1)?.onopen?.();
-    sockets.at(-1)?.onclose?.();
+    sockets.at(-1)?.onclose?.(DROPPED);
     advance(RECONNECT.first);
     expect(sockets).toHaveLength(10);
   });

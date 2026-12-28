@@ -1,4 +1,4 @@
-import type { LobbyState } from '../../src/app/coop/CoopLink';
+import type { LobbyState } from '../../src/app/coop/LobbyState';
 
 /** A page connected to the relay, as the room sees it: something to send to. */
 export interface RelayClient {

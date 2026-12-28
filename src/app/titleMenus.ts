@@ -1,6 +1,6 @@
 import type { MenuCard, MenuChoice, MenuContent } from '../ui/MenuScreen';
 import { mapCards, mapDetails, type MapCard } from './mapCards';
-import type { LobbyState } from './coop/CoopLink';
+import type { LobbyState } from './coop/LobbyState';
 import { DEBUG_PARAM_SPECS, type DebugParamSpec, type GameModeName } from './debugParams';
 import { devQuery } from './devQuery';
 import { SETTING_NAMES, settingValues, type Settings } from './settings';

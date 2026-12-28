@@ -3,14 +3,8 @@ import type { Simulation } from '../../sim/core/Simulation';
 import type { PlayerId, VehicleCommand } from '../../sim/vehicles/VehicleCommand';
 import type { CoopStatus } from '../../ui/CoopStatus';
 import { IDLE_COMMAND } from '../../sim/vehicles/VehicleCommand';
-import {
-  COOP_SEATS,
-  CoopLink,
-  type CoopNet,
-  type CoopPhase,
-  type CoopRun,
-  type LobbyState,
-} from './CoopLink';
+import { COOP_SEATS, CoopLink, type CoopNet, type CoopPhase, type CoopRun } from './CoopLink';
+import type { LobbyState } from './LobbyState';
 import { Lockstep, type TickInput } from './Lockstep';
 import { encodeAction, encodeCommand, type WireAction, type WireCommand } from './wire';
 import { worldPrint } from './worldPrint';
@@ -157,6 +151,10 @@ export class CoopPlay {
         status.show(this.trouble, true);
       },
       onFull: () => status.show('Co-op is full: two players are already in.', true),
+      onClosed: (reason) => {
+        this.trouble = `Co-op: the relay closed the connection (${reason || 'no reason given'}). Open co-op again for a new room.`;
+        status.show(this.trouble, true);
+      },
     });
   }
 

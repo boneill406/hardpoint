@@ -1,6 +1,6 @@
 # Plan: hosting the game (co-op over the internet)
 
-_Status: **approved** 2026-12-28 (Brendan: Cloudflare, unlisted with room codes, the other defaults as recommended; `wrangler` approved as a dev dependency with Cloudflare). Steps: 1 ✅ 2 ✅ 3 ⬜ 4 ⬜ 5 ⬜ 6 ⬜ 7 ⬜._
+_Status: **approved** 2026-12-28 (Brendan: Cloudflare, unlisted with room codes, the other defaults as recommended; `wrangler` approved as a dev dependency with Cloudflare). Steps: 1 ✅ 2 ✅ 3 ✅ 4 ⬜ 5 ⬜ 6 ⬜ 7 ⬜._
 
 **Goal:** Brendan and Liam play co-op from different houses. Each opens one link, with nothing running on either Mac. Solo play works from the same link.
 
@@ -115,6 +115,7 @@ Each step is its own branch, merged on green CI as usual.
    - A new room code from `/relay/new`.
    - Limits: two players a room, message size capped, a room forgotten after 2 hours with nobody in it.
    - `wrangler.toml`; `npm run relay:dev` runs it locally (`wrangler dev`) for testing before any deploy.
+   - Done 2026-12-28 (ADR-0012): `server/relay.ts` (the Worker), `RoomObject` (a room), `LimitObject` (per-address counts), `relayRules` (pure: codes, limits, close codes; tested); `wrangler.jsonc` (not `.toml`); `public/_headers` (security headers); `public/.assetsignore` (source maps stay home: the largest, 28 MB, is over Cloudflare's 25 MB a file). Plain websockets, not hibernation (T-280). Checked on `wrangler dev`: a probe script (scratch) made a room and played lobby → launch → reload → run → messages with two sockets, and was refused every time it tried what a stranger might (no Origin, another site's Origin, GET, a code never made, a malformed code, a third page, a 300 KB frame, a non-frame, 500 frames at once, a 31st join, an 11th room), while the two players stayed connected; the game loaded and played in Chrome under the Content-Security-Policy with no violations.
 4. **Room codes in the lobby.**
    - Opening co-op on the hosted site shows Host and Join:
      - Host makes a room and shows its code, with a "copy link" button.

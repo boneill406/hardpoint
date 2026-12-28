@@ -41,9 +41,9 @@ export default tseslint.config(
     },
   },
 
-  // Tool config files must use a default export.
+  // Tool config files must use a default export, and so must a Cloudflare Worker's entry.
   {
-    files: ['*.config.ts', '*.config.js'],
+    files: ['*.config.ts', '*.config.js', 'server/relay.ts'],
     rules: { 'no-restricted-syntax': 'off' },
   },
 

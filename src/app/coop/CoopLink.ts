@@ -1,22 +1,10 @@
 import type { PlayerId } from '../../sim/vehicles/VehicleCommand';
 import { checkMessage } from './checkMessage';
+import type { LobbyState } from './LobbyState';
 import type { CoopTransport } from './CoopTransport';
 import { HmrTransport } from './HmrTransport';
 import type { TickInput } from './Lockstep';
 import { SocketTransport } from './SocketTransport';
-
-/** One seat as the lobby shows it. */
-export interface LobbySeat {
-  readonly present: boolean;
-  readonly ready: boolean;
-}
-
-/** What both pages see of the lobby (menus plan D6): who is in, who is ready, player 1's match. */
-export interface LobbyState {
-  readonly players: readonly LobbySeat[];
-  /** Player 1's match in words ("Campaign · Doors: open"), once chosen. */
-  readonly match: string | undefined;
-}
 
 /** The two players, in seat order (the relay seats the first page to join as 1). */
 export const COOP_SEATS: readonly PlayerId[] = [1, 2];
@@ -66,6 +54,8 @@ export interface CoopHandlers {
   readonly onMessage: (message: CoopMessage) => void;
   readonly onLeft: () => void;
   readonly onFull: () => void;
+  /** The hosted relay closed this page's connection for good: the room closed, or a limit was broken. */
+  readonly onClosed: (reason: string) => void;
 }
 
 /**
@@ -113,6 +103,9 @@ export class CoopLink {
     });
     on('hp:coop:left', () => handlers.onLeft());
     on('hp:coop:full', () => handlers.onFull());
+    on<{ reason?: unknown }>('hp:coop:closed', (data) =>
+      handlers.onClosed(typeof data?.reason === 'string' ? data.reason : ''),
+    );
     // Again on each reconnection: the relay gives this tab its seat back by its key.
     transport.connect(() =>
       transport.send('hp:coop:join', { key: tabKey(), query: window.location.search }),

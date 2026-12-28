@@ -1,0 +1,21 @@
+// The hosted game on Cloudflare (hosting plan, ADR-0012): `npm run relay:dev`
+// runs it here, `npm run deploy` publishes it. The built game is served as
+// static files; only /relay/ reaches the Worker (server/relay.ts).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hardpoint",
+  "main": "server/relay.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/relay/*"],
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "RoomObject" },
+      { "name": "LIMITS", "class_name": "LimitObject" },
+    ],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject", "LimitObject"] }],
+}

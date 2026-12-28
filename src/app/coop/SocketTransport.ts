@@ -5,7 +5,7 @@ import { decodeFrame, encodeFrame } from './relayFrame';
 export interface SocketLike {
   onopen: (() => void) | null;
   onmessage: ((message: { readonly data: unknown }) => void) | null;
-  onclose: (() => void) | null;
+  onclose: ((event: { readonly code: number; readonly reason: string }) => void) | null;
   send(text: string): void;
 }
 
@@ -16,6 +16,9 @@ export interface SocketTransportOptions {
   readonly after?: (seconds: number, then: () => void) => void;
 }
 
+/** Close codes the relay ends a socket with on purpose (`server/relayRules` RELAY_CLOSE): no reconnecting. */
+export const CLOSED_FOR_GOOD = { from: 4000, to: 4999 } as const;
+
 /** Waits between tries to reconnect (s): doubling from the first, never more than the last. */
 export const RECONNECT = { first: 0.5, most: 8 } as const;
 
@@ -24,7 +27,8 @@ export const RECONNECT = { first: 0.5, most: 8 } as const;
  * relay. Frames are `relayFrame`'s JSON. Sends made while it isn't open wait
  * and go out once it is, after `onOpen` (which joins again: the relay gives
  * the tab its seat back by its key). A dropped connection is tried again,
- * waiting longer each time.
+ * waiting longer each time; one the relay closed on purpose (4000–4999) is
+ * not, and is told as the event `hp:coop:closed` ({ code, reason }).
  */
 export class SocketTransport implements CoopTransport {
   private socket: SocketLike | undefined;
@@ -60,11 +64,16 @@ export class SocketTransport implements CoopTransport {
         this.handlers.get(frame.event)?.forEach((handler) => handler(frame.data));
       }
     };
-    socket.onclose = (): void => {
+    socket.onclose = ({ code, reason }): void => {
       if (this.socket !== socket) {
         return;
       }
       this.isOpen = false;
+      if (code >= CLOSED_FOR_GOOD.from && code <= CLOSED_FOR_GOOD.to) {
+        // The relay ended it on purpose (the room closed, a limit broken): trying again won't help.
+        this.handlers.get('hp:coop:closed')?.forEach((handler) => handler({ code, reason }));
+        return;
+      }
       const wait = this.wait;
       this.wait = Math.min(RECONNECT.most, wait * 2);
       this.after(wait, () => this.connect(onOpen));
@@ -96,6 +105,6 @@ function browserSocket(url: string): SocketLike {
   };
   socket.onopen = (): void => like.onopen?.();
   socket.onmessage = (message): void => like.onmessage?.({ data: message.data });
-  socket.onclose = (): void => like.onclose?.();
+  socket.onclose = (event): void => like.onclose?.({ code: event.code, reason: event.reason });
   return like;
 }

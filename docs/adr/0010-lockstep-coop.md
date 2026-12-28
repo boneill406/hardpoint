@@ -1,6 +1,6 @@
 # ADR-0010: Lockstep co-op over a home network, through the dev server
 
-- **Status:** Accepted
+- **Status:** Accepted; its transport (the dev server's relay) superseded by [ADR-0012](0012-hosted-relay-cloudflare.md) for play across the internet
 - **Date:** 2026-12-26
 - **Supersedes:** ADR-0001's rule 5 (future network model: host-authoritative). Its rules 1–4 stand.
 

@@ -1,0 +1,5 @@
+# Files in dist/ not uploaded to Cloudflare (hosting plan step 3): source maps stay
+# on this Mac (the largest is over Cloudflare's 25 MiB a file), and the headers
+# file is read by Cloudflare, not served.
+*.map
+_headers

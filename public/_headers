@@ -1,0 +1,8 @@
+# Security headers for the hosted game (hosting plan step 3), read by Cloudflare's static assets.
+# WebAssembly (Rapier, Jolt) needs 'wasm-unsafe-eval'; the HUD sets inline styles.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

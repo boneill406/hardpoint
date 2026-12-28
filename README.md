@@ -27,6 +27,8 @@ You should see the arena floor from the game's high-angle camera. The browser co
 | `npm run dev -- --host` | The same, open to your network: co-op on two Macs, both on its Network address with `?coop=on` (lockstep, ADR-0010) or `?coop=host` (the first page in hosts, ADR-0011) |
 | `npm run build` | Typecheck, then production build into `dist/` |
 | `npm run preview` | Serve the production build locally |
+| `npm run relay:dev` | Build, then run the hosted game and its co-op relay locally on Cloudflare's runtime (`wrangler dev`, http://localhost:8787; no account needed) |
+| `npm run deploy` | Build, then publish the game and relay to Cloudflare (ADR-0012); run `npx wrangler login` once first |
 | `npm test` | Run the Vitest suite once |
 | `npm run soak` | Whole runs of the slice played by AI pilots, checked every tick, on generated cover and on each wave map (~4 min) |
 | `npm run soak:arsenal` | The same with every weapon on every vehicle that can carry it (288 runs, ~5 min) |

@@ -4,6 +4,7 @@ dist/
 coverage/
 *.log
 .vite/
+.wrangler/
 .claude/settings.local.json
 
 # soldier model downloads, copies and previews: not committed until finished (docs/plans/soldier-models.md)
