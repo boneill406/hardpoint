@@ -39,6 +39,25 @@ You should see the arena floor from the game's high-angle camera. The browser co
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, format check, typecheck, tests and build on every push and pull request.
 
+## Putting it online
+
+The game and its co-op relay run on Cloudflare's free plan ([ADR-0012](docs/adr/0012-hosted-relay-cloudflare.md), [hosting plan](docs/plans/hosting.md)). Deploys are by hand, from your Mac; no Cloudflare token is kept anywhere else.
+
+**First time**
+1. `npm install`, then `npx wrangler login` (opens the browser to sign in to Cloudflare; once per Mac).
+2. `npm run deploy`. It asks to register a workers.dev subdomain for the account: answer yes, pick a name, and yes again. The game is then at `https://hardpoint.<subdomain>.workers.dev` (the Worker is named `hardpoint` in `wrangler.jsonc`). A new subdomain can take a few minutes to answer.
+
+**Each update:** `git pull`, then `npm run deploy`. It is live as soon as the command ends; nothing keeps running on your Mac. Pages already open keep the old build: a co-op page on it is told "A newer version of Hardpoint is out: reload this page", and a reload gets the new one.
+
+**Co-op there:** main menu → Co-op → Host, then Copy link and send it. The other player opens it (or Join and the code), clicks Ready, and you Start. The lobby shows each page's ping to the relay.
+
+**If something goes wrong**
+- `npx wrangler deployments list` shows past deploys; `npx wrangler rollback` puts the one before back.
+- `npx wrangler tail` streams the Worker's logs while you play.
+- Try it locally first with `npm run relay:dev` (Cloudflare's runtime on http://localhost:8787, no account).
+
+**Free-plan limits:** Durable Objects allow about 100k requests a day, and co-op's inputs come to about 21.6k an hour, so roughly 4.5 hours of co-op a day ([hosting plan](docs/plans/hosting.md), D1). Usage is on the Cloudflare dashboard under Workers & Pages. Past the limit the relay refuses connections until the next day; the $5 a month plan lifts it.
+
 ## Architecture in one minute
 
 ```

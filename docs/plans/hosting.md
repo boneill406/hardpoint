@@ -143,6 +143,7 @@ Each step is its own branch, merged on green CI as usual.
    - `npm run deploy` (build, then `wrangler deploy`).
    - The README and CLAUDE.md command tables updated.
    - ADR-0012 (hosted relay), superseding ADR-0010's transport (its lockstep decision stands).
+   - Done 2026-12-28: `npm run deploy` and `npm run relay:dev` were in both command tables since step 3, and ADR-0012 since step 3 too. Added: the README's "Putting it online" (first deploy and the subdomain, updates, co-op, rolling back, logs, the free plan's limits). Brendan deployed it the same day.
 
 Steps 1–2 are useful even if we stop there: the relay gets tests, and co-op gets a transport it can switch.
 
