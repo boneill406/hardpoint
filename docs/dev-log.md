@@ -58,6 +58,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Menus 1: a main menu, and a match screen for each mode (2026-12-27)
+Step 1 of the [menus plan](plans/menus.md) (Brendan: "a new menu screen … Play, Store, Settings … when you click play, allow the user to select the mode and configure some options").
+- **Built:** the title is a main menu: Play and Store (the unlock screen, renamed; the summary's button too). Play lists Wave survival, Campaign, Rooms and Sandbox; each has a match screen with a line on the mode and only its own options, stepped with left / right (waves: map, allies; campaign: doors, allies; sandbox: hunters, squads, squad kind, dummies, vehicle), then Start, highlighted first. Start reloads the page with them as URL options and the match starts as it loads (T-276); the URL's dev options are kept, the playground turns on for the sandbox and off otherwise, and outside the sandbox you drive the tank. Esc goes back a screen. `app/titleMenus` (pure) holds the screens.
+- **Issue:** after changing an option the highlight jumped to Start, so the first row couldn't be reached again: 0 had meant "nothing chosen yet".
+- **Checked:** `titleMenus.test.ts`; headless Chrome: Play → Campaign → doors open → Start reloads into `?mode=campaign&doors=open`, playing. Lint, typecheck, tests, build.
+
 ### Low quality preset: `?quality=low` (2026-12-27)
 Brendan: Liam gets at most 16 fps in co-op (68 ms frames: sim 0.5 ms, the rest 50 ms) on a 2019 MacBook Air (dual-core 1.6 GHz i5, Intel UHD 617); "make the low-quality preset in the dev panel".
 - **Built:** a Quality choice in the dev panel (Feel group): low sets render resolution 1 (under half the default's pixels), no shadows, no bloom, no ragdolls. Any of the four set on its own still wins, so `?quality=low&shadows=on` keeps shadows. Each page has its own options, so his page can run low while Brendan's stays full; none of them change the game, so co-op doesn't compare them.

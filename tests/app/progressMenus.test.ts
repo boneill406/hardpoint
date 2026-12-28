@@ -14,7 +14,7 @@ describe('progress menus', () => {
 
   it('puts Loadout and Unlocks on the summary only when they apply', () => {
     expect(summaryItems(false, false)).toEqual(['Restart', 'Title']);
-    expect(summaryItems(true, true)).toEqual(['Restart', 'Loadout', 'Unlocks', 'Title']);
+    expect(summaryItems(true, true)).toEqual(['Restart', 'Loadout', 'Store', 'Title']);
     expect(starsLine(4, { stars: 9, bought: [] })).toBe('+4 ★ this run · 9 ★ to spend');
   });
 });

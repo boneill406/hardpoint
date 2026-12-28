@@ -10,7 +10,7 @@ export const UNLOCK_ORDER: readonly string[] = Object.keys(WEAPON_COSTS);
 export const UNLOCKS_BACK = 'Back';
 
 /**
- * The unlock screen (campaign plan D8): each weapon with its price, or
+ * The store (campaign plan D8; the unlock screen until the menus plan): each weapon with its price, or
  * "Unlocked"; Enter or a click buys the highlighted one if the stars cover it.
  */
 export function unlocksMenu(unlocks: Unlocks, selected = 0): MenuContent {
@@ -19,7 +19,7 @@ export function unlocksMenu(unlocks: Unlocks, selected = 0): MenuContent {
     return unlocks.bought.includes(id) ? `${name} ✓` : `${name} · ${WEAPON_COSTS[id] ?? 0} ★`;
   });
   return {
-    title: 'UNLOCKS',
+    title: 'STORE',
     lines: [
       `${unlocks.stars} ★ to spend · Enter buys`,
       'Stars: a room taken, five waves cleared, 25 kills, +3 for a win',
@@ -33,12 +33,9 @@ export function unlocksMenu(unlocks: Unlocks, selected = 0): MenuContent {
 /** How many weapons a column of the unlock screen holds, so all twenty fit on screen. */
 const UNLOCK_COLUMN = 7;
 
-/** The title screen's choices; with weapons to choose, Start leads to the loadout. */
-export const TITLE_ITEMS = ['Start', 'Unlocks'] as const;
-
-/** The summary's choices: Loadout when there are weapons to choose, Unlocks when the run can earn stars. */
-export function summaryItems(loadout: boolean, unlocks: boolean): string[] {
-  return ['Restart', ...(loadout ? ['Loadout'] : []), ...(unlocks ? ['Unlocks'] : []), 'Title'];
+/** The summary's choices: Loadout when there are weapons to choose, the Store when the run can earn stars. */
+export function summaryItems(loadout: boolean, store: boolean): string[] {
+  return ['Restart', ...(loadout ? ['Loadout'] : []), ...(store ? ['Store'] : []), 'Title'];
 }
 
 /** The summary's line about stars: what the run earned and what there is to spend. */

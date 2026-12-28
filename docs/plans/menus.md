@@ -1,0 +1,21 @@
+# Menus: main menu, match setup, settings, store, co-op lobby, maps
+
+Brendan (2026-12-27): "can you create a new menu screen? some of the main buttons are: Play, Store, Settings, etc. when you click play, allow the user to select the mode and configure some options for the match … with sandbox mode, playground is auto-enabled and can be disabled from the dev panel. for the other gamemodes, playground and some other dev/playtest options should only be available in the dev panel … make a lobby for multiplayer so i can start the game when i am ready and users can go to the store/change their loadout before the match starts … browse and select different maps. eventually you could filter the maps by size, cover, etc. … in the store i feel like the upgrades are too cheap." Approved with his picks: prices re-ranked by power ×2; player 1 sets up the match and starts it; Start reloads the page into the match.
+
+## Decisions
+
+| # | Decision | Why, and the other options |
+|---|---|---|
+| D1 | Start reloads the page into the match, with the choices as the same URL options the dev panel writes; a one-time flag in sessionStorage starts the run once loaded (T-276) | The mode and most options are read once at startup (`main.ts` builds mode-specific UI then). No reload would mean reworking `main.ts` first; later, if the 2–3 s load bothers him |
+| D2 | Each mode's match screen shows only its game options (waves: map, allies; campaign: doors, allies; rooms: none; sandbox: hunters, squads, squad kind, dummies, vehicle). Dev and playtest options stay in the dev panel | Brendan |
+| D3 | The playground follows the mode: on for the sandbox, off for the rest; the dev panel can change it after | Brendan: "with sandbox mode, playground is auto-enabled and can be disabled from the dev panel" |
+| D4 | Settings saved per Mac (localStorage); a URL option still wins | Players set them once; the dev panel stays the way to test |
+| D5 | Store prices re-ranked by power, about twice the old total (~170 stars) | Brendan's pick; the flamethrower was 3 |
+| D6 | The co-op lobby: player 1 sets mode, map and options and presses Start once both are ready; both can visit the Store and Loadout; after a match both come back to it | Brendan's pick |
+
+## Build order
+1. ✅ **Main menu and match setup (solo):** the title is a main menu (Play, Store); Play lists the modes, a mode shows its match options, Start reloads into the match (`app/titleMenus`).
+2. ⬜ **Settings:** graphics (quality, resolution, shadows, bloom, silhouettes, look), feel (shake, hit-stop, aim assist), controls (pad scheme, view).
+3. ⬜ **Store:** prices re-ranked ×2, a line on what each weapon does.
+4. ⬜ **Co-op lobby:** both players, ready, player 1's setup and Start, Store and Loadout before the match, back to the lobby after; new relay messages.
+5. ⬜ **Map browser:** a card per map with a top-down preview, size, gates and cover; filters later.

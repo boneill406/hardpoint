@@ -96,7 +96,8 @@ import {
   type WeaponChoice,
 } from './weaponChoice';
 import { HitStop } from './HitStop';
-import { starsLine, summaryItems, TITLE_ITEMS, UNLOCK_ORDER, unlocksMenu } from './progressMenus';
+import { starsLine, summaryItems, UNLOCK_ORDER, unlocksMenu } from './progressMenus';
+import { TitleMenus } from './titleMenus';
 import {
   buy,
   earn,
@@ -191,6 +192,8 @@ const FOOT_LABEL: Readonly<Record<ViewMode, string>> = {
 const PLAYER_ID: PlayerId = 1;
 
 const PAUSE_ITEMS = ['Resume', 'Restart', 'Title'] as const;
+/** Set just before the main menu's Start reloads the page: the new page starts the match at once. */
+const MATCH_STARTING = 'hardpoint.matchStarting';
 /** The loadout screen's rows, top to bottom. */
 const LOADOUT_SLOTS: readonly { readonly slot: WeaponSlot; readonly label: string }[] = [
   { slot: 'primary', label: 'Primary' },
@@ -371,6 +374,8 @@ function loadoutMenu(
 
 /** What the menus show of the stars and unlocks (campaign plan D8). */
 interface MenuProgress {
+  /** The title's menus as they stand (main menu, Play, a mode's match). */
+  readonly title: MenuContent;
   readonly unlocks: Unlocks;
   /** Stars this run earned, once it has ended; undefined for a run that earns none. */
   readonly earned: number | undefined;
@@ -389,7 +394,7 @@ function menuFor(
 ): MenuContent | undefined {
   switch (state) {
     case 'title':
-      return { title: 'HARDPOINT', items: TITLE_ITEMS };
+      return progress.title;
     case 'loadout':
       return loadoutMenu(session.playerTank.def, weapons);
     case 'unlocks':
@@ -582,6 +587,8 @@ async function start(): Promise<void> {
   let runPerformance = new RunPerformance();
   // Debug weapon picker (playground): picks become refits, applied on the next tick and kept on restart.
   const weaponChoice: WeaponChoice = {};
+  // The title's menus: Play (a mode, its match options), the Store (menus plan).
+  const titleMenus = new TitleMenus(currentDevValues(window.location.search, DEBUG_PARAM_SPECS));
   // Stars and the weapons bought with them, kept on this Mac (campaign plan D8).
   let unlocks: Unlocks = parseUnlocks(localStorage.getItem(UNLOCKS_KEY));
   const saveUnlocks = (): void => localStorage.setItem(UNLOCKS_KEY, serializeUnlocks(unlocks));
@@ -761,6 +768,24 @@ async function start(): Promise<void> {
     if (loadoutScreen()) flow.openLoadout();
     else flow.start();
   };
+  /**
+   * Start on a mode's match screen: the page reloads with its options (T-276)
+   * and, once loaded, starts the run at once (`MATCH_STARTING`).
+   */
+  const startMatch = (query: string): void => {
+    sessionStorage.setItem(MATCH_STARTING, 'yes');
+    if (query === window.location.search) {
+      window.location.reload();
+    } else {
+      window.location.search = query;
+    }
+  };
+  if (sessionStorage.getItem(MATCH_STARTING) !== null) {
+    sessionStorage.removeItem(MATCH_STARTING);
+    if (flow.state === 'title') {
+      begin();
+    }
+  }
   /** The unlock screen's Enter: buys the highlighted weapon if the stars cover it. */
   const buyAt = (index: number): void => {
     const weapon = UNLOCK_ORDER[index];
@@ -775,6 +800,11 @@ async function start(): Promise<void> {
   };
   /** The loadout screen's left / right (P26): the next or previous weapon for that row's slot. */
   const stepWeapon = (row: number, step: 1 | -1): void => {
+    if (flow.state === 'title') {
+      titleMenus.step(row, step);
+      menu.show(titleMenus.content(row));
+      return;
+    }
     const slot = LOADOUT_SLOTS[row]?.slot;
     if (flow.state !== 'loadout' || slot === undefined) {
       return;
@@ -799,11 +829,13 @@ async function start(): Promise<void> {
       const chosen = summaryChoices()[index];
       if (chosen === 'Restart') restart();
       else if (chosen === 'Loadout') toLoadout();
-      else if (chosen === 'Unlocks') flow.openUnlocks();
+      else if (chosen === 'Store') flow.openUnlocks();
       else if (chosen === 'Title') toTitle();
     } else if (flow.state === 'title') {
-      if (TITLE_ITEMS[index] === 'Start') begin();
-      else flow.openUnlocks();
+      const action = titleMenus.choose(index);
+      if (action.kind === 'store') flow.openUnlocks();
+      else if (action.kind === 'start') startMatch(action.query);
+      else menu.show(titleMenus.content());
     } else if (flow.state === 'unlocks') {
       if (index >= UNLOCK_ORDER.length) flow.leaveUnlocks();
       else buyAt(index);
@@ -930,9 +962,15 @@ async function start(): Promise<void> {
     const has = (action: MenuAction): boolean => actions.includes(action);
     switch (flow.state) {
       case 'title':
-        // Start (weapons first, P26, once there are any to choose), or the unlock screen.
+        // The main menu, Play's modes, a mode's match options (menus plan).
+        if (has('back') && titleMenus.back()) {
+          menu.show(titleMenus.content());
+          break;
+        }
         if (has('up')) menu.move(-1);
         if (has('down')) menu.move(1);
+        if (has('left')) menu.step(-1);
+        if (has('right')) menu.step(1);
         if (has('confirm')) menu.confirm();
         break;
       case 'unlocks':
@@ -1400,13 +1438,16 @@ async function start(): Promise<void> {
         keyboard.setLooking(view !== 'top'); // the cursor was on a menu: wait for it to move
       }
       shownState = flow.state;
+      if (flow.state === 'title') {
+        titleMenus.toMain();
+      }
       const content = menuFor(
         flow.state,
         session,
         flow,
         debug.perf ? performanceTable(runPerformance.summary()) : undefined,
         shownWeapons(session.playerTank, weaponChoice),
-        { unlocks, earned, summaryItems: summaryChoices() },
+        { title: titleMenus.content(), unlocks, earned, summaryItems: summaryChoices() },
         renderer,
       );
       if (content === undefined) {
