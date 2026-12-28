@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { DEBUG_PARAM_SPECS, readDebugParams } from '../../src/app/debugParams';
 
+/** A value each text option takes (a number fits the rest). */
+const TEXT_SAMPLES: Readonly<Record<string, string>> = { room: 'K7MP3Q' };
+
 describe('readDebugParams', () => {
   it('reads valid parameters with no warnings', () => {
     const params = readDebugParams(
-      '?fps=20&interp=off&pad=direct&grid=on&cam=proto&view=first&armor=struck&hp=off&enemies=3&infantry=2&squad=rockets&dummies=on&respawn=off&invincible=on&coop=host&wrecks=off&allies=off&ai=on&nav=on&mode=sandbox&wave=4&arsenal=on&chassis=walker&seed=42&perf=off&shake=off&hitstop=off&shadows=off&assist=off&bloom=off&silhouette=outline&body=both&ragdoll=off&res=2',
+      '?fps=20&interp=off&pad=direct&grid=on&cam=proto&view=first&armor=struck&hp=off&enemies=3&infantry=2&squad=rockets&dummies=on&respawn=off&invincible=on&coop=host&wrecks=off&allies=off&ai=on&nav=on&mode=sandbox&wave=4&arsenal=on&chassis=walker&seed=42&perf=off&shake=off&hitstop=off&shadows=off&assist=off&bloom=off&silhouette=outline&body=both&ragdoll=off&res=2&room=k7mp3q',
     );
     expect(params).toEqual({
       fps: 20,
@@ -28,6 +31,7 @@ describe('readDebugParams', () => {
       respawn: false,
       invincible: true,
       coop: 'host',
+      room: 'K7MP3Q',
       look: 'game',
       wrecks: false,
       allies: false,
@@ -94,6 +98,7 @@ describe('readDebugParams', () => {
       respawn: true,
       invincible: false,
       coop: 'off',
+      room: undefined,
       wrecks: true,
       allies: true,
       ai: false,
@@ -189,7 +194,11 @@ describe("DEBUG_PARAM_SPECS (the dev panel's list)", () => {
   it("every choice's default is one of its options, and every listed value parses without a warning", () => {
     for (const spec of DEBUG_PARAM_SPECS) {
       const values =
-        spec.kind === 'toggle' ? ['on', 'off'] : spec.kind === 'choice' ? spec.options : ['42'];
+        spec.kind === 'toggle'
+          ? ['on', 'off']
+          : spec.kind === 'choice'
+            ? spec.options
+            : [TEXT_SAMPLES[spec.name] ?? '42'];
       if (spec.kind === 'choice') {
         expect(spec.options).toContain(spec.default);
       }
@@ -202,5 +211,12 @@ describe("DEBUG_PARAM_SPECS (the dev panel's list)", () => {
         ).toEqual([]);
       }
     }
+  });
+
+  it('reads a room code in capitals, and warns about one that is not a code (hosting plan step 4)', () => {
+    expect(readDebugParams('?room=K7MP3Q').room).toBe('K7MP3Q');
+    const params = readDebugParams('?room=K7');
+    expect(params.room).toBeUndefined();
+    expect(params.warnings).toEqual(['Ignoring ?room=K7: expected a 6-character room code']);
   });
 });

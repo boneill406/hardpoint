@@ -3,7 +3,14 @@ import type { Simulation } from '../../sim/core/Simulation';
 import type { PlayerId, VehicleCommand } from '../../sim/vehicles/VehicleCommand';
 import type { CoopStatus } from '../../ui/CoopStatus';
 import { IDLE_COMMAND } from '../../sim/vehicles/VehicleCommand';
-import { COOP_SEATS, CoopLink, type CoopNet, type CoopPhase, type CoopRun } from './CoopLink';
+import {
+  COOP_SEATS,
+  CoopLink,
+  coopTransport,
+  type CoopNet,
+  type CoopPhase,
+  type CoopRun,
+} from './CoopLink';
 import type { LobbyState } from './LobbyState';
 import { Lockstep, type TickInput } from './Lockstep';
 import { encodeAction, encodeCommand, type WireAction, type WireCommand } from './wire';
@@ -104,84 +111,89 @@ export class CoopPlay {
     private readonly rules: Readonly<Record<string, string>> = {},
     /** The relay says load this query (the match started, or under way): the app reloads with it. */
     onLaunch: (query: string) => void = () => undefined,
+    /** Hosted co-op: the room to join (`?room=`); none through the dev server. */
+    room?: string,
   ) {
     status.show('Co-op: connecting…');
     this.seated = new Promise((resolve) => {
       this.resolveSeat = resolve;
     });
-    this.link = new CoopLink({
-      onSeat: (seat, phase) => {
-        this.seatNumber = seat;
-        this.phaseNow = phase;
-        // The lobby shows who is in; a match being joined says what it waits for.
-        status.show(phase === 'lobby' ? undefined : 'Co-op: joining the match…');
-        this.resolveSeat?.(seat);
-        this.resolveSeat = undefined;
-      },
-      onLobby: (state) => {
-        this.phaseNow = 'lobby';
-        this.lobbyState = state;
-        this.pendingLobby = state;
-        this.trouble = undefined;
-        status.show(undefined);
-      },
-      onLaunch: (query) => {
-        this.phaseNow = 'match';
-        onLaunch(query);
-      },
-      onRun: (run) => this.begin(run),
-      onMessage: (message) => {
-        this.heardPartner = true;
-        switch (message.type) {
-          case 'input':
-            if (this.hosting) {
-              this.guestReady = true;
-              this.guestCommand = message.input.command;
-              this.guestActions.push(...message.input.actions);
-            } else {
-              this.lockstep?.receive(this.partner, message.tick, message.input);
+    this.link = new CoopLink(
+      {
+        onSeat: (seat, phase) => {
+          this.seatNumber = seat;
+          this.phaseNow = phase;
+          // The lobby shows who is in; a match being joined says what it waits for.
+          status.show(phase === 'lobby' ? undefined : 'Co-op: joining the match…');
+          this.resolveSeat?.(seat);
+          this.resolveSeat = undefined;
+        },
+        onLobby: (state) => {
+          this.phaseNow = 'lobby';
+          this.lobbyState = state;
+          this.pendingLobby = state;
+          this.trouble = undefined;
+          status.show(undefined);
+        },
+        onLaunch: (query) => {
+          this.phaseNow = 'match';
+          onLaunch(query);
+        },
+        onRun: (run) => this.begin(run),
+        onMessage: (message) => {
+          this.heardPartner = true;
+          switch (message.type) {
+            case 'input':
+              if (this.hosting) {
+                this.guestReady = true;
+                this.guestCommand = message.input.command;
+                this.guestActions.push(...message.input.actions);
+              } else {
+                this.lockstep?.receive(this.partner, message.tick, message.input);
+              }
+              break;
+            case 'ticks':
+              this.hostStarted = true;
+              message.inputs.forEach((inputs, index) =>
+                inputs.forEach((input, seat) =>
+                  this.lockstep?.receive(COOP_SEATS[seat] ?? 0, message.from + index, input),
+                ),
+              );
+              break;
+            case 'hello': {
+              const differ = Object.keys({ ...this.rules, ...message.rules }).filter(
+                (name) => this.rules[name] !== message.rules[name],
+              );
+              if (differ.length > 0) {
+                this.trouble = `The two pages have different game options (${differ.join(', ')}): the games will drift apart. Set them the same on both (dev panel), then reload.`;
+                status.show(this.trouble, true);
+              }
+              if (message.net !== net) {
+                this.trouble = `The other page plays co-op as ${message.net}, this one as ${net}: open both with the same link (?coop=${net === 'host' ? 'host' : 'on'}).`;
+                status.show(this.trouble, true);
+              }
+              break;
             }
-            break;
-          case 'ticks':
-            this.hostStarted = true;
-            message.inputs.forEach((inputs, index) =>
-              inputs.forEach((input, seat) =>
-                this.lockstep?.receive(COOP_SEATS[seat] ?? 0, message.from + index, input),
-              ),
-            );
-            break;
-          case 'hello': {
-            const differ = Object.keys({ ...this.rules, ...message.rules }).filter(
-              (name) => this.rules[name] !== message.rules[name],
-            );
-            if (differ.length > 0) {
-              this.trouble = `The two pages have different game options (${differ.join(', ')}): the games will drift apart. Set them the same on both (dev panel), then reload.`;
-              status.show(this.trouble, true);
-            }
-            if (message.net !== net) {
-              this.trouble = `The other page plays co-op as ${message.net}, this one as ${net}: open both with the same link (?coop=${net === 'host' ? 'host' : 'on'}).`;
-              status.show(this.trouble, true);
-            }
-            break;
+            case 'print':
+              this.lockstep?.printRemote(message.tick, message.print);
+              break;
+            case 'pause':
+              this.onPause(message.on);
+              break;
           }
-          case 'print':
-            this.lockstep?.printRemote(message.tick, message.print);
-            break;
-          case 'pause':
-            this.onPause(message.on);
-            break;
-        }
+        },
+        onLeft: () => this.setAway('partner'),
+        onDown: () => this.setAway('self'),
+        onResumed: (partner) => this.setAway(partner ? undefined : 'partner'),
+        onBack: () => this.setAway(undefined),
+        onFull: () => status.show('Co-op is full: two players are already in.', true),
+        onClosed: (reason) => {
+          this.trouble = `Co-op: the relay closed the connection (${reason || 'no reason given'}). From the main menu, Co-op → Host makes a new room.`;
+          status.show(this.trouble, true);
+        },
       },
-      onLeft: () => this.setAway('partner'),
-      onDown: () => this.setAway('self'),
-      onResumed: (partner) => this.setAway(partner ? undefined : 'partner'),
-      onBack: () => this.setAway(undefined),
-      onFull: () => status.show('Co-op is full: two players are already in.', true),
-      onClosed: (reason) => {
-        this.trouble = `Co-op: the relay closed the connection (${reason || 'no reason given'}). Open co-op again for a new room.`;
-        status.show(this.trouble, true);
-      },
-    });
+      coopTransport(room),
+    );
   }
 
   /** This machine's player. */

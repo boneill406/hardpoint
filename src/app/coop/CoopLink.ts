@@ -3,6 +3,7 @@ import { checkMessage } from './checkMessage';
 import type { LobbyState } from './LobbyState';
 import type { CoopTransport } from './CoopTransport';
 import { HmrTransport } from './HmrTransport';
+import { relayBase, roomSocketUrl } from './hostedRooms';
 import type { TickInput } from './Lockstep';
 import { SocketTransport } from './SocketTransport';
 
@@ -73,7 +74,7 @@ interface Numbered {
 /**
  * This page's end of co-op (ADR-0010): messages to and from the other page
  * through the relay, over a `CoopTransport`: the dev server's (`tools/coopRelay`,
- * on Vite's own websocket), or a hosted one at `VITE_RELAY_URL` (hosting plan).
+ * on Vite's own websocket), or a room on the hosted one at `VITE_RELAY_URL` (hosting plan).
  * Each message carries its run's number, so one left over from a run just
  * restarted is dropped.
  *
@@ -98,12 +99,17 @@ export class CoopLink {
 
   /** Whether there is a relay to reach: the dev server's, or a hosted one built in. */
   static available(): boolean {
-    return HmrTransport.available() || relayUrl() !== undefined;
+    return HmrTransport.available() || relayBase() !== undefined;
+  }
+
+  /** Whether co-op here goes through the hosted relay, by room code (hosting plan step 4), not the dev server's one room. */
+  static hosted(): boolean {
+    return !HmrTransport.available() && relayBase() !== undefined;
   }
 
   constructor(
     handlers: CoopHandlers,
-    private readonly transport: CoopTransport = defaultTransport(),
+    private readonly transport: CoopTransport = coopTransport(undefined),
     /** What this page joins with: its tab's key and the query it loaded (tests give their own). */
     page: () => { readonly key: string; readonly query: string } = thisPage,
   ) {
@@ -238,22 +244,16 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
-/** The hosted relay's address, if the build was given one (`VITE_RELAY_URL`). */
-function relayUrl(): string | undefined {
-  const url: unknown = import.meta.env.VITE_RELAY_URL;
-  return typeof url === 'string' && url !== '' ? url : undefined;
-}
-
-/** The dev server's relay when this page came from it, else the hosted one. */
-function defaultTransport(): CoopTransport {
+/** The dev server's relay when this page came from it, else room `room` on the hosted one. */
+export function coopTransport(room: string | undefined): CoopTransport {
   if (HmrTransport.available()) {
     return new HmrTransport();
   }
-  const url = relayUrl();
-  if (url === undefined) {
-    throw new Error('Co-op needs the dev server or a hosted relay');
+  const base = relayBase();
+  if (base === undefined || room === undefined) {
+    throw new Error('Co-op needs the dev server, or a hosted relay and a room');
   }
-  return new SocketTransport(url);
+  return new SocketTransport(roomSocketUrl(base, room, window.location.href));
 }
 
 /** This page as it joins: its tab's key and its query. */

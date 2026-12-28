@@ -9,6 +9,7 @@ import type { CampaignDoors } from '../sim/modes/CampaignMode';
 import { isLook, LOOKS, type Look } from '../render/toy/toyLook';
 import type { SilhouetteStyle } from '../render/views/tank/TankSilhouette';
 import { SOLDIER_BODIES, type SoldierBodies } from '../render/views/infantry/soldierModel';
+import { isCode, readCode } from './coop/roomCode';
 
 /** Still targets in the sandbox (`?dummies=`): none, the armor dummies, or soldiers. */
 export const DUMMY_KINDS = ['off', 'on', 'soldiers'] as const;
@@ -103,6 +104,8 @@ export interface DebugParams {
    * in lockstep (ADR-0010), `?coop=host` with player 1's page hosting (ADR-0011).
    */
   readonly coop: CoopMode;
+  /** Hosted co-op (`?room=`, hosting plan step 4): the room to join, set by Host and Join on the main menu. */
+  readonly room: string | undefined;
   /** `?wrecks=off`: destroyed tanks and Humvees vanish, as before wrecks plan W1; on by default. */
   readonly wrecks: boolean;
   /** `?allies=off`: a wave run without computer allies (a light tank and riflemen on your side); on by default. */
@@ -300,6 +303,15 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     options: [...COOP_MODES],
     default: 'off',
     help: 'Two players over wifi: run npm run dev -- --host, both open its address with the same choice. on: lockstep, both games tick together. host: the first page in runs the game and the other follows it (if lockstep stutters). Wave runs only',
+  },
+  {
+    name: 'room',
+    label: 'Co-op room',
+    group: 'Game',
+    kind: 'text',
+    default: '',
+    placeholder: 'none',
+    help: 'Hosted site only: the room code to play co-op in. Set by Co-op → Host or Join on the main menu',
   },
   {
     name: 'invincible',
@@ -694,6 +706,12 @@ export function readDebugParams(search: string): DebugParams {
     warn('wave', waveText, `a whole number 1–${MAX_WAVE}`);
   }
 
+  const roomText = params.get('room');
+  const room = roomText === null ? undefined : readCode(roomText);
+  if (roomText !== null && (room === undefined || !isCode(room))) {
+    warn('room', roomText, 'a 6-character room code');
+  }
+
   const seedText = params.get('seed');
   const seed = Number(seedText);
   const seedValid = seedText !== null && Number.isInteger(seed) && seed >= 0;
@@ -750,6 +768,7 @@ export function readDebugParams(search: string): DebugParams {
     respawn: params.get('respawn') !== 'off',
     invincible: params.get('invincible') === 'on',
     coop: coopValid ? coop : 'off',
+    room: room !== undefined && isCode(room) ? room : undefined,
     wrecks: params.get('wrecks') !== 'off',
     allies: params.get('allies') !== 'off',
     ai: params.get('ai') === 'on',

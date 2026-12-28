@@ -1,11 +1,9 @@
 /**
  * The hosted relay's rules that need no Cloudflare (hosting plan step 3), so
  * they are tested with the rest: room codes, and the limits that keep the
- * relay from being guessed at, flooded or left running.
+ * relay from being guessed at, flooded or left running. The codes
+ * themselves are `src/app/coop/roomCode`, which the browser uses too.
  */
-
-/** Six characters with nothing that reads as another (no 0/O, 1/I/L, U/V): 29 characters, about 594 million codes. */
-export const ROOM_CODE = { alphabet: 'ABCDEFGHJKMNPQRSTWXYZ23456789', length: 6 } as const;
 
 export const RELAY_LIMITS = {
   /** Biggest frame a page may send (bytes): a host's batch of 600 ticks fits many times over. */
@@ -31,31 +29,6 @@ export const RELAY_CLOSE = {
   /** The page broke a limit or sent what isn't a frame. */
   refused: 4008,
 } as const;
-
-/**
- * A code from random bytes, one character per byte below the largest
- * multiple of the alphabet's size (so every character is equally likely);
- * undefined if the bytes run out first (ask with more).
- */
-export function makeCode(bytes: Uint8Array): string | undefined {
-  const { alphabet, length } = ROOM_CODE;
-  const fair = Math.floor(256 / alphabet.length) * alphabet.length;
-  let code = '';
-  for (const byte of bytes) {
-    if (byte < fair) {
-      code += alphabet[byte % alphabet.length];
-      if (code.length === length) {
-        return code;
-      }
-    }
-  }
-  return undefined;
-}
-
-/** Whether `text` could be a room code: the length, and only the alphabet's characters. */
-export function isCode(text: string): boolean {
-  return text.length === ROOM_CODE.length && [...text].every((c) => ROOM_CODE.alphabet.includes(c));
-}
 
 /** A count over a fixed window of time. */
 export interface Window {

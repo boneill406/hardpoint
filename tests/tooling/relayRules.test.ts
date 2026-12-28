@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isCode, makeCode, ROOM_CODE, take } from '../../server/relayRules';
+import { isCode, makeCode, readCode, ROOM_CODE } from '../../src/app/coop/roomCode';
+import { take } from '../../server/relayRules';
 
 describe('hosted relay rules (hosting plan step 3)', () => {
   it('makes six-character codes from its alphabet, every character as likely', () => {
@@ -30,6 +31,15 @@ describe('hosted relay rules (hosting plan step 3)', () => {
       expect(isCode(text), text).toBe(false);
     }
     expect([...ROOM_CODE.alphabet].some((c) => '01ILOUV'.includes(c))).toBe(false);
+  });
+
+  it('reads a code from what a player typed or pasted (hosting plan step 4)', () => {
+    expect(readCode('qx7ft2')).toBe('QX7FT2');
+    expect(readCode(' QX7-FT2 ')).toBe('QX7FT2');
+    expect(readCode('QX7FT2ZZZ')).toBe('QX7FT2');
+    expect(readCode('https://hardpoint.example.workers.dev/?coop=host&room=QX7FT2')).toBe('QX7FT2');
+    expect(readCode('?room=qx7ft2&coop=host')).toBe('QX7FT2');
+    expect(readCode('QX0')).toBe('QX');
   });
 
   it('allows so many in a window, then none until the next', () => {

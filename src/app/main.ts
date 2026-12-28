@@ -64,6 +64,7 @@ import { placedSpawn, TEST_SPAWNS, testPanelAction } from './testPanelActions';
 import { PLAYTEST_LINKS } from './playtestLinks';
 import { CoopLink } from './coop/CoopLink';
 import { COOP_SEATS } from './coop/CoopLink';
+import { checkRoom, createRoom, relayBase, roomLink } from './coop/hostedRooms';
 import { CoopPlay } from './coop/CoopPlay';
 import { CoopStatus } from '../ui/CoopStatus';
 import { teamRows } from '../ui/teamHud';
@@ -275,6 +276,10 @@ function coopParams(debug: DebugParams): DebugParams {
   }
   if (!CoopLink.available()) {
     console.warn('Co-op needs the dev server (npm run dev -- --host): playing alone');
+    return { ...debug, coop: 'off' };
+  }
+  if (CoopLink.hosted() && debug.room === undefined) {
+    // The hosted site plays co-op in a room (hosting plan step 4): Co-op → Host or Join on the main menu.
     return { ...debug, coop: 'off' };
   }
   // Co-op plays a wave run or the campaign; rooms mode and the sandbox are one player's.
@@ -538,6 +543,23 @@ function vehiclePicture(def: VehicleDef, renderer: Renderer): MenuPicture {
   return { ...renderer.vehicleProfile(def), name, note: name };
 }
 
+/** sessionStorage: why the page just left a hosted room it couldn't find, for the main menu to say. */
+const ROOM_GONE = 'hardpoint.roomGone';
+
+/** This page's query with co-op set as given (hosted rooms, hosting plan step 4): a room's lobby, or none to leave it. */
+function roomQuery(room: string | undefined): string {
+  const params = new URLSearchParams(window.location.search);
+  if (room === undefined) {
+    params.delete('coop');
+    params.delete('room');
+  } else {
+    params.set('coop', 'host'); // over the internet the host's page runs the game (hosting plan D5)
+    params.set('room', room);
+  }
+  const query = params.toString();
+  return query === '' ? '' : `?${query}`;
+}
+
 /** Loads the page with this query (or reloads it, if it already has it). */
 function loadQuery(query: string): void {
   if (query === window.location.search) {
@@ -563,7 +585,19 @@ async function start(): Promise<void> {
           debug.coop === 'host' ? 'host' : 'lockstep',
           coopRules(debug),
           loadQuery, // the lobby's Start: both pages load the match
+          debug.room,
         );
+  // Hosted co-op: a room gone since its link was made (closed idle, or mistyped) leaves for the
+  // main menu, saying so; checked at once, since the page waits for its seat before anything else.
+  const relay = relayBase();
+  if (coop !== undefined && CoopLink.hosted() && relay !== undefined && debug.room !== undefined) {
+    void checkRoom(relay, debug.room, (url, init) => fetch(url, init)).then((answer) => {
+      if (!answer.ok && answer.missing === true) {
+        sessionStorage.setItem(ROOM_GONE, answer.reason);
+        loadQuery(roomQuery(undefined));
+      }
+    });
+  }
 
   const canvas = getCanvas();
   setLook(debug.look); // the toy looks: before anything is built
@@ -656,7 +690,43 @@ async function start(): Promise<void> {
       mapPictures.set(card.id, drawn);
       return drawn;
     },
+    CoopLink.hosted(),
   );
+  // The note of a room just found gone (above), on the main menu.
+  const roomGone = sessionStorage.getItem(ROOM_GONE);
+  if (roomGone !== null) {
+    sessionStorage.removeItem(ROOM_GONE);
+    titleMenus.note(roomGone);
+  }
+  /** Hosted co-op: a line on the screen up now (Host's or Join's answer, the link copied). */
+  const noteOnMenu = (text: string | undefined): void => {
+    titleMenus.note(text);
+    menu.show(titleMenus.content(menu.selectedIndex));
+  };
+  /** Hosted co-op (hosting plan step 4): Host makes a room, Join checks one, and either opens its lobby. */
+  const roomAction = (action: TitleAction): void => {
+    const base = relayBase();
+    if (base === undefined) {
+      return;
+    }
+    const post = (url: string, init: { method: 'POST' }): Promise<Response> => fetch(url, init);
+    if (action.kind === 'host' || action.kind === 'join') {
+      noteOnMenu(action.kind === 'host' ? 'Making a room…' : 'Looking for the room…');
+      const asked =
+        action.kind === 'host' ? createRoom(base, post) : checkRoom(base, action.code, post);
+      void asked.then((answer) =>
+        answer.ok ? loadQuery(roomQuery(answer.code)) : noteOnMenu(answer.reason),
+      );
+    } else if (action.kind === 'copyLink' && debug.room !== undefined) {
+      const link = roomLink(window.location.href, debug.room);
+      void navigator.clipboard.writeText(link).then(
+        () => noteOnMenu(`Link copied: ${link}`),
+        () => noteOnMenu(`Send them this link: ${link}`),
+      );
+    } else if (action.kind === 'leave') {
+      loadQuery(roomQuery(undefined));
+    }
+  };
   /** What a title menu choice asks for: the store, a match, settings saved and applied, or the lobby's own. */
   const titleAction = (action: TitleAction): void => {
     if (action.kind === 'store') {
@@ -675,6 +745,13 @@ async function start(): Promise<void> {
     } else if (action.kind === 'settings') {
       localStorage.setItem(SETTINGS_KEY, serializeSettings(action.settings));
       window.location.reload(); // most of them are read as the page starts
+    } else if (
+      action.kind === 'host' ||
+      action.kind === 'join' ||
+      action.kind === 'copyLink' ||
+      action.kind === 'leave'
+    ) {
+      roomAction(action);
     } else {
       menu.show(titleMenus.content());
     }
@@ -927,7 +1004,12 @@ async function start(): Promise<void> {
   /** Co-op: the lobby view as it stands (the relay's last word, and whether there are weapons to choose). */
   const refreshLobby = (): void => {
     if (coop !== undefined) {
-      titleMenus.setLobby({ seat: coop.seat, state: coop.lobby, loadout: lobbyLoadout() });
+      titleMenus.setLobby({
+        seat: coop.seat,
+        state: coop.lobby,
+        loadout: lobbyLoadout(),
+        room: CoopLink.hosted() ? debug.room : undefined,
+      });
     }
   };
   refreshLobby();
@@ -1054,7 +1136,9 @@ async function start(): Promise<void> {
       gate.block(); // a click lands between frames, so the frame loop can't see the change
     }
   };
-  const menu = new MenuScreen(document.body, chooseItem, stepWeapon);
+  const menu = new MenuScreen(document.body, chooseItem, stepWeapon, (text) =>
+    titleMenus.type(text),
+  );
 
   // Leaving the window pauses (plan D8), so the run doesn't carry on unseen.
   const pauseOnLeave = (): void => {

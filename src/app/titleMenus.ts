@@ -4,6 +4,7 @@ import type { LobbyState } from './coop/LobbyState';
 import { DEBUG_PARAM_SPECS, type DebugParamSpec, type GameModeName } from './debugParams';
 import { devQuery } from './devQuery';
 import { SETTING_NAMES, settingValues, type Settings } from './settings';
+import { isCode, readCode, ROOM_CODE } from './coop/roomCode';
 
 /** A mode as the Play screen offers it: which options its match screen shows (names in `DEBUG_PARAM_SPECS`). */
 export interface ModeEntry {
@@ -78,6 +79,12 @@ const LOW_QUALITY: Readonly<Record<string, string>> = { res: '1', shadows: 'off'
 /** The main menu's items. */
 export const MAIN_ITEMS = ['Play', 'Store', 'Settings'] as const;
 
+/** The main menu on the hosted site, where co-op is by room code (hosting plan step 4). */
+export const HOSTED_MAIN_ITEMS = ['Play', 'Co-op', 'Store', 'Settings'] as const;
+
+/** The Co-op screen's items, and the Join screen's (hosted site). */
+const COOP_ITEMS = { host: 'Host', join: 'Join' } as const;
+
 const BACK = 'Back';
 const START = 'Start';
 /** A lobby match screen's last word: the match is set, and the lobby shows it. */
@@ -92,6 +99,8 @@ const LOBBY = {
   loadout: 'Loadout',
   store: 'Store',
   settings: 'Settings',
+  copyLink: 'Copy link',
+  leave: 'Leave',
 } as const;
 
 /** The co-op lobby as this page sees it: its seat, what the relay last said, and whether there are weapons to choose. */
@@ -99,6 +108,8 @@ export interface LobbyView {
   readonly seat: number;
   readonly state: LobbyState | undefined;
   readonly loadout: boolean;
+  /** Hosted co-op: the room's code, shown with Copy link and Leave (hosting plan step 4). */
+  readonly room?: string;
 }
 
 /** What a choice on the title menus asks the app to do. */
@@ -116,7 +127,15 @@ export type TitleAction =
   /** Lobby, player 1: the match is set: its query, and in words for player 2. */
   | { readonly kind: 'setup'; readonly query: string; readonly label: string }
   /** Lobby, player 1: Start, player 2 being ready. */
-  | { readonly kind: 'launch' };
+  | { readonly kind: 'launch' }
+  /** Hosted co-op: make a room and open its lobby. */
+  | { readonly kind: 'host' }
+  /** Hosted co-op: open the lobby of room `code`, once the relay says it exists. */
+  | { readonly kind: 'join'; readonly code: string }
+  /** Hosted lobby: copy the link that opens this room. */
+  | { readonly kind: 'copyLink' }
+  /** Hosted lobby: leave the room for the main menu. */
+  | { readonly kind: 'leave' };
 
 type Screen =
   | { readonly kind: 'main' }
@@ -124,7 +143,11 @@ type Screen =
   | { readonly kind: 'setup'; readonly entry: ModeEntry }
   /** The map browser (menus plan step 5), opened from a mode's Map row. */
   | { readonly kind: 'maps'; readonly entry: ModeEntry }
-  | { readonly kind: 'settings' };
+  | { readonly kind: 'settings' }
+  /** Hosted site: Host or Join. */
+  | { readonly kind: 'coop' }
+  /** Hosted site: typing the code of a room to join. */
+  | { readonly kind: 'join' };
 
 const NONE: TitleAction = { kind: 'none' };
 
@@ -145,6 +168,10 @@ export class TitleMenus {
   private matchEntry: ModeEntry;
   /** The map browser's cards, made when first shown (the generated one takes a moment). */
   private cards: MapCard[] | undefined;
+  /** Join: the code typed so far. */
+  private code = '';
+  /** A line the app has for the screen up now (a room that couldn't be made, a link copied); gone when the screen changes. */
+  private noteText: string | undefined;
 
   /** `values`: every option as the URL has it now (`currentDevValues`); the match screens start from them. */
   constructor(
@@ -154,6 +181,8 @@ export class TitleMenus {
     private readonly specs: readonly DebugParamSpec[] = DEBUG_PARAM_SPECS,
     /** A map's picture for its card (drawn by the UI; none in tests). */
     private readonly mapPicture: (card: MapCard) => string = () => '',
+    /** The hosted site: co-op by room code, from the main menu's Co-op (hosting plan step 4). */
+    private readonly hosted = false,
   ) {
     this.values = { ...values };
     this.settings = { ...settings };
@@ -165,6 +194,18 @@ export class TitleMenus {
   /** Which screen is up, so a choice that leaves it there can keep the highlight. */
   get screenKind(): Screen['kind'] {
     return this.screen.kind;
+  }
+
+  /** A line for the screen up now, from the app: why Host or Join didn't work, or that the link was copied. */
+  note(text: string | undefined): void {
+    this.noteText = text;
+  }
+
+  /** Join: what is in the code field now; returns it as kept (capitals, the alphabet only, a pasted link's code). */
+  type(text: string): string {
+    this.code = readCode(text);
+    this.noteText = undefined;
+    return this.code;
   }
 
   /** Co-op: show the lobby as the relay says it stands, in place of the main menu. */
@@ -182,8 +223,32 @@ export class TitleMenus {
     switch (this.screen.kind) {
       case 'main':
         return this.lobbyView === undefined
-          ? { title: 'HARDPOINT', items: MAIN_ITEMS, selected: selected ?? 0 }
+          ? {
+              title: 'HARDPOINT',
+              lines: this.noted(),
+              items: this.mainItems(),
+              selected: selected ?? 0,
+            }
           : this.lobbyContent(this.lobbyView, selected);
+      case 'coop':
+        return {
+          title: 'CO-OP',
+          lines: [
+            'Two players, over the internet',
+            'Host: make a room and send its link · Join: type the code you were sent',
+            ...this.noted(),
+          ],
+          items: [COOP_ITEMS.host, COOP_ITEMS.join, BACK],
+          selected: selected ?? 0,
+        };
+      case 'join':
+        return {
+          title: 'JOIN',
+          lines: ['Type the room code, or paste the link', ...this.noted()],
+          field: { value: this.code, placeholder: 'K7MP3Q', length: ROOM_CODE.length },
+          items: [COOP_ITEMS.join, BACK],
+          selected: selected ?? 0,
+        };
       case 'modes':
         return {
           title: this.lobbyView === undefined ? 'PLAY' : 'MATCH',
@@ -241,13 +306,39 @@ export class TitleMenus {
         if (this.lobbyView !== undefined) {
           return this.chooseInLobby(this.lobbyView, index);
         }
-        if (MAIN_ITEMS[index] === 'Play') {
-          this.screen = { kind: 'modes' };
-        } else if (MAIN_ITEMS[index] === 'Settings') {
-          this.screen = { kind: 'settings' };
-          this.settingsChanged = false;
+        {
+          const item = this.mainItems()[index];
+          if (item === 'Play') {
+            this.screen = { kind: 'modes' };
+          } else if (item === 'Co-op') {
+            this.go({ kind: 'coop' });
+          } else if (item === 'Settings') {
+            this.screen = { kind: 'settings' };
+            this.settingsChanged = false;
+          }
+          return item === 'Store' ? { kind: 'store' } : NONE;
         }
-        return MAIN_ITEMS[index] === 'Store' ? { kind: 'store' } : NONE;
+      case 'coop':
+        if (index === 0) {
+          return { kind: 'host' };
+        }
+        if (index === 1) {
+          this.code = '';
+          this.go({ kind: 'join' });
+        } else {
+          this.go({ kind: 'main' });
+        }
+        return NONE;
+      case 'join':
+        if (index === 0) {
+          if (isCode(this.code)) {
+            return { kind: 'join', code: this.code };
+          }
+          this.noteText = `A room code is ${ROOM_CODE.length} characters`;
+          return NONE;
+        }
+        this.go({ kind: 'coop' });
+        return NONE;
       case 'settings':
         return index === SETTING_NAMES.length ? this.leaveSettings() : NONE;
       case 'modes': {
@@ -319,6 +410,12 @@ export class TitleMenus {
     switch (this.screen.kind) {
       case 'main':
         return undefined;
+      case 'coop':
+        this.go({ kind: 'main' });
+        return NONE;
+      case 'join':
+        this.go({ kind: 'coop' });
+        return NONE;
       case 'settings':
         return this.leaveSettings();
       case 'setup':
@@ -333,6 +430,20 @@ export class TitleMenus {
     }
   }
 
+  private mainItems(): readonly string[] {
+    return this.hosted ? HOSTED_MAIN_ITEMS : MAIN_ITEMS;
+  }
+
+  /** To another screen: the note was for the one left. */
+  private go(screen: Screen): void {
+    this.screen = screen;
+    this.noteText = undefined;
+  }
+
+  private noted(): string[] {
+    return this.noteText === undefined ? [] : [this.noteText];
+  }
+
   /** The modes the Play (or lobby's Match) screen lists. */
   private modes(): readonly ModeEntry[] {
     return this.lobbyView === undefined
@@ -344,7 +455,16 @@ export class TitleMenus {
     const ready = view.state?.players[1]?.ready === true;
     const first =
       view.seat === 1 ? [LOBBY.match, LOBBY.start] : [ready ? LOBBY.notReady : LOBBY.ready];
-    return [...first, ...(view.loadout ? [LOBBY.loadout] : []), LOBBY.store, LOBBY.settings];
+    const room = view.room === undefined ? [] : [LOBBY.copyLink];
+    const leave = view.room === undefined ? [] : [LOBBY.leave];
+    return [
+      ...first,
+      ...room,
+      ...(view.loadout ? [LOBBY.loadout] : []),
+      LOBBY.store,
+      LOBBY.settings,
+      ...leave,
+    ];
   }
 
   private lobbyContent(view: LobbyView, selected: number | undefined): MenuContent {
@@ -361,13 +481,22 @@ export class TitleMenus {
       view.seat !== 1
         ? 'Player 1 starts the match'
         : !partnerIn
-          ? 'Waiting for player 2: on their Mac, the same address, ?coop=on'
+          ? view.room === undefined
+            ? 'Waiting for player 2: on their Mac, the same address, ?coop=on'
+            : 'Waiting for player 2: send them the link (Copy link) or the code'
           : partnerReady
             ? 'Both ready: Start'
             : 'Start once player 2 is ready';
     return {
       title: 'CO-OP LOBBY',
-      lines: [`Match: ${match}`, `Player 1${you(1)}: here`, `Player 2${you(2)}: ${second}`, next],
+      lines: [
+        ...(view.room === undefined ? [] : [`Room: ${view.room}`]),
+        `Match: ${match}`,
+        `Player 1${you(1)}: here`,
+        `Player 2${you(2)}: ${second}`,
+        next,
+        ...this.noted(),
+      ],
       items: this.lobbyItems(view),
       selected: selected ?? 0,
     };
@@ -392,6 +521,10 @@ export class TitleMenus {
         this.screen = { kind: 'settings' };
         this.settingsChanged = false;
         return NONE;
+      case LOBBY.copyLink:
+        return { kind: 'copyLink' };
+      case LOBBY.leave:
+        return { kind: 'leave' };
       default:
         return NONE;
     }

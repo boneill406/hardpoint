@@ -1,6 +1,6 @@
 # Plan: hosting the game (co-op over the internet)
 
-_Status: **approved** 2026-12-28 (Brendan: Cloudflare, unlisted with room codes, the other defaults as recommended; `wrangler` approved as a dev dependency with Cloudflare). Steps: 1 ✅ 2 ✅ 3 ✅ 4 ⬜ 5 ⬜ 6 ⬜ 7 ⬜._
+_Status: **approved** 2026-12-28 (Brendan: Cloudflare, unlisted with room codes, the other defaults as recommended; `wrangler` approved as a dev dependency with Cloudflare). Steps: 1 ✅ 2 ✅ 3 ✅ 4 ✅ 5 ⬜ 6 ◐ 7 ⬜._
 
 **Goal:** Brendan and Liam play co-op from different houses. Each opens one link, with nothing running on either Mac. Solo play works from the same link.
 
@@ -122,6 +122,7 @@ Each step is its own branch, merged on green CI as usual.
      - Join asks for a code.
    - Dev and wifi play skip this: one room, as now.
    - The match query still carries the match (T-277); the code rides along as `room=`.
+   - Done 2026-12-28, as Brendan confirmed: on the hosted site the main menu has **Co-op** (Host, Join). Host asks `POST /relay/new` and reloads into the room's lobby (`?coop=host&room=CODE`), which shows `Room: CODE` with **Copy link** and **Leave**. Join takes a typed code or a pasted link (`readCode`) and checks the room first with `POST /relay/<code>` (426: there; 404: no such room, said on the screen), so a mistyped code doesn't sit on "connecting…". A link to a room that has gone sends the page to the main menu, saying so. The hosted build gets `VITE_RELAY_URL=/relay` from `npm run deploy` and `npm run relay:dev`. Checked on `wrangler dev` in two headless Chrome pages: Host, Join by a pasted lowercase link, Ready, Start, a run; a wrong code; a link to a room that doesn't exist; and a guest's link cut mid-run, back in run 1 through the Durable Object (T-283).
 5. **Build checks.**
    - Both pages must run the same build, or lockstep drifts at once.
    - The build stamps a build id (the git commit) into the page, and `hp:coop:join` sends it.
@@ -130,9 +131,9 @@ Each step is its own branch, merged on green CI as usual.
    - Add an art credits screen (from `art/LICENSES.md`), since CC BY asks for credit wherever the models are shown, and the site would be the first place they're shown publicly.
 6. **Over the internet.**
    - A ping in the lobby, shown as "Liam: 38 ms".
-   - Host-scheduled by default on the hosted site (D5).
+   - Host-scheduled by default on the hosted site (D5). ✅ with step 4: Host's and Join's links open `?coop=host`.
    - Inputs sent two ticks at a time if the message count matters (D1).
-   - Then one real session from two houses. P99 onward in the playtest plan:
+   - Then one real session from two houses (P102 onward in the playtest plan):
      - does it play smoothly;
      - how far behind does player 2 feel;
      - does a dropped wifi come back on its own;

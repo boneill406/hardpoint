@@ -180,4 +180,83 @@ describe('title menus', () => {
     const browser = menus.content();
     expect(browser.items[0]).toEqual({ label: 'Co-op arena', picture: '' });
   });
+
+  describe('hosted co-op (hosting plan step 4)', () => {
+    const hostedMenus = (search = ''): TitleMenus =>
+      new TitleMenus(
+        currentDevValues(search, DEBUG_PARAM_SPECS),
+        {},
+        DEBUG_PARAM_SPECS,
+        () => '',
+        true,
+      );
+
+    it('the main menu has Co-op, whose screen offers Host and Join', () => {
+      const menus = hostedMenus();
+      expect(menus.content().items).toEqual(['Play', 'Co-op', 'Store', 'Settings']);
+      menus.choose(1);
+      expect(menus.content().title).toBe('CO-OP');
+      expect(menus.content().items).toEqual(['Host', 'Join', 'Back']);
+      expect(menus.choose(0)).toEqual({ kind: 'host' });
+      menus.choose(2);
+      expect(menus.content().title).toBe('HARDPOINT');
+    });
+
+    it('Join takes a typed or pasted code, tidied, and only a whole one', () => {
+      const menus = hostedMenus();
+      menus.choose(1);
+      menus.choose(1);
+      expect(menus.content().field).toEqual({ value: '', placeholder: 'K7MP3Q', length: 6 });
+      expect(menus.type('k7m')).toBe('K7M');
+      expect(menus.choose(0)).toEqual({ kind: 'none' });
+      expect(menus.content().lines).toContain('A room code is 6 characters');
+      expect(menus.type('https://x.workers.dev/?coop=host&room=k7mp3q')).toBe('K7MP3Q');
+      expect(menus.content().lines).not.toContain('A room code is 6 characters');
+      expect(menus.choose(0)).toEqual({ kind: 'join', code: 'K7MP3Q' });
+      menus.back();
+      expect(menus.content().title).toBe('CO-OP');
+    });
+
+    it("shows the app's note on the screen up now, until the screen changes", () => {
+      const menus = hostedMenus();
+      menus.choose(1);
+      menus.note('Too many rooms made from here this hour: try again later');
+      expect(menus.content().lines).toContain(
+        'Too many rooms made from here this hour: try again later',
+      );
+      menus.back();
+      expect(menus.content().lines).toEqual([]);
+    });
+
+    it("a room's lobby shows its code, with Copy link and Leave", () => {
+      const menus = hostedMenus('?coop=host&room=K7MP3Q');
+      menus.setLobby({
+        seat: 1,
+        loadout: false,
+        room: 'K7MP3Q',
+        state: {
+          players: [
+            { present: true, ready: false },
+            { present: false, ready: false },
+          ],
+          match: undefined,
+        },
+      });
+      const content = menus.content();
+      expect(content.lines?.[0]).toBe('Room: K7MP3Q');
+      expect(content.lines).toContain(
+        'Waiting for player 2: send them the link (Copy link) or the code',
+      );
+      expect(content.items).toEqual(['Match', 'Start', 'Copy link', 'Store', 'Settings', 'Leave']);
+      expect(menus.choose(2)).toEqual({ kind: 'copyLink' });
+      expect(menus.choose(5)).toEqual({ kind: 'leave' });
+    });
+
+    it("the room's code rides along in the match player 1 sets", () => {
+      const menus = hostedMenus('?coop=host&room=K7MP3Q');
+      menus.setLobby({ seat: 1, loadout: false, room: 'K7MP3Q', state: undefined });
+      expect(menus.matchSetup().query).toContain('room=K7MP3Q');
+      expect(menus.matchSetup().query).toContain('coop=host');
+    });
+  });
 });

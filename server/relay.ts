@@ -1,4 +1,5 @@
-import { isCode, makeCode, RELAY_LIMITS } from './relayRules';
+import { isCode, makeCode } from '../src/app/coop/roomCode';
+import { RELAY_LIMITS } from './relayRules';
 import type { LimitObject } from './LimitObject';
 import type { RoomObject } from './RoomObject';
 

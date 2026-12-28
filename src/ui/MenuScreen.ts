@@ -67,7 +67,18 @@ export interface MenuContent {
   readonly columns?: number;
   /** A line under the items about the highlighted one, by index (the store's weapons); none for the rest. */
   readonly hints?: readonly (string | undefined)[];
+  /** A text field above the items (Join's room code): what it holds, its placeholder, and its length. */
+  readonly field?: MenuField;
 }
+
+export interface MenuField {
+  readonly value: string;
+  readonly placeholder: string;
+  readonly length: number;
+}
+
+/** Keys a menu's text field leaves to the menu: Enter chooses, Esc goes back, up and down move. */
+const FIELD_PASSES = new Set(['Enter', 'NumpadEnter', 'Escape', 'ArrowUp', 'ArrowDown']);
 
 const CSS = `
 .menu { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
@@ -108,6 +119,10 @@ const CSS = `
 .menu-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; }
 .menu-card img { display: block; image-rendering: pixelated; }
 .menu-card small { opacity: 0.7; font-size: 11px; letter-spacing: 0.05em; text-transform: none; }
+.menu-field { font: 700 28px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.4em; text-align: center;
+  text-transform: uppercase; width: 9em; padding: 10px 0 10px 0.4em; color: #f2e6b8; background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(242, 230, 184, 0.5); outline: none; user-select: text; }
+.menu-field::placeholder { color: rgba(242, 230, 184, 0.25); }
 `;
 
 /**
@@ -131,6 +146,8 @@ export class MenuScreen {
     private readonly onChoose: (index: number) => void,
     /** A choice was stepped: 1 = next value, −1 = the one before. */
     private readonly onStep: (index: number, step: 1 | -1) => void = () => undefined,
+    /** The text field was typed in: what it holds; returns what it should show (tidied). */
+    private readonly onField: (text: string) => string = (text) => text,
   ) {
     this.style = document.createElement('style');
     this.style.textContent = CSS;
@@ -198,6 +215,7 @@ export class MenuScreen {
       line.textContent = text;
       this.root.append(line);
     }
+    const field = content.field === undefined ? undefined : this.textField(content.field);
     const list = document.createElement('div');
     list.className = 'menu-items';
     this.columns = content.columns;
@@ -240,6 +258,34 @@ export class MenuScreen {
     this.navigator.reset(this.buttons.length, content.selected);
     this.highlight(this.navigator.index);
     this.root.hidden = false;
+    field?.focus();
+  }
+
+  /**
+   * A text field, placed before the items. Its keys are its own: they never
+   * reach the game or the menu's own keys (W and S move the menu), but for
+   * Enter, Esc and up / down, which work the menu as anywhere else.
+   */
+  private textField(spec: MenuField): HTMLInputElement {
+    const input = document.createElement('input');
+    input.className = 'menu-field';
+    input.value = spec.value;
+    input.placeholder = spec.placeholder;
+    input.maxLength = spec.length * 8; // room for a pasted link, tidied to the code
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.addEventListener('input', () => {
+      input.value = this.onField(input.value);
+    });
+    for (const type of ['keydown', 'keyup'] as const) {
+      input.addEventListener(type, (event) => {
+        if (!FIELD_PASSES.has(event.code)) {
+          event.stopPropagation();
+        }
+      });
+    }
+    this.root.append(input);
+    return input;
   }
 
   /** The item highlighted now, to keep it when the same screen is shown again (the lobby's changes). */
