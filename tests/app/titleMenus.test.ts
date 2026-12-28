@@ -11,7 +11,7 @@ const indexOf = (name: string): number => MODE_ENTRIES.findIndex((entry) => entr
 describe('title menus', () => {
   it('Play lists every mode; a mode shows its own options, then Start, highlighted first', () => {
     const menus = menusFor('');
-    expect(menus.content().items).toEqual(['Play', 'Store']);
+    expect(menus.content().items).toEqual(['Play', 'Store', 'Settings']);
     menus.choose(0);
     expect(menus.content().items).toEqual([...MODE_ENTRIES.map((entry) => entry.name), 'Back']);
     menus.choose(indexOf('Campaign'));
@@ -56,12 +56,30 @@ describe('title menus', () => {
 
   it('Back goes a screen up, and Store asks for the store', () => {
     const menus = menusFor('');
-    expect(menus.back()).toBe(false);
+    expect(menus.back()).toBeUndefined();
     menus.choose(0);
     menus.choose(indexOf('Rooms'));
-    expect(menus.back()).toBe(true);
+    expect(menus.back()).toEqual({ kind: 'none' });
     expect(menus.content().title).toBe('PLAY');
     menus.back();
     expect(menus.choose(1)).toEqual({ kind: 'store' });
+  });
+
+  it('Settings steps each setting from what was saved, and on leaving hands back the changes to save', () => {
+    const menus = new TitleMenus(currentDevValues('', DEBUG_PARAM_SPECS), { shadows: 'off' });
+    menus.choose(2);
+    const items = menus.content().items;
+    expect(items[2]).toEqual({ label: 'Shadows', value: 'off' });
+    expect(items.at(-1)).toBe('Back');
+    expect(menus.back()).toEqual({ kind: 'none' }); // nothing changed: no reload
+    menus.choose(2);
+    menus.step(0, 1); // quality: full → low
+    expect(menus.back()).toEqual({
+      kind: 'settings',
+      settings: { shadows: 'off', quality: 'low' },
+    });
+    expect(menus.content().title).toBe('HARDPOINT');
+    menus.choose(2);
+    expect(menus.content().items[3]).toEqual({ label: 'Bloom', value: 'off' }); // as low quality has it
   });
 });

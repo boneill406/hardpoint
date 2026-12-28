@@ -15,7 +15,7 @@ Brendan (2026-12-27): "can you create a new menu screen? some of the main button
 
 ## Build order
 1. ✅ **Main menu and match setup (solo):** the title is a main menu (Play, Store); Play lists the modes, a mode shows its match options, Start reloads into the match (`app/titleMenus`).
-2. ⬜ **Settings:** graphics (quality, resolution, shadows, bloom, silhouettes, look), feel (shake, hit-stop, aim assist), controls (pad scheme, view).
+2. ✅ **Settings:** graphics (quality, resolution, shadows, bloom, silhouettes, look), feel (shake, hit-stop, aim assist), controls (pad scheme, camera); saved in localStorage (`app/settings`), applied under the URL at startup (`withSettings`), the page reloading on leaving Settings after a change.
 3. ⬜ **Store:** prices re-ranked ×2, a line on what each weapon does.
 4. ⬜ **Co-op lobby:** both players, ready, player 1's setup and Start, Store and Loadout before the match, back to the lobby after; new relay messages.
 5. ⬜ **Map browser:** a card per map with a top-down preview, size, gates and cover; filters later.

@@ -58,6 +58,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Menus 2: Settings (2026-12-27)
+Step 2 of the [menus plan](plans/menus.md) (D4).
+- **Built:** Settings on the main menu: quality, resolution, shadows, bloom, silhouettes, look; screen shake, hit-stop, aim assist; pad scheme, camera. Left / right changes one; leaving Settings after a change saves them on this Mac (`app/settings`, localStorage `hardpoint.settings`) and reloads the page, since most are read as it starts. At startup the saved settings are added to the page's options where the URL doesn't set one itself (`withSettings`), so the dev panel and shared links still win. With quality low, the rows it covers show what low makes them.
+- **Checked:** `settings.test.ts` (under the URL, read back, every setting steppable), `titleMenus.test.ts` (Settings from what was saved, changes handed back on leaving, nothing to save and no reload if none); headless Chrome: quality low saved, the page reloaded without shadows (128 → 72 draw calls). Lint, typecheck, tests, build.
+
 ### Menus 1: a main menu, and a match screen for each mode (2026-12-27)
 Step 1 of the [menus plan](plans/menus.md) (Brendan: "a new menu screen … Play, Store, Settings … when you click play, allow the user to select the mode and configure some options").
 - **Built:** the title is a main menu: Play and Store (the unlock screen, renamed; the summary's button too). Play lists Wave survival, Campaign, Rooms and Sandbox; each has a match screen with a line on the mode and only its own options, stepped with left / right (waves: map, allies; campaign: doors, allies; sandbox: hunters, squads, squad kind, dummies, vehicle), then Start, highlighted first. Start reloads the page with them as URL options and the match starts as it loads (T-276); the URL's dev options are kept, the playground turns on for the sandbox and off otherwise, and outside the sandbox you drive the tank. Esc goes back a screen. `app/titleMenus` (pure) holds the screens.

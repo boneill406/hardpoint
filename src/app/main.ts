@@ -97,7 +97,8 @@ import {
 } from './weaponChoice';
 import { HitStop } from './HitStop';
 import { starsLine, summaryItems, UNLOCK_ORDER, unlocksMenu } from './progressMenus';
-import { TitleMenus } from './titleMenus';
+import { TitleMenus, type TitleAction } from './titleMenus';
+import { parseSettings, serializeSettings, SETTINGS_KEY, withSettings } from './settings';
 import {
   buy,
   earn,
@@ -498,7 +499,9 @@ function vehiclePicture(def: VehicleDef, renderer: Renderer): MenuPicture {
 }
 
 async function start(): Promise<void> {
-  const debug = coopParams(readDebugParams(window.location.search));
+  // Settings (menus plan D4) apply under the URL: an option in the address wins.
+  const settings = parseSettings(localStorage.getItem(SETTINGS_KEY));
+  const debug = coopParams(readDebugParams(withSettings(window.location.search, settings)));
   logDebug(debug);
   // Co-op (ADR-0010): join the relay at once, so the other page can pair while this one loads.
   const coopStatus = debug.coop === 'off' ? undefined : new CoopStatus(document.body);
@@ -588,7 +591,23 @@ async function start(): Promise<void> {
   // Debug weapon picker (playground): picks become refits, applied on the next tick and kept on restart.
   const weaponChoice: WeaponChoice = {};
   // The title's menus: Play (a mode, its match options), the Store (menus plan).
-  const titleMenus = new TitleMenus(currentDevValues(window.location.search, DEBUG_PARAM_SPECS));
+  const titleMenus = new TitleMenus(
+    currentDevValues(window.location.search, DEBUG_PARAM_SPECS),
+    settings,
+  );
+  /** What a title menu choice asks for: the store, a match, or settings saved and applied. */
+  const titleAction = (action: TitleAction): void => {
+    if (action.kind === 'store') {
+      flow.openUnlocks();
+    } else if (action.kind === 'start') {
+      startMatch(action.query);
+    } else if (action.kind === 'settings') {
+      localStorage.setItem(SETTINGS_KEY, serializeSettings(action.settings));
+      window.location.reload(); // most of them are read as the page starts
+    } else {
+      menu.show(titleMenus.content());
+    }
+  };
   // Stars and the weapons bought with them, kept on this Mac (campaign plan D8).
   let unlocks: Unlocks = parseUnlocks(localStorage.getItem(UNLOCKS_KEY));
   const saveUnlocks = (): void => localStorage.setItem(UNLOCKS_KEY, serializeUnlocks(unlocks));
@@ -832,10 +851,7 @@ async function start(): Promise<void> {
       else if (chosen === 'Store') flow.openUnlocks();
       else if (chosen === 'Title') toTitle();
     } else if (flow.state === 'title') {
-      const action = titleMenus.choose(index);
-      if (action.kind === 'store') flow.openUnlocks();
-      else if (action.kind === 'start') startMatch(action.query);
-      else menu.show(titleMenus.content());
+      titleAction(titleMenus.choose(index));
     } else if (flow.state === 'unlocks') {
       if (index >= UNLOCK_ORDER.length) flow.leaveUnlocks();
       else buyAt(index);
@@ -963,8 +979,11 @@ async function start(): Promise<void> {
     switch (flow.state) {
       case 'title':
         // The main menu, Play's modes, a mode's match options (menus plan).
-        if (has('back') && titleMenus.back()) {
-          menu.show(titleMenus.content());
+        if (has('back')) {
+          const action = titleMenus.back();
+          if (action !== undefined) {
+            titleAction(action);
+          }
           break;
         }
         if (has('up')) menu.move(-1);
