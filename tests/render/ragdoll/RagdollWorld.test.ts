@@ -138,6 +138,10 @@ function byTheCrate(push: number, seed: number): Omit<Death, 'cause' | 'ragdoll'
   return { push, seed, probe, ...room };
 }
 
+const env = import.meta.env as Readonly<Record<string, string | undefined>>;
+/** What fifteen bodies' step may cost (ms): 4 here, 8 on CI (GitHub sets `CI`). */
+const FRAME_BUDGET_MS = env.CI === 'true' ? 8 : 4;
+
 describe('corpses in the physics (ragdoll plan R1b, Jolt)', () => {
   it.each(SOLDIER_KITS)(
     'a soldier with a %s, shot dead every way, comes to rest on the floor and goes still',
@@ -323,8 +327,10 @@ describe('corpses in the physics (ragdoll plan R1b, Jolt)', () => {
     }
     const perFrame = (performance.now() - start) / 60;
     expect(fallen.physics.awake).toBe(15);
-    // About a millisecond on a laptop; generous, for slower CI machines.
-    expect(perFrame).toBeLessThan(4);
+    // About a millisecond on a laptop. CI's shared machines, running every
+    // test file at once, reached 4.8 and 4.96 ms (2026-12-27, 2026-12-28):
+    // twice the budget there, still far under a frame's 16.7 ms.
+    expect(perFrame).toBeLessThan(FRAME_BUDGET_MS);
     fallen.dispose();
   });
 

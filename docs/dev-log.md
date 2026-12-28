@@ -40,7 +40,7 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 | Issue | Workaround |
 |---|---|
 | In the Claude Code sandbox, npm fails with "cache contains root-owned files" (EPERM). The message is misleading: the sandbox blocks `~/.npm`; no files are root-owned | Run npm with `npm_config_cache="$TMPDIR/npm-cache"`. Do not `sudo chown` |
-| `RagdollWorld.test.ts` "fifteen falling at once step well within a frame" (a 4 ms a frame budget on the wall clock) sometimes fails in a full local `vitest run` with every file in parallel (twice on 2026-12-26); CI and the file alone pass | Rerun the file alone before suspecting the ragdolls |
+| `RagdollWorld.test.ts` "fifteen falling at once step well within a frame" (a 4 ms a frame budget on the wall clock) sometimes fails in a full local `vitest run` with every file in parallel (twice on 2026-12-26), and failed on CI twice (4.96 ms on 2026-12-27, 4.82 ms on 2026-12-28), so its budget is 8 ms on CI since 2026-12-28 (Brendan's pick), 4 ms locally | Locally, rerun the file alone before suspecting the ragdolls |
 | Dev server in the sandbox fails with `listen EPERM` | Fixed: `sandbox.network.allowLocalBinding: true` in `.claude/settings.local.json` (gitignored) |
 | Headless Chrome (used for screenshot/console checks) can't start in the sandbox | Run just that command outside the sandbox. Use `--use-angle=swiftshader --enable-unsafe-swiftshader` (software WebGL); `--disable-gpu` makes Babylon fail with "WebGL not supported" |
 | The Vite dev server started in the sandbox doesn't see file edits: after a change it went on serving the old modules (seen 2026-12-17) | For visual checks use `npx vite build` then `npx vite preview`, or start a fresh dev server on a new port after editing |
@@ -57,6 +57,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 ---
 
 ## Entries
+
+### 2026-12-28 · The ragdoll timing test: 8 ms on CI
+
+`RagdollWorld.test.ts` "fifteen falling at once" times 60 real steps of fifteen bodies against a wall-clock budget of 4 ms a frame (about 1 ms on a laptop). CI's shared machines, running every test file at once, went over it twice in two days (4.96 and 4.82 ms) on branches that didn't touch the ragdolls. Brendan's pick: 8 ms on CI (`CI=true`, which GitHub sets), still under half a 16.7 ms frame; 4 ms locally, as before.
 
 ### 2026-12-28 · Hosting 2: co-op over a transport, the dev server's or a plain websocket
 
