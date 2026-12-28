@@ -40,6 +40,12 @@ Props (below): ask him before working on them. **Playing as a soldier** was buil
 ## Chase view: merged without its extras (2026-12-17)
 V switches. Still missing (T-182): fights eased for it, a radar, controller support, a sky, and closer-up detail on walls and models. First person only by `?view=first`.
 
+## From the playtest results so far (Claude, 2026-12-28)
+Brendan's results reach section 4 (up to E18). Two notes to act on, once he says how:
+- **E14, the scout snags on crates** ("like it doesn't route around them"): a bug to look into. It circles you and never stops (`ScoutController`), so it may be steering its circle into cover instead of pathing round it.
+- **E15, the scout's MG overheats too quickly**: 1 s bursts, then 1.5 s cooling (`enemyWeapons` `ENEMY_MG`). Longer bursts, shorter cooling, or as is?
+Settled: E10 (the heavy's shell takes 20 of 100 on your front, 30 on a side: the Expect was reworded). C12's MG lands a little off the crosshair in chase; he called it close enough. Eight rows he passed changed afterward and are marked Redo in the doc (S1–S3, S8, S9, C10, G6, G18); new rows W17–W19 and P103–P118 cover what was built Dec 26–28.
+
 ## Hosted co-op to try (Claude, 2026-12-28)
 On Brendan's Mac: `git pull`, `npm install`, `npx wrangler login` (once), `npm run deploy` (it asks for a workers.dev subdomain the first time). Then main menu → Co-op → Host → Copy link, and send Liam the link. Playtest rows P102–P104: a whole run from two houses, a wifi drop, and Host / Join / a wrong code. Not checked yet in Safari (headless Chrome only): if Safari's console shows a Content-Security-Policy error on the relay's socket, say so (`public/_headers`, `connect-src`).
 
