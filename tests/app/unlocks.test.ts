@@ -9,7 +9,7 @@ import {
   starsFor,
   unlockedWeapons,
 } from '../../src/app/unlocks';
-import { STARTING_WEAPONS, WEAPON_COSTS } from '../../src/sim/defs/unlocks';
+import { STARTING_WEAPONS, WEAPON_COSTS, WEAPON_LINES } from '../../src/sim/defs/unlocks';
 import { WEAPONS } from '../../src/sim/defs/weapons';
 
 describe('unlocks', () => {
@@ -20,9 +20,9 @@ describe('unlocks', () => {
   });
 
   it('buys a weapon with stars, once, and never past what you have', () => {
-    const rich = earn(NO_UNLOCKS, 5);
+    const rich = earn(NO_UNLOCKS, 12);
     const bought = buy(rich, 'autocannon');
-    expect(bought).toEqual({ stars: 2, bought: ['autocannon'] });
+    expect(bought).toEqual({ stars: 3, bought: ['autocannon'] });
     expect(bought && buy(bought, 'autocannon')).toBeUndefined();
     expect(bought && buy(bought, 'railgun')).toBeUndefined();
     expect(buy(rich, 'light-cannon')).toBeUndefined(); // yours from the start
@@ -49,5 +49,12 @@ describe('unlocks', () => {
     for (const id of [...STARTING_WEAPONS, ...Object.keys(WEAPON_COSTS)]) {
       expect(WEAPONS[id], id).toBeDefined();
     }
+  });
+
+  it('lists prices cheapest first, each weapon with its store line, the flamethrower no longer cheap', () => {
+    const prices = Object.values(WEAPON_COSTS);
+    expect(prices).toEqual([...prices].sort((a, b) => a - b));
+    expect(Object.keys(WEAPON_LINES).sort()).toEqual(Object.keys(WEAPON_COSTS).sort());
+    expect(WEAPON_COSTS.flamethrower).toBeGreaterThanOrEqual(14);
   });
 });

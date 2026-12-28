@@ -1,5 +1,5 @@
 import { WEAPONS } from '../sim/defs/weapons';
-import { WEAPON_COSTS } from '../sim/defs/unlocks';
+import { WEAPON_COSTS, WEAPON_LINES } from '../sim/defs/unlocks';
 import type { MenuContent } from '../ui/MenuScreen';
 import type { Unlocks } from './unlocks';
 
@@ -11,7 +11,7 @@ export const UNLOCKS_BACK = 'Back';
 
 /**
  * The store (campaign plan D8; the unlock screen until the menus plan): each weapon with its price, or
- * "Unlocked"; Enter or a click buys the highlighted one if the stars cover it.
+ * "Unlocked", and a line on what the highlighted one does; Enter or a click buys the highlighted one if the stars cover it.
  */
 export function unlocksMenu(unlocks: Unlocks, selected = 0): MenuContent {
   const rows = UNLOCK_ORDER.map((id) => {
@@ -25,6 +25,7 @@ export function unlocksMenu(unlocks: Unlocks, selected = 0): MenuContent {
       'Stars: a room taken, five waves cleared, 25 kills, +3 for a win',
     ],
     items: [...rows, UNLOCKS_BACK],
+    hints: UNLOCK_ORDER.map((id) => WEAPON_LINES[id]),
     selected,
     columnLength: UNLOCK_COLUMN,
   };

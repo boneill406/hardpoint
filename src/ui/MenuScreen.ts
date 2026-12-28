@@ -54,6 +54,8 @@ export interface MenuContent {
   readonly selected?: number;
   /** Lays the items out in columns this many long, top to bottom, then left to right (a long list). */
   readonly columnLength?: number;
+  /** A line under the items about the highlighted one, by index (the store's weapons); none for the rest. */
+  readonly hints?: readonly (string | undefined)[];
 }
 
 const CSS = `
@@ -66,6 +68,7 @@ const CSS = `
 .menu-title.good { color: #9fef7a; }
 .menu-title.bad { color: #ff6a50; }
 .menu-line { opacity: 0.85; text-transform: uppercase; }
+.menu-hint { min-height: 1.3em; opacity: 0.85; color: #f2e6b8; }
 .menu-table { display: grid; grid-template-columns: auto auto; gap: 6px 28px; margin-top: 6px;
   padding: 12px 18px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.1); }
 .menu-tables { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start;
@@ -105,6 +108,8 @@ export class MenuScreen {
   private buttons: HTMLButtonElement[] = [];
   /** Which items are choices rather than buttons. */
   private choices: boolean[] = [];
+  private hints: readonly (string | undefined)[] = [];
+  private hint: HTMLDivElement | undefined;
 
   constructor(
     parent: HTMLElement,
@@ -199,6 +204,13 @@ export class MenuScreen {
     if (this.buttons.length > 0) {
       this.root.append(list);
     }
+    this.hints = content.hints ?? [];
+    this.hint = undefined;
+    if (content.hints !== undefined) {
+      this.hint = document.createElement('div');
+      this.hint.className = 'menu-hint';
+      this.root.append(this.hint);
+    }
     this.navigator.reset(this.buttons.length, content.selected);
     this.highlight(this.navigator.index);
     this.root.hidden = false;
@@ -262,6 +274,9 @@ export class MenuScreen {
     this.buttons.forEach((button, i) => {
       button.classList.toggle('selected', i === this.navigator.index);
     });
+    if (this.hint !== undefined) {
+      this.hint.textContent = this.hints[this.navigator.index] ?? '';
+    }
   }
 }
 

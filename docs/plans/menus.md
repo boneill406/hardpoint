@@ -10,12 +10,12 @@ Brendan (2026-12-27): "can you create a new menu screen? some of the main button
 | D2 | Each mode's match screen shows only its game options (waves: map, allies; campaign: doors, allies; rooms: none; sandbox: hunters, squads, squad kind, dummies, vehicle). Dev and playtest options stay in the dev panel | Brendan |
 | D3 | The playground follows the mode: on for the sandbox, off for the rest; the dev panel can change it after | Brendan: "with sandbox mode, playground is auto-enabled and can be disabled from the dev panel" |
 | D4 | Settings saved per Mac (localStorage); a URL option still wins | Players set them once; the dev panel stays the way to test |
-| D5 | Store prices re-ranked by power, about twice the old total (~170 stars) | Brendan's pick; the flamethrower was 3 |
+| D5 | Store prices re-ranked by power, about three times the old total (251 stars) | Brendan's pick (×2 first, then "triple prices instead of double"); the flamethrower was 3 |
 | D6 | The co-op lobby: player 1 sets mode, map and options and presses Start once both are ready; both can visit the Store and Loadout; after a match both come back to it | Brendan's pick |
 
 ## Build order
 1. ✅ **Main menu and match setup (solo):** the title is a main menu (Play, Store); Play lists the modes, a mode shows its match options, Start reloads into the match (`app/titleMenus`).
 2. ✅ **Settings:** graphics (quality, resolution, shadows, bloom, silhouettes, look), feel (shake, hit-stop, aim assist), controls (pad scheme, camera); saved in localStorage (`app/settings`), applied under the URL at startup (`withSettings`), the page reloading on leaving Settings after a change.
-3. ⬜ **Store:** prices re-ranked ×2, a line on what each weapon does.
+3. ✅ **Store:** prices re-ranked by power, 4–25 stars, 251 in all (was 2–8, 83; the flamethrower 3 → 14, the railgun 8 → 25; Brendan: triple, not double); under the list, a line on what the highlighted weapon does (`WEAPON_LINES` in `defs/unlocks`, `MenuContent.hints`). Weapons already bought stay bought.
 4. ⬜ **Co-op lobby:** both players, ready, player 1's setup and Start, Store and Loadout before the match, back to the lobby after; new relay messages.
 5. ⬜ **Map browser:** a card per map with a top-down preview, size, gates and cover; filters later.

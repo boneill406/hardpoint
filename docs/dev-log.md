@@ -58,6 +58,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-27 · Menus 3: Store prices and weapon lines
+**Built:** the Store's prices re-ranked by how much each weapon changes a fight, at about three times the old total (menus plan D5, Brendan: the flamethrower at 3 was too cheap; then "triple prices instead of double"): 4–25 stars, 251 in all (was 2–8, 83). Cheapest: smoke launcher 4, barricade and grenade launcher 5; the flamethrower 14, the flame projector 17; the top: gauss gun 20, laser 22, railgun 25. Under the list, a line on what the highlighted weapon does (`WEAPON_LINES`, data beside the prices in `defs/unlocks`), shown by a new optional `MenuContent.hints` (one per item; `MenuScreen` updates it on every highlight, keys or mouse).
+**Issues:** none. Stars saved and weapons bought on either Mac are kept: only prices changed.
+**Tests:** prices cheapest first, a line for every priced weapon, the flamethrower at 14 or more; the store's line for the highlighted weapon and none for Back; the buy test at the new autocannon price.
+
 ### Menus 2: Settings (2026-12-27)
 Step 2 of the [menus plan](plans/menus.md) (D4).
 - **Built:** Settings on the main menu: quality, resolution, shadows, bloom, silhouettes, look; screen shake, hit-stop, aim assist; pad scheme, camera. Left / right changes one; leaving Settings after a change saves them on this Mac (`app/settings`, localStorage `hardpoint.settings`) and reloads the page, since most are read as it starts. At startup the saved settings are added to the page's options where the URL doesn't set one itself (`withSettings`), so the dev panel and shared links still win. With quality low, the rows it covers show what low makes them.
