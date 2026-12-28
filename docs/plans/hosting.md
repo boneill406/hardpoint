@@ -1,6 +1,6 @@
 # Plan: hosting the game (co-op over the internet)
 
-_Status: **approved** 2026-12-28 (Brendan: Cloudflare, unlisted with room codes, the other defaults as recommended; `wrangler` approved as a dev dependency with Cloudflare). Steps: 1 ✅ 2 ⬜ 3 ⬜ 4 ⬜ 5 ⬜ 6 ⬜ 7 ⬜._
+_Status: **approved** 2026-12-28 (Brendan: Cloudflare, unlisted with room codes, the other defaults as recommended; `wrangler` approved as a dev dependency with Cloudflare). Steps: 1 ✅ 2 ✅ 3 ⬜ 4 ⬜ 5 ⬜ 6 ⬜ 7 ⬜._
 
 **Goal:** Brendan and Liam play co-op from different houses. Each opens one link, with nothing running on either Mac. Solo play works from the same link.
 
@@ -102,6 +102,7 @@ Each step is its own branch, merged on green CI as usual.
    - `CoopLink` sends and receives through a `CoopTransport`: `HmrTransport` (today's) or `SocketTransport` (a plain browser `WebSocket` to the relay URL).
    - The socket one reconnects with the tab's key after a drop, which the relay already understands (a reloaded page takes its own seat back).
    - Which one is used: the HMR socket when `import.meta.hot` exists (dev), otherwise the URL of the hosted relay built in (`VITE_RELAY_URL`).
+   - Done 2026-12-28: `CoopTransport`, `HmrTransport`, `SocketTransport` (reconnecting from 0.5 s, doubling to 8 s), `relayFrame` (JSON `{event, data}`, the hosted relay's too). Checked in two headless pages both ways: through the dev server, and a production build with `VITE_RELAY_URL` to a stand-in websocket server around `RelayRoom` (scratch, not in the repo): lobby, Start, both reloaded into the match, a run dealt, playing. A drop mid-match restarts the run (T-279).
 3. **The hosted relay.**
    - `server/relay.ts`: a Worker that serves the built game (`dist/`) and passes `/relay/<code>` to that room's Durable Object.
    - The object holds a `RelayRoom` and uses Cloudflare's WebSocket hibernation, so a quiet lobby costs nothing.

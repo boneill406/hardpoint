@@ -1,4 +1,7 @@
+import type { CoopTransport } from './CoopTransport';
+import { HmrTransport } from './HmrTransport';
 import type { TickInput } from './Lockstep';
+import { SocketTransport } from './SocketTransport';
 
 /** One seat as the lobby shows it. */
 export interface LobbySeat {
@@ -62,70 +65,93 @@ export interface CoopHandlers {
 
 /**
  * This page's end of co-op (ADR-0010): messages to and from the other page
- * through the dev server's relay (`tools/coopRelay`), over Vite's own
- * websocket. Each message carries its run's number, so one left over from a
- * run just restarted is dropped.
+ * through the relay, over a `CoopTransport`: the dev server's (`tools/coopRelay`,
+ * on Vite's own websocket), or a hosted one at `VITE_RELAY_URL` (hosting plan).
+ * Each message carries its run's number, so one left over from a run just
+ * restarted is dropped.
  */
 export class CoopLink {
   private run = 0;
 
-  /** Co-op needs the dev server (`npm run dev -- --host`); a production build has no relay. */
+  /** Whether there is a relay to reach: the dev server's, or a hosted one built in. */
   static available(): boolean {
-    return import.meta.hot !== undefined;
+    return HmrTransport.available() || relayUrl() !== undefined;
   }
 
-  constructor(handlers: CoopHandlers) {
-    const hot = import.meta.hot;
-    if (hot === undefined) {
-      throw new Error('Co-op needs the dev server');
-    }
-    hot.on('hp:coop:seat', ({ seat, phase }: { seat: number; phase: CoopPhase }) =>
+  constructor(
+    handlers: CoopHandlers,
+    private readonly transport: CoopTransport = defaultTransport(),
+  ) {
+    const on = <T>(event: string, handle: (data: T) => void): void =>
+      transport.on(event, (data) => handle(data as T));
+    on<{ seat: number; phase: CoopPhase }>('hp:coop:seat', ({ seat, phase }) =>
       handlers.onSeat(seat, phase),
     );
-    hot.on('hp:coop:lobby', (state: LobbyState) => handlers.onLobby(state));
-    hot.on('hp:coop:launch', ({ query }: { query: string }) => handlers.onLaunch(query));
-    hot.on('hp:coop:run', (run: CoopRun) => {
+    on<LobbyState>('hp:coop:lobby', (state) => handlers.onLobby(state));
+    on<{ query: string }>('hp:coop:launch', ({ query }) => handlers.onLaunch(query));
+    on<CoopRun>('hp:coop:run', (run) => {
       this.run = run.run;
       handlers.onRun(run);
     });
-    hot.on('hp:coop:msg', (data: { run: number; message: CoopMessage }) => {
+    on<{ run: number; message: CoopMessage }>('hp:coop:msg', (data) => {
       if (data.run === this.run) {
         handlers.onMessage(data.message);
       }
     });
-    hot.on('hp:coop:left', () => handlers.onLeft());
-    hot.on('hp:coop:full', () => handlers.onFull());
-    hot.send('hp:coop:join', { key: tabKey(), query: window.location.search });
+    on('hp:coop:left', () => handlers.onLeft());
+    on('hp:coop:full', () => handlers.onFull());
+    // Again on each reconnection: the relay gives this tab its seat back by its key.
+    transport.connect(() =>
+      transport.send('hp:coop:join', { key: tabKey(), query: window.location.search }),
+    );
   }
 
   send(message: CoopMessage): void {
-    import.meta.hot?.send('hp:coop:msg', { run: this.run, message });
+    this.transport.send('hp:coop:msg', { run: this.run, message });
   }
 
   /** Lobby, player 2: ready or not. */
   ready(on: boolean): void {
-    import.meta.hot?.send('hp:coop:ready', { on });
+    this.transport.send('hp:coop:ready', { on });
   }
 
   /** Lobby, player 1: the match chosen, as the query to load and in words for player 2. */
   setup(query: string, label: string): void {
-    import.meta.hot?.send('hp:coop:setup', { query, label });
+    this.transport.send('hp:coop:setup', { query, label });
   }
 
   /** Lobby, player 1: Start (the relay waits for player 2 to be ready). */
   launch(): void {
-    import.meta.hot?.send('hp:coop:launch', {});
+    this.transport.send('hp:coop:launch', {});
   }
 
   /** End the match: both pages back to the lobby. */
   toLobby(): void {
-    import.meta.hot?.send('hp:coop:lobby', {});
+    this.transport.send('hp:coop:lobby', {});
   }
 
   /** Asks the relay for a new run; both pages restart when it deals one. */
   restart(): void {
-    import.meta.hot?.send('hp:coop:restart', {});
+    this.transport.send('hp:coop:restart', {});
   }
+}
+
+/** The hosted relay's address, if the build was given one (`VITE_RELAY_URL`). */
+function relayUrl(): string | undefined {
+  const url: unknown = import.meta.env.VITE_RELAY_URL;
+  return typeof url === 'string' && url !== '' ? url : undefined;
+}
+
+/** The dev server's relay when this page came from it, else the hosted one. */
+function defaultTransport(): CoopTransport {
+  if (HmrTransport.available()) {
+    return new HmrTransport();
+  }
+  const url = relayUrl();
+  if (url === undefined) {
+    throw new Error('Co-op needs the dev server or a hosted relay');
+  }
+  return new SocketTransport(url);
 }
 
 /**
