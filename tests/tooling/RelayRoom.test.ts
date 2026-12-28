@@ -194,6 +194,45 @@ describe('relay room (hosting plan step 1)', () => {
       expect(last(reloaded, 'hp:coop:seat')).toEqual({ seat: 2, phase: 'lobby' });
     });
 
+    it('seats a page it refused once its partner reloads onto the same build, in any order', () => {
+      const room = new RelayRoom();
+      const [mine, his] = [page(), page()];
+      room.receive(mine, 'hp:coop:join', { key: 'mine', ...OLD });
+      room.receive(his, 'hp:coop:join', { key: 'his', ...OLD });
+      // A deploy: player 1 reloads first and is refused beside player 2's old page.
+      const mineNew = page();
+      room.receive(mineNew, 'hp:coop:join', { key: 'mine', ...NEW });
+      expect(last(mineNew, 'hp:coop:version')).toEqual({ yours: 'newer' });
+      room.leave(mine); // the old page's socket closes
+      expect(count(mineNew, 'hp:coop:seat')).toBe(0);
+      expect(count(mineNew, 'hp:coop:version')).toBe(1); // tried again, not told again
+      // Player 2 reloads onto the new build: both are seated, with no reload of player 1's.
+      const hisNew = page();
+      room.receive(hisNew, 'hp:coop:join', { key: 'his', ...NEW });
+      room.leave(his);
+      expect(last(hisNew, 'hp:coop:seat')).toEqual({ seat: 2, phase: 'lobby' });
+      expect(last(mineNew, 'hp:coop:seat')).toEqual({ seat: 1, phase: 'lobby' });
+      expect(last(mineNew, 'hp:coop:lobby')).toEqual({
+        players: [
+          { present: true, ready: false },
+          { present: true, ready: false },
+        ],
+        match: undefined,
+      });
+    });
+
+    it('seats a refused page when its partner leaves, and forgets one whose socket closed', () => {
+      const room = new RelayRoom();
+      const [mine, his, other] = [page(), page(), page()];
+      room.receive(mine, 'hp:coop:join', { key: 'mine', ...OLD });
+      room.receive(his, 'hp:coop:join', { key: 'his', ...NEW });
+      room.receive(other, 'hp:coop:join', { key: 'other', ...NEW });
+      room.leave(other); // gave up and closed: never seated later
+      room.leave(mine);
+      expect(last(his, 'hp:coop:seat')).toEqual({ seat: 2, phase: 'lobby' });
+      expect(count(other, 'hp:coop:seat')).toBe(0);
+    });
+
     it('treats a page that says no build as another build, the older one', () => {
       const room = new RelayRoom();
       const [mine, his] = [page(), page()];

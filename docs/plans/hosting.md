@@ -129,7 +129,7 @@ Each step is its own branch, merged on green CI as usual.
    - The relay refuses a different one with "Your partner is on a different version: reload".
    - Production builds already have source maps.
    - Add an art credits screen (from `art/LICENSES.md`), since CC BY asks for credit wherever the models are shown, and the site would be the first place they're shown publicly.
-   - Done 2026-12-28: the id is the commit and build time (`vite.config.ts`, `coop/buildStamp`, T-285); a page on another build than its partner's isn't seated, and both are told whose is older (`hp:coop:version`), so that one reloads. The main menu has Credits (`app/credits`: the three models and the three engines), kept in step with `art/LICENSES.md` by a test.
+   - Done 2026-12-28: the id is the commit and build time (`vite.config.ts`, `coop/buildStamp`, T-285); a page on another build than its partner's isn't seated, and both are told whose is older (`hp:coop:version`), so that one reloads; the room keeps the refused page and seats it once the builds match. The main menu has Credits (`app/credits`: the three models and the three engines), kept in step with `art/LICENSES.md` by a test.
 6. **Over the internet.**
    - A ping in the lobby, shown as "Liam: 38 ms".
    - Host-scheduled by default on the hosted site (D5). ✅ with step 4: Host's and Join's links open `?coop=host`.

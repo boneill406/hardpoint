@@ -52,7 +52,8 @@ export type RelayEvent = (typeof RELAY_EVENTS)[number];
  * Both pages must run the same build (hosting plan step 5), or their games
  * drift apart at once: a page joining with another build than its partner's
  * isn't seated, and each is told whose build is older (`hp:coop:version`), so
- * that one reloads.
+ * that one reloads. The room keeps the page it refused and seats it as soon as
+ * it can: once the partner reloads onto its build, or leaves.
  */
 export class RelayRoom {
   private readonly seats: (RelayClient | undefined)[] = [undefined, undefined];
@@ -60,6 +61,8 @@ export class RelayRoom {
   private readonly keys: (string | undefined)[] = [undefined, undefined];
   /** The build each seat's page runs, as it said when it joined. */
   private readonly builds: (PageBuild | undefined)[] = [undefined, undefined];
+  /** Pages refused for their build, with what they joined with, tried again whenever a seat changes. */
+  private readonly refused = new Map<RelayClient, Readonly<Record<string, unknown>>>();
   private readonly ready = [false, false];
   /** In the match: which seats' pages have loaded it. */
   private readonly inMatch = [false, false];
@@ -117,8 +120,10 @@ export class RelayRoom {
 
   /** `client`'s connection closed. A seat it no longer holds (taken back by its reload) is left alone. */
   leave(client: RelayClient): void {
+    this.refused.delete(client);
     const seat = this.seatOf(client);
     if (seat < 0) {
+      this.retryRefused();
       return;
     }
     this.seats[seat] = undefined;
@@ -130,12 +135,23 @@ export class RelayRoom {
     } else {
       this.seats[1 - seat]?.send('hp:coop:left', {});
     }
+    this.retryRefused();
   }
 
-  private join(client: RelayClient, data: Readonly<Record<string, unknown>>): void {
+  /** Seats the pages refused for their build that now can be (quietly: they were told once). */
+  private retryRefused(): void {
+    for (const [client, data] of [...this.refused]) {
+      this.refused.delete(client);
+      this.join(client, data, true);
+    }
+  }
+
+  /** `retry`: a page refused for its build, tried again; refused again, it isn't told again. */
+  private join(client: RelayClient, data: Readonly<Record<string, unknown>>, retry = false): void {
     if (this.seatOf(client) >= 0) {
       return;
     }
+    this.refused.delete(client);
     const key = typeof data.key === 'string' ? data.key : undefined;
     const own = key === undefined ? -1 : this.keys.indexOf(key);
     // Its own seat (taken over if its old page hasn't let go yet), else an empty one,
@@ -150,7 +166,8 @@ export class RelayRoom {
       return;
     }
     const build = buildOf(data);
-    if (!this.sameBuildAsPartner(seat, client, build)) {
+    if (!this.sameBuildAsPartner(seat, client, build, retry)) {
+      this.refused.set(client, data);
       return;
     }
     this.builds[seat] = build;
@@ -174,24 +191,32 @@ export class RelayRoom {
       });
       this.seats[other]?.send('hp:coop:back', {});
       this.log(`player ${seat + 1} back in run ${this.run}`);
-      return;
-    }
-    if (this.phase === 'lobby') {
+    } else if (this.phase === 'lobby') {
       this.showLobby();
     } else {
       this.enterMatch(seat, query);
     }
+    // A page refused for its build may fit beside this one.
+    this.retryRefused();
   }
 
   /**
    * Whether a page joining `seat` with `build` runs the same build as the page in
    * the other seat (if any). If not, it isn't seated, and both are told whose is older.
    */
-  private sameBuildAsPartner(seat: number, client: RelayClient, build: PageBuild): boolean {
+  private sameBuildAsPartner(
+    seat: number,
+    client: RelayClient,
+    build: PageBuild,
+    quiet: boolean,
+  ): boolean {
     const other = 1 - seat;
     const theirs = this.builds[other];
     if (this.seats[other] === undefined || theirs === undefined || theirs.id === build.id) {
       return true;
+    }
+    if (quiet) {
+      return false;
     }
     const yours: BuildAge =
       build.at > theirs.at ? 'newer' : build.at < theirs.at ? 'older' : 'different';
