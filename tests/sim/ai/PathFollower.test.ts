@@ -3,7 +3,7 @@ import { PathFollower, type FollowStep } from '../../../src/sim/ai/PathFollower'
 import { degToRad } from '../../../src/sim/core/angles';
 import type { Transform } from '../../../src/sim/core/Transform';
 import { Vec2 } from '../../../src/sim/core/Vec2';
-import { INSURGENT_AI } from '../../../src/sim/defs/ai';
+import { INSURGENT_AI, SCOUT_AI } from '../../../src/sim/defs/ai';
 
 const DRIVING = INSURGENT_AI.driving;
 const TICK = 1 / 60;
@@ -148,5 +148,84 @@ describe('PathFollower stuck recovery', () => {
     follower.setPath([new Vec2(0, 20)], Vec2.ZERO, false);
     const steps = holdStill(follower, pose(0, 0), windowTicks);
     expect(steps.every((step) => step.status === 'driving')).toBe(true);
+  });
+});
+
+describe('PathFollower look-out (wheels, playtest E14)', () => {
+  const WHEELS = SCOUT_AI.driving;
+  const LOOK_OUT = WHEELS.lookOut ?? { reach: 0, backUpTime: 0, maxBackUps: 0 };
+  const backUpTicks = Math.round(LOOK_OUT.backUpTime / TICK);
+  const wheeled = (path: Vec2[]): PathFollower => {
+    const follower = new PathFollower(WHEELS, TICK);
+    follower.setPath(path, Vec2.ZERO, false);
+    return follower;
+  };
+  // The goal ahead and to the right, so it steers right (+).
+  const goal = Vec2.fromHeading(degToRad(30)).scale(20);
+
+  it('with the arc ahead blocked, it backs up still turning the way it was steering, then asks for a new path', () => {
+    const follower = wheeled([goal]);
+    const turns: number[] = [];
+    const first = follower.update(pose(0, 0), undefined, (turn) => {
+      turns.push(turn);
+      return true;
+    });
+    expect(turns[0]).toBeGreaterThan(0);
+    expect(first).toMatchObject({ throttle: -1, turn: 1, status: 'unsticking' });
+    const rest = Array.from({ length: backUpTicks - 1 }, () => follower.update(pose(0, 0)));
+    expect(rest.at(-2)?.status).toBe('unsticking');
+    expect(rest.at(-1)?.status).toBe('replan');
+  });
+
+  it('a clear arc drives on as before', () => {
+    const plain = wheeled([goal]).update(pose(0, 0));
+    expect(wheeled([goal]).update(pose(0, 0), undefined, () => false)).toEqual(plain);
+  });
+
+  /** Stuck back-offs, holding still, before it gives up on the goal. */
+  const stuckTriesBeforeGivingUp = (follower: PathFollower): number => {
+    let tries = 0;
+    let was = false;
+    for (let i = 0; i < 2000; i++) {
+      const step = follower.update(pose(0, 0));
+      if (step.status === 'gave-up') return tries;
+      const now = step.status === 'unsticking';
+      if (now && !was) tries++;
+      was = now;
+    }
+    return tries;
+  };
+
+  it('backing up is never a stuck attempt: it gives up only after as many real tries as ever', () => {
+    const fresh = stuckTriesBeforeGivingUp(wheeled([goal]));
+    const follower = wheeled([goal]);
+    for (let i = 0; i < LOOK_OUT.maxBackUps * backUpTicks; i++) {
+      follower.update(pose(0, 0), undefined, () => true);
+    }
+    expect(stuckTriesBeforeGivingUp(follower)).toBe(fresh);
+  });
+
+  it('after its most back-ups in a row it drives on, and passing a waypoint lets it back up again', () => {
+    const follower = wheeled([new Vec2(0, 3), goal]);
+    let backUps = 0;
+    let was = false;
+    let last: FollowStep | undefined;
+    // Less than one stuck window past the last back-up, so only look-out back-ups count.
+    for (let i = 0; i < LOOK_OUT.maxBackUps * backUpTicks + 10; i++) {
+      last = follower.update(pose(0, 0), undefined, () => true);
+      const now = last.status === 'unsticking';
+      if (now && !was) backUps++;
+      was = now;
+    }
+    expect(backUps).toBe(LOOK_OUT.maxBackUps);
+    expect(last?.status).toBe('driving');
+    follower.update(pose(0, 2), undefined, () => false); // within look-ahead of the first waypoint
+    expect(follower.update(pose(0, 2), undefined, () => true).status).toBe('unsticking');
+  });
+
+  it('a follower with no look-out never asks', () => {
+    let asked = false;
+    following([goal]).update(pose(0, 0), undefined, () => (asked = true));
+    expect(asked).toBe(false);
   });
 });

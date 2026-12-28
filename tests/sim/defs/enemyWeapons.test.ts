@@ -63,7 +63,7 @@ describe('what the enemies’ guns come to', () => {
       damage: 1,
       speed: 90,
       spreadDegrees: 2.5,
-      shotsPerMinute: 252,
+      shotsPerMinute: 340, // 20-round bursts since playtest E15 (252 with 12)
     });
   });
 

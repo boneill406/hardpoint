@@ -58,9 +58,12 @@ describe('WindupLimiter: one windup per burst (M7-2b3)', () => {
       if (gun.tryFire()) fired.push(tick);
     }
     const gaps = fired.slice(1).map((tick, i) => tick - (fired[i] ?? 0));
+    const heat = SCOUT_MG.limiters.find((limiter) => limiter.kind === 'heat');
+    const burst = heat?.kind === 'heat' ? heat.roundsToOverheat : 0;
+    expect(burst).toBe(20); // playtest E15: 12 before
     expect(fired[0]).toBe(30); // 0.5 s of warning
-    expect(Math.max(...gaps.slice(0, 11))).toBeLessThanOrEqual(6); // then 12 rounds without another
-    expect(gaps[11]).toBeGreaterThanOrEqual(90 + 30); // reload, then a fresh warning
+    expect(Math.max(...gaps.slice(0, burst - 1))).toBeLessThanOrEqual(6); // then the burst without another
+    expect(gaps[burst - 1]).toBeGreaterThanOrEqual(90 + 30); // cooling, then a fresh warning
   });
 
   it('letting go in mid-burst for longer than the gap needs a new warning', () => {

@@ -143,8 +143,8 @@ A Humvee: fast, fragile, and never still. It circles you with its gun on you; le
 |---|---|
 | Armor (health) | 30: front and side ×1.0, rear ×1.25. Light cannon: 2 hits, or 1 from behind |
 | Drive speed / turn | 6.5 u/s. Wheels: it turns only while rolling, in a circle no tighter than 1.8 u; 2.15 × 1.3 u (P62, P64); mass 8, so you can shove it |
-| Machine gun | As the heavy's, with a 0.5 s warning sign before each **burst**, not each round |
-| Behavior | Circles at about 8 u (6.5 or 9.5 u where cover is in the way), firing within 13 u (P64; was 6.5 and 11). Turns back when the way round is blocked. Holds fire when an ally is in its line of fire |
+| Machine gun | As the heavy's, with a 0.5 s warning sign before each **burst**, not each round, and longer bursts: 20 rounds (1.6 s) before it must cool for 1.5 s (playtest E15, 2026-12-28; the heavy's are 12) |
+| Behavior | Circles at about 8 u (6.5 or 9.5 u where cover is in the way), firing within 13 u (P64; was 6.5 and 11). Turns back when the way round is blocked. When the arc it is turning on would put its nose into cover within 0.8 u, it backs up turning instead, a three-point turn (playtest E14, 2026-12-28: it snagged on crates). Holds fire when an ally is in its line of fire |
 
 ### Soldiers on foot (2026-12-17)
 Squads of three to five: rifles, a rocket team, a machine gun or a flamer, each with a sergeant (P3: a submachine gun, more health, a peaked cap with a red band, and hand grenades after a 1 s warning when you sit still 2 s in his range or hide where the squad last saw you). Each soldier is on his own, moving from cover to cover; a squad counts as one enemy and is about as dangerous as one light tank. Machine gun, blasts, fire and your tracks all work; a cannon shell goes through them. Details: [`plans/infantry.md`](plans/infantry.md).

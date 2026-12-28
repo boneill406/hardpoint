@@ -2,7 +2,7 @@ import { angleDelta } from '../core/angles';
 import { clamp } from '../core/scalar';
 import type { Transform } from '../core/Transform';
 import type { Vec2 } from '../core/Vec2';
-import type { DrivingDef } from './AiDef';
+import type { DrivingDef, LookOutDef } from './AiDef';
 
 /** What the follower wants this tick, and why. */
 export interface FollowStep {
@@ -48,6 +48,8 @@ export class PathFollower {
   private backOffThrottle: 1 | -1 = -1;
   private windowTicks = 0;
   private windowStart: Transform | undefined;
+  /** Back-ups in a row since the last waypoint (`DrivingDef.lookOut`). */
+  private backUps = 0;
 
   constructor(
     private readonly def: DrivingDef,
@@ -66,6 +68,7 @@ export class PathFollower {
     this.next = 0;
     if (!sameGoal) {
       this.attempts = 0;
+      this.backUps = 0;
     }
   }
 
@@ -84,8 +87,16 @@ export class PathFollower {
    * `onlyAheadClear`: asked when a back-off starts. True = something is right
    * behind and nothing ahead, so it pulls forward. A heavy parked with its tail
    * against a pillar used to reverse into it for good (M7-2b2, found by a soak run).
+   *
+   * `wayBlocked`: asked each tick it would drive forward, with the turn it
+   * would make, when the def has a `lookOut`. True = that arc runs into cover
+   * and there is room behind, so it backs up turning instead (playtest E14).
    */
-  update(pose: Transform, onlyAheadClear: () => boolean = () => false): FollowStep {
+  update(
+    pose: Transform,
+    onlyAheadClear: () => boolean = () => false,
+    wayBlocked?: (turn: number) => boolean,
+  ): FollowStep {
     if (this.reversing > 0) {
       return this.backOff();
     }
@@ -112,7 +123,23 @@ export class PathFollower {
       return this.backOff();
     }
     this.passWaypoints(pose.position);
-    return this.steer(pose, goal);
+    const step = this.steer(pose, goal);
+    const lookOut = this.def.lookOut;
+    if (lookOut !== undefined && step.throttle > 0 && this.backUps < lookOut.maxBackUps) {
+      if (wayBlocked?.(step.turn) === true) {
+        return this.backUp(step.turn, lookOut);
+      }
+    }
+    return step;
+  }
+
+  /** Reverses turning the way it was steering, so the nose swings round toward the path. Not a stuck attempt. */
+  private backUp(turn: number, lookOut: LookOutDef): FollowStep {
+    this.backUps++;
+    this.backOffThrottle = -1;
+    this.backOffTurn = turn < 0 ? -1 : 1;
+    this.reversing = Math.max(1, Math.round(lookOut.backUpTime / this.tickSeconds));
+    return this.backOff();
   }
 
   private steer(pose: Transform, goal: Vec2): FollowStep {
@@ -177,6 +204,7 @@ export class PathFollower {
       }
       this.legStart = waypoint;
       this.next++;
+      this.backUps = 0;
     }
   }
 

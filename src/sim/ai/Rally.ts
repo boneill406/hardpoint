@@ -61,6 +61,7 @@ export class Rally {
     world: SimQueries,
     follower: PathFollower,
     onlyAheadClear?: () => boolean,
+    wayBlocked?: (turn: number) => boolean,
   ): FollowStep | undefined {
     const goal = rallyPoint(world, self);
     const from = self.transform.position;
@@ -77,7 +78,7 @@ export class Rally {
       this.planned = goal;
       this.plannedAt = tick;
     }
-    const step = follower.update(self.transform, onlyAheadClear);
+    const step = follower.update(self.transform, onlyAheadClear, wayBlocked);
     return step.status === 'driving' || step.status === 'unsticking' ? step : undefined;
   }
 

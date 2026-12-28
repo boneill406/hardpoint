@@ -2,6 +2,7 @@ import { allyInLineOfFire, canSee, leadPoint, nearestHostile, onlyClear } from '
 import { mindSoldiers } from '../../ai/mindSoldiers';
 import { PathFollower, type FollowStep } from '../../ai/PathFollower';
 import { Rally } from '../../ai/Rally';
+import { arcBlocked, rearBlocked } from '../../ai/wheelRoom';
 import { allyBefore, SmokeWatch } from '../../ai/SmokeWatch';
 import type { ScoutAiDef } from '../../ai/ScoutAiDef';
 import { angleDelta, degToRad } from '../../core/angles';
@@ -74,8 +75,13 @@ export class ScoutController implements EnemyController {
     const target = nearestHostile(world, vehicle);
     if (target === undefined) {
       this.idle = true;
-      const step = this.rally.step(tick, vehicle, world, this.follower, () =>
-        onlyClear(world, vehicle, 1),
+      const step = this.rally.step(
+        tick,
+        vehicle,
+        world,
+        this.follower,
+        () => onlyClear(world, vehicle, 1),
+        this.wayBlocked(vehicle, world),
       );
       return step === undefined ? IDLE_COMMAND : this.stowed(vehicle, step);
     }
@@ -138,7 +144,17 @@ export class ScoutController implements EnemyController {
   }
 
   private follow(self: VehicleView, world: SimQueries): FollowStep {
-    return this.follower.update(self.transform, () => onlyClear(world, self, 1));
+    return this.follower.update(
+      self.transform,
+      () => onlyClear(world, self, 1),
+      this.wayBlocked(self, world),
+    );
+  }
+
+  /** Cover on the arc it is turning on, and room to back up (playtest E14). */
+  private wayBlocked(self: VehicleView, world: SimQueries): (turn: number) => boolean {
+    const reach = this.def.driving.lookOut?.reach ?? 0;
+    return (turn) => arcBlocked(world, self, turn, reach) && !rearBlocked(world, self, reach);
   }
 
   /** The next point round the target: this way if the road allows, else the other way. */

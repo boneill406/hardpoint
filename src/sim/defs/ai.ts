@@ -160,6 +160,8 @@ export const SCOUT_AI: ScoutAiDef = {
       reverseTime: 0.8,
       maxAttempts: 3,
     },
+    // Playtest E14: it snagged on crates, turning as hard as wheels allow.
+    lookOut: { reach: 0.8, backUpTime: 0.5, maxBackUps: 4 },
   },
   circle: {
     radii: [8, 6.5, 9.5],

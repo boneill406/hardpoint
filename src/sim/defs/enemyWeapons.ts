@@ -57,12 +57,14 @@ export const HEAVY_TANK_MG: WeaponDef = tuneWeapon(MACHINE_GUN, {
 });
 
 /**
- * The scout's gun (M7-2b3), with one warning sign per burst. About 4 damage a
- * second if every round hits, like a light tank's cannon; the threat is that
- * it comes from every side.
+ * The scout's gun (M7-2b3), with one warning sign per burst. Its bursts are
+ * 20 rounds, 1.6 s, with the same 1.5 s to cool (playtest E15, Brendan: it
+ * overheated too quickly at 12). About 5.7 damage a second if every round
+ * hits (4.2 before); the threat is that it comes from every side.
  */
 export const SCOUT_MG: WeaponDef = tuneWeapon(MACHINE_GUN, {
   ...ENEMY_MG,
+  heat: { ...ENEMY_MG.heat, capacity: 2 / 3 },
   warning: { seconds: 0.5, burstGap: 0.2 },
   barrel: { length: 0.5 },
 });

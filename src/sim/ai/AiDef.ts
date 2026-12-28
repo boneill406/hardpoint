@@ -144,6 +144,21 @@ export interface DrivingDef {
   /** Close enough to the end of the path to stop. */
   readonly arriveRadius: number;
   readonly stuck: StuckDef;
+  /**
+   * For wheels (playtest E14): look along the arc it is about to drive, and
+   * back up turning before the nose meets cover, instead of after: a
+   * three-point turn. Needs the caller to say what is in the way.
+   */
+  readonly lookOut?: LookOutDef;
+}
+
+export interface LookOutDef {
+  /** Cover this far (u) beyond the nose, along the arc it is driving, counts as in the way. */
+  readonly reach: number;
+  /** Backing up lasts this long (s, whole ticks), turning the way it was steering. */
+  readonly backUpTime: number;
+  /** At most this many back-ups in a row without passing a waypoint; then it drives on and the stuck check takes over. */
+  readonly maxBackUps: number;
 }
 
 export interface StuckDef {
