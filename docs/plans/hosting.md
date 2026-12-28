@@ -1,6 +1,6 @@
 # Plan: hosting the game (co-op over the internet)
 
-_Status: **proposed**, 2026-12-28. Waiting on Brendan's answers to D1–D6._
+_Status: **approved** 2026-12-28 (Brendan: Cloudflare, unlisted with room codes, the other defaults as recommended; `wrangler` approved as a dev dependency with Cloudflare). Steps: 1 ⬜ 2 ⬜ 3 ⬜ 4 ⬜ 5 ⬜ 6 ⬜ 7 ⬜._
 
 **Goal:** Brendan and Liam play co-op from different houses. Each opens one link, with nothing running on either Mac. Solo play works from the same link.
 
@@ -33,7 +33,7 @@ flowchart LR
 
 ## Decisions
 
-### D1. Where it runs. Recommended: Cloudflare (static assets plus a Durable Object relay)
+### D1. Where it runs. **Decided: Cloudflare** (static assets plus a Durable Object relay)
 
 | Option | Static game | Relay | Cost for two players | Notes |
 |---|---|---|---|---|
@@ -44,28 +44,28 @@ flowchart LR
 
 Cloudflare's pricing should be checked again on the day we sign up ([pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/), [free tier](https://developers.cloudflare.com/changelog/2025-04-07-durable-objects-free-tier)).
 
-### D2. Who can play it. Recommended: public URL, unlisted, room codes
+### D2. Who can play it. **Decided: public URL, unlisted, room codes**
 
 - The site is open to anyone with the link, but listed nowhere.
 - Co-op needs a room code: four letters, made by the relay when player 1 opens a co-op lobby. Player 2 types it in, or opens a link with it (`?coop=on&room=QXFT`).
 - No accounts, and no logins in the relay.
 - Alternative: put the whole site behind Cloudflare Access, which allows only your two emails and is free for small teams. That means a login per device; we can add it later if the link spreads.
 
-### D3. Domain. Recommended: the free `*.workers.dev` address to start
+### D3. Domain. **Decided: the free `*.workers.dev` address to start**
 
 Something like `hardpoint.<account>.workers.dev`. A domain of your own (about $10 a year) can be added at any time without code changes.
 
-### D4. When it deploys. Recommended: by hand, `npm run deploy`
+### D4. When it deploys. **Decided: by hand, `npm run deploy`**
 
 A deploy is a deliberate step: `npm run deploy` builds and uploads. The other option is deploying from GitHub Actions on every green push to main (an API token as a repo secret). That fits later, but every merge would then change what Liam plays mid-evening.
 
-### D5. Network mode over the internet. Recommended: host-scheduled (`?coop=host`) by default when hosted
+### D5. Network mode over the internet. **Decided: host-scheduled (`?coop=host`) by default when hosted**
 
 - In lockstep, each player waits for the other's input 4 ticks (67 ms) ahead. Any round trip longer than that makes both games stall.
 - Host-scheduled (ADR-0011) never stalls player 1. Player 2's game runs behind by the network delay.
 - The lobby shows the round trip once both are in (a ping through the relay). If needed later, lockstep's delay can follow it (step 6).
 
-### D6. Saves. Recommended: they stay per site, with no transfer
+### D6. Saves. **Decided: they stay per site, with no transfer**
 
 - Stars, bought weapons, boosts and settings live in the browser's localStorage, which belongs to one address. So the hosted game starts from zero, separate from `localhost:5173`.
 - An export/import button on the Store could carry them over if you want that. It's not in this plan.

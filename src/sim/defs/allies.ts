@@ -30,3 +30,6 @@ export const ALLIES: AllyDef = {
   power: { first: 20, perTier: 18 },
   mostUnits: 6,
 };
+
+/** The campaign's: as a wave run's, but fewer units at once (2026-12-28: they outnumbered the enemies 2 to 1). */
+export const CAMPAIGN_ALLIES: AllyDef = { ...ALLIES, mostUnits: 4 };

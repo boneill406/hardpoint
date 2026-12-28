@@ -19,9 +19,10 @@ export const CAMPAIGN_FLOOR: FloorPlanDef = {
   // About as much cover for the floor as rooms mode's rooms have.
   cover: { ...ROOM_FLOOR.cover, pairs: [9, 15] },
   // Each room's first wave. The slice's first wave scores 8.8 and its fifth
-  // 84; a room's waves grow 1.35 × each, so the nearest room's run from 9 to
-  // 30 and the farthest's from 39 to 130, with allies and repairs between.
-  difficulty: { first: 9, last: 39 },
+  // 84; a room's waves grow 1.35 × each, so the nearest room's run from 11 to
+  // 37 and the farthest's from 48 to 159, with allies and repairs between.
+  // Was 9 and 39 until 2026-12-28 ("too easy").
+  difficulty: { first: 11, last: 48 },
 };
 
 export const CAMPAIGN: CampaignDef = {
@@ -35,4 +36,10 @@ export const CAMPAIGN: CampaignDef = {
   enterDepth: 3.5,
   cards: CARDS,
   cardsOffered: CARDS_OFFERED,
+  // Brendan's first full campaign (2026-12-28): allies outnumbered enemies
+  // about 2 to 1 and it felt too easy. So they grow every second room, not
+  // every room, get half their armor back, not all of it, and are fewer at
+  // once (`CAMPAIGN_ALLIES`); the rooms are harder too (`difficulty`).
+  roomsPerAllyTier: 2,
+  allyRepair: 0.5,
 };

@@ -42,6 +42,10 @@ export interface CampaignDef {
   readonly cards: readonly CardDef[];
   /** How many are offered each time, to pick one. */
   readonly cardsOffered: number;
+  /** Rooms held per ally tier: more allies join (and stronger kinds) every this many rooms. */
+  readonly roomsPerAllyTier: number;
+  /** Share of full armor allies get back each time a room is held. */
+  readonly allyRepair: number;
 }
 
 export interface CampaignOptions {
@@ -50,7 +54,7 @@ export interface CampaignOptions {
   readonly partners?: readonly PlayerId[];
   /** Co-op: this many times the enemies in each wave. */
   readonly crowd?: number;
-  /** Computer allies: tier 1 at the start, a tier more for each room conquered. */
+  /** Computer allies: tier 1 at the start, a tier more every `roomsPerAllyTier` rooms held. */
   readonly allies?: AllyDef;
   /**
    * `shut` (default): a room's doors shut while it is fought for, room after
@@ -591,8 +595,9 @@ export class CampaignMode implements GameMode, AlliedRun {
     }
     this.enter('conquered');
     const start = this.rallyPoint(context);
-    this.team.repairAllies(context);
-    this.team.reinforce(context, this.conqueredFights + 1, start, this.keepIn);
+    this.team.repairAllies(context, this.def.allyRepair);
+    const tier = Math.floor(this.conqueredFights / this.def.roomsPerAllyTier) + 1;
+    this.team.reinforce(context, tier, start, this.keepIn);
     this.team.seatAll(context, start, this.keepIn);
     for (const vehicle of this.team.standing(context)) {
       vehicle.health.repair(vehicle.health.max);

@@ -257,14 +257,14 @@ export class Team implements AlliedRun {
     });
   }
 
-  /** The allies still out are repaired; units with no one left are gone. */
-  repairAllies(context: ModeContext): void {
+  /** The allies still out get `share` of their full armor back; units with no one left are gone. */
+  repairAllies(context: ModeContext, share = 1): void {
     for (const unit of this.allyUnits) {
       unit.members = unit.members.filter((id) => context.world.get(id) !== undefined);
       for (const id of unit.members) {
         const member = context.world.get(id);
         if (member instanceof Vehicle) {
-          member.health.repair(member.health.max);
+          member.health.repair(member.health.max * share);
         }
       }
     }

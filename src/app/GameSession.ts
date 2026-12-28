@@ -40,7 +40,7 @@ import { CAMPAIGN, CAMPAIGN_FLOOR } from '../sim/defs/campaign';
 import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import type { RunStatus } from '../ui/waveHud';
 import { ENDLESS_WAVES, SLICE_WAVES } from '../sim/defs/waves';
-import { ALLIES } from '../sim/defs/allies';
+import { ALLIES, CAMPAIGN_ALLIES } from '../sim/defs/allies';
 import type { RunOutcome } from '../sim/modes/GameMode';
 import { WaveSurvivalMode } from '../sim/modes/WaveSurvivalMode';
 import { RapierPhysicsWorld } from '../sim/physics/RapierPhysicsWorld';
@@ -248,7 +248,7 @@ export class GameSession {
               partners: deps.coopSeats?.slice(1) ?? [],
               crowd: deps.coopSeats === undefined ? 1 : COOP_CROWD,
               doors: debug.doors,
-              ...(debug.allies ? { allies: ALLIES } : {}),
+              ...(debug.allies ? { allies: CAMPAIGN_ALLIES } : {}),
             },
           )
         : undefined;

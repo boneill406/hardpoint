@@ -156,8 +156,8 @@ describe('CampaignMode', () => {
     expect(floor.rooms).toHaveLength(10);
     expect(floor.rooms.every((room) => room.width === 52 && room.depth === 44)).toBe(true);
     const difficulties = floor.rooms.slice(1).map((room) => room.difficulty);
-    expect(Math.min(...difficulties)).toBeCloseTo(9);
-    expect(Math.max(...difficulties)).toBeCloseTo(39);
+    expect(Math.min(...difficulties)).toBeCloseTo(CAMPAIGN_FLOOR.difficulty.first);
+    expect(Math.max(...difficulties)).toBeCloseTo(CAMPAIGN_FLOOR.difficulty.last);
   });
 
   it("shuts a room's doors when you drive in, and its waves come from its own gates", async () => {
@@ -223,6 +223,28 @@ describe('CampaignMode', () => {
         expect(ahead).toBeLessThan(3);
       }
     }
+  });
+
+  it('gives allies half their armor back when a room is held, not all of it', async () => {
+    const run = await setUp({ allies: ALLIES });
+    driveTo(run, neighbor(run).center);
+    const first = run.mode.allyGroups[0]?.members[0];
+    const ally = first === undefined ? undefined : run.sim.world.get(first);
+    if (!(ally instanceof Vehicle)) {
+      throw new Error('no ally');
+    }
+    for (let wave = 1; wave <= 5; wave++) {
+      beatWave(run);
+      if (wave < 5) {
+        beatWave(run);
+        beatWave(run);
+      }
+      if (wave === 4) {
+        ally.health.damage(ally.health.current - ally.health.max * 0.1);
+      }
+    }
+    expect(run.mode.status.phase).toBe('conquered');
+    expect(ally.health.current / ally.health.max).toBeCloseTo(0.1 + CAMPAIGN.allyRepair);
   });
 
   it('waits for every player before shutting a room', async () => {
