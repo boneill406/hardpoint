@@ -131,9 +131,9 @@ Each step is its own branch, merged on green CI as usual.
    - Add an art credits screen (from `art/LICENSES.md`), since CC BY asks for credit wherever the models are shown, and the site would be the first place they're shown publicly.
    - Done 2026-12-28: the id is the commit and build time (`vite.config.ts`, `coop/buildStamp`, T-285); a page on another build than its partner's isn't seated, and both are told whose is older (`hp:coop:version`), so that one reloads; the room keeps the refused page and seats it once the builds match. The main menu has Credits (`app/credits`: the three models and the three engines), kept in step with `art/LICENSES.md` by a test.
 6. **Over the internet.**
-   - A ping in the lobby, shown as "Liam: 38 ms".
+   - A ping in the lobby, shown as "Liam: 38 ms". ✅ 2026-12-28: "Ping: you 24 ms · player 2 38 ms", each page's round trip to the relay, timed on the heartbeat (T-286).
    - Host-scheduled by default on the hosted site (D5). ✅ with step 4: Host's and Join's links open `?coop=host`.
-   - Inputs sent two ticks at a time if the message count matters (D1).
+   - Inputs sent two ticks at a time if the message count matters (D1). Not built yet (2026-12-28): about 4.5 hours a day is free already, and batching would have the guest's game step at 30 Hz; built if the real session shows the limit matters.
    - Then one real session from two houses (P102 onward in the playtest plan):
      - does it play smoothly;
      - how far behind does player 2 feel;

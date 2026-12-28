@@ -15,6 +15,8 @@ export interface SocketTransportOptions {
   readonly open?: (url: string) => SocketLike;
   /** Runs `then` after `seconds`; `setTimeout` by default. */
   readonly after?: (seconds: number, then: () => void) => void;
+  /** A clock in ms for timing pings; `performance.now` by default. */
+  readonly now?: () => number;
 }
 
 /** Close codes the relay ends a socket with on purpose (`server/relayRules` RELAY_CLOSE): no reconnecting. */
@@ -39,7 +41,10 @@ export const HEARTBEAT = { every: 2, missed: 3 } as const;
  * not, and is told as the event `hp:coop:closed` ({ code, reason }).
  * Each time it starts reconnecting it says so with the event `hp:coop:down`,
  * so the game can hold (T-279). A heartbeat (`HEARTBEAT`) finds connections
- * that died without closing.
+ * that died without closing, and times the round trip to the relay (hosting
+ * plan step 6): each ping carries when it was sent and the last time measured,
+ * the relay's answer the partner's, told as the event `hp:coop:latency`
+ * ({ you, partner } in ms).
  */
 export class SocketTransport implements CoopTransport {
   private socket: SocketLike | undefined;
@@ -51,6 +56,9 @@ export class SocketTransport implements CoopTransport {
   private readonly handlers = new Map<string, ((data: unknown) => void)[]>();
   private readonly open: (url: string) => SocketLike;
   private readonly after: (seconds: number, then: () => void) => void;
+  private readonly now: () => number;
+  /** The last round trip to the relay (ms), once one is measured. */
+  private ms: number | undefined;
 
   constructor(
     private readonly url: string,
@@ -58,6 +66,7 @@ export class SocketTransport implements CoopTransport {
   ) {
     this.open = options.open ?? browserSocket;
     this.after = options.after ?? ((seconds, then): void => void setTimeout(then, seconds * 1000));
+    this.now = options.now ?? ((): number => performance.now());
   }
 
   connect(onOpen: () => void): void {
@@ -80,6 +89,9 @@ export class SocketTransport implements CoopTransport {
       const frame = decodeFrame(data);
       if (frame !== undefined) {
         this.handlers.get(frame.event)?.forEach((handler) => handler(frame.data));
+        if (frame.event === 'hp:coop:pong') {
+          this.timed(frame.data);
+        }
       }
     };
     socket.onclose = ({ code, reason }): void => {
@@ -110,8 +122,19 @@ export class SocketTransport implements CoopTransport {
       this.lost(onOpen);
       return;
     }
-    socket.send(encodeFrame('hp:coop:ping', {}));
+    socket.send(encodeFrame('hp:coop:ping', { at: this.now(), ms: this.ms }));
     this.after(HEARTBEAT.every, () => this.beat(socket, onOpen));
+  }
+
+  /** The relay's answer to a ping: the round trip it took, and the partner's last, told on. */
+  private timed(data: unknown): void {
+    const at = isRecord(data) ? data.at : undefined;
+    if (typeof at !== 'number' || !Number.isFinite(at)) {
+      return;
+    }
+    this.ms = Math.max(0, Math.round(this.now() - at));
+    const partner = isRecord(data) && typeof data.partner === 'number' ? data.partner : undefined;
+    this.handlers.get('hp:coop:latency')?.forEach((handler) => handler({ you: this.ms, partner }));
   }
 
   /** The connection dropped: say so, and try again after the wait, doubled for next time. */
@@ -150,4 +173,8 @@ function browserSocket(url: string): SocketLike {
   socket.onmessage = (message): void => like.onmessage?.({ data: message.data });
   socket.onclose = (event): void => like.onclose?.({ code: event.code, reason: event.reason });
   return like;
+}
+
+function isRecord(data: unknown): data is Readonly<Record<string, unknown>> {
+  return typeof data === 'object' && data !== null;
 }

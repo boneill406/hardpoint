@@ -68,6 +68,12 @@ export interface CoopHandlers {
   readonly onBack: () => void;
 }
 
+/** Round trips to the relay (ms): this page's, and its partner's once it has reported one (hosting plan step 6). */
+export interface CoopPing {
+  readonly you: number;
+  readonly partner: number | undefined;
+}
+
 /** A message on its way, as `CoopLink` sends it: numbered, with what this page has had from the other. */
 interface Numbered {
   readonly seq: number;
@@ -92,6 +98,9 @@ interface Numbered {
 export class CoopLink {
   private run = 0;
   private seat = 0;
+  /** The last round trips timed (hosted relay only: the dev server's socket has no heartbeat). */
+  private pingNow: CoopPing | undefined;
+  private pingChanged = false;
   private droppedCount = 0;
   /** The number of this page's last message this run. */
   private sentSeq = 0;
@@ -148,6 +157,13 @@ export class CoopLink {
     });
     on('hp:coop:down', () => handlers.onDown());
     on('hp:coop:left', () => handlers.onLeft());
+    on<{ you?: unknown; partner?: unknown }>('hp:coop:latency', (data) => {
+      if (typeof data?.you === 'number') {
+        const partner = typeof data.partner === 'number' ? data.partner : undefined;
+        this.pingNow = { you: data.you, partner };
+        this.pingChanged = true;
+      }
+    });
     on('hp:coop:full', () => handlers.onFull());
     on<{ yours?: unknown }>('hp:coop:version', (data) =>
       handlers.onVersion(isBuildAge(data?.yours) ? data.yours : 'different'),
@@ -221,6 +237,18 @@ export class CoopLink {
     const numbered: Numbered = { seq: this.sentSeq, message };
     this.unacked.push(numbered);
     this.post(numbered);
+  }
+
+  /** The round trips last timed, if they changed since the last call: the lobby shows them. */
+  takePing(): CoopPing | undefined {
+    const changed = this.pingChanged;
+    this.pingChanged = false;
+    return changed ? this.pingNow : undefined;
+  }
+
+  /** The round trips last timed, if any. */
+  get ping(): CoopPing | undefined {
+    return this.pingNow;
   }
 
   /** How many of this page's messages wait for the other to have them (tests, and a check on growth). */

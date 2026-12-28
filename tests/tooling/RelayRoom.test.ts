@@ -161,6 +161,23 @@ describe('relay room (hosting plan step 1)', () => {
     expect(count(stranger, 'hp:coop:pong')).toBe(1);
   });
 
+  it('answers a ping with its own time and the partner\u2019s last round trip (hosting plan step 6)', () => {
+    const room = new RelayRoom();
+    const [mine, his] = playing(room);
+    room.receive(mine, 'hp:coop:ping', { at: 1000, ms: 24 });
+    expect(last(mine, 'hp:coop:pong')).toEqual({ at: 1000 }); // his not timed yet
+    room.receive(his, 'hp:coop:ping', { at: 2000, ms: 38.4 });
+    expect(last(his, 'hp:coop:pong')).toEqual({ at: 2000, partner: 24 });
+    room.receive(mine, 'hp:coop:ping', { at: 3000, ms: 'fast' }); // nonsense: forgotten
+    expect(last(mine, 'hp:coop:pong')).toEqual({ at: 3000, partner: 38 });
+    expect(last(his, 'hp:coop:pong')).toEqual({ at: 2000, partner: 24 });
+    room.receive(his, 'hp:coop:ping', { at: 4000, ms: 1e9 });
+    expect(last(his, 'hp:coop:pong')).toEqual({ at: 4000 });
+    room.leave(his);
+    room.receive(mine, 'hp:coop:ping', { at: 5000, ms: 24 });
+    expect(last(mine, 'hp:coop:pong')).toEqual({ at: 5000 }); // nobody to report
+  });
+
   describe('one build only (hosting plan step 5)', () => {
     const OLD = { build: 'abc1234-1', built: 1000 };
     const NEW = { build: 'def5678-2', built: 2000 };

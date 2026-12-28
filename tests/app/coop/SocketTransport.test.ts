@@ -42,6 +42,7 @@ function setUp() {
       return socket;
     },
     after: (seconds, then) => timers.push({ at: now + seconds, then }),
+    now: () => now * 1000,
   });
   const advance = (seconds: number): void => {
     now += seconds;
@@ -52,7 +53,13 @@ function setUp() {
   };
   const events = (socket: FakeSocket | undefined): string[] =>
     (socket?.sent ?? []).map((text) => decodeFrame(text)?.event ?? '?');
-  return { transport, sockets, advance, events, pending: () => timers.length };
+  /** What `socket` sent with `event`, last. */
+  const lastSent = (socket: FakeSocket | undefined, event: string): unknown =>
+    (socket?.sent ?? [])
+      .map((text) => decodeFrame(text))
+      .filter((frame) => frame?.event === event)
+      .at(-1)?.data;
+  return { transport, sockets, advance, events, lastSent, pending: () => timers.length };
 }
 
 describe('relay frames (hosting plan step 2)', () => {
@@ -165,6 +172,25 @@ describe('socket transport (hosting plan step 2)', () => {
     );
     expect(sockets).toHaveLength(1);
     expect(sockets[0]?.closed).toBe(false);
+  });
+
+  it('times each ping\u2019s round trip and says it with the partner\u2019s (hosting plan step 6)', () => {
+    const { transport, sockets, advance, lastSent } = setUp();
+    const heard: unknown[] = [];
+    transport.on('hp:coop:latency', (data) => heard.push(data));
+    transport.connect(() => undefined);
+    sockets[0]?.onopen?.();
+    advance(HEARTBEAT.every);
+    const ping = lastSent(sockets[0], 'hp:coop:ping') as { at: number; ms?: number };
+    expect(ping.at).toBe(HEARTBEAT.every * 1000);
+    expect(ping.ms).toBeUndefined(); // nothing timed yet
+    advance(0.04);
+    sockets[0]?.deliver('hp:coop:pong', { at: ping.at, partner: 55 });
+    expect(heard).toEqual([{ you: 40, partner: 55 }]);
+    advance(HEARTBEAT.every);
+    expect(lastSent(sockets[0], 'hp:coop:ping')).toMatchObject({ ms: 40 });
+    sockets[0]?.deliver('hp:coop:pong', {}); // an answer with no time: not timed
+    expect(heard).toHaveLength(1);
   });
 
   it('gives up a socket that has gone silent without closing, and reconnects', () => {

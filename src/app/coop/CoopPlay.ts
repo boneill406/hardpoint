@@ -9,6 +9,7 @@ import {
   coopTransport,
   type CoopNet,
   type CoopPhase,
+  type CoopPing,
   type CoopRun,
 } from './CoopLink';
 import { buildMismatchText } from './buildStamp';
@@ -236,6 +237,16 @@ export class CoopPlay {
   /** The lobby as it stands (players, ready, player 1's match), once the relay has sent it. */
   get lobby(): LobbyState | undefined {
     return this.lobbyState;
+  }
+
+  /** The round trips to the relay, if timed again since the last call (hosted co-op, hosting plan step 6). */
+  takePing(): CoopPing | undefined {
+    return this.link.takePing();
+  }
+
+  /** The round trips to the relay as last timed: this page's and its partner's. */
+  get ping(): CoopPing | undefined {
+    return this.link.ping;
   }
 
   /** The lobby, if it changed since the last call (or a match just ended): the app shows it. */

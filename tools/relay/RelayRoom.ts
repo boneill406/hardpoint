@@ -62,6 +62,8 @@ export class RelayRoom {
   /** The build each seat's page runs, as it said when it joined. */
   private readonly builds: (PageBuild | undefined)[] = [undefined, undefined];
   /** Pages refused for their build, with what they joined with, tried again whenever a seat changes. */
+  /** Each seat's last round trip to the relay (ms), as its page reported it. */
+  private readonly pings: (number | undefined)[] = [undefined, undefined];
   private readonly refused = new Map<RelayClient, Readonly<Record<string, unknown>>>();
   private readonly ready = [false, false];
   /** In the match: which seats' pages have loaded it. */
@@ -110,8 +112,7 @@ export class RelayRoom {
         this.pass(client, fields);
         return;
       case 'hp:coop:ping':
-        // A page's heartbeat (`SocketTransport`): answered, so it knows the connection is alive.
-        client.send('hp:coop:pong', {});
+        this.pong(client, fields);
         return;
       default:
         return;
@@ -127,6 +128,7 @@ export class RelayRoom {
       return;
     }
     this.seats[seat] = undefined;
+    this.pings[seat] = undefined;
     this.inMatch[seat] = false;
     this.ready[seat] = false;
     this.log(`player ${seat + 1} left`);
@@ -136,6 +138,22 @@ export class RelayRoom {
       this.seats[1 - seat]?.send('hp:coop:left', {});
     }
     this.retryRefused();
+  }
+
+  /**
+   * A page's heartbeat (`SocketTransport`): answered, so it knows the connection
+   * is alive, with its own send time back (it times the round trip) and its
+   * partner's last round trip (hosting plan step 6). Its own last one is kept for the partner.
+   */
+  private pong(client: RelayClient, data: Readonly<Record<string, unknown>>): void {
+    const seat = this.seatOf(client);
+    if (seat >= 0) {
+      this.pings[seat] = latencyOf(data.ms);
+    }
+    const other = 1 - seat;
+    const partner = seat >= 0 && this.seats[other] !== undefined ? this.pings[other] : undefined;
+    const at = typeof data.at === 'number' && Number.isFinite(data.at) ? data.at : undefined;
+    client.send('hp:coop:pong', { at, partner });
   }
 
   /** Seats the pages refused for their build that now can be (quietly: they were told once). */
@@ -341,6 +359,15 @@ function buildOf(data: Readonly<Record<string, unknown>>): PageBuild {
   const id = typeof data.build === 'string' ? data.build.slice(0, BUILD_ID_LENGTH) : '';
   const at = typeof data.built === 'number' && Number.isFinite(data.built) ? data.built : 0;
   return { id, at };
+}
+
+/** The longest round trip a page may report (ms): anything else is noise or mischief. */
+const MAX_LATENCY = 60_000;
+
+function latencyOf(ms: unknown): number | undefined {
+  return typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 && ms <= MAX_LATENCY
+    ? Math.round(ms)
+    : undefined;
 }
 
 function opposite(age: BuildAge): BuildAge {

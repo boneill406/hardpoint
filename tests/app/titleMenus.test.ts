@@ -266,6 +266,35 @@ describe('title menus', () => {
       expect(menus.choose(5)).toEqual({ kind: 'leave' });
     });
 
+    it("the lobby shows this page's ping, and its partner's once both are in (hosting plan step 6)", () => {
+      const menus = hostedMenus('?coop=host&room=K7MP3Q');
+      const players = (partnerIn: boolean) => ({
+        players: [
+          { present: true, ready: false },
+          { present: partnerIn, ready: false },
+        ],
+        match: undefined,
+      });
+      menus.setLobby({ seat: 2, loadout: false, room: 'K7MP3Q', state: players(true) });
+      expect(menus.content().lines?.some((line) => line.startsWith('Ping'))).toBe(false);
+      menus.setLobby({
+        seat: 2,
+        loadout: false,
+        room: 'K7MP3Q',
+        state: players(true),
+        ping: { you: 24, partner: 38 },
+      });
+      expect(menus.content().lines).toContain('Ping: you 24 ms · player 1 38 ms');
+      menus.setLobby({
+        seat: 1,
+        loadout: false,
+        room: 'K7MP3Q',
+        state: players(false),
+        ping: { you: 24, partner: 38 },
+      });
+      expect(menus.content().lines).toContain('Ping: you 24 ms');
+    });
+
     it("the room's code rides along in the match player 1 sets", () => {
       const menus = hostedMenus('?coop=host&room=K7MP3Q');
       menus.setLobby({ seat: 1, loadout: false, room: 'K7MP3Q', state: undefined });

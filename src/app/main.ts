@@ -1009,6 +1009,7 @@ async function start(): Promise<void> {
         state: coop.lobby,
         loadout: lobbyLoadout(),
         room: CoopLink.hosted() ? debug.room : undefined,
+        ping: coop.ping,
       });
     }
   };
@@ -1655,6 +1656,12 @@ async function start(): Promise<void> {
     const lobby = coop?.takeLobby();
     if (lobby !== undefined && showLobby()) {
       return; // a match just ended: back to the lobby
+    }
+    if (coop?.takePing() !== undefined && flow.state === 'title') {
+      refreshLobby(); // a ping timed again: the lobby, if it is up, shows it
+      if (titleMenus.screenKind === 'main') {
+        menu.show(titleMenus.content(menu.selectedIndex));
+      }
     }
     const before = flow.state;
     handleMenu(menuInput.read());

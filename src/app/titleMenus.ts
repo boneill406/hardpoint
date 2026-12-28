@@ -104,6 +104,20 @@ const LOBBY = {
   leave: 'Leave',
 } as const;
 
+/**
+ * The lobby's ping line: this page's round trip to the relay and its partner's.
+ * Each machine's input reaches the other in about half the two added together.
+ */
+function pingLine(view: LobbyView, partnerIn: boolean): string[] {
+  if (view.ping === undefined) {
+    return [];
+  }
+  const partner = view.ping.partner;
+  const theirs =
+    partnerIn && partner !== undefined ? ` · player ${view.seat === 1 ? 2 : 1} ${partner} ms` : '';
+  return [`Ping: you ${view.ping.you} ms${theirs}`];
+}
+
 /** The co-op lobby as this page sees it: its seat, what the relay last said, and whether there are weapons to choose. */
 export interface LobbyView {
   readonly seat: number;
@@ -111,6 +125,8 @@ export interface LobbyView {
   readonly loadout: boolean;
   /** Hosted co-op: the room's code, shown with Copy link and Leave (hosting plan step 4). */
   readonly room?: string;
+  /** Hosted co-op: each page's round trip to the relay (ms), once timed (hosting plan step 6). */
+  readonly ping?: { readonly you: number; readonly partner: number | undefined };
 }
 
 /** What a choice on the title menus asks the app to do. */
@@ -505,6 +521,7 @@ export class TitleMenus {
         `Match: ${match}`,
         `Player 1${you(1)}: here`,
         `Player 2${you(2)}: ${second}`,
+        ...pingLine(view, partnerIn),
         next,
         ...this.noted(),
       ],
