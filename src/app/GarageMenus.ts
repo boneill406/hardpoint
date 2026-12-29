@@ -52,7 +52,7 @@ const WEAPON_IDS: readonly string[] = [...STARTING_WEAPONS, ...Object.keys(WEAPO
 
 /** The garage's tabs, in order. */
 export const GARAGE_TABS = [
-  'garage',
+  'loadout',
   'vehicle',
   'primary',
   'secondary',
@@ -65,6 +65,9 @@ export type GarageTab = (typeof GARAGE_TABS)[number];
 const COLUMNS = 5;
 const NONE: GarageAction = { kind: 'none' };
 const BACK = 'Back';
+/** What a card says of something you have: in use now, or only yours. */
+const EQUIPPED = 'Equipped';
+const OWNED = 'Owned';
 const TRY_IT = 'Try it';
 const TAKE = 'Take one into the next match';
 const LEAVE_OUT = 'Leave it out';
@@ -77,7 +80,7 @@ const LEAVE_OUT = 'Leave it out';
  * what a choice returns.
  */
 export class GarageMenus {
-  private tab: GarageTab = 'garage';
+  private tab: GarageTab = 'loadout';
   /** The card whose page is open. */
   private open: string | undefined;
   /** The first tab's last item: Start before a match, else Back. */
@@ -91,7 +94,7 @@ export class GarageMenus {
 
   /** Opened anew, on your vehicle, with this for its last item. */
   enter(last = BACK): void {
-    this.tab = 'garage';
+    this.tab = 'loadout';
     this.open = undefined;
     this.last = last;
   }
@@ -103,7 +106,7 @@ export class GarageMenus {
   }
 
   turnTo(tab: number): void {
-    this.tab = this.tabs()[tab] ?? 'garage';
+    this.tab = this.tabs()[tab] ?? 'loadout';
     this.open = undefined;
   }
 
@@ -112,7 +115,7 @@ export class GarageMenus {
       return this.page(this.open, selected);
     }
     const tabs = { names: this.tabs(), selected: this.tabs().indexOf(this.tab) };
-    if (this.tab === 'garage') {
+    if (this.tab === 'loadout') {
       return this.overview(tabs, selected);
     }
     const ids = this.ids();
@@ -138,7 +141,7 @@ export class GarageMenus {
     if (this.open !== undefined) {
       return this.chooseOnPage(this.open, index);
     }
-    if (this.tab === 'garage') {
+    if (this.tab === 'loadout') {
       const tab = this.tabs()[index + 1]; // the cards are the other tabs, in order
       if (tab === undefined) {
         return { kind: 'done' };
@@ -148,7 +151,7 @@ export class GarageMenus {
     }
     const id = this.ids()[index];
     if (id === undefined) {
-      this.tab = 'garage';
+      this.tab = 'loadout';
       return NONE;
     }
     const { tab } = this;
@@ -165,8 +168,8 @@ export class GarageMenus {
       this.open = undefined;
       return NONE;
     }
-    if (this.tab !== 'garage') {
-      this.tab = 'garage';
+    if (this.tab !== 'loadout') {
+      this.tab = 'loadout';
       return NONE;
     }
     return { kind: 'leave' };
@@ -182,19 +185,19 @@ export class GarageMenus {
     if (this.open !== undefined) {
       return this.ids().indexOf(this.open);
     }
-    return this.tab === 'garage' ? undefined : this.tabs().indexOf(this.tab) - 1;
+    return this.tab === 'loadout' ? undefined : this.tabs().indexOf(this.tab) - 1;
   }
 
   /** How far in: your vehicle 0, a tab's cards 1, a card's page 2. */
   get depth(): number {
-    return this.open !== undefined ? 2 : this.tab === 'garage' ? 0 : 1;
+    return this.open !== undefined ? 2 : this.tab === 'loadout' ? 0 : 1;
   }
 
   /** The vehicles, where they are yours to choose; the mounts this one has; the boosts. */
   private tabs(): GarageTab[] {
     const { hardpoints } = this.look.vehicle();
     return GARAGE_TABS.filter((tab) => {
-      if (tab === 'garage' || tab === 'boosts') {
+      if (tab === 'loadout' || tab === 'boosts') {
         return true;
       }
       return tab === 'vehicle'
@@ -204,7 +207,7 @@ export class GarageMenus {
   }
 
   /** What is chosen on `tab`: the vehicle driven, the weapon fitted, the boost taken. */
-  private chosen(tab: Exclude<GarageTab, 'garage'>): string | undefined {
+  private chosen(tab: Exclude<GarageTab, 'loadout'>): string | undefined {
     if (tab === 'vehicle') {
       return this.look.driving();
     }
@@ -214,7 +217,7 @@ export class GarageMenus {
   private overview(tabs: MenuContent['tabs'], selected: number | undefined): MenuContent {
     const vehicle = this.look.vehicle();
     const cards = this.tabs()
-      .filter((tab) => tab !== 'garage')
+      .filter((tab) => tab !== 'loadout')
       .map((tab): { card: MenuCard; details: MenuDetails } => {
         const id = this.chosen(tab);
         const label = tab === 'boosts' ? 'boost' : tab;
@@ -264,7 +267,7 @@ export class GarageMenus {
       const held = boostCount(this.look.unlocks(), id);
       return held === 0 ? [] : [`${held} held${held >= BOOST_CAP ? ', the most of one kind' : ''}`];
     }
-    return this.isYours(id) ? ['Yours'] : [];
+    return this.isEquipped(id) ? [EQUIPPED] : this.isYours(id) ? [OWNED] : [];
   }
 
   private pageItems(id: string): { readonly label: string; readonly action: GarageAction }[] {
@@ -294,12 +297,12 @@ export class GarageMenus {
 
   private buyLabel(): string {
     const { tab } = this;
-    return tab === 'boosts' ? 'Buy one' : tab === 'vehicle' ? 'Buy and drive' : 'Buy and fit';
+    return tab === 'boosts' ? 'Buy one' : tab === 'vehicle' ? 'Buy and drive' : 'Buy and equip';
   }
 
   private buying(id: string): GarageAction {
     switch (this.tab) {
-      case 'garage':
+      case 'loadout':
         return NONE;
       case 'boosts':
         return { kind: 'buyBoost', id };
@@ -325,7 +328,7 @@ export class GarageMenus {
     if (tab === 'boosts') {
       return BOOSTS.map(({ id }) => id);
     }
-    if (tab === 'garage') {
+    if (tab === 'loadout') {
       return [];
     }
     if (tab === 'vehicle') {
@@ -347,19 +350,28 @@ export class GarageMenus {
     if (boostById(id) !== undefined) {
       const held = boostCount(this.look.unlocks(), id);
       if (this.look.boost() === id && held > 0) {
-        return { label, picture, note: `Taking 1 of ${held}`, state: 'fitted' };
+        return {
+          label,
+          picture,
+          note: held > 1 ? `${EQUIPPED} · 1 of ${held}` : EQUIPPED,
+          state: 'equipped',
+        };
       }
       return held > 0
-        ? { label, picture, note: `${held} held`, state: 'owned' }
+        ? { label, picture, note: held > 1 ? `${OWNED} · ${held}` : OWNED, state: 'owned' }
         : { label, picture, note: `${price} ★`, ...short };
     }
-    if (this.tab !== 'garage' && this.chosen(this.tab) === id) {
-      const note = this.tab === 'vehicle' ? 'Driving' : 'Fitted';
-      return { label, picture, note, state: 'fitted' };
+    if (this.isEquipped(id)) {
+      return { label, picture, note: EQUIPPED, state: 'equipped' };
     }
     return this.isYours(id)
-      ? { label, picture, note: 'Yours', state: 'owned' }
+      ? { label, picture, note: OWNED, state: 'owned' }
       : { label, picture, note: `${price} ★`, ...short };
+  }
+
+  /** Driven or fitted now, on the tab that is open. */
+  private isEquipped(id: string): boolean {
+    return this.tab !== 'loadout' && this.chosen(this.tab) === id;
   }
 
   private isYours(id: string): boolean {

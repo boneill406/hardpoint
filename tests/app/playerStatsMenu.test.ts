@@ -1,3 +1,4 @@
+import { NO_RECORDS, withRun } from '../../src/app/records';
 import { describe, expect, it } from 'vitest';
 import { vehicleNamed } from '../../src/app/knownVehicles';
 import { NO_STATS, type PlayerStats } from '../../src/app/PlayerStats';
@@ -17,9 +18,10 @@ const look: StatsLook = {
   nameOf: (vehicle) => vehicle,
   weakestFirst: (kills) => [...kills],
   sizeOf: (weapon) => (SIZES as Record<string, 'large' | 'medium'>)[weapon],
+  maps: [{ id: 'alcoves', name: 'Alcoves' }],
 };
 const row = (stats: Partial<PlayerStats>, page: StatsPage, label: string): MenuValue | undefined =>
-  playerStatsContent({ ...NO_STATS, ...stats }, page, look, 'Back')
+  playerStatsContent({ ...NO_STATS, ...stats }, NO_RECORDS, page, look, 'Back')
     .tables?.flatMap((table) => [...(table.lead === undefined ? [] : [table.lead]), ...table.rows])
     .find(([name]) => name === label)?.[1];
 const gun = (kills: number, damage: number) => ({ fired: 4, landed: 2, damage, kills });
@@ -74,13 +76,24 @@ describe('Player stats page', () => {
     const weapons = { Mortar: gun(1, 50), Railgun: gun(3, 80) };
     expect(row({ weapons }, 'Weapons', 'Mortar')).toBe('1 kill · 50 damage · 50% accuracy');
     const [table] =
-      playerStatsContent({ ...NO_STATS, weapons }, 'Weapons', look, 'Back').tables ?? [];
+      playerStatsContent({ ...NO_STATS, weapons }, NO_RECORDS, 'Weapons', look, 'Back').tables ??
+      [];
     expect(table?.rows.map(([name]) => name)).toEqual(['Railgun', 'Mortar']);
+  });
+
+  it('Records shows the best on each map, what it was done in, and co-op apart', () => {
+    const run = { mode: 'waves', coop: false, map: 'alcoves', vehicle: 'Scout', best: 7 } as const;
+    const records = withRun(withRun(NO_RECORDS, run), { ...run, coop: true, best: 1 });
+    const { tables } = playerStatsContent(NO_STATS, records, 'Records', look, 'Back');
+    expect(tables?.map(({ rows }) => rows)).toEqual([
+      [['Alcoves', `7 waves · ${look.nameOf('Scout')}`]],
+      [['Alcoves', `1 wave · ${look.nameOf('Scout')}`]],
+    ]);
   });
 
   it('every page opens with nothing counted yet', () => {
     for (const page of STATS_PAGES) {
-      expect(playerStatsContent(NO_STATS, page, look, 'Back').items).toHaveLength(4);
+      expect(playerStatsContent(NO_STATS, NO_RECORDS, page, look, 'Back').items).toHaveLength(5);
     }
   });
 

@@ -1,10 +1,11 @@
 import type { HardpointSize } from '../sim/vehicles/VehicleDef';
 import type { MenuContent, MenuPicture, MenuRow, MenuTable } from '../ui/MenuScreen';
 import type { PlayerStats, UtilityTotals, WeaponTotals } from './PlayerStats';
+import { bestOf, bestVehicle, type Records } from './records';
 import type { KillCount } from './RunStats';
 
 /** The page's three screens, in order. */
-export const STATS_PAGES = ['Overview', 'Kills', 'Weapons'] as const;
+export const STATS_PAGES = ['Overview', 'Records', 'Kills', 'Weapons'] as const;
 export type StatsPage = (typeof STATS_PAGES)[number];
 
 /** What the page needs from the game: pictures, names and sizes. */
@@ -16,6 +17,8 @@ export interface StatsLook {
   readonly weakestFirst: (kills: readonly KillCount[]) => KillCount[];
   /** A weapon's size; undefined for one that isn't mounted on a vehicle (a soldier's). */
   readonly sizeOf: (weapon: string) => HardpointSize | undefined;
+  /** The maps, in order: a record's map by name. */
+  readonly maps: readonly { readonly id: string; readonly name: string }[];
 }
 
 const NONE = '—';
@@ -23,12 +26,19 @@ const NONE = '—';
 /** The Player stats page (player stats plan): what `PlayerStats` holds, as the menu's tables. */
 export function playerStatsContent(
   stats: PlayerStats,
+  records: Records,
   page: StatsPage,
   look: StatsLook,
   back: string,
   selected?: number,
 ): MenuContent {
-  const tables = { Overview: overview, Kills: kills, Weapons: weapons }[page](stats, look);
+  const pages = {
+    Overview: () => overview(stats, look),
+    Records: () => recordTables(records, look),
+    Kills: () => kills(stats, look),
+    Weapons: () => weapons(stats),
+  };
+  const tables = pages[page]();
   const items = [...STATS_PAGES, back];
   return {
     title: 'PLAYER STATS',
@@ -91,6 +101,26 @@ function overview(stats: PlayerStats, look: StatsLook): MenuTable[] {
       heading: 'Vehicles',
       rows: orNone(vehicles.map(([name, seconds]) => [look.nameOf(name), durationLabel(seconds)])),
     },
+  ];
+}
+
+/** Your bests: waves cleared on each map and rooms held, alone and (where there are any) with another player. */
+function recordTables(records: Records, look: StatsLook): MenuTable[] {
+  const line = (label: string, like: Parameters<typeof bestOf>[1], what: string): MenuRow[] => {
+    const best = bestOf(records, like);
+    const vehicle = bestVehicle(records, like);
+    return best === 0 || vehicle === undefined
+      ? []
+      : [[label, `${count(best, what)} · ${look.nameOf(vehicle)}`]];
+  };
+  const table = (coop: boolean): MenuRow[] => [
+    ...look.maps.flatMap(({ id, name }) => line(name, { mode: 'waves', coop, map: id }, 'wave')),
+    ...line('Campaign', { mode: 'campaign', coop }, 'room'),
+  ];
+  const together = table(true);
+  return [
+    { heading: 'Best runs: waves cleared, rooms held', rows: orNone(table(false)) },
+    ...(together.length === 0 ? [] : [{ heading: 'With another player', rows: together }]),
   ];
 }
 

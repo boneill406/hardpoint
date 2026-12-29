@@ -48,8 +48,8 @@ export interface MenuCard {
   readonly picture: string;
   /** A short line under the label. */
   readonly note?: string;
-  /** How the note reads: yours already, or more than you can pay. */
-  readonly state?: 'owned' | 'short' | 'fitted';
+  /** How the note reads: in use, yours but not in use, or more than you can pay. */
+  readonly state?: 'equipped' | 'owned' | 'short';
 }
 
 /** Pages of one screen, across its top: Q / E, the pad's bumpers or a click turn them. */
@@ -124,7 +124,7 @@ const CSS = `
   text-shadow: 0 2px 0 #000; margin-bottom: 6px; }
 .menu-title.good { color: #9fef7a; }
 .menu-title.bad { color: #ff6a50; }
-.menu-line { opacity: 0.85; text-transform: uppercase; }
+.menu-line { opacity: 0.85; text-transform: uppercase; white-space: pre-line; }
 .menu-hint { min-height: 1.3em; opacity: 0.85; color: #f2e6b8; }
 .menu-table { display: grid; grid-template-columns: auto auto; gap: 6px 28px; margin-top: 6px;
   padding: 12px 18px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.1); }
@@ -156,7 +156,12 @@ const CSS = `
 .menu-card small { opacity: 0.7; font-size: 11px; letter-spacing: 0.05em; text-transform: none; }
 .menu.side .menu-choice { grid-template-columns: 130px 24px 180px 24px; padding: 5px 14px; }
 .menu-card .menu-note { font-size: 13px; opacity: 1; }
-.menu-card .menu-note.owned { color: #9fef7a; } .menu-card .menu-note.fitted { color: #9fef7a; }
+.menu-card .menu-note.equipped, .menu-card .menu-note.owned { font-size: 11px; letter-spacing: 0.06em;
+  text-transform: uppercase; padding: 1px 6px; border: 1px solid #9fef7a; border-radius: 3px; }
+.menu-card .menu-note.equipped, .menu-card.selected .menu-note.equipped { background: #9fef7a; color: #141414; font-weight: 700; }
+.menu-card .menu-note.owned { color: #cfd6c4; border-color: rgba(207, 214, 196, 0.45); }
+.menu-star { display: inline-block; width: 1.55em; height: 1.55em; vertical-align: -0.4em; margin: 0 -0.25em; }
+.menu-star path { fill: #ffc933; stroke: #000; stroke-width: 2; stroke-linejoin: round; }
 .menu-card .menu-note.short { color: #ff9a80; opacity: 0.8; }
 .menu-card.selected .menu-note { color: #141414; opacity: 1; }
 .menu-tabs { display: flex; gap: 4px; }
@@ -167,7 +172,7 @@ const CSS = `
 .menu-body .menu-item:not(.selected) { background: rgba(24, 26, 23, 0.82); }
 .menu-body .menu-card { width: 142px; box-sizing: border-box; font-size: 12px; letter-spacing: 0.03em; justify-content: space-between; }
 .menu-body .menu-card.selected { background: #3a3d31; color: #f2e6b8; box-shadow: 0 0 0 2px #f2e6b8; }
-.menu-body .menu-card.selected .menu-note { color: #f2e6b8; }
+.menu-body .menu-card.selected .menu-note:not(.equipped) { color: #f2e6b8; }
 .menu-body .menu-items > :not(.menu-card) { align-self: start; }
 .menu-body .menu-card img { width: 124px; height: 72px; object-fit: contain; image-rendering: auto; }
 .menu-details { width: 300px; min-height: 380px; box-sizing: border-box; margin-top: 10px; padding: 16px 18px;
@@ -263,7 +268,7 @@ export class MenuScreen {
         amount.className = 'menu-value';
         const gallery = typeof value !== 'string' && value.labeled === true;
         if (gallery) {
-          amount.textContent = value.text ?? '';
+          write(amount, value.text ?? '');
         } else {
           fillValue(amount, value);
         }
@@ -284,7 +289,7 @@ export class MenuScreen {
     for (const text of content.lines ?? []) {
       const line = document.createElement('div');
       line.className = 'menu-line';
-      line.textContent = text;
+      write(line, text);
       this.root.append(line);
     }
     const field = content.field === undefined ? undefined : this.textField(content.field);
@@ -449,7 +454,7 @@ export class MenuScreen {
     if (card.note !== undefined) {
       const note = document.createElement('small');
       note.className = `menu-note ${card.state ?? ''}`;
-      note.textContent = card.note;
+      write(note, card.note);
       button.append(note);
     }
     button.addEventListener('click', () => this.onChoose(index));
@@ -459,7 +464,7 @@ export class MenuScreen {
   private plainButton(label: string, index: number): HTMLButtonElement {
     const button = document.createElement('button');
     button.className = 'menu-item';
-    button.textContent = label;
+    write(button, label);
     button.addEventListener('click', () => this.onChoose(index));
     return button;
   }
@@ -530,9 +535,31 @@ function fillDetails(panel: HTMLElement, details: MenuDetails): void {
   }
 }
 
+const SVG = 'http://www.w3.org/2000/svg';
+const STAR = 'M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3l-5.3-5 7.2-.9z';
+
+/** Puts text in an element, each ★ in it drawn as a gold star, bigger than the letters. */
+function write(element: HTMLElement, text: string): void {
+  element.replaceChildren();
+  text.split('★').forEach((part, index) => {
+    if (index > 0) {
+      const star = document.createElementNS(SVG, 'svg');
+      star.setAttribute('class', 'menu-star');
+      star.setAttribute('viewBox', '0 0 24 24');
+      star.setAttribute('role', 'img');
+      star.setAttribute('aria-label', 'stars');
+      const path = document.createElementNS(SVG, 'path');
+      path.setAttribute('d', STAR);
+      star.append(path);
+      element.append(star);
+    }
+    element.append(part);
+  });
+}
+
 function fillValue(cell: HTMLElement, value: MenuValue): void {
   if (typeof value === 'string') {
-    cell.textContent = value;
+    write(cell, value);
     return;
   }
   cell.classList.add('menu-pictures');
@@ -550,7 +577,7 @@ function fillValue(cell: HTMLElement, value: MenuValue): void {
 
 function textSpan(text: string): HTMLSpanElement {
   const span = document.createElement('span');
-  span.textContent = text;
+  write(span, text);
   return span;
 }
 

@@ -85,6 +85,7 @@ const MAIN = {
   solo: 'Solo',
   multiplayer: 'Multiplayer',
   garage: 'Garage',
+  challenges: 'Challenges',
   stats: 'Player stats',
   controls: 'Controls',
   settings: 'Settings',
@@ -179,6 +180,8 @@ type Screen =
   | { readonly kind: 'join' }
   /** Player stats, on one of its pages (player stats plan). */
   | { readonly kind: 'stats'; readonly page: StatsPage }
+  /** Goals that pay stars (garage plan step 6). */
+  | { readonly kind: 'challenges' }
   /** Keys and buttons (garage plan step 1). */
   | { readonly kind: 'controls' }
   /** Who made the models and engines (hosting plan step 5). */
@@ -215,6 +218,14 @@ export class TitleMenus {
     title: 'PLAYER STATS',
     items: [...STATS_PAGES, BACK],
   });
+
+  /** The Challenges page, from the app, which has the saves. */
+  private challenges: (back: string) => MenuContent = () => ({
+    title: 'CHALLENGES',
+    items: [BACK],
+  });
+  /** Your best on a map, for its card, from the app; undefined with none. */
+  private mapBest: (map: string) => string | undefined = () => undefined;
 
   /** `values`: every option as the URL has it now (`currentDevValues`); the match screens start from them. */
   constructor(
@@ -266,6 +277,15 @@ export class TitleMenus {
     this.stats = content;
   }
 
+  /** What the Challenges page shows and each map's best, from the app; asked each time they are drawn. */
+  setProgress(
+    challenges: (back: string) => MenuContent,
+    mapBest: (map: string) => string | undefined,
+  ): void {
+    this.challenges = challenges;
+    this.mapBest = mapBest;
+  }
+
   /** Join: what is in the code field now; returns it as kept (capitals, the alphabet only, a pasted link's code). */
   type(text: string): string {
     this.code = readCode(text);
@@ -314,6 +334,8 @@ export class TitleMenus {
         };
       case 'stats':
         return this.stats(this.screen.page, BACK, selected);
+      case 'challenges':
+        return this.challenges(BACK);
       case 'controls':
         return controlsContent(this.padScheme(), BACK);
       case 'credits':
@@ -350,10 +372,14 @@ export class TitleMenus {
           title: 'MAPS',
           lines: ['Arrows: choose · Enter: play on it'],
           items: [
-            ...cards.map((card): MenuCard => ({
-              label: card.name,
-              picture: this.mapPicture(card),
-            })),
+            ...cards.map((card): MenuCard => {
+              const note = this.mapBest(card.id);
+              return {
+                label: card.name,
+                picture: this.mapPicture(card),
+                ...(note === undefined ? {} : { note }),
+              };
+            }),
             BACK,
           ],
           hints: cards.map(mapDetails),
@@ -404,6 +430,7 @@ export class TitleMenus {
         this.go(page === undefined ? { kind: 'main' } : { kind: 'stats', page });
         return NONE;
       }
+      case 'challenges':
       case 'controls':
       case 'credits':
         this.go({ kind: 'main' });
@@ -491,6 +518,7 @@ export class TitleMenus {
         return undefined;
       case 'coop':
       case 'stats':
+      case 'challenges':
       case 'controls':
       case 'credits':
         this.go({ kind: 'main' });
@@ -532,6 +560,9 @@ export class TitleMenus {
         return { kind: 'garage' };
       case MAIN.stats:
         this.go({ kind: 'stats', page: STATS_PAGES[0] });
+        return NONE;
+      case MAIN.challenges:
+        this.go({ kind: 'challenges' });
         return NONE;
       case MAIN.controls:
         this.go({ kind: 'controls' });

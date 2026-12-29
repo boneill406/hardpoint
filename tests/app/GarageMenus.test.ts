@@ -85,7 +85,7 @@ describe('GarageMenus', () => {
 
   it('leaves out mounts the vehicle lacks, and weapons too big for it', () => {
     const menu = garage({ vehicle: SCOUT });
-    expect(menu.content().tabs?.names).toEqual(['garage', 'primary', 'boosts']);
+    expect(menu.content().tabs?.names).toEqual(['loadout', 'primary', 'boosts']);
     tabTo(menu, 'primary');
     expect(names(menu)).not.toContain('Light cannon');
   });
@@ -97,8 +97,8 @@ describe('GarageMenus', () => {
       slot: 'primary',
       id: 'railgun',
     });
-    expect(card(menu, 'Light cannon')).toMatchObject({ note: 'Fitted', state: 'fitted' });
-    expect(card(menu, 'Railgun')).toMatchObject({ note: 'Yours', state: 'owned' });
+    expect(card(menu, 'Light cannon')).toMatchObject({ note: 'Equipped', state: 'equipped' });
+    expect(card(menu, 'Railgun')).toMatchObject({ note: 'Owned', state: 'owned' });
     expect(pick(menu, 'primary', 'Light cannon')).toEqual({ kind: 'none' });
     expect(menu.content().items).toEqual(['Try it', 'Back']);
   });
@@ -106,7 +106,7 @@ describe('GarageMenus', () => {
   it('buys and fits only from the card’s own page', () => {
     const menu = garage({ unlocks: { stars: 10, bought: [] } });
     expect(pick(menu, 'primary', 'Autocannon')).toEqual({ kind: 'none' });
-    expect(menu.content().items).toEqual(['Buy and fit · 9 ★', 'Try it', 'Back']);
+    expect(menu.content().items).toEqual(['Buy and equip · 9 ★', 'Try it', 'Back']);
     expect(menu.choose(0)).toEqual({ kind: 'buyWeapon', slot: 'primary', id: 'autocannon' });
     expect(menu.choose(1)).toEqual({ kind: 'try', id: 'autocannon', tab: 'primary' });
     menu.back();
@@ -122,8 +122,8 @@ describe('GarageMenus', () => {
     expect(cardsOf(menu)[0]).toMatchObject({ label: 'vehicle', note: 'Medium tank' });
     tabTo(menu, 'vehicle');
     expect(cardsOf(menu).map(({ label, note }) => [label, note])).toEqual([
-      ['Medium tank', 'Driving'],
-      ['Scout', 'Yours'],
+      ['Medium tank', 'Equipped'],
+      ['Scout', 'Owned'],
       ['Heavy tank', '25 ★'],
       ['Walker', '35 ★'],
     ]);
@@ -139,8 +139,8 @@ describe('GarageMenus', () => {
     const unlocks = { stars: 50, bought: [], boosts: { 'boost-rifles': 2, 'boost-guns': 3 } };
     const menu = garage({ unlocks, boost: 'boost-guns' });
     tabTo(menu, 'boosts');
-    expect(cardsOf(menu)[0]).toMatchObject({ note: '2 held', state: 'owned' });
-    expect(cardsOf(menu)[1]).toMatchObject({ note: 'Taking 1 of 3', state: 'fitted' });
+    expect(cardsOf(menu)[0]).toMatchObject({ note: 'Owned · 2', state: 'owned' });
+    expect(cardsOf(menu)[1]).toMatchObject({ note: 'Equipped · 1 of 3', state: 'equipped' });
     menu.choose(0);
     expect(menu.choose(0)).toEqual({ kind: 'takeBoost', id: 'boost-rifles' });
     expect(menu.choose(1)).toEqual({ kind: 'buyBoost', id: 'boost-rifles' });

@@ -11,6 +11,8 @@ export interface Unlocks {
   readonly boosts?: Readonly<Record<string, number>>;
   /** Vehicles bought, ids in `PLAYER_VEHICLES`; none when left out (everyone has the tank). */
   readonly vehicles?: readonly string[];
+  /** Challenges already paid, ids in `CHALLENGES`. */
+  readonly challenges?: readonly string[];
 }
 
 export const NO_UNLOCKS: Unlocks = { stars: 0, bought: [] };
@@ -127,11 +129,12 @@ export function parseUnlocks(text: string | null): Unlocks {
     if (typeof data !== 'object' || data === null) {
       return NO_UNLOCKS;
     }
-    const { stars, bought, boosts, vehicles } = data as {
+    const { stars, bought, boosts, vehicles, challenges } = data as {
       stars?: unknown;
       bought?: unknown;
       boosts?: unknown;
       vehicles?: unknown;
+      challenges?: unknown;
     };
     const count = typeof stars === 'number' && Number.isFinite(stars) ? Math.max(0, stars) : 0;
     const ids = Array.isArray(bought)
@@ -141,11 +144,15 @@ export function parseUnlocks(text: string | null): Unlocks {
     const driven = Array.isArray(vehicles)
       ? vehicles.filter((id): id is string => typeof id === 'string' && forSale(id))
       : [];
+    const paid = Array.isArray(challenges)
+      ? challenges.filter((id): id is string => typeof id === 'string')
+      : [];
     return {
       stars: Math.floor(count),
       bought: [...new Set(ids)],
       ...(Object.keys(held).length === 0 ? {} : { boosts: held }),
       ...(driven.length === 0 ? {} : { vehicles: [...new Set(driven)] }),
+      ...(paid.length === 0 ? {} : { challenges: [...new Set(paid)] }),
     };
   } catch {
     return NO_UNLOCKS;

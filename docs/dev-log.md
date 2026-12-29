@@ -58,6 +58,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Records and challenges; garage labels and stars — 2026-12-29 (1.9.0)
+
+**Built** ([plan](plans/records.md)): the best run on each map and in each vehicle (map cards, Player stats → Records, "New best" on the summary), and 17 challenges that pay stars once (main menu → Challenges). Both are worked out from saves, so earlier play counts.
+
+**From Brendan's notes, same branch:** the garage's first tab is "Loadout" (it read "Garage > Garage"); a card says EQUIPPED (filled green) or OWNED (outlined) in place of Fitted, Driving and Yours; every ★ in a menu is drawn as a gold star with a black outline, half as big again as the text (`MenuScreen` `write`; the texts still hold a plain ★).
+
+**Issues:** several challenges paid at once ran together on the main menu as one long line: one a line now.
+
 ### 2026-12-29 · Garage 5: a scout, a heavy tank and a walker to buy (1.8.0)
 - **Built:** [`plans/vehicles.md`](plans/vehicles.md): `defs/playerVehicles`, `armedVehicle`, `Team.drive` with the co-op `drive` action, a Vehicle tab in the garage, Try it for vehicles. How it fits: architecture §6c.
 - **Checked:** AI pilots through the waves in each, every rule checked each tick (`tests/soak/playerVehicles.test.ts`); in headless Chrome: buy, try, drive, change just before Start; a co-op match on the dev server with a scout and a walker, in sync.

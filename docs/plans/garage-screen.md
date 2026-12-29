@@ -5,7 +5,7 @@ _Status: built 2026-12-28 (1.7.0). Brendan pre-approved the garage's steps while
 ## What you see
 - **Garage** on the main menu, in the co-op lobby and on the summary, in place of Store and Loadout.
 - It opens on your vehicle, pictured with the guns you have fitted, and a card for each mount and for the boost. The last item is Back, Start (before a match, or after one) or Done (the lobby).
-- A tab for each mount the vehicle has lists every weapon that mount can carry: Fitted, Yours, or its price. Choosing one of yours fits it at once. Choosing one you don't have opens its page: **Buy and fit**, **Try it**, **Back**. The fitted one opens its page too.
+- A tab for each mount the vehicle has lists every weapon that mount can carry: Equipped, Owned, or its price. Choosing one of yours fits it at once. Choosing one you don't have opens its page: **Buy and equip**, **Try it**, **Back**. The fitted one opens its page too.
 - Boosts: a boost's page takes one into the next match, leaves it out, or buys one more.
 - What you fit is remembered between visits.
 

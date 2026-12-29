@@ -138,6 +138,14 @@ import { MenuCamera } from '../render/camera/MenuCamera';
 import { Fade } from '../ui/Fade';
 import { MatchTally } from './MatchTally';
 import { matchTotals, parseStats, serializeStats, STATS_KEY } from './PlayerStats';
+import {
+  challengeLine,
+  challengesContent,
+  settleChallenges,
+  type ChallengeFacts,
+} from './challenges';
+import { bestOf, parseRecords, RECORDS_KEY, withRun, type RunForRecords } from './records';
+import { WAVE_MAP_NAMES, WAVE_MAPS } from '../sim/defs/waveMaps';
 import { playerStatsContent, type StatsLook } from './playerStatsMenu';
 import { vehicleLabel, vehicleNamed } from './knownVehicles';
 import { playerVehicle } from './playerVehicle';
@@ -222,6 +230,9 @@ const FOOT_LABEL: Readonly<Record<ViewMode, string>> = {
   chase: 'Over the shoulder · 1–4 change weapon',
   first: 'First person · 1–4 change weapon',
 };
+
+/** The map records and cards know generated cover by (`MapCard.id`). */
+const GENERATED_MAP = 'generated';
 
 /** The one local player in the slice. */
 const PLAYER_ID: PlayerId = 1;
@@ -424,6 +435,8 @@ interface MenuProgress {
   readonly unlocks: Unlocks;
   /** The garage as it stands (asked for only when shown: it draws pictures). */
   readonly garage: () => MenuContent;
+  /** A new best, and challenges done, for the summary. */
+  readonly news: readonly string[];
   /** Stars this run earned, once it has ended; undefined for a run that earns none. */
   readonly earned: number | undefined;
   readonly summaryItems: readonly string[];
@@ -484,6 +497,7 @@ function menuFor(
           ...(progress.earned === undefined
             ? []
             : [starsLine(progress.earned, progress.unlocks, progress.starFactor)]),
+          ...progress.news,
           `Seed ${session.seed}`,
         ],
         items: progress.summaryItems,
@@ -574,6 +588,10 @@ function statsLook(renderer: Renderer): StatsLook {
     },
     weakestFirst: (kills) => weakestFirst(kills, vehicleNamed),
     sizeOf: (weapon) => Object.values(WEAPONS).find(({ name }) => name === weapon)?.size,
+    maps: [
+      { id: GENERATED_MAP, name: 'Generated' },
+      ...WAVE_MAP_NAMES.map((id) => ({ id, name: WAVE_MAPS[id].name })),
+    ],
   };
 }
 
@@ -933,6 +951,55 @@ async function start(): Promise<void> {
   let matchTally = new MatchTally();
   let panelUsed = false;
   let statsWait = 0;
+  const facts = (): ChallengeFacts => ({
+    stats: parseStats(localStorage.getItem(STATS_KEY)),
+    records: parseRecords(localStorage.getItem(RECORDS_KEY)),
+  });
+  /** This run's place in the records, whatever it has reached so far. */
+  const runKey = (): Omit<RunForRecords, 'best'> => ({
+    mode: debug.mode === 'campaign' ? 'campaign' : 'waves',
+    coop: coop !== undefined,
+    map: debug.map ?? GENERATED_MAP,
+    vehicle: session.playerTank.def.name,
+  });
+  /** The best before this run, for the summary to compare with. */
+  let bestBefore: number | undefined;
+  const runBest = (wavesCleared: number): number | undefined => {
+    const run = session.status;
+    if (run !== undefined && 'kind' in run) {
+      return run.kind === 'campaign' ? run.conquered : undefined;
+    }
+    return run === undefined ? undefined : wavesCleared;
+  };
+  const keepRecord = (wavesCleared: number): void => {
+    const best = runBest(wavesCleared);
+    if (best === undefined) {
+      return; // rooms mode keeps no records
+    }
+    const { records } = facts();
+    const { mode, coop: together, map } = runKey();
+    bestBefore ??= bestOf(records, { mode, coop: together, ...(mode === 'waves' ? { map } : {}) });
+    const run = { ...runKey(), best };
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(withRun(records, run)));
+  };
+  /** Pays the challenges done since last time; returns a line for each. */
+  const payChallenges = (): string[] => {
+    const settled = settleChallenges(unlocks, facts());
+    if (settled.done.length > 0) {
+      unlocks = settled.unlocks;
+      saveUnlocks();
+    }
+    return settled.done.map(challengeLine);
+  };
+  /** The summary's lines on a new best and challenges done, worked out once as it opens. */
+  let runNews: readonly string[] = [];
+  const newsOfRun = (): string[] => {
+    const best = runBest(session.stats.summary().wavesCleared) ?? 0;
+    const what = debug.mode === 'campaign' ? 'rooms held' : 'waves cleared';
+    const beaten = bestBefore !== undefined && best > bestBefore;
+    const was = bestBefore === 0 ? '' : ` (was ${bestBefore})`;
+    return [...(beaten ? [`New best: ${best} ${what}${was}`] : []), ...payChallenges()];
+  };
   const saveStats = (): void => {
     if (switching || session.battle !== undefined) {
       return; // between matches (the last one is already counted), or nobody's
@@ -951,19 +1018,30 @@ async function start(): Promise<void> {
     });
     const saved = parseStats(localStorage.getItem(STATS_KEY));
     localStorage.setItem(STATS_KEY, serializeStats(matchTally.save(saved, match)));
+    if (match.played > 0) {
+      keepRecord(summary.wavesCleared);
+    }
     statsWait = 0;
   };
   window.addEventListener('pagehide', saveStats);
   const statsPictures = statsLook(renderer);
   titleMenus.setStats((page, back, selected) =>
-    playerStatsContent(
-      parseStats(localStorage.getItem(STATS_KEY)),
-      page,
-      statsPictures,
-      back,
-      selected,
-    ),
+    playerStatsContent(facts().stats, facts().records, page, statsPictures, back, selected),
   );
+  titleMenus.setProgress(
+    (back) => challengesContent(unlocks, facts(), back),
+    (map) => {
+      const best = bestOf(facts().records, { mode: 'waves', coop: coop !== undefined, map });
+      return best === 0 ? undefined : `Best: ${best} ${best === 1 ? 'wave' : 'waves'}`;
+    },
+  );
+  // Done on earlier visits, before there were challenges or in a match that was left.
+  if (flow.state === 'title' && sessionStorage.getItem(MATCH_STARTING) === null) {
+    const news = payChallenges();
+    if (news.length > 0) {
+      titleMenus.note(news.join('\n'));
+    }
+  }
   const pendingDebug: SimDebugAction[] = [];
   // The playtest panel (T or the TEST tab): its presses become debug actions on the next tick.
   /** The spawn button waiting for a click on the ground (`At cursor`), and whether it came. */
@@ -1173,11 +1251,17 @@ async function start(): Promise<void> {
     faceTurret();
     runPerformance = new RunPerformance();
     earned = undefined;
+    bestBefore = undefined;
+    runNews = [];
+    const news = next === 'title' ? payChallenges() : [];
     runBoost = undefined;
     queueChoice();
     hud.resetWeapons();
     showWeapons();
     flow.newRun(next);
+    if (news.length > 0) {
+      titleMenus.note(news.join('\n')); // done in a match that was left
+    }
     gate.block(); // the Enter / A / click that chose Restart may still be held
     switching = false;
   };
@@ -2144,6 +2228,7 @@ async function start(): Promise<void> {
       earned = runStars() * starFactor();
       unlocks = earn(unlocks, earned);
       saveUnlocks();
+      runNews = newsOfRun();
     }
 
     if (flow.state !== shownState) {
@@ -2166,6 +2251,7 @@ async function start(): Promise<void> {
           title: titleMenus.content(),
           unlocks,
           garage: () => garageMenus.content(),
+          news: runNews,
           earned,
           summaryItems: summaryChoices(),
           pause: pauseMenus.content(),
