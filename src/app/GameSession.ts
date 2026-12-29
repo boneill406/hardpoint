@@ -554,9 +554,10 @@ export class GameSession {
       if (this.deps.debug.wrecks && entity.def.leavesWreck === true) {
         this.wreckers.set(id, entity.def.health);
       }
-      this.stats.onVehicleSeen(id, entity.def.name);
-      this.partnerStats?.onVehicleSeen(id, entity.def.name);
-      this.allyStats?.onVehicleSeen(id, entity.def.name);
+      const friend = entity.faction === this.playerTank.faction;
+      for (const stats of [this.stats, this.partnerStats, this.allyStats]) {
+        stats?.onVehicleSeen(id, entity.def.name, friend);
+      }
       if (this.allied?.isAlly(id) === true) {
         this.allyStats?.onPlayerVehicle(id);
       }
@@ -701,7 +702,7 @@ export class GameSession {
     // No freeze per soldier: sweeping a squad would stutter.
     if (
       hit.attacker === player &&
-      hit.target !== player &&
+      this.stats.hitSource(hit) !== undefined && // not for one of your own side
       this.surfaces.get(hit.target) === 'metal'
     ) {
       onPlayerKill();

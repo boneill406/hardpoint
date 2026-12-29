@@ -7,6 +7,7 @@ import { SETTING_NAMES, settingValues, type Settings } from './settings';
 import { isCode, readCode, ROOM_CODE } from './coop/roomCode';
 import { controlsContent } from './controlsMenu';
 import { creditsContent } from './credits';
+import { STATS_PAGES, type StatsPage } from './playerStatsMenu';
 import { PAD_SCHEMES, type PadScheme } from '../input/bindings';
 
 /** A mode as the Solo screen offers it: which options its match screen shows (names in `DEBUG_PARAM_SPECS`). */
@@ -84,6 +85,7 @@ const MAIN = {
   solo: 'Solo',
   multiplayer: 'Multiplayer',
   store: 'Store',
+  stats: 'Player stats',
   controls: 'Controls',
   settings: 'Settings',
   credits: 'Credits',
@@ -179,6 +181,8 @@ type Screen =
   | { readonly kind: 'coop' }
   /** Hosted site: typing the code of a room to join. */
   | { readonly kind: 'join' }
+  /** Player stats, on one of its pages (player stats plan). */
+  | { readonly kind: 'stats'; readonly page: StatsPage }
   /** Keys and buttons (garage plan step 1). */
   | { readonly kind: 'controls' }
   /** Who made the models and engines (hosting plan step 5). */
@@ -209,6 +213,11 @@ export class TitleMenus {
   private noteText: string | undefined;
   /** Which build this page runs, and whether it is the latest (`versionLine`), under the main menu's title. */
   private version: string | undefined;
+  /** The Player stats page as it stands, from the app, which has the save and the pictures. */
+  private stats: (page: StatsPage, back: string, selected?: number) => MenuContent = () => ({
+    title: 'PLAYER STATS',
+    items: [...STATS_PAGES, BACK],
+  });
 
   /** `values`: every option as the URL has it now (`currentDevValues`); the match screens start from them. */
   constructor(
@@ -248,6 +257,11 @@ export class TitleMenus {
   /** The main menu's version line, from the app. */
   setVersion(text: string): void {
     this.version = text;
+  }
+
+  /** What the Player stats page shows, from the app; asked each time it is drawn. */
+  setStats(content: (page: StatsPage, back: string, selected?: number) => MenuContent): void {
+    this.stats = content;
   }
 
   /** Join: what is in the code field now; returns it as kept (capitals, the alphabet only, a pasted link's code). */
@@ -290,6 +304,8 @@ export class TitleMenus {
           items: [COOP_ITEMS.host, COOP_ITEMS.join, BACK],
           selected: selected ?? 0,
         };
+      case 'stats':
+        return this.stats(this.screen.page, BACK, selected);
       case 'controls':
         return controlsContent(this.padScheme, BACK);
       case 'credits':
@@ -371,6 +387,11 @@ export class TitleMenus {
           this.go({ kind: 'main' });
         }
         return NONE;
+      case 'stats': {
+        const page = STATS_PAGES[index];
+        this.go(page === undefined ? { kind: 'main' } : { kind: 'stats', page });
+        return NONE;
+      }
       case 'controls':
       case 'credits':
         this.go({ kind: 'main' });
@@ -457,6 +478,7 @@ export class TitleMenus {
       case 'main':
         return undefined;
       case 'coop':
+      case 'stats':
       case 'controls':
       case 'credits':
         this.go({ kind: 'main' });
@@ -496,6 +518,9 @@ export class TitleMenus {
         return NONE;
       case MAIN.store:
         return { kind: 'store' };
+      case MAIN.stats:
+        this.go({ kind: 'stats', page: STATS_PAGES[0] });
+        return NONE;
       case MAIN.controls:
         this.go({ kind: 'controls' });
         return NONE;

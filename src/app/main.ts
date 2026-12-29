@@ -133,6 +133,10 @@ import {
   type Unlocks,
 } from './unlocks';
 import { loadSoldierModels } from '../render/views/infantry/soldierModel';
+import { MatchTally } from './MatchTally';
+import { matchTotals, parseStats, serializeStats, STATS_KEY } from './PlayerStats';
+import { playerStatsContent, type StatsLook } from './playerStatsMenu';
+import { vehicleLabel, vehicleNamed } from './knownVehicles';
 import { RunPerformance, type PerformanceSummary } from './RunPerformance';
 import {
   formatAccuracy,
@@ -152,6 +156,9 @@ import {
 
 /** Hit-stop on the player's kills (GDD §8: ~60 ms). */
 const HIT_STOP_SECONDS = 0.06;
+
+/** How often (s of play) a match is added to the saved player stats: what a crash would lose (L6). */
+const STATS_SAVE_SECONDS = 10;
 
 /** With no aim point yet, the barrel dot sits this far out (u), like stick aim. */
 const STICK_AIM_REACH = 8;
@@ -543,8 +550,26 @@ function killBoardRows(session: GameSession, renderer: Renderer): KillBoardRow[]
 
 /** What you drove, for the summary (P70). "Player tank" would read oddly to the player. */
 function vehiclePicture(def: VehicleDef, renderer: Renderer): MenuPicture {
-  const name = def.look === 'medium' ? 'Medium tank' : def.name;
+  const name = vehicleLabel(def);
   return { ...renderer.vehicleProfile(def), name, note: name };
+}
+
+/** The Player stats page's pictures, names and sizes. */
+function statsLook(renderer: Renderer): StatsLook {
+  return {
+    picture: (vehicle, note) => {
+      const def = vehicleNamed(vehicle);
+      return def === undefined
+        ? []
+        : [{ ...renderer.vehicleProfile(def), name: vehicleLabel(def), note }];
+    },
+    nameOf: (vehicle) => {
+      const def = vehicleNamed(vehicle);
+      return def === undefined ? vehicle : vehicleLabel(def);
+    },
+    weakestFirst: (kills) => weakestFirst(kills, vehicleNamed),
+    sizeOf: (weapon) => Object.values(WEAPONS).find(({ name }) => name === weapon)?.size,
+  };
 }
 
 /** sessionStorage: why the page just left a hosted room it couldn't find, for the main menu to say. */
@@ -828,6 +853,41 @@ async function start(): Promise<void> {
       won: flow.outcome === 'victory',
     });
   };
+  // Player stats (player stats plan): the match so far, added to what this browser has saved.
+  let matchTally = new MatchTally();
+  let panelUsed = false;
+  let statsWait = 0;
+  const saveStats = (): void => {
+    if (switching) {
+      return; // between matches: the last one is already counted
+    }
+    if (flow.outcome === undefined) {
+      session.stats.setTicks(session.simulation.tickCount); // ended, its length is set
+    }
+    const summary = session.stats.summary();
+    if (summary.seconds <= 0) {
+      return;
+    }
+    const match = matchTotals(summary, {
+      vehicle: session.playerTank.def.name,
+      outcome: flow.outcome,
+      timeOnly: debug.mode === 'sandbox' || panelUsed || testPanel.invincible || testPanel.holding,
+    });
+    const saved = parseStats(localStorage.getItem(STATS_KEY));
+    localStorage.setItem(STATS_KEY, serializeStats(matchTally.save(saved, match)));
+    statsWait = 0;
+  };
+  window.addEventListener('pagehide', saveStats);
+  const statsPictures = statsLook(renderer);
+  titleMenus.setStats((page, back, selected) =>
+    playerStatsContent(
+      parseStats(localStorage.getItem(STATS_KEY)),
+      page,
+      statsPictures,
+      back,
+      selected,
+    ),
+  );
   const pendingDebug: SimDebugAction[] = [];
   // The playtest panel (T or the TEST tab): its presses become debug actions on the next tick.
   /** The spawn button waiting for a click on the ground (`At cursor`), and whether it came. */
@@ -843,6 +903,7 @@ async function start(): Promise<void> {
     fog: debug.fog,
     waves: debug.mode === 'waves' || debug.mode === 'campaign',
     onRequest: (request) => {
+      panelUsed = true; // this match adds only its time to the player stats (L2)
       if (request.kind === 'spawn' && request.place === 'cursor') {
         setPlacing(placing === request.index ? undefined : request.index);
         return;
@@ -994,6 +1055,9 @@ async function start(): Promise<void> {
     }
   };
   const newRun = async (next: 'title' | 'loadout' | 'playing', seed?: number): Promise<void> => {
+    saveStats(); // before the flow forgets how it ended: quit half way, it counts as left
+    matchTally = new MatchTally();
+    panelUsed = false;
     switching = true;
     menu.hide();
     session.dispose();
@@ -1855,6 +1919,10 @@ async function start(): Promise<void> {
         chosenBoost = undefined;
         keepBoost();
       }
+    }
+    statsWait += flow.ticking ? elapsedSeconds : 0;
+    if (statsWait >= STATS_SAVE_SECONDS || (flow.state === 'summary' && shownState !== 'summary')) {
+      saveStats();
     }
     if (flow.state === 'summary' && earned === undefined && earnsStars()) {
       earned = runStars() * starFactor();

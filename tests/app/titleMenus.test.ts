@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { currentDevValues } from '../../src/app/devQuery';
 import { DEBUG_PARAM_SPECS } from '../../src/app/debugParams';
+import { STATS_PAGES } from '../../src/app/playerStatsMenu';
 import { MODE_ENTRIES, TitleMenus } from '../../src/app/titleMenus';
 
 const menusFor = (search: string): TitleMenus =>
@@ -11,14 +12,28 @@ const indexOf = (name: string): number => MODE_ENTRIES.findIndex((entry) => entr
 describe('title menus', () => {
   it('Credits shows a box for each model and engine, and Back or Esc returns to the main menu', () => {
     const menus = menusFor('');
-    expect(menus.choose(4)).toEqual({ kind: 'none' });
+    expect(menus.choose(5)).toEqual({ kind: 'none' });
     const credits = menus.content();
     expect(credits.title).toBe('CREDITS');
     expect(credits.tables?.map((table) => table.heading)).toContain('Russian Soldier');
     expect(credits.items).toEqual(['Back']);
     menus.choose(0);
     expect(menus.content().title).toBe('HARDPOINT');
-    menus.choose(4);
+    menus.choose(5);
+    expect(menus.back()).toEqual({ kind: 'none' });
+    expect(menus.content().title).toBe('HARDPOINT');
+  });
+
+  it('Player stats opens on its overview; its pages switch in place, and Back or Esc leaves', () => {
+    const menus = menusFor('');
+    menus.setStats((page, back) => ({ title: page, items: [...STATS_PAGES, back] }));
+    menus.choose(2);
+    expect(menus.content().title).toBe('Overview');
+    menus.choose(STATS_PAGES.indexOf('Weapons'));
+    expect(menus.content().title).toBe('Weapons');
+    menus.choose(STATS_PAGES.length);
+    expect(menus.content().title).toBe('HARDPOINT');
+    menus.choose(2);
     expect(menus.back()).toEqual({ kind: 'none' });
     expect(menus.content().title).toBe('HARDPOINT');
   });
@@ -35,7 +50,14 @@ describe('title menus', () => {
 
   it('Solo lists every mode; a mode shows its own options, then Start, highlighted first', () => {
     const menus = menusFor('');
-    expect(menus.content().items).toEqual(['Solo', 'Store', 'Controls', 'Settings', 'Credits']);
+    expect(menus.content().items).toEqual([
+      'Solo',
+      'Store',
+      'Player stats',
+      'Controls',
+      'Settings',
+      'Credits',
+    ]);
     menus.choose(0);
     expect(menus.content().items).toEqual([...MODE_ENTRIES.map((entry) => entry.name), 'Back']);
     menus.choose(indexOf('Campaign'));
@@ -91,37 +113,37 @@ describe('title menus', () => {
 
   it('Settings steps each setting from what was saved, and on leaving hands back the changes to save', () => {
     const menus = new TitleMenus(currentDevValues('', DEBUG_PARAM_SPECS), { shadows: 'off' });
-    menus.choose(3);
+    menus.choose(4);
     const items = menus.content().items;
     expect(items[2]).toEqual({ label: 'Shadows', value: 'off' });
     expect(items.at(-1)).toBe('Back');
     expect(menus.back()).toEqual({ kind: 'none' }); // nothing changed: no reload
-    menus.choose(3);
+    menus.choose(4);
     menus.step(0, 1); // quality: full → low
     expect(menus.back()).toEqual({
       kind: 'settings',
       settings: { shadows: 'off', quality: 'low' },
     });
     expect(menus.content().title).toBe('HARDPOINT');
-    menus.choose(3);
+    menus.choose(4);
     expect(menus.content().items[3]).toEqual({ label: 'Bloom', value: 'off' }); // as low quality has it
   });
 
   it('a setting changed from pause is kept when Settings saves', () => {
     const menus = menusFor('');
     menus.keepSetting('shake', 'off');
-    menus.choose(3);
+    menus.choose(4);
     menus.step(0, 1); // quality: full → low
     expect(menus.back()).toEqual({ kind: 'settings', settings: { shake: 'off', quality: 'low' } });
   });
 
   it('Controls opens the keys and buttons, and Back or Esc closes them', () => {
     const menus = menusFor('');
-    menus.choose(2);
+    menus.choose(3);
     expect(menus.content().title).toBe('CONTROLS');
     menus.choose(0);
     expect(menus.content().title).toBe('HARDPOINT');
-    menus.choose(2);
+    menus.choose(3);
     expect(menus.back()).toEqual({ kind: 'none' });
     expect(menus.content().title).toBe('HARDPOINT');
   });
@@ -253,6 +275,7 @@ describe('title menus', () => {
         'Solo',
         'Multiplayer',
         'Store',
+        'Player stats',
         'Controls',
         'Settings',
         'Credits',

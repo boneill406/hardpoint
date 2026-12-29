@@ -58,6 +58,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · Player stats; allies inside the walls and stronger; floating cannon
+
+Version 1.4.0, [plan](plans/player-stats.md). **Player stats** on the main menu: time played, matches, K/D, damage, favorites, kills by unit with pictures, friendly fire, every weapon and utility. `RunStats` counts kills per weapon, deaths, damage dealt and friendly fire; `PlayerStats` and `MatchTally` add matches up and save them; `playerStatsMenu` shows them. Trade-off T-296.
+
+- **Fixed with it:** destroying a computer ally or your partner counted as a kill (summary, kill board, stars, red hitmarker, hit-stop). Now only the other side counts.
+- **Allies outside the walls (Brendan, on Alcoves):** with no open ground within 8 u of its place, a unit was put there anyway. All ten wave maps could do it; on Alcoves 10 of 56 allies came out outside, and enemies went after them through the wall. Now it goes to the nearest open ground to your start (`Team.placeNear`). A test places every tier on every map. Generated arenas never had it.
+- **Weak allies (Brendan):** the cut of 2026-12-28 was the campaign's only, but a wave run's were weak: 2% of the kills in waves 1–5. Raised (T-295).
+- **Floating cannon (Brendan):** a turret thrown off that came to rest on its own hull hung in the air once the hull was shot away. Parts at rest left the physics for good; now they wake when what is beside them goes (`ThrownPart.wake`). A turret still on its ring also loses its gun first, as W7 meant.
+- **Checked:** new tests for all of it; the stats pages in headless Chrome, empty, full, and saved both during a match and on leaving the page. The wreck fix is tested in the physics, not seen in play.
+
 ### 2026-12-28 · Alcoves, Brendan's sketch as a wave map; fog off by default
 
 Version 1.3.0. **Alcoves** (`?map=alcoves`, the map browser): his 69 × 30 sketch, kept as the sketcher wrote it in `defs/waveMaps` and read by `arenaFromSketch`; its cutouts are inner walls, and it is the first wave map with gates on them. **Fog** starts off in every mode (T-294).

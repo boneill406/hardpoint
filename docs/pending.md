@@ -2,6 +2,9 @@
 
 _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about these when he's back to playtesting (or at the start of any session where it fits). Tick items off here; move decisions into the GDD, plans or dev log as usual._
 
+## Alcoves (Brendan, 2026-12-28)
+He has changes to make to the map. **Ask him what they are.**
+
 ## Fog of war (Claude, 2026-12-28)
 Off since 1.3.0: Brendan isn't sure of it yet. Keep, change or drop? To try it: V for the overhead view, then the playtest panel (T) → Fog of war. Is the haze clear but not distracting? Is lobbing over cover still worth it when you can't see the target? On Liam's Mac: does the frame rate drop with it on (playtest panel, T)?
 

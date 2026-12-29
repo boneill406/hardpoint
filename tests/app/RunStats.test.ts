@@ -38,8 +38,8 @@ describe('RunStats', () => {
     stats.onShotFired(shot(ENEMY, 'Insurgent cannon'));
     stats.onHit(hit(PLAYER, ENEMY, 'Cannon', 32.5));
     expect(stats.summary().weapons).toEqual([
-      { weapon: 'Machine gun', fired: 1, hit: 0, landed: 0, damage: 0 },
-      { weapon: 'Cannon', fired: 2, hit: 1, landed: 1, damage: 32.5 },
+      { weapon: 'Machine gun', fired: 1, hit: 0, landed: 0, damage: 0, kills: 0 },
+      { weapon: 'Cannon', fired: 2, hit: 1, landed: 1, damage: 32.5, kills: 0 },
     ]);
   });
 
@@ -61,8 +61,8 @@ describe('RunStats', () => {
     const stats = new RunStats(PLAYER, ['Cannon', 'Machine gun']);
     stats.onShotFired(shot(PLAYER, 'Machine gun'));
     expect(stats.summary().weapons).toEqual([
-      { weapon: 'Cannon', fired: 0, hit: 0, landed: 0, damage: 0 },
-      { weapon: 'Machine gun', fired: 1, hit: 0, landed: 0, damage: 0 },
+      { weapon: 'Cannon', fired: 0, hit: 0, landed: 0, damage: 0, kills: 0 },
+      { weapon: 'Machine gun', fired: 1, hit: 0, landed: 0, damage: 0, kills: 0 },
     ]);
   });
 
@@ -153,14 +153,14 @@ describe('summary formatting', () => {
 
   it('shows shots landed out of shots fired with a rounded percentage, then the damage (P43)', () => {
     expect(
-      formatAccuracy({ weapon: 'Cannon', fired: 20, hit: 12, landed: 12, damage: 285.4 }),
+      formatAccuracy({ weapon: 'Cannon', fired: 20, hit: 12, landed: 12, damage: 285.4, kills: 0 }),
     ).toBe('12 / 20 (60%) · 285 damage');
-    expect(formatAccuracy({ weapon: 'Gauss gun', fired: 3, hit: 4, landed: 1, damage: 88 })).toBe(
-      '1 / 3 (33%) · 88 damage',
-    );
-    expect(formatAccuracy({ weapon: 'Cannon', fired: 0, hit: 0, landed: 0, damage: 0 })).toBe(
-      'no shots',
-    );
+    expect(
+      formatAccuracy({ weapon: 'Gauss gun', fired: 3, hit: 4, landed: 1, damage: 88, kills: 0 }),
+    ).toBe('1 / 3 (33%) · 88 damage');
+    expect(
+      formatAccuracy({ weapon: 'Cannon', fired: 0, hit: 0, landed: 0, damage: 0, kills: 0 }),
+    ).toBe('no shots');
   });
 });
 
@@ -172,7 +172,7 @@ describe('RunStats, one shot hitting several tanks (walker spike)', () => {
       stats.onHit({ ...hit(PLAYER, target, 'Mortar', 20), projectile: 40, splash: true });
     }
     expect(stats.summary().weapons).toEqual([
-      { weapon: 'Mortar', fired: 1, hit: 3, landed: 1, damage: 60 },
+      { weapon: 'Mortar', fired: 1, hit: 3, landed: 1, damage: 60, kills: 0 },
     ]);
   });
 
@@ -183,7 +183,7 @@ describe('RunStats, one shot hitting several tanks (walker spike)', () => {
     stats.onHit({ ...hit(PLAYER, 2, 'Missile pod', 3), projectile: 40, splash: true });
     stats.onHit({ ...hit(PLAYER, 3, 'Missile pod', 3), projectile: 40, splash: true });
     expect(stats.summary().weapons).toEqual([
-      { weapon: 'Missile pod', fired: 1, hit: 2, landed: 1, damage: 12.5 },
+      { weapon: 'Missile pod', fired: 1, hit: 2, landed: 1, damage: 12.5, kills: 0 },
     ]);
   });
 
@@ -194,7 +194,7 @@ describe('RunStats, one shot hitting several tanks (walker spike)', () => {
     stats.onHit({ ...hit(PLAYER, 2, 'Gauss gun', 22), projectile: 40 });
     stats.onHit({ ...hit(PLAYER, 3, 'Gauss gun', 13.2), projectile: 40 });
     expect(stats.summary().weapons).toEqual([
-      { weapon: 'Gauss gun', fired: 2, hit: 2, landed: 1, damage: 35.2 },
+      { weapon: 'Gauss gun', fired: 2, hit: 2, landed: 1, damage: 35.2, kills: 0 },
     ]);
   });
 });
@@ -209,7 +209,7 @@ describe('RunStats, flamethrower (walker spike)', () => {
     }
     stats.onShotFired({ ...shot(PLAYER, 'Flamethrower'), burst: 2 });
     expect(stats.summary().weapons).toEqual([
-      { weapon: 'Flamethrower', fired: 2, hit: 2, landed: 1, damage: 60 },
+      { weapon: 'Flamethrower', fired: 2, hit: 2, landed: 1, damage: 60, kills: 0 },
     ]);
   });
 
@@ -217,6 +217,30 @@ describe('RunStats, flamethrower (walker spike)', () => {
     const stats = new RunStats(PLAYER);
     stats.onHit({ ...hit(PLAYER, 2, 'Burning', 0.13, true), continuous: true, burning: true });
     expect(stats.summary()).toMatchObject({ kills: 1, weapons: [] });
+  });
+
+  it('burning to death is a kill of the flame that lit it, a tank left on burning ground included', () => {
+    const stats = new RunStats(PLAYER);
+    const burning = { continuous: true, burning: true };
+    stats.onShotFired({ ...shot(PLAYER, 'Flamethrower'), burst: 1 });
+    stats.onHit({ ...hit(PLAYER, 2, 'Flamethrower', 5), continuous: true, burst: 1 });
+    stats.onShotFired({ ...shot(PLAYER, 'Flame projector'), burst: 2 });
+    stats.onHit({ ...hit(PLAYER, 2, 'Burning', 1, true), ...burning });
+    stats.onHit({ ...hit(PLAYER, 3, 'Napalm', 1, true), ...burning });
+    const { weapons, damageDealt } = stats.summary();
+    expect(weapons.map(({ weapon, kills }) => [weapon, kills])).toEqual([
+      ['Flamethrower', 1],
+      ['Flame projector', 1],
+    ]);
+    expect(damageDealt).toBe(7); // burning too, though it is in no weapon's damage
+  });
+
+  it('running a soldier over is a kill, but no weapon’s', () => {
+    const stats = new RunStats(PLAYER);
+    stats.onShotFired({ ...shot(PLAYER, 'Flamethrower'), burst: 1 });
+    stats.onHit({ ...hit(PLAYER, 2, 'Run over', 12, true), burning: true });
+    const { kills, runOver, weapons } = stats.summary();
+    expect([kills, runOver, weapons[0]?.kills]).toEqual([1, 1, 0]);
   });
 });
 
@@ -288,7 +312,7 @@ describe('RunStats: deployables (P4)', () => {
     stats.onHit(second);
     stats.onHit(hit(ENEMY, RESPAWNED, 'Insurgent cannon', 12));
     expect(stats.summary().weapons).toEqual([
-      { weapon: 'Light cannon', fired: 1, hit: 1, landed: 1, damage: 25 },
+      { weapon: 'Light cannon', fired: 1, hit: 1, landed: 1, damage: 25, kills: 0 },
     ]);
     expect(stats.summary().damageTaken).toBe(12);
   });
@@ -306,5 +330,69 @@ describe('RunStats: deployables (P4)', () => {
     expect(formatDeployable({ weapon: 'Mine layer', used: 3, damage: 120, kills: 2 })).toBe(
       '3 used · 120 damage · 2 kills',
     );
+  });
+});
+
+describe('RunStats: friendly fire (player stats plan)', () => {
+  const ALLY = 20;
+  const SENTRY = 21;
+  const ALLYS_SENTRY = 22;
+  const isDeployable = (weapon: string): boolean => weapon === 'Sentry';
+  const deploy = (sentry: number, owner: number): SimEvents['SentryDeployed'] => ({
+    sentry,
+    owner,
+    point: Vec2.ZERO,
+    weapon: 'Sentry',
+  });
+
+  function withAlly(): RunStats {
+    const stats = new RunStats(PLAYER, ['Cannon'], isDeployable);
+    stats.onVehicleSeen(PLAYER, 'Player tank', true);
+    stats.onVehicleSeen(ALLY, 'Light tank', true);
+    stats.onVehicleSeen(ENEMY, 'Light tank', false);
+    return stats;
+  }
+
+  it('destroying an ally is no kill, no hit and no hitmarker: it is counted apart, by unit', () => {
+    const stats = withAlly();
+    const shotAtAlly = hit(PLAYER, ALLY, 'Cannon', 30, true);
+    stats.onHit(shotAtAlly);
+    expect(stats.hitSource(shotAtAlly)).toBeUndefined();
+    const summary = stats.summary();
+    expect(summary).toMatchObject({ kills: 0, killsByVehicle: [], damageDealt: 0 });
+    expect(summary.weapons[0]).toMatchObject({ hit: 0, landed: 0, damage: 0, kills: 0 });
+    expect(summary.friendlyKills).toEqual([{ vehicle: 'Light tank', count: 1 }]);
+    expect(summary.friendlyDamage).toBe(30);
+  });
+
+  it('an enemy of the same name still counts, to the weapon that destroyed it', () => {
+    const stats = withAlly();
+    stats.onHit(hit(PLAYER, ENEMY, 'Cannon', 30, true));
+    expect(stats.summary()).toMatchObject({ kills: 1, friendlyKills: [], friendlyDamage: 0 });
+    expect(stats.summary().weapons[0]?.kills).toBe(1);
+  });
+
+  it("your sentry hitting an ally is your friendly fire; hits on anyone's sentry are not, nor an enemy's on your ally", () => {
+    const stats = withAlly();
+    for (const [sentry, owner] of [
+      [SENTRY, PLAYER],
+      [ALLYS_SENTRY, ALLY],
+    ] as const) {
+      stats.onVehicleSeen(sentry, 'Sentry', true);
+      stats.onSentryDeployed(deploy(sentry, owner));
+    }
+    stats.onHit(hit(SENTRY, ALLY, 'Light MG', 3));
+    stats.onHit(hit(PLAYER, SENTRY, 'Cannon', 10, true));
+    stats.onHit(hit(PLAYER, ALLYS_SENTRY, 'Cannon', 10, true));
+    stats.onHit(hit(ENEMY, ALLY, 'Insurgent cannon', 12, true));
+    expect(stats.summary()).toMatchObject({ friendlyDamage: 3, friendlyKills: [], kills: 0 });
+  });
+
+  it('counts each time you are destroyed', () => {
+    const stats = withAlly();
+    stats.onHit(hit(ENEMY, PLAYER, 'Insurgent cannon', 12, true));
+    stats.onPlayerVehicle(30);
+    stats.onHit(hit(ENEMY, 30, 'Insurgent cannon', 12, true));
+    expect(stats.summary().deaths).toBe(2);
   });
 });

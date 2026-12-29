@@ -1,6 +1,6 @@
 # Player stats
 
-_Status: proposed 2026-12-28, waiting for Brendan's approval. Post-slice; the first part of the [garage plan](garage.md)'s step 6 (records), brought forward because nothing can be counted for the time before it exists._
+_Status: approved and built 2026-12-28 (version 1.4.0). Post-slice; the first part of the [garage plan](garage.md)'s step 6 (records), brought forward because nothing can be counted for the time before it exists._
 
 Brendan's idea (2026-12-28): a "player stats" page with total time played ("Played for 0d 0h 0m 0s"), enemies killed by unit, damage with each weapon, deaths and damage taken, allies killed by unit (with the side-on pictures) and friendly fire, matches won and lost, K/D; and favorites: vehicles by time in them, a heavy, a medium and a light weapon by kills, and utilities.
 
@@ -10,9 +10,9 @@ Brendan's idea (2026-12-28): a "player stats" page with total time played ("Play
 
 | Page | Shows |
 |---|---|
-| Overview | "Played for 0d 0h 0m 0s"; matches played, won, lost, left; kills, deaths, K/D; damage dealt and taken; favorite vehicle, heavy, medium and light weapon, and utility |
+| Overview | "Played for 0d 0h 0m 0s"; matches played, won, lost, left; kills, deaths, K/D; damage dealt and taken; favorite vehicle, heavy, medium and light weapon, and utility; time in each vehicle (planned for Weapons, where a long list cut it off) |
 | Kills | Enemies by unit with their pictures; under them, allies by unit the same way, and friendly fire damage |
-| Weapons | Each weapon used: kills, damage, accuracy; each utility: times used, kills, damage; each vehicle: time in it |
+| Weapons | Each weapon used: kills, damage, accuracy; each utility: times used, kills, damage |
 
 ## Decisions
 
