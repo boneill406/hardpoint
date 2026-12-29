@@ -62,6 +62,9 @@ import { streamSpots, type DrawnDroplet } from './vfx/fuelStream';
 import { chargeMotes } from './vfx/chargeMotes';
 import type { ScatterSpot } from './vfx/Scatter';
 import type { BurningSoldier } from './views/infantry/FallenSoldiers';
+import { FogView } from './fog/FogView';
+import type { SightFan } from './fog/SightFan';
+import type { EntityView } from './views/EntityView';
 import { InfantryView } from './views/InfantryView';
 import { soldierTexture } from './views/infantry/soldierModel';
 import { TankView } from './views/TankView';
@@ -259,6 +262,10 @@ export class Renderer {
   /** Each laser now charging, and the seed its sparks are scattered by (`chargeMotes`). */
   private charges: ReadonlyMap<string, number> = new Map();
   private arenaView: ArenaView;
+  /** Fog of war: the haze over ground out of sight, each vehicle not fully shown, and how strongly each view was last drawn. */
+  private fogView: FogView;
+  private fading: ReadonlyMap<EntityId, number> = new Map();
+  private readonly shownAt = new WeakMap<EntityView, number>();
   private arenaDef: ArenaDef;
   private arena: Arena;
   /** Whether the dead fall into physics (ragdolls, on by default, `?ragdoll=off`), and the world they and wrecks' parts fall in once loaded. */
@@ -288,6 +295,7 @@ export class Renderer {
 
     this.createLights(options.shadows);
     this.arenaView = new ArenaView(this.scene, options.arena, options.grid);
+    this.fogView = new FogView(this.scene, options.arena);
     this.showGrid = options.grid;
 
     this.arenaDef = options.arena.def;
@@ -389,25 +397,28 @@ export class Renderer {
     this.ragdolls?.step(frameSeconds);
     this.bridge.sync(entities, alpha, frameSeconds);
     this.arenaView.update(frameSeconds);
+    this.fogView.update(frameSeconds);
+    this.fadeUnseen(entities);
+    const shown = entities.filter((entity) => this.isShown(entity.id));
     this.vfx.update(
       this.drawnTrailed(entities, 'shell'),
       this.drawnTrailed(entities, 'missile'),
       this.drawnSlugs(entities),
-      this.drawnTanks(entities),
+      this.drawnTanks(shown),
       frameSeconds,
     );
     this.drawFootfalls(entities);
-    this.drawNapalm(entities);
-    this.drawDisabled(entities, frameSeconds);
+    this.drawNapalm(shown);
+    this.drawDisabled(shown, frameSeconds);
     this.drawWornCover(entities, frameSeconds);
-    this.drawDamagedTanks(entities, frameSeconds);
+    this.drawDamagedTanks(shown, frameSeconds);
     this.drawWrecks(frameSeconds);
     this.drawSmoke(entities, frameSeconds);
     this.drawnTankIds = new Set(
       entities.filter((entity) => entity instanceof Vehicle).map((entity) => entity.id),
     );
     this.vfx.drawEmpBolts(frameSeconds, this.boltLocator);
-    this.chargeGlows(entities);
+    this.chargeGlows(shown);
     const followed = this.bridge.drawnTransform(followId);
     const self = this.bridge.viewOf(followId);
     if (self instanceof InfantryView) {
@@ -475,7 +486,8 @@ export class Renderer {
     for (const entity of entities) {
       const view = this.bridge.viewOf(entity.id);
       if (view instanceof WalkerView) {
-        for (const { position, heading } of view.takeFootfalls()) {
+        const steps = view.takeFootfalls();
+        for (const { position, heading } of this.isShown(entity.id) ? steps : []) {
           this.vfx.footfall(position, heading);
         }
       }
@@ -1034,6 +1046,8 @@ export class Renderer {
     this.ragdolls?.setArena(arena);
     this.arenaView.dispose();
     this.arenaView = new ArenaView(this.scene, arena, this.showGrid);
+    this.fogView.dispose();
+    this.fogView = new FogView(this.scene, arena);
     this.sliceCamera.setBounds(groundBounds(arena));
     this.measureCameraView();
   }
@@ -1146,6 +1160,37 @@ export class Renderer {
   explode(id: EntityId, fallback: Vec2, degree: DeathDegree = 'brewedUp'): void {
     const at = this.bridge.drawnTransform(id)?.position ?? fallback;
     this.vfx.explode(at, EXPLOSION_SIZES[degree]);
+  }
+
+  /**
+   * Fog of war, before `render`: how strongly to draw each vehicle not fully
+   * shown (one at 0 isn't drawn, nor are its smoke, flames and tracks), and
+   * the ground in sight if it changed ('off': no fog).
+   */
+  setFog(
+    fading: ReadonlyMap<EntityId, number>,
+    ground: readonly SightFan[] | 'off' | undefined,
+  ): void {
+    this.fading = fading;
+    if (ground !== undefined) {
+      this.fogView.show(ground === 'off' ? undefined : ground);
+    }
+  }
+
+  private isShown(id: EntityId): boolean {
+    return this.fading.get(id) !== 0;
+  }
+
+  /** Views whose strength changed since last frame, or that were just built, fade to it. */
+  private fadeUnseen(entities: readonly Entity[]): void {
+    for (const { id } of entities) {
+      const view = this.bridge.viewOf(id);
+      const amount = this.fading.get(id) ?? 1;
+      if (view?.setShown !== undefined && (this.shownAt.get(view) ?? 1) !== amount) {
+        view.setShown(amount);
+        this.shownAt.set(view, amount);
+      }
+    }
   }
 
   /**

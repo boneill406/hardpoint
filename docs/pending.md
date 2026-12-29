@@ -2,6 +2,9 @@
 
 _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about these when he's back to playtesting (or at the start of any session where it fits). Tick items off here; move decisions into the GDD, plans or dev log as usual._
 
+## Fog of war (Claude, 2026-12-28)
+Press V for the overhead view. Is the haze clear but not distracting? Is lobbing over cover still worth it when you can't see the target? On Liam's Mac: does the frame rate drop with it on (playtest panel, T)?
+
 ## ~~First thing next session~~ Done 2026-12-11 (`spike/walker`)
 1. ~~**Smoke screen visual bugs:**~~ Fading splotches fixed. Floating thin marks: likely fix (tread decals no longer write depth; 2026-12-11 also no opacity fades or blurred shadows on the moving damage numbers, Safari stale paint); Brendan to confirm.
 2. ~~**Smoke launcher recharge:**~~ 1 charge, 15 s.

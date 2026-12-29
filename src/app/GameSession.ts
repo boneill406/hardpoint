@@ -64,6 +64,7 @@ import type { Hud } from '../ui/Hud';
 import { TelegraphSigns } from '../ui/TelegraphSigns';
 import type { DebugParams } from './debugParams';
 import { playerVehicle } from './playerVehicle';
+import { FogOfWar, type FogScene } from './FogOfWar';
 import { DamageTally } from './DamageTally';
 import { RunStats } from './RunStats';
 import {
@@ -185,6 +186,7 @@ export class GameSession {
   /** Short messages, such as a deploy with no room. */
   private readonly toast = new Toast(document.body);
   private readonly edges: EdgeIndicators;
+  private readonly fog = new FogOfWar();
   /** Casings waiting to be thrown out (the cannon's comes a moment after the shot). */
   private readonly casings = new TickQueue<ShotRef & { readonly kind: CasingKind }>();
   /** Where each crate stands and its size, to break it apart when it's destroyed (M6-4). */
@@ -462,7 +464,10 @@ export class GameSession {
     // Brief bars over enemies only: your own health is on the HUD (P5).
     // None for soldiers: two hits and they're down.
     const enemies = vehicles.filter(
-      (vehicle) => vehicle.faction !== this.playerTank.faction && vehicle.infantry === undefined,
+      (vehicle) =>
+        vehicle.faction !== this.playerTank.faction &&
+        vehicle.infantry === undefined &&
+        this.sees(vehicle.id),
     );
     const allies = vehicles.filter((vehicle) => this.allied?.isAlly(vehicle.id) === true);
     this.overlay?.update(enemies, projector, frameSeconds, allies);
@@ -471,10 +476,14 @@ export class GameSession {
       this.playerTank.mounts.flatMap((mount) => mount.painter?.targets ?? []),
       (id) => renderer.screenPositionOf(id, 0.8),
     );
-    this.telegraphs.update((shooter, hardpoint) => {
-      const vehicle = vehicles.find((candidate) => candidate.id === shooter);
-      return vehicle && renderer.muzzleScreenPosition(vehicle, hardpoint, MUZZLE_SIGN_LIFT);
-    }, frameSeconds);
+    this.telegraphs.update(
+      (shooter, hardpoint) => {
+        const vehicle = vehicles.find((candidate) => candidate.id === shooter);
+        return vehicle && renderer.muzzleScreenPosition(vehicle, hardpoint, MUZZLE_SIGN_LIFT);
+      },
+      frameSeconds,
+      (shooter) => this.sees(shooter),
+    );
     this.edges.update(
       this.edgeTargets(vehicles),
       window.innerWidth,
@@ -491,7 +500,7 @@ export class GameSession {
       vehicle.transform.position.distanceTo(transform.position);
     const seen = new Set<Squad>();
     const enemies = vehicles
-      .filter((vehicle) => vehicle.faction !== faction)
+      .filter((vehicle) => vehicle.faction !== faction && this.fog.sees(vehicle.id))
       .sort((a, b) => distance(a) - distance(b))
       .filter(({ controller }) => {
         // One arrow per squad, at its nearest soldier.
@@ -752,12 +761,56 @@ export class GameSession {
     }
   }
 
+  /**
+   * Fog of war, once per frame before drawing (`on`: the overhead view,
+   * with the playtest panel's switch on): what you, your partner, your allies and your sentries see. Reads
+   * the world, never writes it.
+   */
+  updateFog(on: boolean, seconds: number): void {
+    const { world, arena } = this.simulation;
+    const vehicles = world.ofType(Vehicle);
+    const { faction, id: you } = this.playerTank;
+    const [width, depth] = arena ? [arena.halfWidth, arena.halfDepth] : [0, 0];
+    const scene: FogScene = {
+      eyes: vehicles
+        .filter((vehicle) => vehicle.faction === faction)
+        .sort((a, b) => Number(b.id === you) - Number(a.id === you))
+        .map((vehicle) => ({ id: vehicle.id, at: vehicle.turretPivot() })),
+      targets: vehicles
+        .filter((vehicle) => vehicle.faction !== faction)
+        .map(({ id, transform, def }) => ({ id, transform, hull: def.hull })),
+      cover: [
+        ...(arena?.def.innerWalls ?? []),
+        ...world.ofType(Prop).map(({ transform, size }) => ({
+          center: transform.position,
+          heading: transform.heading,
+          ...size,
+        })),
+      ],
+      bounds: { minX: -width, maxX: width, minZ: -depth, maxZ: depth },
+      smoke: world
+        .ofType(Hazard)
+        .flatMap(({ smoke, transform }) =>
+          smoke === undefined ? [] : [{ center: transform.position, radius: smoke.radius }],
+        ),
+    };
+    this.fog.update(on && arena !== undefined, scene, seconds);
+    this.deps.renderer.setFog(this.fog.fading, this.fog.takeGround());
+  }
+
+  /** Whether the fog of war lets you see this vehicle: your own side always. */
+  sees(id: EntityId): boolean {
+    const vehicle = this.simulation.world.get(id);
+    const own = vehicle instanceof Vehicle && vehicle.faction === this.playerTank.faction;
+    return own || this.fog.sees(id);
+  }
+
   /** Throws out casings now due, from where each gun's breech is *now* (the tank may have moved). */
   private ejectDueCasings(): void {
     for (const due of this.casings.takeDue(this.simulation.tickCount)) {
       const found = this.mountOf(due);
       const breech = this.breechOf(due);
-      if (found !== undefined && breech !== undefined) {
+      if (found !== undefined && breech !== undefined && this.sees(due.shooter)) {
         this.deps.renderer.ejectCasing(
           due.shooter,
           due.hardpoint,
@@ -911,11 +964,14 @@ export class GameSession {
       this.allyStats?.onShotFired(shot);
     });
     events.on('Hit', (hit) => {
+      // Out of sight (fog of war), a hit shows no number: only the hitmarker tells you.
       const small = hit.target === this.playerTank.id && hit.damage < SMALL_HIT;
       if (hit.continuous === true || small) {
         // Flames, burning and machine gun hits on you: one number a few times a second.
-        this.tally.add(hit.target, hit.point, hit.damage);
-      } else {
+        if (this.sees(hit.target)) {
+          this.tally.add(hit.target, hit.point, hit.damage);
+        }
+      } else if (this.sees(hit.target)) {
         this.overlay?.recordHit(hit.point, hit.damage);
       }
       this.overlay?.noteHit(hit.target);

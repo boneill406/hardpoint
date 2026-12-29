@@ -10,6 +10,7 @@ import { RENDER_GROUP } from '../renderGroups';
 import { castShadow } from '../shadows';
 import { gunRecoil, HIT_FLASH } from '../vfx/effects';
 import { hitFlash, recoilOffset } from '../vfx/firingMotion';
+import { fadeModel } from '../fog/fadeModel';
 import type { EntityView, FrameTiming } from './EntityView';
 import { SENTRY_GUN_HEIGHT } from './muzzlePose';
 import { LEG_LENGTH, SENTRY_LEGS, sentryPose } from './sentryMotion';
@@ -168,6 +169,10 @@ export class SentryView implements EntityView {
     }
     this.turretLift.position.y = pose.turretOffset;
     return pose.lampOn;
+  }
+
+  setShown(amount: number): void {
+    fadeModel(this.root, amount);
   }
 
   dispose(): void {

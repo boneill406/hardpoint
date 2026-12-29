@@ -13,6 +13,7 @@ import { RENDER_GROUP } from '../renderGroups';
 import { HIT_FLASH, SOLDIER_FIRE } from '../vfx/effects';
 import { hitFlash } from '../vfx/firingMotion';
 import { burnStrength } from '../vfx/tankFire';
+import { fadeModel } from '../fog/fadeModel';
 import type { EntityView, FrameTiming } from './EntityView';
 import type { Death } from './infantry/deaths';
 import type { BurningSoldier, FallenSoldiers } from './infantry/FallenSoldiers';
@@ -216,8 +217,13 @@ export class InfantryView implements EntityView {
     );
   }
 
+  setShown(amount: number): void {
+    fadeModel(this.root, amount);
+  }
+
   /** One who was hit falls; one merely cleared away (a new run) just goes. */
   dispose(): void {
+    this.setShown(1); // killed out of sight, his body is there to be found
     this.silhouette?.dispose();
     this.held?.dispose();
     this.figure.root.setEnabled(true);

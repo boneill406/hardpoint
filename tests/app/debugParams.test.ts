@@ -7,7 +7,7 @@ const TEXT_SAMPLES: Readonly<Record<string, string>> = { room: 'K7MP3Q' };
 describe('readDebugParams', () => {
   it('reads valid parameters with no warnings', () => {
     const params = readDebugParams(
-      '?fps=20&interp=off&pad=direct&grid=on&cam=proto&view=first&armor=struck&hp=off&enemies=3&infantry=2&squad=rockets&dummies=on&respawn=off&invincible=on&coop=host&wrecks=off&allies=off&ai=on&nav=on&mode=sandbox&wave=4&arsenal=on&chassis=walker&seed=42&perf=off&shake=off&hitstop=off&shadows=off&assist=off&bloom=off&silhouette=outline&body=both&ragdoll=off&res=2&room=k7mp3q',
+      '?fps=20&interp=off&pad=direct&grid=on&cam=proto&view=first&armor=struck&hp=off&fog=off&enemies=3&infantry=2&squad=rockets&dummies=on&respawn=off&invincible=on&coop=host&wrecks=off&allies=off&ai=on&nav=on&mode=sandbox&wave=4&arsenal=on&chassis=walker&seed=42&perf=off&shake=off&hitstop=off&shadows=off&assist=off&bloom=off&silhouette=outline&body=both&ragdoll=off&res=2&room=k7mp3q',
     );
     expect(params).toEqual({
       fps: 20,
@@ -18,6 +18,7 @@ describe('readDebugParams', () => {
       view: 'first',
       armor: 'struck',
       hp: false,
+      fog: false,
       mode: 'sandbox',
       doors: 'shut',
       wave: 4,
@@ -85,6 +86,7 @@ describe('readDebugParams', () => {
       view: 'chase',
       armor: undefined,
       hp: true,
+      fog: true,
       mode: 'waves',
       doors: 'shut',
       wave: 1,

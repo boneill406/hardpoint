@@ -58,6 +58,16 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · Fog of war, overhead view
+
+Brendan's idea ([design](design/enemy-variety.md) §2), version 1.2.0. From overhead, enemies nobody on your side can see fade out, and the ground out of sight lies under a drifting haze. On in every mode; the playtest panel switches it live, `?fog=off` at the start. New: `render/fog/SightFan` (what one eye sees), `app/FogOfWar` (who shows, whose turn to look again), `render/fog/FogView` (the haze), `EntityView.setShown`; `GameSession.sees` gates arrows, bars, numbers, signs, casings and the pad's lob lock (T-158). Picture and HUD only: the sim is untouched. Trade-offs T-292, T-293.
+
+- **Changed on the way (Brendan):** first built as darkened ground in every view. It looked like the sun's shadows, so it became a blue-gray haze with soft edges that drifts; and chase doesn't need it, since cover blocks the view there.
+- **Cost:** a fan takes about 0.6 ms on a campaign floor (239 boxes), so 16 eyes took 9.7 ms a frame. Now yours is redone every frame and two others in turn. The campaign ran at 60 fps with it on and off (headless Chrome, Mac GPU). Not measured on Liam's Mac.
+- **Checked:** 16 new tests (one compares the fan with straight lines in random cluttered arenas); pictures with it on and off in a wave run and the sandbox, enemies killed out of sight (their bodies and wrecks show), and V to chase.
+- **Soldiers and narrow gaps (Brendan asked):** they path on their own finer grid (`FOOT_GRID`). Measured over grid alignments: a soldier always fits a gap of 1.15 u, a tank always 3.25 u and never under 2.75. So crates 1.5 to 2.5 u apart are soldiers' cover, until a cannon breaks one.
+- **The dev map was blank:** unescaped apostrophes in its script, from an earlier edit. Fixed.
+
 ### 2026-12-28 · Garage 1: Solo / Multiplayer, Controls, more in pause; chase by default
 
 [Garage plan](plans/garage.md) step 1, version 1.1.0. **Main menu:** Solo (was Play), Multiplayer (was Co-op; on the dev server it opens the lobby, `?coop=on`, and every lobby now has Leave), Store, Controls, Settings, Credits. **Controls** (`app/controlsMenu`) is read off the bindings. **Pause** (`app/pauseMenus`, pure) has Settings (shake, hit-stop, aim assist, at once: `HitStop.setEnabled`, `Renderer.setShake`), Crosshair (the playground's editor, `ui/CrosshairPanel`, with a preview) and Controls. **Chase is the default view** (Brendan); a camera saved in Settings still wins.

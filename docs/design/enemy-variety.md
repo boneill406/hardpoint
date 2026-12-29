@@ -1,6 +1,6 @@
-# Enemy weapons by wave, and fog of war (drafts)
+# Enemy weapons by wave, and fog of war
 
-_2026-12-28. Brendan's ideas, with Claude's proposals. Nothing here is decided or built._
+_2026-12-28. Brendan's ideas, with Claude's proposals. §2 (fog of war) is built; §1 is not decided._
 
 ## 1. Enemies with other weapons
 Brendan: "whether in the normal game the enemies could spawn with different weapons equipped as the waves progress (obviously this makes it much harder). maybe even some with utilities. for example i think of heavy tanks being able to use a smoke screen or something. light tanks can lay mines?"
@@ -21,16 +21,16 @@ Brendan: "whether in the normal game the enemies could spawn with different weap
 ## 2. Fog of war
 Brendan: "the above-looking-down mode … has a cheaty advantage that you can see enemies who are behind cover. so maybe there needs to be a fog of war that obscures whatever is not directly in line of sight. the playtest in-game menu can let you toggle it, but for normal games it is on."
 
-**Proposal:** in the picture only. The simulation already answers "can this tank see that one", and the AI already plays by it, so nothing about the fight changes.
+**Built 2026-12-28 (version 1.2.0),** in the picture only: the AI plays by its own sight, so nothing about the fight changes.
 
-| Question | Proposal |
+| Question | As built |
 |---|---|
 | Enemies you can't see | Fade out over about 0.2 s, and back in when seen |
-| The ground you can't see | Darkened, not black: walls and cover stay readable |
-| Who sees for you | You, your partner and your allies |
-| Something that fires unseen | Its flash and shell show; it doesn't |
-| Clues | Edge arrows, health bars, warning signs and lob lock-on (T-158) only for enemies in sight; gate warnings stay |
-| Views | Overhead and chase alike, so neither is the better way to see |
-| Switch | On in every mode; a toggle in the playtest panel |
+| The ground you can't see | Under a blue-gray haze that drifts and has soft edges. Brendan: it has to look different from normal shadows. It lies on the floor only, so walls and cover stay readable |
+| Who sees for you | You, your partner, your allies and your sentries |
+| Something that fires unseen | Its flash and shell show; it doesn't, nor do its smoke, tracks and flames |
+| Clues | Edge arrows, health bars, damage numbers, warning signs and lob lock-on (T-158) only for enemies in sight; gate warnings stay, and so does the hitmarker |
+| Views | Overhead only. Brendan: in chase, obstacles already block your view |
+| Switch | On in every mode; a toggle in the playtest panel, and `?fog=off` |
 
-**Costs:** lobbing over cover gets harder, since you must guess or remember. The darkened ground needs a sight map redrawn as you move; hiding enemies is cheap. So: enemies first, then the ground, measured on Liam's Mac.
+**Costs:** lobbing over cover gets harder, since you must guess or remember. On Brendan's Mac the campaign holds 60 fps with it on or off; not yet measured on Liam's.

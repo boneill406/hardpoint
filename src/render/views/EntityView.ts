@@ -22,6 +22,8 @@ export interface EntityView {
   update(transform: Transform, frame: FrameTiming): void;
   /** Where the gun on `hardpoint` has its muzzle drawn, on a view with guns that move (P34). */
   muzzlePose?(hardpoint: string): MuzzlePose | undefined;
+  /** Draws a vehicle this strongly, 0 … 1 (fog of war: an enemy out of sight fades away). */
+  setShown?(amount: number): void;
   /** Frees the view's meshes and materials. */
   dispose(): void;
 }

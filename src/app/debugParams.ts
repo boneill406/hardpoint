@@ -57,6 +57,8 @@ export interface DebugParams {
    * (M3-5; brief since P5). On by default (Brendan); `?hp=off` hides them.
    */
   readonly hp: boolean;
+  /** Fog of war, overhead view only: enemies out of your side's sight hidden, that ground hazy. `?fog=off`. */
+  readonly fog: boolean;
   /**
    * `waves` (default): the real run, wave survival (M5). `sandbox`: the debug
    * scene from M4 (player plus `?enemies=` hunters, `?dummies=`), no waves.
@@ -439,6 +441,14 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     help: 'Soldiers shot dead go limp into physics (Jolt); burning ones run alight first; other deaths as before',
   },
   {
+    name: 'fog',
+    label: 'Fog of war',
+    group: 'Feel',
+    kind: 'toggle',
+    default: 'on',
+    help: 'Overhead view: hides enemies nobody on your side can see, under a haze. The playtest panel switches it without a reload',
+  },
+  {
     name: 'hp',
     label: 'Health bars + damage numbers',
     group: 'Debug views',
@@ -724,6 +734,7 @@ export function readDebugParams(search: string): DebugParams {
     'interp',
     'grid',
     'hp',
+    'fog',
     'respawn',
     'invincible',
     'wrecks',
@@ -754,6 +765,7 @@ export function readDebugParams(search: string): DebugParams {
     view: viewValid ? view : 'chase',
     armor: armorValid ? armor : undefined,
     hp: params.get('hp') !== 'off',
+    fog: params.get('fog') !== 'off',
     mode: modeValid ? mode : 'waves',
     doors: doorsValid ? doors : 'shut',
     wave: waveValid ? wave : 1,

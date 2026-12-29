@@ -10,6 +10,7 @@ import { gunRecoil, HIT_FLASH } from '../vfx/effects';
 import { hitFlash, recoilOffset } from '../vfx/firingMotion';
 import { burnStrength } from '../vfx/tankFire';
 import { BurnGlow } from './BurnGlow';
+import { fadeModel } from '../fog/fadeModel';
 import type { EntityView, FrameTiming } from './EntityView';
 import { gunHeight, stepPitch, tiltedMuzzle, wantedPitch, type MuzzlePose } from './muzzlePose';
 import type { FittedGun } from './tank/guns/FittedGun';
@@ -145,6 +146,10 @@ export class WalkerView implements EntityView {
       HIT_FLASH.strength * hitFlash(this.flashAge, HIT_FLASH.duration),
       this.burnGlow.update(burnStrength(vehicle.burning.secondsLeft), frame.seconds),
     );
+  }
+
+  setShown(amount: number): void {
+    fadeModel(this.model.root, amount);
   }
 
   dispose(): void {

@@ -76,7 +76,11 @@ export class TelegraphSigns {
   }
 
   /** Once per frame, after rendering: animates each sign and keeps it over its muzzle. */
-  update(locate: MuzzleLocator, frameSeconds: number): void {
+  update(
+    locate: MuzzleLocator,
+    frameSeconds: number,
+    isSeen: (shooter: EntityId) => boolean = () => true,
+  ): void {
     for (const sign of [...this.signs.values()]) {
       sign.age += frameSeconds;
       const frame = telegraphSignFrame(sign.age, sign.seconds);
@@ -85,6 +89,8 @@ export class TelegraphSigns {
         this.end(sign.shooter, sign.hardpoint);
         continue;
       }
+      // Out of sight (fog of war) it keeps filling unseen: the shooter may step out before it fires.
+      sign.root.style.visibility = isSeen(sign.shooter) ? 'visible' : 'hidden';
       const filled = 36 * frame.fill;
       sign.reveal.setAttribute('y', String(36 - filled));
       sign.reveal.setAttribute('height', String(filled));

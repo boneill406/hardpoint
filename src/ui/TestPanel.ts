@@ -51,6 +51,8 @@ export interface TestPanelOptions {
   /** The spawn buttons' labels, in order (`spawn`'s `index`). */
   readonly spawns: readonly string[];
   readonly invincible: boolean;
+  /** Fog of war on at the start (`?fog=`). */
+  readonly fog: boolean;
   /** A wave run: show hold and skip. */
   readonly waves: boolean;
   readonly onRequest: (request: TestPanelRequest) => void;
@@ -74,6 +76,7 @@ export class TestPanel {
   private readonly style = document.createElement('style');
   private readonly note = document.createElement('div');
   private readonly invincibleBox = document.createElement('input');
+  private readonly fogBox = document.createElement('input');
   private readonly holdBox = document.createElement('input');
   private readonly placeButtons = new Map<SpawnPlace, HTMLButtonElement>();
   private place: SpawnPlace = 'cursor';
@@ -104,6 +107,11 @@ export class TestPanel {
   /** Whether your vehicles are to be invincible (kept across restarts). */
   get invincible(): boolean {
     return this.invincibleBox.checked;
+  }
+
+  /** Whether the fog of war is on: read each frame, since it is only in the picture. */
+  get fog(): boolean {
+    return this.fogBox.checked;
   }
 
   /** Whether the waves are held (kept across restarts). */
@@ -146,6 +154,12 @@ export class TestPanel {
       this.check(this.invincibleBox, 'Invincible', (on) => request({ kind: 'invincible', on })),
     );
     body.append(this.grid([this.button('Refill armor', () => request({ kind: 'refill' }))]));
+
+    this.fogBox.checked = this.options.fog;
+    body.append(
+      this.group('Sight'),
+      this.check(this.fogBox, 'Fog of war (overhead)', () => undefined),
+    );
 
     body.append(this.group('Spawn'));
     const places = (['cursor', 'gate'] as const).map((place) => {

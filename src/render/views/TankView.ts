@@ -8,6 +8,7 @@ import type { VehicleDef } from '../../sim/vehicles/VehicleDef';
 import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import { burnStrength } from '../vfx/tankFire';
 import { BurnGlow } from './BurnGlow';
+import { fadeModel } from '../fog/fadeModel';
 import type { EntityView, FrameTiming } from './EntityView';
 import { gunHeight, stepPitch, tiltedMuzzle, wantedPitch, type MuzzlePose } from './muzzlePose';
 import { PrimitiveTankModel } from './tank/PrimitiveTankModel';
@@ -180,6 +181,10 @@ export class TankView implements EntityView {
   /** Show this tank through cover this frame (M6-7b): the player always, enemies in the player's sight. */
   setSilhouetteVisible(visible: boolean, inSmoke = 0): void {
     this.silhouette?.setVisible(visible, inSmoke);
+  }
+
+  setShown(amount: number): void {
+    fadeModel(this.model.root, amount);
   }
 
   dispose(): void {

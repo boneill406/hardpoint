@@ -840,6 +840,7 @@ async function start(): Promise<void> {
   const testPanel = new TestPanel(document.body, {
     spawns: TEST_SPAWNS.map(({ label }) => label),
     invincible: debug.invincible,
+    fog: debug.fog,
     waves: debug.mode === 'waves' || debug.mode === 'campaign',
     onRequest: (request) => {
       if (request.kind === 'spawn' && request.place === 'cursor') {
@@ -1706,8 +1707,11 @@ async function start(): Promise<void> {
         ...tank.mounts.map((mount) => mount.weapon.def.projectile.arc?.maxRange ?? 0),
       );
       if (locked === undefined && lobRange > 0) {
-        // Lobbed weapons fire over cover, so they lock onto hidden enemies too, within their range (P6b).
-        const unseen = targets.map((target) => ({ ...target, visible: true }));
+        // Lobbed weapons fire over cover, so they lock onto enemies behind it too, within their
+        // range (P6b), if someone on your side sees them (fog of war).
+        const unseen = targets
+          .filter(({ id }) => session.sees(id))
+          .map((target) => ({ ...target, visible: true }));
         const def = { ...AIM_ASSIST, range: lobRange };
         locked = assistTarget(direction.heading(), from, unseen, def);
       }
@@ -1902,6 +1906,10 @@ async function start(): Promise<void> {
       vehicles: simulation.world.ofType(Vehicle),
     });
     poseCamera();
+    if (flow.state !== 'paused') {
+      // Overhead only: in chase and first person cover already blocks your view (Brendan).
+      session.updateFog(testPanel.fog && view === 'top', elapsedSeconds);
+    }
     const shown = session.silhouetted();
     if (view === 'first') {
       shown.delete(session.playerTank.id); // you're inside it
