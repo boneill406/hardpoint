@@ -58,6 +58,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · First deploy on merge; the Worker's logs set in the repo
+
+Brendan connected Cloudflare to GitHub, and merging 1.0.0 deployed it: live about 6 minutes after the push, its version on the main menu matching `main`. Cloudflare then asked for its dashboard's logging settings to be in `wrangler.jsonc`, so deploys keep them: logs and traces of every request to the Worker (`/relay/`; the game's files don't run it), kept 7 days on the dashboard, within the free plan's 0.5 GB a day (past it, logging stops until midnight UTC, nothing is charged). They can include players' IP addresses, seen only in Brendan's account. Its `issue_detection` block is left out: Wrangler 4.177.0 doesn't know the field, and it only said "off". **Still to do (Brendan):** co-op on the live site, the watch paths, and Node 26 in the build log.
+
 ### 2026-12-28 · Version numbers, from 1.0.0
 
 Brendan asked for normal version numbers on the main menu instead of a bare commit: "Version 1.0.0 (9e5aea4) · Dec 28, 7:54 PM · latest". The number is `package.json`'s, stamped in by `vite.config.ts` (`appVersion`); CLAUDE.md's workflow says when to raise it. README: Cloudflare's build watch paths are set after connecting, not on the connect form. **Trade-offs:** T-289.

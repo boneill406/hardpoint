@@ -11,6 +11,17 @@
     "binding": "ASSETS",
     "run_worker_first": ["/relay/*"],
   },
+  // The Worker's logs and traces, kept on Cloudflare's dashboard. Set here too: a deploy
+  // replaces the dashboard's settings with this file's.
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+      "persist": true,
+    },
+    "traces": { "enabled": true, "head_sampling_rate": 1, "persist": true },
+  },
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "RoomObject" },
