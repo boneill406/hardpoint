@@ -38,6 +38,14 @@ describe('title menus', () => {
     expect(menus.content().title).toBe('HARDPOINT');
   });
 
+  it('the main menu shows your stars, in a column beside the battle', () => {
+    const menus = menusFor('');
+    menus.setStars(12);
+    expect(menus.content()).toMatchObject({ side: true, lines: ['12 ★'] });
+    menus.choose(0);
+    expect(menus.content().side).toBe(true);
+  });
+
   it('the main menu shows which version this is, above any note; other screens do not', () => {
     const menus = menusFor('');
     expect(menus.content().lines).toEqual([]);

@@ -213,6 +213,7 @@ export class TitleMenus {
   private noteText: string | undefined;
   /** Which build this page runs, and whether it is the latest (`versionLine`), under the main menu's title. */
   private version: string | undefined;
+  private stars: number | undefined;
   /** The Player stats page as it stands, from the app, which has the save and the pictures. */
   private stats: (page: StatsPage, back: string, selected?: number) => MenuContent = () => ({
     title: 'PLAYER STATS',
@@ -254,6 +255,11 @@ export class TitleMenus {
     this.noteText = text;
   }
 
+  /** The stars to spend, shown on the main menu. */
+  setStars(stars: number): void {
+    this.stars = stars;
+  }
+
   /** The main menu's version line, from the app. */
   setVersion(text: string): void {
     this.version = text;
@@ -288,7 +294,12 @@ export class TitleMenus {
         return this.lobbyView === undefined
           ? {
               title: 'HARDPOINT',
-              lines: [...(this.version === undefined ? [] : [this.version]), ...this.noted()],
+              side: true,
+              lines: [
+                ...(this.stars === undefined ? [] : [`${this.stars} ★`]),
+                ...(this.version === undefined ? [] : [this.version]),
+                ...this.noted(),
+              ],
               items: this.mainItems(),
               selected: selected ?? 0,
             }
@@ -296,6 +307,7 @@ export class TitleMenus {
       case 'coop':
         return {
           title: 'MULTIPLAYER',
+          side: this.lobbyView === undefined,
           lines: [
             'Two players, over the internet',
             'Host: make a room and send its link · Join: type the code you were sent',
@@ -313,6 +325,7 @@ export class TitleMenus {
       case 'join':
         return {
           title: 'JOIN',
+          side: this.lobbyView === undefined,
           lines: ['Type the room code, or paste the link', ...this.noted()],
           field: { value: this.code, placeholder: 'K7MP3Q', length: ROOM_CODE.length },
           items: [COOP_ITEMS.join, BACK],
@@ -321,6 +334,7 @@ export class TitleMenus {
       case 'modes':
         return {
           title: this.lobbyView === undefined ? 'SOLO' : 'MATCH',
+          side: this.lobbyView === undefined,
           lines: ['Choose a mode'],
           items: [...this.modes().map((entry) => entry.name), BACK],
           selected: selected ?? 0,
@@ -328,6 +342,7 @@ export class TitleMenus {
       case 'settings':
         return {
           title: 'SETTINGS',
+          side: this.lobbyView === undefined,
           lines: ['Left / right: change · they apply when you leave (the page reloads)'],
           items: [...SETTING_NAMES.map((name) => this.settingChoice(name)), BACK],
           selected: selected ?? 0,
@@ -354,6 +369,7 @@ export class TitleMenus {
         const { entry } = this.screen;
         return {
           title: entry.name.toUpperCase(),
+          side: this.lobbyView === undefined,
           lines: [entry.about, ...(entry.options.length > 0 ? ['Left / right: change'] : [])],
           items: [
             ...entry.options.map((name) =>

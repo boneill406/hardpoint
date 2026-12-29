@@ -11,7 +11,7 @@ The player drives one tracked tank through **5 escalating waves** of insurgent t
 ## 2. Run flow
 
 ```
-Main menu (Solo: a mode and its match options; Store: weapons for good and one-use boosts; was "Press any key / A" until 2026-12-27) → Wave 1 → breather → Wave 2 → … → Wave 5 → Victory summary
+Main menu, over a battle between two computer sides (Solo: a mode and its match options; Store: weapons for good and one-use boosts; was "Press any key / A" until 2026-12-27) → Wave 1 → breather → Wave 2 → … → Wave 5 → Victory summary
                                      ↘ tank destroyed → Defeat summary
 Summary → Restart (instant, new arena) | Title
 ```

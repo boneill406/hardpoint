@@ -424,12 +424,13 @@ export class Renderer {
     if (self instanceof InfantryView) {
       self.seeThrough(this.lookView?.rig.eyes === true);
     }
-    if (followed !== undefined) {
+    const center = this.lookView?.at ?? followed?.position;
+    if (center !== undefined) {
       const shake = this.shaker.update(frameSeconds);
       if (this.lookView === undefined) {
-        this.sliceCamera.follow(followed.position, frameSeconds, shake);
+        this.sliceCamera.follow(center, frameSeconds, shake);
       } else {
-        this.lookCamera.place(followed.position, this.lookView, shake);
+        this.lookCamera.place(center, this.lookView, shake);
       }
     }
     this.drawFrame();

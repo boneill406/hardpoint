@@ -12,6 +12,7 @@ export const SETTING_NAMES: readonly string[] = [
   'bloom',
   'silhouette',
   'look',
+  'battle',
   'shake',
   'hitstop',
   'assist',

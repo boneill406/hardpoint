@@ -25,7 +25,7 @@ import { Hazard } from '../sim/hazards/Hazard';
 import { Simulation } from '../sim/core/Simulation';
 import { Vec2 } from '../sim/core/Vec2';
 import { COOP_ARENA, SLICE_ARENA, WAVE_ARENA } from '../sim/defs/arenas';
-import { WAVE_MAPS, type WaveMapName } from '../sim/defs/waveMaps';
+import { WAVE_MAP_NAMES, WAVE_MAPS, type WaveMapName } from '../sim/defs/waveMaps';
 import type { ArenaDef } from '../sim/arena/ArenaDef';
 import { generateArena } from '../sim/arena/generateArena';
 import type { FloorDef } from '../sim/arena/FloorDef';
@@ -34,6 +34,8 @@ import { Rng } from '../sim/core/Rng';
 import { NAV_GRID } from '../sim/defs/ai';
 import { ROOM_FLOOR, ROOM_RUN } from '../sim/defs/rooms';
 import { RoomClearMode, type RoomStatus } from '../sim/modes/RoomClearMode';
+import { BattleMode } from '../sim/modes/BattleMode';
+import { MENU_BATTLE } from '../sim/defs/menuBattle';
 import { CampaignMode } from '../sim/modes/CampaignMode';
 import type { AlliedRun } from '../sim/modes/Team';
 import { CAMPAIGN, CAMPAIGN_FLOOR } from '../sim/defs/campaign';
@@ -131,6 +133,12 @@ export interface SessionDeps {
   readonly playerId: PlayerId;
   /** Co-op (ADR-0010): every player, in seat order, `playerId` among them; the same on both machines. */
   readonly coopSeats?: readonly PlayerId[];
+  /**
+   * Nobody plays: two computer sides fight behind the main menu (menu battle
+   * plan) on a random map. "Your tank" is then just one of them; the overlays
+   * stay off.
+   */
+  readonly battle?: boolean;
   /** The player destroyed a tank: the app's hit-stop (M6-1b). */
   readonly onPlayerKill: () => void;
   /** One of the player's weapons hit an enemy: the crosshair's hitmarker (P13; deployables' hits show nothing, P14). */
@@ -157,7 +165,10 @@ export class GameSession {
    */
   get playerTank(): Vehicle {
     if (this.simulation.world.get(this.tank.id) === undefined) {
-      this.tank = findPlayerTankIn(this.simulation, this.deps.playerId) ?? this.tank;
+      const next = this.deps.battle
+        ? this.simulation.world.ofType(Vehicle)[0]
+        : findPlayerTankIn(this.simulation, this.deps.playerId);
+      this.tank = next ?? this.tank;
     }
     return this.tank;
   }
@@ -177,6 +188,8 @@ export class GameSession {
   private readonly waves: WaveSurvivalMode | undefined;
   private readonly rooms: RoomClearMode | undefined;
   private readonly campaign: CampaignMode | undefined;
+  /** The menu battle, if that is what this is. */
+  readonly battle: BattleMode | undefined;
   private readonly telegraphs: TelegraphSigns;
   private readonly overlay: HealthOverlay | undefined;
   /** Flame and burn damage summed into a few numbers a second. */
@@ -226,8 +239,10 @@ export class GameSession {
     const { debug, playerId } = deps;
     const chosen = playerVehicle(debug.chassis);
     const player = debug.invincible ? { ...chosen, invincible: true } : chosen;
+    this.battle = deps.battle === true ? new BattleMode(MENU_BATTLE) : undefined;
+    const mode = deps.battle === true ? 'battle' : debug.mode;
     this.waves =
-      debug.mode === 'waves'
+      mode === 'waves'
         ? new WaveSurvivalMode(
             { ...SLICE_WAVES, player, endless: ENDLESS_WAVES },
             {
@@ -239,9 +254,9 @@ export class GameSession {
             },
           )
         : undefined;
-    this.rooms = debug.mode === 'rooms' ? roomRun(seed, player, playerId) : undefined;
+    this.rooms = mode === 'rooms' ? roomRun(seed, player, playerId) : undefined;
     this.campaign =
-      debug.mode === 'campaign'
+      mode === 'campaign'
         ? new CampaignMode(
             { ...CAMPAIGN, player },
             generateFloor(new Rng(seed), CAMPAIGN_FLOOR, NAV_GRID),
@@ -254,13 +269,14 @@ export class GameSession {
             },
           )
         : undefined;
-    const run = this.waves ?? this.rooms ?? this.campaign;
+    const run = this.battle ?? this.waves ?? this.rooms ?? this.campaign;
     this.simulation = new Simulation({
       seed,
       physics,
       arena:
         this.rooms?.floor.arena ??
         this.campaign?.floor.arena ??
+        (this.battle === undefined ? undefined : battleArena(seed)) ??
         (this.waves === undefined
           ? SLICE_ARENA
           : deps.coopSeats !== undefined && debug.map === undefined
@@ -308,7 +324,10 @@ export class GameSession {
         invincible: debug.invincible,
       }),
     });
-    this.tank = findPlayerTank(this.simulation, playerId);
+    this.tank =
+      this.battle === undefined
+        ? findPlayerTank(this.simulation, playerId)
+        : firstVehicle(this.simulation);
     this.stats = new RunStats(this.playerTank.id, this.carriedWeapons(), isDeployableName);
     const partner = this.partnerTanks()[0];
     this.partnerStats =
@@ -324,8 +343,10 @@ export class GameSession {
       .find((vehicle) => this.allied?.isAlly(vehicle.id) === true);
     this.allyStats = ally === undefined ? undefined : new RunStats(ally.id, [], isDeployableName);
     this.telegraphs = new TelegraphSigns(document.body);
-    this.overlay = debug.hp ? new HealthOverlay(document.body) : undefined;
-    this.aiLabels = debug.ai ? new AiStateLabels(document.body) : undefined;
+    this.overlay =
+      debug.hp && this.battle === undefined ? new HealthOverlay(document.body) : undefined;
+    this.aiLabels =
+      debug.ai && this.battle === undefined ? new AiStateLabels(document.body) : undefined;
     this.edges = new EdgeIndicators(document.body);
     this.subscribe();
   }
@@ -385,6 +406,9 @@ export class GameSession {
   }
 
   silhouetted(): Set<EntityId> {
+    if (this.battle !== undefined) {
+      return new Set(); // nobody's own tank to show
+    }
     const tank = this.playerTank;
     const shown = new Set<EntityId>([tank.id]);
     const { queries } = this.simulation;
@@ -451,6 +475,9 @@ export class GameSession {
   /** Once per frame after rendering: overlays that follow entities on screen. */
   updateOverlays(frameSeconds: number): void {
     this.ejectDueCasings();
+    if (this.battle !== undefined) {
+      return;
+    }
     this.toast.update(frameSeconds);
     const { renderer } = this.deps;
     const vehicles = this.simulation.world.ofType(Vehicle);
@@ -927,9 +954,11 @@ export class GameSession {
       renderer.warnGate(gate, seconds);
       this.edges.warnGate(gate, seconds);
     });
-    events.on('ShotTelegraphed', ({ shooter, hardpoint, seconds }) =>
-      this.telegraphs.start(shooter, hardpoint, seconds),
-    );
+    events.on('ShotTelegraphed', ({ shooter, hardpoint, seconds }) => {
+      if (this.battle === undefined) {
+        this.telegraphs.start(shooter, hardpoint, seconds);
+      }
+    });
     events.on('TelegraphCancelled', ({ shooter, hardpoint }) =>
       this.telegraphs.end(shooter, hardpoint),
     );
@@ -967,7 +996,9 @@ export class GameSession {
     events.on('Hit', (hit) => {
       // Out of sight (fog of war), a hit shows no number: only the hitmarker tells you.
       const small = hit.target === this.playerTank.id && hit.damage < SMALL_HIT;
-      if (hit.continuous === true || small) {
+      if (this.battle !== undefined) {
+        // Watched, not played: no numbers.
+      } else if (hit.continuous === true || small) {
         // Flames, burning and machine gun hits on you: one number a few times a second.
         if (this.sees(hit.target)) {
           this.tally.add(hit.target, hit.point, hit.damage);
@@ -1028,6 +1059,20 @@ function findPlayerTankIn(simulation: Simulation, playerId: PlayerId): Vehicle |
       (vehicle) =>
         vehicle.controller instanceof PlayerController && vehicle.controller.playerId === playerId,
     );
+}
+
+function firstVehicle(simulation: Simulation): Vehicle {
+  const vehicle = simulation.world.ofType(Vehicle)[0];
+  if (vehicle === undefined) {
+    throw new Error('A battle with nobody in it');
+  }
+  return vehicle;
+}
+
+/** The menu battle's map: any of the wave maps, or cover generated from the seed as often as two of them. */
+function battleArena(seed: number): ArenaDef {
+  const pick = new Rng(seed).int(0, WAVE_MAP_NAMES.length + 1);
+  return waveArena(seed, WAVE_MAP_NAMES[pick]);
 }
 
 /** Each wave run gets its own arena, or the room picked with `?map=`; the sandbox keeps the hand-made one. */

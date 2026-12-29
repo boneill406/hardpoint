@@ -58,6 +58,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · Garage 2: a battle behind the main menu (1.5.0)
+- **Built:** `BattleMode` (two computer sides of about equal power, on a random wave map or generated cover), `MenuBattle` (the opening fought in the dark, up to 90 s shown, then another), `MenuCamera` (drifts round the thick of the fight), `Fade`; the menu in a left column with your stars; Settings → Menu battle. How it fits: architecture §6c.
+- **Changed from the plan:** nothing dropped. Menus taller than the window now scroll instead of losing their top line (Settings was at the limit).
+- **Problems:** the HUD of the vehicle being watched showed behind the Store; hidden in a battle.
+- **Checked:** both sides stand on open floor on all ten wave maps, and fight without leaving it for 30 s on each. In headless Chrome: each menu over it, a run and back to the title, low quality, off, sandbox, and one fight changing to the next.
+- **Not checked:** frame rate on a real Mac (headless Chrome draws in software). Trade-off: T-297.
+
 ### 2026-12-28 · Player stats, clearer
 
 Version 1.4.1, Brendan's notes on the page. K/D is gone. Deaths by your own weapons (or your sentry) are counted, shown as part of the total: "27 (3 self-inflicted)"; run-overs the same way under kills. The summary says "Defeated by: Yourself" instead of naming your own tank. Self-inflicted deaths count from this version on.

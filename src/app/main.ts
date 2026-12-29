@@ -133,6 +133,9 @@ import {
   type Unlocks,
 } from './unlocks';
 import { loadSoldierModels } from '../render/views/infantry/soldierModel';
+import { MenuBattle } from './MenuBattle';
+import { MenuCamera } from '../render/camera/MenuCamera';
+import { Fade } from '../ui/Fade';
 import { MatchTally } from './MatchTally';
 import { matchTotals, parseStats, serializeStats, STATS_KEY } from './PlayerStats';
 import { playerStatsContent, type StatsLook } from './playerStatsMenu';
@@ -715,7 +718,28 @@ async function start(): Promise<void> {
     onPlayerHit: (kill: boolean) => crosshair.flashHit(kill),
   };
   // Physics loads asynchronously; the first session must exist before the first frame.
-  let session = await GameSession.create(seedFor(debug), deps);
+  // The main menu has a battle behind it (menu battle plan), but not the co-op lobby. Every match
+  // solo starts by reloading, so a page that opens on the menu needs no run of its own.
+  const battles = debug.battle && coop === undefined;
+  const battleDeps = {
+    ...deps,
+    battle: true,
+    onPlayerKill: () => undefined,
+    onPlayerHit: () => undefined,
+  };
+  const opensOnMenu =
+    flow.state === 'title' && sessionStorage.getItem(MATCH_STARTING) === null && battles;
+  /** A run for the title is a battle; its seed is never the pinned one. */
+  const buildSession = (battle: boolean, seed?: number): Promise<GameSession> =>
+    battle
+      ? GameSession.create(Math.floor(Math.random() * 2 ** 31), battleDeps)
+      : GameSession.create(seed ?? seedFor(debug), deps);
+  let session = await buildSession(opensOnMenu);
+  let menuBattle = new MenuBattle(debug.quality === 'low');
+  let menuCamera = new MenuCamera(Math.random() * 2 * Math.PI);
+  const fade = new Fade(document.body);
+  fade.set(opensOnMenu ? 1 : 0);
+  renderer.setShake(debug.shake && !opensOnMenu);
   /** A generated floor is the session's own, so each run brings its arena. */
   const showArena = (): void => {
     const { arena } = session.simulation;
@@ -845,7 +869,11 @@ async function start(): Promise<void> {
   };
   // Stars and the weapons bought with them, kept on this Mac (campaign plan D8).
   let unlocks: Unlocks = parseUnlocks(localStorage.getItem(UNLOCKS_KEY));
-  const saveUnlocks = (): void => localStorage.setItem(UNLOCKS_KEY, serializeUnlocks(unlocks));
+  titleMenus.setStars(unlocks.stars);
+  const saveUnlocks = (): void => {
+    localStorage.setItem(UNLOCKS_KEY, serializeUnlocks(unlocks));
+    titleMenus.setStars(unlocks.stars);
+  };
   /** The stars the run just ended earned, once counted (undefined until its summary). */
   let earned: number | undefined;
   const runStars = (): number => {
@@ -864,8 +892,8 @@ async function start(): Promise<void> {
   let panelUsed = false;
   let statsWait = 0;
   const saveStats = (): void => {
-    if (switching) {
-      return; // between matches: the last one is already counted
+    if (switching || session.battle !== undefined) {
+      return; // between matches (the last one is already counted), or nobody's
     }
     if (flow.outcome === undefined) {
       session.stats.setTicks(session.simulation.tickCount); // ended, its length is set
@@ -966,7 +994,7 @@ async function start(): Promise<void> {
   // The playground's every weapon (`?arsenal=on`, ADR-0007); in a wave run or the campaign, the
   // weapons unlocked on this Mac, once there are any beyond the slice's (campaign plan D8).
   const weaponPicker =
-    !onFoot && (debug.arsenal || session.keepsLoadouts)
+    !onFoot && session.battle === undefined && (debug.arsenal || session.keepsLoadouts)
       ? new WeaponPicker(
           document.body,
           Object.entries(WEAPONS).map(([id, def]) => ({
@@ -1037,6 +1065,10 @@ async function start(): Promise<void> {
   /** The new tank's first tick fits every pick; replaces what was queued, so only the last pick per slot counts. */
   const queueChoice = (): void => {
     pendingDebug.length = 0;
+    if (session.battle !== undefined) {
+      boostQueued = undefined;
+      return;
+    }
     pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
     pendingDebug.push({ kind: 'invincible', on: testPanel.invincible });
     if (!debug.arsenal) {
@@ -1068,7 +1100,10 @@ async function start(): Promise<void> {
     menu.hide();
     session.dispose();
     renderer.resetWorld();
-    session = await GameSession.create(seed ?? seedFor(debug), deps);
+    session = await buildSession(battles && next === 'title', seed);
+    menuBattle = new MenuBattle(debug.quality === 'low');
+    fade.set(session.battle === undefined ? 0 : 1);
+    renderer.setShake(live.shake && session.battle === undefined);
     showArena();
     clock = new FixedClock();
     faceTurret();
@@ -1080,6 +1115,18 @@ async function start(): Promise<void> {
     showWeapons();
     flow.newRun(next);
     gate.block(); // the Enter / A / click that chose Restart may still be held
+    switching = false;
+  };
+  /** The battle behind the menu is over: another, on another map, in the dark. */
+  const nextBattle = async (): Promise<void> => {
+    switching = true;
+    session.dispose();
+    renderer.resetWorld();
+    session = await buildSession(true);
+    menuBattle = new MenuBattle(debug.quality === 'low');
+    menuCamera = new MenuCamera(Math.random() * 2 * Math.PI);
+    showArena();
+    clock = new FixedClock();
     switching = false;
   };
   // Co-op: the relay deals the new run to both machines, and each starts it (`takeRun`).
@@ -1397,6 +1444,9 @@ async function start(): Promise<void> {
   /** Points the renderer's camera for this frame. */
   const poseCamera = (): void => {
     const tank = session.playerTank;
+    if (session.battle !== undefined) {
+      return; // the menu's own camera
+    }
     if (view === 'top' || flow.state === 'title' || flow.state === 'loadout') {
       renderer.look(undefined);
       return;
@@ -1805,6 +1855,29 @@ async function start(): Promise<void> {
   let lastFrameMs: number | undefined;
   let shownState: FlowState | undefined;
 
+  /** One frame of the battle behind the menu, if there is one; returns whether it is held still. */
+  const runMenuBattle = (seconds: number): boolean => {
+    const { battle, simulation } = session;
+    if (battle === undefined) {
+      return false;
+    }
+    const step = menuBattle.step(seconds, simulation.tickCount, battle.over);
+    fade.set(step.dark);
+    if (step.next) {
+      void nextBattle();
+      return false;
+    }
+    const ticks = step.run === 'opening' ? step.ticks : clock.advance(seconds);
+    for (let i = 0; i < ticks && step.run !== 'still'; i++) {
+      simulation.tick(new Map(), []);
+    }
+    const fighters = simulation.world
+      .ofType(Vehicle)
+      .map(({ transform, faction }) => ({ at: transform.position, side: faction }));
+    renderer.look(menuCamera.update(fighters, step.run === 'still' ? 0 : seconds));
+    return step.run === 'still';
+  };
+
   /** How long the previous frame's own work took (sim, effects, draw submission): for the FPS counter. */
   let lastCpuSeconds = 0;
   /** ...and how much of that was the sim's ticks (physics, AI, pathfinding). */
@@ -1890,6 +1963,10 @@ async function start(): Promise<void> {
         pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
       }
       fittedTank = tankNow;
+    }
+    const battleStill = runMenuBattle(elapsedSeconds);
+    if (switching) {
+      return; // the next battle is being built
     }
     const { simulation } = session;
     hitStop.update(elapsedSeconds);
@@ -1991,10 +2068,12 @@ async function start(): Promise<void> {
     renderer.setSilhouettes(shown, simulation.world.all(), session.outlinedInSmoke());
     // Paused, the world is drawn still: its effects, bodies and overlays wait too (S4).
     const paused = flow.state === 'paused';
-    renderer.setPaused(paused);
+    renderer.setPaused(paused || battleStill);
     renderer.render(simulation.world.all(), clock.alpha, session.playerTank.id, elapsedSeconds);
     const run = session.status;
-    hud.setVisible(flow.state !== 'title' && flow.state !== 'loadout');
+    hud.setVisible(
+      flow.state !== 'title' && flow.state !== 'loadout' && session.battle === undefined,
+    );
     hud.update(session.playerTank, run);
     hud.showTeam(teamRows(session.teamUnits()));
     crosshair.setGauges(crosshairGauges(hudState(session.playerTank).weapons), elapsedSeconds);

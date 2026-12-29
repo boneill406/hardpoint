@@ -1,6 +1,6 @@
 # Main menu with a battle behind it (garage plan step 2)
 
-_Status: proposed 2026-12-28, waiting for Brendan's approval. Part of the [garage plan](garage.md) (G4 to G6)._
+_Status: built 2026-12-28 (1.5.0); looks and frame rate to be judged by Brendan. Part of the [garage plan](garage.md) (G4 to G6)._
 
 Brendan: a battle playing out behind the main menu ("you cant play but you can watch … maybe it's randomized. you dont see anyone spawn in, you just see the action already going").
 

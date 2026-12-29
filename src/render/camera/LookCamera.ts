@@ -12,6 +12,8 @@ export interface LookView {
   readonly heading: number;
   /** The turret's pivot from the tank's center (world axes, u). */
   readonly pivot: Vec2;
+  /** Looks round this point instead of the followed tank (the menu battle). */
+  readonly at?: Vec2;
 }
 
 /** Shake was tuned for a camera 34 u up; this close it needs far less. */

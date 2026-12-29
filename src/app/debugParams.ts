@@ -136,6 +136,8 @@ export interface DebugParams {
   readonly shadows: boolean;
   /** `?quality=low` (slower Macs): resolution, shadows, bloom and ragdolls default to their cheapest; each still set on its own wins. */
   readonly quality: Quality;
+  /** The battle behind the main menu (menu battle plan); `?battle=off`: a still scene. */
+  readonly battle: boolean;
   /** Hit-stop on the player's kills (M6-1b, plan D7); `?hitstop=off` to compare. */
   readonly hitstop: boolean;
   /** Problems with the URL (unknown names or values), for the console. Defaults are used instead. */
@@ -396,6 +398,14 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     kind: 'toggle',
     default: 'on',
     help: 'Sun shadows',
+  },
+  {
+    name: 'battle',
+    label: 'Menu battle',
+    group: 'Feel',
+    kind: 'toggle',
+    default: 'on',
+    help: 'Two computer sides fighting behind the main menu. On low quality it holds still',
   },
   {
     name: 'bloom',
@@ -748,6 +758,7 @@ export function readDebugParams(search: string): DebugParams {
     'assist',
     'bloom',
     'ragdoll',
+    'battle',
   ]) {
     const value = params.get(name);
     if (value !== null && !ON_OFF.includes(value)) {
@@ -790,6 +801,7 @@ export function readDebugParams(search: string): DebugParams {
     hitstop: params.get('hitstop') !== 'off',
     shadows: onUnlessLow('shadows'),
     quality: low ? 'low' : 'full',
+    battle: params.get('battle') !== 'off',
     assist: params.get('assist') !== 'off',
     bloom: onUnlessLow('bloom'),
     silhouette: silhouetteValid ? silhouette : 'flat',

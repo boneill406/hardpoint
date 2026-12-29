@@ -67,6 +67,8 @@ export interface MenuContent {
   readonly columns?: number;
   /** A line under the items about the highlighted one, by index (the store's weapons); none for the rest. */
   readonly hints?: readonly (string | undefined)[];
+  /** In a column down the left side, the game showing on the right (the main menu, over its battle). */
+  readonly side?: boolean;
   /** A text field above the items (Join's room code): what it holds, its placeholder, and its length. */
   readonly field?: MenuField;
 }
@@ -82,9 +84,14 @@ const FIELD_PASSES = new Set(['Enter', 'NumpadEnter', 'Escape', 'ArrowUp', 'Arro
 
 const CSS = `
 .menu { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 14px; padding: 24px 16px; box-sizing: border-box; background: rgba(10, 11, 10, 0.62); color: #e6e6dc;
+  justify-content: center; justify-content: safe center; overflow-y: auto; gap: 14px; padding: 24px 16px; box-sizing: border-box; background: rgba(10, 11, 10, 0.62); color: #e6e6dc;
   font: 14px/1.3 ui-monospace, Menlo, monospace; letter-spacing: 0.08em; user-select: none; }
 .menu[hidden] { display: none; }
+.menu.side { align-items: flex-start; padding-left: max(5vw, 24px);
+  background: linear-gradient(90deg, rgba(10, 11, 10, 0.9) 0, rgba(10, 11, 10, 0.72) 380px, rgba(10, 11, 10, 0) 760px); }
+.menu.side .menu-line, .menu.side .menu-hint { max-width: 400px; }
+.menu > * { flex-shrink: 0; }
+.menu.side .menu-items { min-width: 260px; }
 .menu-title { font: 700 48px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.2em; color: #f2e6b8;
   text-shadow: 0 2px 0 #000; margin-bottom: 6px; }
 .menu-title.good { color: #9fef7a; }
@@ -119,6 +126,7 @@ const CSS = `
 .menu-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; }
 .menu-card img { display: block; image-rendering: pixelated; }
 .menu-card small { opacity: 0.7; font-size: 11px; letter-spacing: 0.05em; text-transform: none; }
+.menu.side .menu-choice { grid-template-columns: 130px 24px 180px 24px; padding: 5px 14px; }
 .menu-field { font: 700 28px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.4em; text-align: center;
   text-transform: uppercase; width: 9em; padding: 10px 0 10px 0.4em; color: #f2e6b8; background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(242, 230, 184, 0.5); outline: none; user-select: text; }
@@ -164,6 +172,7 @@ export class MenuScreen {
 
   show(content: MenuContent): void {
     this.root.replaceChildren();
+    this.root.classList.toggle('side', content.side === true);
     const title = document.createElement('div');
     title.className = `menu-title ${content.tone ?? 'info'}`;
     title.textContent = content.title;
