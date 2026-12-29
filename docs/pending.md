@@ -2,6 +2,16 @@
 
 _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about these when he's back to playtesting (or at the start of any session where it fits). Tick items off here; move decisions into the GDD, plans or dev log as usual._
 
+## The garage plan, built while he was away (Claude, 2026-12-29)
+Playtest rows P135–P141. Ask him:
+- **Vehicles:** is each worth driving (scout 15★, heavy 25★, walker 35★)? Balanced only from numbers and AI pilots (T-300).
+- **Light cannon:** free, and the best steady damage of any weapon (28 a second; heavy cannon 22, railgun 14). Raise the others, lower it, or leave it?
+- **Prices and pay:** paints 3–8★, decals 2–8★, ally Humvee 10★, ally medium tank 16★, 17 challenges paying 89★.
+- **Tanks breaking cover** (T-301): does cover go too fast? Nothing puts crates back.
+- **Menu battle:** does it hold the frame rate, now also behind the co-op lobby?
+- **On the pad:** none of the new screens or the walker's layout has been tried.
+- **Playground runs** count for records and challenges: right?
+
 ## Alcoves (Brendan, 2026-12-28)
 He has changes to make to the map. **Ask him what they are.**
 
