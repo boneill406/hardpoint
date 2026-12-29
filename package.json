@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p server",
     "relay:dev": "VITE_RELAY_URL=/relay npm run build && wrangler dev",
     "deploy": "VITE_RELAY_URL=/relay npm run build && wrangler deploy",
+    "deploy:ci": "npm run lint && npm test && npm run deploy",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

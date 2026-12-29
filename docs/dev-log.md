@@ -58,6 +58,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · Deploy on merge: the `deploy:ci` script and ADR-0013
+
+[ADR-0013](adr/0013-deploy-on-merge.md) replaces deploys by hand (ADR-0012, hosting plan D4). `npm run deploy:ci` runs lint, tests and then `npm run deploy`, stopping at the first failure; Cloudflare's Workers Builds is to run it on each push to `main`. The README's **Putting it online** has the dashboard steps. **Trade-offs:** T-287. **Still to do (Brendan):** connect the repository in Cloudflare, then confirm in the first build log that it uses Node from `.nvmrc` and that co-op still connects. Until then, deploys are still by hand.
+
 ### 2026-12-28 · Hosting 7: deploy docs
 
 [Hosting plan](plans/hosting.md) step 7. The command tables (README, CLAUDE.md) and ADR-0012 were done in step 3; the README now has **Putting it online**: the first deploy (`npx wrangler login`, `npm run deploy`, registering the workers.dev subdomain, the address it gives), each update (`git pull`, `npm run deploy`; open pages told to reload by step 5's build check), co-op there, `wrangler deployments list` / `rollback` / `tail` when something goes wrong, `npm run relay:dev` to try it locally, and the free plan's limits. Brendan deployed it the same day, from this; the plan's steps are done but for the real session from two houses and batching inputs if it shows the need. Docs only.

@@ -13,7 +13,8 @@
 | [0009](0009-jolt-for-wrecks.md) | Jolt Physics loads at every start, for wrecks too | Accepted |
 | [0010](0010-lockstep-coop.md) | Lockstep co-op over a home network, through the dev server | Accepted (transport superseded by 0012) |
 | [0011](0011-host-scheduled-coop.md) | Host-scheduled co-op, a second way to play 0010's | Accepted |
-| [0012](0012-hosted-relay-cloudflare.md) | The game and its co-op relay hosted on Cloudflare | Accepted |
+| [0012](0012-hosted-relay-cloudflare.md) | The game and its co-op relay hosted on Cloudflare | Accepted (deploys by hand superseded by 0013) |
+| [0013](0013-deploy-on-merge.md) | Every merge to `main` deploys the hosted game | Accepted |
 
 **Format:** Context → Decision → Alternatives considered → Consequences → Revisit when. Never edit an accepted ADR's decision; supersede it with a new ADR.
 

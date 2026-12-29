@@ -29,6 +29,7 @@ You should see the arena floor from the game's high-angle camera. The browser co
 | `npm run preview` | Serve the production build locally |
 | `npm run relay:dev` | Build, then run the hosted game and its co-op relay locally on Cloudflare's runtime (`wrangler dev`, http://localhost:8787; no account needed) |
 | `npm run deploy` | Build, then publish the game and relay to Cloudflare (ADR-0012); run `npx wrangler login` once first. Co-op there: main menu → Co-op → Host, then Copy link for the other player |
+| `npm run deploy:ci` | Lint and tests, then `npm run deploy`: what Cloudflare runs on every push to `main` (ADR-0013) |
 | `npm test` | Run the Vitest suite once |
 | `npm run soak` | Whole runs of the slice played by AI pilots, checked every tick, on generated cover and on each wave map (~4 min) |
 | `npm run soak:arsenal` | The same with every weapon on every vehicle that can carry it (288 runs, ~5 min) |
@@ -41,18 +42,25 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, format ch
 
 ## Putting it online
 
-The game and its co-op relay run on Cloudflare's free plan ([ADR-0012](docs/adr/0012-hosted-relay-cloudflare.md), [hosting plan](docs/plans/hosting.md)). Deploys are by hand, from your Mac; no Cloudflare token is kept anywhere else.
+The game and its co-op relay run on Cloudflare's free plan ([ADR-0012](docs/adr/0012-hosted-relay-cloudflare.md), [hosting plan](docs/plans/hosting.md)). Once Cloudflare is connected to GitHub (below), every merge to `main` deploys ([ADR-0013](docs/adr/0013-deploy-on-merge.md)); no Cloudflare token is kept in GitHub.
 
 **First time**
 1. `npm install`, then `npx wrangler login` (opens the browser to sign in to Cloudflare; once per Mac).
 2. `npm run deploy`. It asks to register a workers.dev subdomain for the account: answer yes, pick a name, and yes again. The game is then at `https://hardpoint.<subdomain>.workers.dev` (the Worker is named `hardpoint` in `wrangler.jsonc`). A new subdomain can take a few minutes to answer.
 
-**Each update:** `git pull`, then `npm run deploy`. It is live as soon as the command ends; nothing keeps running on your Mac. Pages already open keep the old build: a co-op page on it is told "A newer version of Hardpoint is out: reload this page", and a reload gets the new one.
+**Deploy on every merge** (once, in the Cloudflare dashboard)
+1. **Workers & Pages → hardpoint → Settings → Builds → Connect**, then pick `boneill406/hardpoint`.
+2. Production branch `main`, with **Enable Preview Builds** off.
+3. Build command empty; deploy command `npm run deploy:ci`.
+4. Build watch paths: include `*`, exclude `docs/*`.
+5. Push a small change outside `docs/`, then check the build log: it should use the Node version in `.nvmrc`, and pass lint and tests before it deploys.
+
+**Each update:** merge to `main`. Cloudflare runs lint, tests and the build, and publishes only if all pass; the result is under the Worker's **Deployments**. Don't merge while someone is playing co-op (T-287). To deploy by hand instead: `git pull`, then `npm run deploy`. Pages already open keep the old build: a co-op page on it is told "A newer version of Hardpoint is out: reload this page", and a reload gets the new one.
 
 **Co-op there:** main menu → Co-op → Host, then Copy link and send it. The other player opens it (or Join and the code), clicks Ready, and you Start. The lobby shows each page's ping to the relay.
 
 **If something goes wrong**
-- `npx wrangler deployments list` shows past deploys; `npx wrangler rollback` puts the one before back.
+- `npx wrangler deployments list` shows past deploys; `npx wrangler rollback` puts the one before back. Then revert the change on `main` too, or the next merge deploys it again.
 - `npx wrangler tail` streams the Worker's logs while you play.
 - Try it locally first with `npm run relay:dev` (Cloudflare's runtime on http://localhost:8787, no account).
 

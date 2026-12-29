@@ -57,6 +57,8 @@ Something like `hardpoint.<account>.workers.dev`. A domain of your own (about $1
 
 ### D4. When it deploys. **Decided: by hand, `npm run deploy`**
 
+_Superseded 2026-12-28 by [ADR-0013](../adr/0013-deploy-on-merge.md): every merge to `main` deploys, through Cloudflare's own GitHub connection._
+
 A deploy is a deliberate step: `npm run deploy` builds and uploads. The other option is deploying from GitHub Actions on every green push to main (an API token as a repo secret). That fits later, but every merge would then change what Liam plays mid-evening.
 
 ### D5. Network mode over the internet. **Decided: host-scheduled (`?coop=host`) by default when hosted**
