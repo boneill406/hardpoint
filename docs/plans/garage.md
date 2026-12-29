@@ -22,7 +22,7 @@ Brendan (2026-12-28): "I think the menus and store need some development." His p
 3. **Store cards:** pictures from the game's own models, stat bars, tabs by mount, what you can afford, confirm to buy, Try it (the sandbox with that weapon fitted).
 4. **Garage:** your vehicle, its mounts and boost; buy and equip in one place. Replaces Store and Loadout.
 5. **Vehicles:** scout, heavy, walker; balance, prices, loadouts. Later ones are data.
-6. **Records and challenges:** best wave per map on the map cards; goals that pay stars.
+6. **Records and challenges** (lifetime [player stats](player-stats.md), proposed, first): best wave per map on the map cards; goals that pay stars.
 7. **Paint and decals:** last, so it covers every vehicle.
 
 Each step's files and tests are agreed before its code.
