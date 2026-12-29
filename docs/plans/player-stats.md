@@ -10,7 +10,7 @@ Brendan's idea (2026-12-28): a "player stats" page with total time played ("Play
 
 | Page | Shows |
 |---|---|
-| Overview | "Played for 0d 0h 0m 0s"; matches played, won, lost, left; kills, deaths, K/D; damage dealt and taken; favorite vehicle, heavy, medium and light weapon, and utility; time in each vehicle (planned for Weapons, where a long list cut it off) |
+| Overview | "Played for 0d 0h 0m 0s"; matches played, won, lost, left; kills; deaths, with the self-inflicted ones as part of them (K/D dropped 2026-12-28: Brendan found it meaningless); damage dealt and taken; favorite vehicle, heavy, medium and light weapon, and utility; time in each vehicle (planned for Weapons, where a long list cut it off) |
 | Kills | Enemies by unit with their pictures; under them, allies by unit the same way, and friendly fire damage |
 | Weapons | Each weapon used: kills, damage, accuracy; each utility: times used, kills, damage |
 
@@ -54,5 +54,5 @@ The simulation doesn't change.
 - Two matches add up; saving twice in one match doesn't count it twice.
 - Favorites by L3, with ties; none yet shows a dash.
 - A damaged or older save loads without losing the rest.
-- K/D with no deaths; days, hours, minutes and seconds.
+- Self-inflicted deaths shown inside the total; days, hours, minutes and seconds.
 - By eye: the three pages, empty and full.

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatAccuracy, formatDeployable, formatRunTime, RunStats } from '../../src/app/RunStats';
+import {
+  formatAccuracy,
+  formatDeployable,
+  formatRunTime,
+  RunStats,
+  YOURSELF,
+} from '../../src/app/RunStats';
 import type { SimEvents } from '../../src/sim/core/SimEvents';
 import { Vec2 } from '../../src/sim/core/Vec2';
 
@@ -393,6 +399,17 @@ describe('RunStats: friendly fire (player stats plan)', () => {
     stats.onHit(hit(ENEMY, PLAYER, 'Insurgent cannon', 12, true));
     stats.onPlayerVehicle(30);
     stats.onHit(hit(ENEMY, 30, 'Insurgent cannon', 12, true));
-    expect(stats.summary().deaths).toBe(2);
+    expect(stats.summary()).toMatchObject({ deaths: 2, selfInflicted: 0 });
+  });
+
+  it('dying by your own mine or your own sentry is self-inflicted, one of your deaths', () => {
+    const stats = withAlly();
+    stats.onSentryDeployed(deploy(SENTRY, PLAYER));
+    stats.onHit(hit(PLAYER, PLAYER, 'Mine layer', 30, true));
+    expect(stats.summary()).toMatchObject({ deaths: 1, selfInflicted: 1, defeatedBy: YOURSELF });
+    stats.onHit(hit(SENTRY, PLAYER, 'Light MG', 3, true));
+    stats.onHit(hit(ALLY, PLAYER, 'Cannon', 30, true));
+    expect(stats.summary()).toMatchObject({ deaths: 3, selfInflicted: 2, kills: 0 });
+    expect(stats.summary().defeatedBy).toBe('Light tank');
   });
 });

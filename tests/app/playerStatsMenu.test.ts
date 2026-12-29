@@ -3,7 +3,6 @@ import { vehicleNamed } from '../../src/app/knownVehicles';
 import { NO_STATS, type PlayerStats } from '../../src/app/PlayerStats';
 import {
   durationLabel,
-  killsPerDeath,
   playerStatsContent,
   STATS_PAGES,
   type StatsLook,
@@ -31,9 +30,13 @@ describe('Player stats page', () => {
     expect(durationLabel(2 * 86400 + 3 * 3600 + 4 * 60 + 5.9)).toBe('2d 3h 4m 5s');
   });
 
-  it('K/D has two places, and with no deaths is the kills', () => {
-    expect(killsPerDeath({ kills: 7, deaths: 3 })).toBe('2.33');
-    expect(killsPerDeath({ kills: 7, deaths: 0 })).toBe('7');
+  it('self-inflicted deaths and soldiers run over are shown inside their totals, not beside them', () => {
+    expect(row({ deaths: 27, selfInflicted: 3 }, 'Overview', 'Deaths')).toBe(
+      '27 (3 self-inflicted)',
+    );
+    expect(row({}, 'Overview', 'Deaths')).toBe('0');
+    const stats = { enemies: { Rifleman: 9 }, runOver: 2 };
+    expect(row(stats, 'Kills', 'Destroyed')).toMatchObject({ text: '9 (2 run over)' });
   });
 
   it('a match neither won nor lost was left', () => {
@@ -61,7 +64,7 @@ describe('Player stats page', () => {
   it('kills are by unit with pictures, enemies and allies apart', () => {
     const stats = { enemies: { Scout: 1200, Rifleman: 2 }, allies: { Scout: 1 } };
     expect(row(stats, 'Kills', 'Destroyed')).toMatchObject({
-      text: '1,202',
+      text: '1,202 (0 run over)',
       pictures: [{ note: '×1,200' }, { note: '×2' }],
     });
     expect(row(stats, 'Kills', 'Allies destroyed')).toMatchObject({ text: '1' });

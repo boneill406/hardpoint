@@ -64,8 +64,7 @@ function overview(stats: PlayerStats, look: StatsLook): MenuTable[] {
       heading: 'Fighting',
       rows: [
         ['Kills', whole(stats.kills)],
-        ['Deaths', whole(stats.deaths)],
-        ['K/D', killsPerDeath(stats)],
+        ['Deaths', withPart(stats.deaths, stats.selfInflicted, 'self-inflicted')],
         ['Damage dealt', whole(stats.dealt)],
         ['Damage taken', whole(stats.taken)],
       ],
@@ -96,7 +95,11 @@ function overview(stats: PlayerStats, look: StatsLook): MenuTable[] {
 }
 
 function kills(stats: PlayerStats, look: StatsLook): MenuTable[] {
-  const gallery = (label: string, byKind: PlayerStats['enemies']): MenuRow => {
+  const gallery = (
+    label: string,
+    byKind: PlayerStats['enemies'],
+    textOf: (total: number) => string = whole,
+  ): MenuRow => {
     const kinds = Object.entries(byKind)
       .filter(([, kindCount]) => kindCount > 0)
       .map(([vehicle, kindCount]) => ({ vehicle, count: kindCount }));
@@ -104,12 +107,14 @@ function kills(stats: PlayerStats, look: StatsLook): MenuTable[] {
     const pictures = look
       .weakestFirst(kinds)
       .flatMap((kind) => look.picture(kind.vehicle, `×${whole(kind.count)}`));
-    return [label, { text: whole(total), pictures, labeled: true }];
+    return [label, { text: textOf(total), pictures, labeled: true }];
   };
   return [
     {
       heading: 'Enemies',
-      rows: [gallery('Destroyed', stats.enemies), ['Run over', whole(stats.runOver)]],
+      rows: [
+        gallery('Destroyed', stats.enemies, (total) => withPart(total, stats.runOver, 'run over')),
+      ],
     },
     {
       heading: 'Friendly fire',
@@ -165,14 +170,6 @@ function favorite<T>(
   return ranked(entries, score)[0];
 }
 
-/** Kills per death to two places; with no deaths, the kills. */
-export function killsPerDeath({
-  kills: made,
-  deaths,
-}: Pick<PlayerStats, 'kills' | 'deaths'>): string {
-  return deaths > 0 ? (made / deaths).toFixed(2) : whole(made);
-}
-
 /** "0d 1h 2m 3s". */
 export function durationLabel(seconds: number): string {
   const total = Math.floor(Math.max(0, seconds));
@@ -183,6 +180,10 @@ export function durationLabel(seconds: number): string {
   ];
   return `${days}d ${hours}h ${minutes}m ${total % 60}s`;
 }
+
+/** "27 (3 self-inflicted)": a part shown inside its total, so nobody adds them up. */
+const withPart = (total: number, part: number, what: string): string =>
+  total > 0 ? `${whole(total)} (${whole(part)} ${what})` : whole(total);
 
 const whole = (value: number): string => Math.round(value).toLocaleString('en-US');
 const count = (value: number, what: string): string =>

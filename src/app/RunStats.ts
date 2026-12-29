@@ -40,7 +40,7 @@ export interface RunStatsSummary {
   readonly kills: number;
   /** `kills` by kind of vehicle, in the order first destroyed (the summary puts them weakest first, `weakestFirst`); names are `VehicleDef.name`. */
   readonly killsByVehicle: readonly KillCount[];
-  /** The kind of vehicle that destroyed the player; undefined if they survived. */
+  /** The kind of vehicle that destroyed the player, or `YOURSELF`; undefined if they survived. */
   readonly defeatedBy: string | undefined;
   readonly weapons: readonly WeaponStats[];
   readonly deployables: readonly DeployableStats[];
@@ -51,6 +51,8 @@ export interface RunStatsSummary {
   readonly runOver: number;
   /** Times a vehicle of yours was destroyed. */
   readonly deaths: number;
+  /** Of `deaths`, those by your own weapons or what they placed. */
+  readonly selfInflicted: number;
   /** Friendly fire: your teammates (computer allies, the co-op partner) you destroyed, and the damage you did them. */
   readonly friendlyKills: readonly KillCount[];
   readonly friendlyDamage: number;
@@ -69,6 +71,9 @@ interface Counts {
   damage: number;
   kills: number;
 }
+
+/** `defeatedBy` when it was your own doing. */
+export const YOURSELF = 'Yourself';
 
 /** What the simulation calls a kill by driving over a soldier. */
 const RUN_OVER = 'Run over';
@@ -94,6 +99,7 @@ export class RunStats {
   private damageDealt = 0;
   private runOver = 0;
   private deaths = 0;
+  private selfInflicted = 0;
   private friendlyDamage = 0;
   private readonly friendlyKills = new Map<string, number>();
   /** Every vehicle of the player's side seen, and the sentries among them (anyone's). */
@@ -229,7 +235,9 @@ export class RunStats {
       this.damageTaken += damage;
       if (destroyed) {
         this.deaths++;
-        this.defeatedBy = this.vehicles.get(attacker);
+        const own = this.yours.has(attacker) || this.sentries.has(attacker);
+        this.selfInflicted += own ? 1 : 0;
+        this.defeatedBy = own ? YOURSELF : this.vehicles.get(attacker);
       }
       return;
     }
@@ -302,6 +310,7 @@ export class RunStats {
       damageDealt: this.damageDealt,
       runOver: this.runOver,
       deaths: this.deaths,
+      selfInflicted: this.selfInflicted,
       friendlyKills: [...this.friendlyKills].map(([vehicle, count]) => ({ vehicle, count })),
       friendlyDamage: this.friendlyDamage,
     };

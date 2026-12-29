@@ -30,6 +30,8 @@ export interface PlayerStats {
   readonly kills: number;
   readonly runOver: number;
   readonly deaths: number;
+  /** Of `deaths`, those by your own weapons. */
+  readonly selfInflicted: number;
   readonly dealt: number;
   readonly taken: number;
   readonly friendlyDamage: number;
@@ -51,6 +53,7 @@ export const NO_STATS: PlayerStats = {
   kills: 0,
   runOver: 0,
   deaths: 0,
+  selfInflicted: 0,
   dealt: 0,
   taken: 0,
   friendlyDamage: 0,
@@ -95,6 +98,7 @@ export function matchTotals(run: RunStatsSummary, facts: MatchFacts): PlayerStat
     kills: run.kills,
     runOver: run.runOver,
     deaths: run.deaths,
+    selfInflicted: run.selfInflicted,
     dealt: run.damageDealt,
     taken: run.damageTaken,
     friendlyDamage: run.friendlyDamage,
@@ -133,6 +137,7 @@ export function addTotals(saved: PlayerStats, change: PlayerStats, sign: 1 | -1 
     kills: plus('kills'),
     runOver: plus('runOver'),
     deaths: plus('deaths'),
+    selfInflicted: plus('selfInflicted'),
     dealt: plus('dealt'),
     taken: plus('taken'),
     friendlyDamage: plus('friendlyDamage'),

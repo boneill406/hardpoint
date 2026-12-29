@@ -33,6 +33,7 @@ const run = (kills: number, seconds = 60): RunStatsSummary => ({
   damageDealt: 100,
   runOver: 0,
   deaths: 1,
+  selfInflicted: 1,
   friendlyKills: [{ vehicle: 'Rifleman', count: 1 }],
   friendlyDamage: 12,
 });
@@ -41,7 +42,15 @@ describe('PlayerStats', () => {
   it('two matches add up, by unit, weapon, utility and vehicle', () => {
     const first = matchTotals(run(3), facts({ outcome: 'victory' }));
     const both = addTotals(first, matchTotals(run(2, 30), facts({ outcome: 'defeat' })));
-    expect(both).toMatchObject({ played: 2, won: 1, lost: 1, kills: 5, seconds: 90, deaths: 2 });
+    expect(both).toMatchObject({
+      played: 2,
+      won: 1,
+      lost: 1,
+      kills: 5,
+      seconds: 90,
+      deaths: 2,
+      selfInflicted: 2,
+    });
     expect(both.enemies).toEqual({ Scout: 5 });
     expect(both.allies).toEqual({ Rifleman: 2 });
     expect(both.vehicles).toEqual({ [TANK]: 90 });

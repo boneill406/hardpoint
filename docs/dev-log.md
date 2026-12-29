@@ -58,6 +58,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · Player stats, clearer
+
+Version 1.4.1, Brendan's notes on the page. K/D is gone. Deaths by your own weapons (or your sentry) are counted, shown as part of the total: "27 (3 self-inflicted)"; run-overs the same way under kills. The summary says "Defeated by: Yourself" instead of naming your own tank. Self-inflicted deaths count from this version on.
+
 ### 2026-12-28 · Player stats; allies inside the walls and stronger; floating cannon
 
 Version 1.4.0, [plan](plans/player-stats.md). **Player stats** on the main menu: time played, matches, K/D, damage, favorites, kills by unit with pictures, friendly fire, every weapon and utility. `RunStats` counts kills per weapon, deaths, damage dealt and friendly fire; `PlayerStats` and `MatchTally` add matches up and save them; `playerStatsMenu` shows them. Trade-off T-296.

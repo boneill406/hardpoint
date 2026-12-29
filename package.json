@@ -1,6 +1,6 @@
 {
   "name": "hardpoint",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "Browser-based 3D arcade tank combat game (vertical slice).",
   "type": "module",

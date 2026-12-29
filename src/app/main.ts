@@ -142,6 +142,7 @@ import {
   formatAccuracy,
   formatDeployable,
   formatRunTime,
+  YOURSELF,
   type RunStats,
   type RunStatsSummary,
 } from './RunStats';
@@ -364,7 +365,12 @@ function summaryRows(
   return [
     ...(defeatedBy === undefined
       ? []
-      : [['Defeated by', { pictures: picture(defeatedBy, defeatedBy) }] as [string, MenuValue]]),
+      : [
+          [
+            'Defeated by',
+            defeatedBy === YOURSELF ? YOURSELF : { pictures: picture(defeatedBy, defeatedBy) },
+          ] as [string, MenuValue],
+        ]),
     ...runRows(stats, run),
     ['Time', formatRunTime(stats.seconds)],
     [
