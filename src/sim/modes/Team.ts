@@ -43,6 +43,8 @@ interface AllyUnit {
 /** One player in the run, and the tank they drive now (none while they wait to come back). */
 interface Seat {
   readonly playerId: PlayerId;
+  /** What they drive, as it comes. */
+  def: VehicleDef;
   vehicle: EntityId | undefined;
   /** What their cards have done to their tank (the campaign); none elsewhere. */
   boons: Boons;
@@ -84,6 +86,7 @@ export class Team implements AlliedRun {
   ) {
     this.seats = players.map((playerId) => ({
       playerId,
+      def: player,
       vehicle: undefined,
       boons: NO_BOONS,
       weapons: player.loadout,
@@ -113,6 +116,27 @@ export class Team implements AlliedRun {
     }
     seat.weapons = { ...seat.weapons, [hardpoint]: weapon };
     return boonedWeapon(weapon, seat.boons);
+  }
+
+  /**
+   * `player` drives `vehicle` from now on: it takes the place of the tank they
+   * stand in (co-op, on a run's first tick), and they come back in it.
+   */
+  drive(context: ModeContext, player: PlayerId, vehicle: VehicleDef): void {
+    const seat = this.seats.find((candidate) => candidate.playerId === player);
+    if (seat === undefined) {
+      return;
+    }
+    seat.def = this.player.invincible === true ? { ...vehicle, invincible: true } : vehicle;
+    seat.weapons = seat.def.loadout;
+    const now = seat.vehicle === undefined ? undefined : context.world.get(seat.vehicle);
+    if (now === undefined) {
+      return; // waiting to come back
+    }
+    context.world.remove(now.id);
+    context.world.applyRemovals(); // now, not at the end of the tick: the new one stands in its place
+    seat.vehicle = undefined;
+    this.seat(context, seat, 0, now.transform, ANYWHERE);
   }
 
   /**
@@ -178,9 +202,7 @@ export class Team implements AlliedRun {
   /** The tank a seat's player drives: their vehicle, with the weapons they carry and their boons. */
   private tankFor(seat: Seat): VehicleDef {
     const armed =
-      seat.weapons === this.player.loadout
-        ? this.player
-        : { ...this.player, loadout: seat.weapons };
+      seat.weapons === seat.def.loadout ? seat.def : { ...seat.def, loadout: seat.weapons };
     return boonedTank(armed, seat.boons);
   }
 
@@ -325,7 +347,7 @@ export class Team implements AlliedRun {
       context.world.ofType(Prop),
       context.world.ofType(Vehicle),
     );
-    const transform = placeNear(this.player.hull, wanted, start, open);
+    const transform = placeNear(seat.def.hull, wanted, start, open);
     const vehicle = context.world.add(
       createVehicle(this.tankFor(seat), {
         transform,

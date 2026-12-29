@@ -13,6 +13,8 @@ import {
   heldBoosts,
   spendBoost,
   type Unlocks,
+  buyVehicle,
+  ownsVehicle,
 } from '../../src/app/unlocks';
 import { STARTING_WEAPONS, WEAPON_COSTS, WEAPON_LINES } from '../../src/sim/defs/unlocks';
 import { BOOST_CAP, BOOSTS } from '../../src/sim/defs/boosts';
@@ -106,5 +108,24 @@ describe('boosts (boosts plan B2, B4)', () => {
     for (const boost of BOOSTS) {
       expect(boost.price, boost.id).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('vehicles', () => {
+  it('are bought with stars, once each, and kept; the tank is everyone’s', () => {
+    const start = { stars: 30, bought: [] };
+    expect(ownsVehicle(start, 'tank')).toBe(true);
+    expect(ownsVehicle(start, 'scout')).toBe(false);
+    const after = buyVehicle(start, 'scout');
+    expect(after).toEqual({ stars: 15, bought: [], vehicles: ['scout'] });
+    if (after === undefined) {
+      throw new Error('not bought');
+    }
+    expect(buyVehicle(after, 'scout')).toBeUndefined();
+    expect(buyVehicle(after, 'heavy')).toBeUndefined(); // 25, and 15 left
+    expect(buyVehicle(after, 'tank')).toBeUndefined();
+    expect(parseUnlocks(serializeUnlocks(after))).toEqual(after);
+    const odd = JSON.stringify({ stars: 1, bought: [], vehicles: ['scout', 'gone', 'tank', 3] });
+    expect(parseUnlocks(odd).vehicles).toEqual(['scout']);
   });
 });

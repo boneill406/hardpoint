@@ -253,6 +253,7 @@ describe('TestBench: refits in a run', () => {
             asked.push(`${hardpoint}:${weapon.name}`);
             return AUTOCANNON;
           },
+          drive: () => undefined,
         },
       }),
     });

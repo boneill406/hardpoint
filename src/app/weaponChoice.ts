@@ -2,6 +2,7 @@ import type { RefitAction } from '../sim/core/SimDebugAction';
 import { WEAPONS } from '../sim/defs/weapons';
 import type { WeaponDef } from '../sim/combat/WeaponDef';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
+import { armedVehicle } from '../sim/vehicles/armedVehicle';
 import { fitsHardpoint, withstandsRecoil } from '../sim/vehicles/hardpointSize';
 import type { VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
 
@@ -141,18 +142,23 @@ export function carriedBy(vehicle: VehicleDef, choice: WeaponChoice): WeaponChoi
   return carried;
 }
 
-/** `vehicle` with `choice` fitted in place of the guns it comes with, as `carriedBy` says. */
-export function fittedWith(vehicle: VehicleDef, choice: WeaponChoice): VehicleDef {
+/** The picks `vehicle` can take, by hardpoint: what the sim is told it carries (`armedVehicle`). */
+export function picksByHardpoint(
+  vehicle: VehicleDef,
+  choice: WeaponChoice,
+): Readonly<Record<string, string>> {
   const carried = carriedBy(vehicle, choice);
-  const loadout = Object.fromEntries(
+  return Object.fromEntries(
     vehicle.hardpoints.flatMap(({ id, trigger }) => {
       const picked = choice[trigger];
-      const def = picked === undefined || carried[trigger] !== picked ? undefined : WEAPONS[picked];
-      const fitted = def ?? vehicle.loadout[id];
-      return fitted === undefined ? [] : [[id, fitted]];
+      return picked === undefined || carried[trigger] !== picked ? [] : [[id, picked]];
     }),
   );
-  return { ...vehicle, loadout };
+}
+
+/** `vehicle` with `choice` fitted in place of the guns it comes with. */
+export function fittedWith(vehicle: VehicleDef, choice: WeaponChoice): VehicleDef {
+  return armedVehicle(vehicle, picksByHardpoint(vehicle, choice));
 }
 
 /** The triggers a kept loadout may name. */

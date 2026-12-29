@@ -9,6 +9,8 @@ import { openGround } from '../../../src/sim/modes/openGround';
 import { CARDS } from '../../../src/sim/defs/cards';
 import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { AUTOCANNON, GRENADE_LAUNCHER } from '../../../src/sim/defs/weapons';
+import { playerVehicleById } from '../../../src/sim/defs/playerVehicles';
+import { armedVehicle } from '../../../src/sim/vehicles/armedVehicle';
 import { cardApplies, cardAt } from '../../../src/sim/modes/boons';
 import type { CardDef } from '../../../src/sim/modes/CardDef';
 import type { GameMode, ModeContext } from '../../../src/sim/modes/GameMode';
@@ -51,6 +53,28 @@ const card = (id: string): CardDef => {
 const start = SLICE_ARENA.playerStart;
 
 describe('Team', () => {
+  it('a player brings their own vehicle: it stands where their tank stood, and they come back in it', async () => {
+    const { sim, context } = await world();
+    const team = new Team(PLAYER_TANK, [1, 2], undefined);
+    team.seatAll(context, start);
+    const [, tank] = team.standing(context);
+    const scout = armedVehicle(playerVehicleById('scout')?.vehicle ?? PLAYER_TANK, {
+      main: 'heavy-mg',
+    });
+    team.drive(context, 2, scout);
+    const [first, second] = team.standing(context);
+    expect(first?.def).toBe(PLAYER_TANK);
+    expect(second?.def).toBe(scout);
+    expect(sim.world.get(tank?.id ?? -1)).toBeUndefined();
+    const at = tank?.transform.position;
+    expect(at && second?.transform.position.distanceTo(at)).toBeLessThan(1);
+    sim.world.remove(second?.id ?? -1);
+    sim.tick(new Map());
+    team.seatAll(context, start);
+    expect(team.standing(context)[1]?.def).toBe(scout);
+    sim.dispose();
+  });
+
   it("raises a player's armor and swaps their gun now, and keeps both when they come back", async () => {
     const { sim, context } = await world();
     const team = new Team(PLAYER_TANK, [1, 2], undefined);

@@ -58,6 +58,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-29 · Garage 5: a scout, a heavy tank and a walker to buy (1.8.0)
+- **Built:** [`plans/vehicles.md`](plans/vehicles.md): `defs/playerVehicles`, `armedVehicle`, `Team.drive` with the co-op `drive` action, a Vehicle tab in the garage, Try it for vehicles. How it fits: architecture §6c.
+- **Checked:** AI pilots through the waves in each, every rule checked each tick (`tests/soak/playerVehicles.test.ts`); in headless Chrome: buy, try, drive, change just before Start; a co-op match on the dev server with a scout and a walker, in sync.
+- **Not checked:** by hand, on a pad (the walker's own layout), or the balance by a person. Trade-off: T-300.
+
 ### 2026-12-28 · Garage 4: one screen to choose and buy (1.7.0)
 - **Built:** [`plans/garage-screen.md`](plans/garage-screen.md): `GarageMenus` replaces `StoreMenus` and the Loadout screen; `GameFlow` has one `garage` state in place of `loadout` and `unlocks`. How it fits: architecture §6c.
 - **New:** what you fit is remembered between visits (it was forgotten at each reload, so at each match started from the menu). The weapon picker's swaps in a match (L) are remembered too.

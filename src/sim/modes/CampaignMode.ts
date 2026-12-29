@@ -231,6 +231,11 @@ export class CampaignMode implements GameMode, AlliedRun {
     return this.team.fitting(vehicle, hardpoint, weapon);
   }
 
+  /** A player's own vehicle, brought on the first tick (co-op, `Team.drive`). */
+  drive(context: ModeContext, player: PlayerId, vehicle: VehicleDef): void {
+    this.team.drive(context, player, vehicle);
+  }
+
   get status(): CampaignStatus {
     return {
       kind: 'campaign',

@@ -227,7 +227,7 @@ export class TitleMenus {
     /** What the main menu's Multiplayer opens. */
     private readonly multiplayer: Multiplayer = 'none',
     /** The pad layout in use, for the Controls screen. */
-    private readonly padScheme: PadScheme = PAD_SCHEMES.triggers,
+    private readonly padScheme: () => PadScheme = () => PAD_SCHEMES.triggers,
   ) {
     this.values = { ...values };
     this.settings = { ...settings };
@@ -315,7 +315,7 @@ export class TitleMenus {
       case 'stats':
         return this.stats(this.screen.page, BACK, selected);
       case 'controls':
-        return controlsContent(this.padScheme, BACK);
+        return controlsContent(this.padScheme(), BACK);
       case 'credits':
         return creditsContent(BACK);
       case 'join':

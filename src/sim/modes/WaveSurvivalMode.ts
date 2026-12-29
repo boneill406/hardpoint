@@ -3,6 +3,7 @@ import type { WeaponDef } from '../combat/WeaponDef';
 import { secondsToTicks, TICK_RATE } from '../core/time';
 import type { Vec2 } from '../core/Vec2';
 import type { PlayerId } from '../vehicles/VehicleCommand';
+import type { VehicleDef } from '../vehicles/VehicleDef';
 import { GateSpawner } from './GateSpawner';
 import type { GameMode, ModeContext, RunOutcome } from './GameMode';
 import type { AllyDef, EndlessDef, WaveDef, WaveSurvivalDef } from './WaveDef';
@@ -152,6 +153,11 @@ export class WaveSurvivalMode implements GameMode, AlliedRun {
   /** A refit of a player's tank (the playground's picker): kept for the tank they come back in (`Team`). */
   fitting(vehicle: EntityId, hardpoint: string, weapon: WeaponDef): WeaponDef {
     return this.team.fitting(vehicle, hardpoint, weapon);
+  }
+
+  /** A player's own vehicle, brought on the first tick (co-op, `Team.drive`). */
+  drive(context: ModeContext, player: PlayerId, vehicle: VehicleDef): void {
+    this.team.drive(context, player, vehicle);
   }
 
   /** True while the playtest panel holds the run (`hold`). */

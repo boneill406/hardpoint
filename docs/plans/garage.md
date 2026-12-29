@@ -21,7 +21,7 @@ Brendan (2026-12-28): "I think the menus and store need some development." His p
 2. ✅ **Main menu** ([plan](menu-battle.md), 1.5.0): menu on the left, star count, the battle behind it (matchups of similar strength by threat; a slow camera; when one side wins, fade to a new fight).
 3. ✅ **Store cards** (1.6.0; [plan](store-cards.md)): pictures from the game's own models, stat bars, tabs by mount, what you can afford, confirm to buy, Try it (the sandbox with that weapon fitted).
 4. ✅ **Garage** (1.7.0; [plan](garage-screen.md)): your vehicle, its mounts and boost; buy and equip in one place. Replaces Store and Loadout.
-5. **Vehicles:** scout, heavy, walker; balance, prices, loadouts. Later ones are data.
+5. ✅ **Vehicles** (1.8.0; [plan](vehicles.md)): scout, heavy, walker; balance, prices, loadouts. Later ones are data.
 6. **Records and challenges** (lifetime [player stats](player-stats.md), built 2026-12-28): best wave per map on the map cards; goals that pay stars.
 7. **Paint and decals:** last, so it covers every vehicle.
 

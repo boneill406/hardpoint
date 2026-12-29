@@ -40,6 +40,12 @@ export type WireAction =
   | { readonly kind: 'unlocks'; readonly player: number; readonly weapons: readonly string[] }
   | { readonly kind: 'boost'; readonly player: number; readonly boost: string }
   | {
+      readonly kind: 'drive';
+      readonly player: number;
+      readonly vehicle: string;
+      readonly weapons: Readonly<Record<string, string>>;
+    }
+  | {
       readonly kind: 'refit';
       readonly vehicle: number;
       readonly hardpoint: string;

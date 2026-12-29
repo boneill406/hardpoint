@@ -16,7 +16,8 @@ export class GamepadDevice implements InputDevice {
   private readonly aim = new StickAim(STICK_AIM);
   private lastReadMs: number | undefined;
 
-  constructor(private readonly scheme: PadScheme) {}
+  /** `scheme` is asked for each frame: a walker drives by another than a tank. */
+  constructor(private readonly scheme: () => PadScheme) {}
 
   get lastActivityMs(): number {
     return this.activityMs;
@@ -29,7 +30,7 @@ export class GamepadDevice implements InputDevice {
     }
     const raw = gamepadIntent(
       { axes: pad.axes, buttons: pad.buttons.map((button) => button.value) },
-      this.scheme,
+      this.scheme(),
     );
     // Activity from the raw sticks, so a held aim doesn't keep the pad "in use" forever.
     if (hasInput(raw)) {

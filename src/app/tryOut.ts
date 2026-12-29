@@ -1,18 +1,23 @@
 import { DEBUG_PARAM_SPECS } from './debugParams';
 import { currentDevValues, devQuery } from './devQuery';
+import { GARAGE_TABS, type GarageTab } from './GarageMenus';
 
-/** sessionStorage: the weapon being tried in the sandbox, and the page to go back to (Garage → Try it). */
+/** sessionStorage: what is being tried in the sandbox, and the page to go back to (Garage → Try it). */
 export const TRYING_KEY = 'hardpoint.trying';
-/** sessionStorage: the weapon whose Garage page to open on, back from trying it. */
+/** sessionStorage: what was tried, whose page the garage opens on again. */
 export const GARAGE_PAGE_KEY = 'hardpoint.garagePage';
 
-/** A weapon out on trial, and the query of the page it was tried from. */
+/** A weapon or vehicle out on trial, and the query of the page it was tried from. */
 export interface TryOut {
-  readonly weapon: string;
+  readonly id: string;
+  /** The garage tab it was on: the mount a weapon goes on, or `vehicle`. */
+  readonly tab: GarageTab;
+  /** What it is tried in (id in `PLAYER_VEHICLES`): itself, for a vehicle. */
+  readonly vehicle: string;
   readonly from: string;
 }
 
-/** The sandbox a weapon is tried in: still targets of every kind, nobody shooting back. */
+/** The sandbox it is tried in: still targets of every kind, nobody shooting back. */
 export function tryQuery(search: string): string {
   const values = currentDevValues(search, DEBUG_PARAM_SPECS);
   return devQuery(
@@ -36,8 +41,14 @@ export function parseTryOut(text: string | null): TryOut | undefined {
     if (typeof data !== 'object' || data === null) {
       return undefined;
     }
-    const { weapon, from } = data as { weapon?: unknown; from?: unknown };
-    return typeof weapon === 'string' && typeof from === 'string' ? { weapon, from } : undefined;
+    const { id, tab, vehicle, from } = data as Partial<Record<keyof TryOut, unknown>>;
+    const known = GARAGE_TABS.find((candidate) => candidate === tab);
+    return typeof id === 'string' &&
+      typeof from === 'string' &&
+      typeof vehicle === 'string' &&
+      known !== undefined
+      ? { id, tab: known, vehicle, from }
+      : undefined;
   } catch {
     return undefined;
   }

@@ -1,12 +1,13 @@
 import type { VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
 import { BOOST_CAP, boostById, BOOSTS } from '../sim/defs/boosts';
+import { PLAYER_VEHICLES, playerVehicleById } from '../sim/defs/playerVehicles';
 import { STARTING_WEAPONS, WEAPON_COSTS, WEAPON_LINES } from '../sim/defs/unlocks';
 import { WEAPONS } from '../sim/defs/weapons';
 import type { MenuCard, MenuContent, MenuDetails } from '../ui/MenuScreen';
 import { vehicleLabel } from './knownVehicles';
-import { boostCount, type Unlocks } from './unlocks';
+import { boostCount, ownsVehicle, type Unlocks } from './unlocks';
 import { vehicleStats, vehicleTraits } from './vehicleStats';
-import { isDeployable, slotsOn, type WeaponChoice } from './weaponChoice';
+import { slotsOn, type WeaponChoice } from './weaponChoice';
 import { weaponStats, weaponTraits } from './weaponStats';
 
 /** What a choice in the garage asks the app to do. */
@@ -17,9 +18,13 @@ export type GarageAction =
   /** Buy a weapon and fit it. */
   | { readonly kind: 'buyWeapon'; readonly slot: WeaponSlot; readonly id: string }
   | { readonly kind: 'buyBoost'; readonly id: string }
+  /** Drive a vehicle you have. */
+  | { readonly kind: 'drive'; readonly id: string }
+  /** Buy a vehicle and drive it. */
+  | { readonly kind: 'buyVehicle'; readonly id: string }
   /** Take this boost into the next match; undefined: none. */
   | { readonly kind: 'takeBoost'; readonly id: string | undefined }
-  | { readonly kind: 'try'; readonly id: string }
+  | { readonly kind: 'try'; readonly id: string; readonly tab: GarageTab }
   /** The last item: start the match, or leave. */
   | { readonly kind: 'done' }
   | { readonly kind: 'leave' };
@@ -28,11 +33,13 @@ export type GarageAction =
 export interface GarageLook {
   readonly unlocks: () => Unlocks;
   readonly vehicle: () => VehicleDef;
+  /** Which of `PLAYER_VEHICLES` that is; undefined where the vehicle isn't yours to choose (`?chassis=`). */
+  readonly driving: () => string | undefined;
   /** What is fitted, by slot. */
   readonly fitted: () => WeaponChoice;
   /** The boost chosen for the next match. */
   readonly boost: () => string | undefined;
-  /** The playground: every weapon is yours. */
+  /** The playground: everything is yours. */
   readonly everything: boolean;
   /** Image URLs. */
   readonly weaponPicture: (id: string) => string;
@@ -42,18 +49,17 @@ export interface GarageLook {
 
 /** Weapon ids, the starting ones first, then by price as `WEAPON_COSTS` lists them. */
 const WEAPON_IDS: readonly string[] = [...STARTING_WEAPONS, ...Object.keys(WEAPON_COSTS)];
-const SLOTS: readonly WeaponSlot[] = ['primary', 'secondary', 'utility'];
 
-/** The mount a weapon is made for: small guns ride beside the main one, deployables at the back. */
-export function mountOf(id: string): WeaponSlot {
-  const def = WEAPONS[id];
-  if (def !== undefined && isDeployable(def)) {
-    return 'utility';
-  }
-  return def?.size === 'small' ? 'secondary' : 'primary';
-}
-
-type Tab = 'garage' | WeaponSlot | 'boosts';
+/** The garage's tabs, in order. */
+export const GARAGE_TABS = [
+  'garage',
+  'vehicle',
+  'primary',
+  'secondary',
+  'utility',
+  'boosts',
+] as const;
+export type GarageTab = (typeof GARAGE_TABS)[number];
 
 /** Cards across. */
 const COLUMNS = 5;
@@ -71,7 +77,7 @@ const LEAVE_OUT = 'Leave it out';
  * what a choice returns.
  */
 export class GarageMenus {
-  private tab: Tab = 'garage';
+  private tab: GarageTab = 'garage';
   /** The card whose page is open. */
   private open: string | undefined;
   /** The first tab's last item: Start before a match, else Back. */
@@ -90,9 +96,9 @@ export class GarageMenus {
     this.last = last;
   }
 
-  /** Straight to a weapon's page (back from trying it). */
-  show(id: string): void {
-    this.tab = mountOf(id);
+  /** Straight to the page of `id` on `tab` (back from trying it). */
+  show(id: string, tab: GarageTab): void {
+    this.tab = tab;
     this.open = id;
   }
 
@@ -110,7 +116,7 @@ export class GarageMenus {
       return this.overview(tabs, selected);
     }
     const ids = this.ids();
-    const current = this.tab === 'boosts' ? this.look.boost() : this.look.fitted()[this.tab];
+    const current = this.chosen(this.tab);
     return {
       title: 'GARAGE',
       tabs,
@@ -145,8 +151,9 @@ export class GarageMenus {
       this.tab = 'garage';
       return NONE;
     }
-    if (this.tab !== 'boosts' && this.isYours(id) && this.look.fitted()[this.tab] !== id) {
-      return { kind: 'fit', slot: this.tab, id };
+    const { tab } = this;
+    if (tab !== 'boosts' && this.isYours(id) && this.chosen(tab) !== id) {
+      return tab === 'vehicle' ? { kind: 'drive', id } : { kind: 'fit', slot: tab, id };
     }
     this.open = id;
     return NONE;
@@ -183,19 +190,33 @@ export class GarageMenus {
     return this.open !== undefined ? 2 : this.tab === 'garage' ? 0 : 1;
   }
 
-  /** The mounts this vehicle has, and the boosts. */
-  private tabs(): Tab[] {
+  /** The vehicles, where they are yours to choose; the mounts this one has; the boosts. */
+  private tabs(): GarageTab[] {
     const { hardpoints } = this.look.vehicle();
-    const slots = SLOTS.filter((slot) => hardpoints.some(({ trigger }) => trigger === slot));
-    return ['garage', ...slots, 'boosts'];
+    return GARAGE_TABS.filter((tab) => {
+      if (tab === 'garage' || tab === 'boosts') {
+        return true;
+      }
+      return tab === 'vehicle'
+        ? this.look.driving() !== undefined
+        : hardpoints.some(({ trigger }) => trigger === tab);
+    });
+  }
+
+  /** What is chosen on `tab`: the vehicle driven, the weapon fitted, the boost taken. */
+  private chosen(tab: Exclude<GarageTab, 'garage'>): string | undefined {
+    if (tab === 'vehicle') {
+      return this.look.driving();
+    }
+    return tab === 'boosts' ? this.look.boost() : this.look.fitted()[tab];
   }
 
   private overview(tabs: MenuContent['tabs'], selected: number | undefined): MenuContent {
     const vehicle = this.look.vehicle();
     const cards = this.tabs()
-      .slice(1)
+      .filter((tab) => tab !== 'garage')
       .map((tab): { card: MenuCard; details: MenuDetails } => {
-        const id = tab === 'boosts' ? this.look.boost() : this.look.fitted()[tab as WeaponSlot];
+        const id = this.chosen(tab);
         const label = tab === 'boosts' ? 'boost' : tab;
         if (id === undefined) {
           return {
@@ -259,18 +280,34 @@ export class GarageMenus {
       });
     }
     if (boost ? boostCount(this.look.unlocks(), id) < BOOST_CAP : !this.isYours(id)) {
-      const slot = this.tab as WeaponSlot;
-      const buy: GarageAction = boost ? { kind: 'buyBoost', id } : { kind: 'buyWeapon', slot, id };
       items.push(
         price <= stars
-          ? { label: `${boost ? 'Buy one' : 'Buy and fit'} · ${price} ★`, action: buy }
+          ? { label: `${this.buyLabel()} · ${price} ★`, action: this.buying(id) }
           : { label: `Needs ${price - stars} ★ more`, action: NONE },
       );
     }
     if (this.canTry && !boost) {
-      items.push({ label: TRY_IT, action: { kind: 'try', id } });
+      items.push({ label: TRY_IT, action: { kind: 'try', id, tab: this.tab } });
     }
     return [...items, { label: BACK, action: NONE }];
+  }
+
+  private buyLabel(): string {
+    const { tab } = this;
+    return tab === 'boosts' ? 'Buy one' : tab === 'vehicle' ? 'Buy and drive' : 'Buy and fit';
+  }
+
+  private buying(id: string): GarageAction {
+    switch (this.tab) {
+      case 'garage':
+        return NONE;
+      case 'boosts':
+        return { kind: 'buyBoost', id };
+      case 'vehicle':
+        return { kind: 'buyVehicle', id };
+      default:
+        return { kind: 'buyWeapon', slot: this.tab, id };
+    }
   }
 
   private chooseOnPage(id: string, index: number): GarageAction {
@@ -290,6 +327,9 @@ export class GarageMenus {
     }
     if (tab === 'garage') {
       return [];
+    }
+    if (tab === 'vehicle') {
+      return PLAYER_VEHICLES.map(({ id }) => id);
     }
     const vehicle = this.look.vehicle();
     return WEAPON_IDS.filter((id) => {
@@ -313,8 +353,9 @@ export class GarageMenus {
         ? { label, picture, note: `${held} held`, state: 'owned' }
         : { label, picture, note: `${price} ★`, ...short };
     }
-    if (this.look.fitted()[this.tab as WeaponSlot] === id) {
-      return { label, picture, note: 'Fitted', state: 'fitted' };
+    if (this.tab !== 'garage' && this.chosen(this.tab) === id) {
+      const note = this.tab === 'vehicle' ? 'Driving' : 'Fitted';
+      return { label, picture, note, state: 'fitted' };
     }
     return this.isYours(id)
       ? { label, picture, note: 'Yours', state: 'owned' }
@@ -324,6 +365,7 @@ export class GarageMenus {
   private isYours(id: string): boolean {
     return (
       this.look.everything ||
+      ownsVehicle(this.look.unlocks(), id) ||
       STARTING_WEAPONS.includes(id) ||
       this.look.unlocks().bought.includes(id)
     );
@@ -334,16 +376,33 @@ export class GarageMenus {
   }
 
   private nameOf(id: string): string {
-    return boostById(id)?.name ?? WEAPONS[id]?.name ?? id;
+    const vehicle = playerVehicleById(id)?.vehicle;
+    return vehicle === undefined
+      ? (boostById(id)?.name ?? WEAPONS[id]?.name ?? id)
+      : vehicleLabel(vehicle);
   }
 
   private picture(id: string): string {
+    const vehicle = playerVehicleById(id)?.vehicle;
+    if (vehicle !== undefined) {
+      return this.look.vehiclePicture(vehicle);
+    }
     return boostById(id) === undefined ? this.look.weaponPicture(id) : this.look.boostPicture(id);
   }
 
   private details(id: string): MenuDetails {
     const title = this.nameOf(id);
     const picture = this.picture(id);
+    const vehicle = playerVehicleById(id);
+    if (vehicle !== undefined) {
+      return {
+        title,
+        picture,
+        text: vehicle.line,
+        stats: vehicleStats(vehicle.vehicle),
+        traits: vehicleTraits(vehicle.vehicle),
+      };
+    }
     const boost = boostById(id);
     const def = WEAPONS[id];
     if (boost !== undefined || def === undefined) {
@@ -356,5 +415,5 @@ export class GarageMenus {
 }
 
 function priceOf(id: string): number {
-  return boostById(id)?.price ?? WEAPON_COSTS[id] ?? 0;
+  return playerVehicleById(id)?.price ?? boostById(id)?.price ?? WEAPON_COSTS[id] ?? 0;
 }

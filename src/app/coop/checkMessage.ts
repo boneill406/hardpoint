@@ -119,6 +119,14 @@ function isAction(data: unknown, player: PlayerId): data is WireAction {
         data.weapons.length <= MESSAGE_LIMITS.entries &&
         data.weapons.every(isText)
       );
+    case 'drive':
+      return (
+        data.player === player &&
+        isText(data.vehicle) &&
+        isRecord(data.weapons) &&
+        Object.keys(data.weapons).length <= MESSAGE_LIMITS.entries &&
+        Object.entries(data.weapons).every(([mount, weapon]) => isText(mount) && isText(weapon))
+      );
     case 'refit':
       return isIndex(data.vehicle) && isText(data.hardpoint) && isText(data.weapon);
     default:

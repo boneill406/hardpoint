@@ -1,4 +1,5 @@
 import { BOOST_CAP, boostById, BOOSTS } from '../sim/defs/boosts';
+import { playerVehicleById } from '../sim/defs/playerVehicles';
 import { STAR_RULES, STARTING_WEAPONS, WEAPON_COSTS, type StarRules } from '../sim/defs/unlocks';
 
 /** One machine's progress between runs (campaign plan D8): stars to spend, weapons bought with them. */
@@ -8,6 +9,8 @@ export interface Unlocks {
   readonly bought: readonly string[];
   /** Boosts held, by id in `BOOSTS`, each 1..`BOOST_CAP` (boosts plan B2); none when left out. */
   readonly boosts?: Readonly<Record<string, number>>;
+  /** Vehicles bought, ids in `PLAYER_VEHICLES`; none when left out (everyone has the tank). */
+  readonly vehicles?: readonly string[];
 }
 
 export const NO_UNLOCKS: Unlocks = { stars: 0, bought: [] };
@@ -43,6 +46,24 @@ export function unlockedWeapons(unlocks: Unlocks): string[] {
 /** Whether anything beyond the start has been bought, so a choice of weapons is worth showing. */
 export function hasUnlocked(unlocks: Unlocks): boolean {
   return unlocks.bought.length > 0;
+}
+
+/** Whether `vehicle` may be driven: the one everyone starts with, or one bought. */
+export function ownsVehicle(unlocks: Unlocks, vehicle: string): boolean {
+  return playerVehicleById(vehicle)?.price === 0 || (unlocks.vehicles ?? []).includes(vehicle);
+}
+
+/** The unlocks after buying `vehicle`; undefined if it isn't for sale, is owned, or costs more than the stars. */
+export function buyVehicle(unlocks: Unlocks, vehicle: string): Unlocks | undefined {
+  const price = playerVehicleById(vehicle)?.price;
+  if (price === undefined || ownsVehicle(unlocks, vehicle) || price > unlocks.stars) {
+    return undefined;
+  }
+  return {
+    ...unlocks,
+    stars: unlocks.stars - price,
+    vehicles: [...(unlocks.vehicles ?? []), vehicle],
+  };
 }
 
 /** The unlocks after buying `weapon`; undefined if it isn't for sale, is owned, or costs more than the stars. */
@@ -106,24 +127,33 @@ export function parseUnlocks(text: string | null): Unlocks {
     if (typeof data !== 'object' || data === null) {
       return NO_UNLOCKS;
     }
-    const { stars, bought, boosts } = data as {
+    const { stars, bought, boosts, vehicles } = data as {
       stars?: unknown;
       bought?: unknown;
       boosts?: unknown;
+      vehicles?: unknown;
     };
     const count = typeof stars === 'number' && Number.isFinite(stars) ? Math.max(0, stars) : 0;
     const ids = Array.isArray(bought)
       ? bought.filter((id): id is string => typeof id === 'string' && id in WEAPON_COSTS)
       : [];
     const held = parseBoosts(boosts);
+    const driven = Array.isArray(vehicles)
+      ? vehicles.filter((id): id is string => typeof id === 'string' && forSale(id))
+      : [];
     return {
       stars: Math.floor(count),
       bought: [...new Set(ids)],
       ...(Object.keys(held).length === 0 ? {} : { boosts: held }),
+      ...(driven.length === 0 ? {} : { vehicles: [...new Set(driven)] }),
     };
   } catch {
     return NO_UNLOCKS;
   }
+}
+
+function forSale(vehicle: string): boolean {
+  return (playerVehicleById(vehicle)?.price ?? 0) > 0;
 }
 
 /** Boosts as saved: only ones still sold, whole counts within 1..`BOOST_CAP`. */

@@ -41,7 +41,7 @@ const PAUSE = {
 
 /** How this run is paused: which pad scheme it plays with, and whether two play it. */
 export interface PauseOptions {
-  readonly scheme: PadScheme;
+  readonly scheme: () => PadScheme;
   /** Co-op leaves for the lobby, and has no hit-stop (it would hold one machine's game). */
   readonly coop: boolean;
   /** Trying a weapon from the Garage: leaves back to it. */
@@ -88,7 +88,7 @@ export class PauseMenus {
           selected,
         };
       case 'controls':
-        return controlsContent(this.options.scheme, BACK);
+        return controlsContent(this.options.scheme(), BACK);
       case 'crosshair':
         return {
           title: 'CROSSHAIR',

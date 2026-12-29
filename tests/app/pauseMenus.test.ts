@@ -5,7 +5,7 @@ import { PAD_SCHEMES } from '../../src/input/bindings';
 
 const ON = { shake: true, hitstop: true, assist: true };
 const menusFor = (coop = false): PauseMenus =>
-  new PauseMenus({ scheme: PAD_SCHEMES.triggers, coop }, ON);
+  new PauseMenus({ scheme: () => PAD_SCHEMES.triggers, coop }, ON);
 
 function open(menus: PauseMenus, item: string): void {
   menus.choose(menus.content().items.indexOf(item));

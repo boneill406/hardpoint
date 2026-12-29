@@ -1,3 +1,4 @@
+import type { VehicleDef } from '../../src/sim/vehicles/VehicleDef';
 import { playerVehicle, type ChassisName } from '../../src/app/playerVehicle';
 import { refitsForChoice, type WeaponChoice } from '../../src/app/weaponChoice';
 import type { Entity, EntityId } from '../../src/sim/core/Entity';
@@ -49,6 +50,8 @@ export interface SoakOptions {
   readonly patient: boolean;
   /** What the pilot drives (default: the slice's tank), and the weapons picked for it (M7-4b). */
   readonly chassis?: ChassisName;
+  /** One of the player's own vehicles, in place of `chassis`. */
+  readonly vehicle?: VehicleDef;
   readonly weapons?: WeaponChoice;
   /** The arena, if not one generated from the seed (a wave map, `WAVE_MAPS`). */
   readonly arena?: ArenaDef;
@@ -141,7 +144,7 @@ export async function soakRun(
   options: SoakOptions,
   watch?: (simulation: Simulation, tick: number) => void,
 ): Promise<SoakResult> {
-  const vehicle = playerVehicle(options.chassis ?? 'tank');
+  const vehicle = options.vehicle ?? playerVehicle(options.chassis ?? 'tank');
   const unkillable = options.patient || options.tough === true;
   const player = unkillable ? { ...vehicle, health: 1e9 } : vehicle;
   const mode = new WaveSurvivalMode({ ...(options.waves ?? SLICE_WAVES), player }, { playerId: 1 });

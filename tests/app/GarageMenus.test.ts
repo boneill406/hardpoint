@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GarageMenus, mountOf } from '../../src/app/GarageMenus';
+import { GarageMenus } from '../../src/app/GarageMenus';
 import type { Unlocks } from '../../src/app/unlocks';
 import { carriedBy, type WeaponChoice } from '../../src/app/weaponChoice';
 import { BOOSTS } from '../../src/sim/defs/boosts';
@@ -12,6 +12,7 @@ import type { MenuCard } from '../../src/ui/MenuScreen';
 interface Setup {
   readonly unlocks?: Unlocks;
   readonly vehicle?: VehicleDef;
+  readonly driving?: string;
   readonly choice?: WeaponChoice;
   readonly boost?: string;
   readonly everything?: boolean;
@@ -24,6 +25,7 @@ function garage(setup: Setup = {}): GarageMenus {
     {
       unlocks: () => setup.unlocks ?? { stars: 0, bought: [] },
       vehicle: () => vehicle,
+      driving: () => setup.driving,
       fitted: () => carriedBy(vehicle, setup.choice ?? {}),
       boost: () => setup.boost,
       everything: setup.everything ?? false,
@@ -79,7 +81,6 @@ describe('GarageMenus', () => {
     expect([...shown].sort()).toEqual([...all].sort());
     tabTo(menu, 'boosts');
     expect(names(menu)).toEqual(BOOSTS.map(({ name }) => name));
-    expect(mountOf('sentry-turret')).toBe('utility');
   });
 
   it('leaves out mounts the vehicle lacks, and weapons too big for it', () => {
@@ -107,12 +108,31 @@ describe('GarageMenus', () => {
     expect(pick(menu, 'primary', 'Autocannon')).toEqual({ kind: 'none' });
     expect(menu.content().items).toEqual(['Buy and fit · 9 ★', 'Try it', 'Back']);
     expect(menu.choose(0)).toEqual({ kind: 'buyWeapon', slot: 'primary', id: 'autocannon' });
-    expect(menu.choose(1)).toEqual({ kind: 'try', id: 'autocannon' });
+    expect(menu.choose(1)).toEqual({ kind: 'try', id: 'autocannon', tab: 'primary' });
     menu.back();
     expect(card(menu, 'Laser')).toMatchObject({ note: '22 ★', state: 'short' });
     pick(menu, 'primary', 'Laser');
     expect(menu.content().items[0]).toBe('Needs 12 ★ more');
     expect(menu.choose(0)).toEqual({ kind: 'none' });
+  });
+
+  it('drives a vehicle of yours at once, and sells the others from their own page', () => {
+    const unlocks = { stars: 30, bought: [], vehicles: ['scout'] };
+    const menu = garage({ unlocks, driving: 'tank' });
+    expect(cardsOf(menu)[0]).toMatchObject({ label: 'vehicle', note: 'Medium tank' });
+    tabTo(menu, 'vehicle');
+    expect(cardsOf(menu).map(({ label, note }) => [label, note])).toEqual([
+      ['Medium tank', 'Driving'],
+      ['Scout', 'Yours'],
+      ['Heavy tank', '25 ★'],
+      ['Walker', '35 ★'],
+    ]);
+    expect(pick(menu, 'vehicle', 'Scout')).toEqual({ kind: 'drive', id: 'scout' });
+    pick(menu, 'vehicle', 'Heavy tank');
+    expect(menu.content().items).toEqual(['Buy and drive · 25 ★', 'Try it', 'Back']);
+    expect(menu.choose(0)).toEqual({ kind: 'buyVehicle', id: 'heavy' });
+    expect(menu.choose(1)).toEqual({ kind: 'try', id: 'heavy', tab: 'vehicle' });
+    expect(garage().content().tabs?.names).not.toContain('vehicle'); // `?chassis=` says
   });
 
   it('takes a boost you hold into the next match, or leaves it out; at most three held', () => {
@@ -141,7 +161,7 @@ describe('GarageMenus', () => {
 
   it('Esc goes back a step at a time, onto what you came from', () => {
     const menu = garage();
-    menu.show('smoke-launcher');
+    menu.show('smoke-launcher', 'utility');
     expect(menu.depth).toBe(2);
     expect(menu.content().details?.[0]?.title).toBe('Smoke launcher');
     const at = menu.returnTo ?? -1;

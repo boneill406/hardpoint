@@ -51,7 +51,18 @@ export type SimDebugAction =
    * The boost a player takes into the match (boosts plan B3, id in `BOOSTS`),
    * sent on a run's first tick, after their unlocks: the mode plays it.
    */
-  | { readonly kind: 'boost'; readonly player: PlayerId; readonly boost: string };
+  | { readonly kind: 'boost'; readonly player: PlayerId; readonly boost: string }
+  /**
+   * Co-op: the vehicle a player brings (id in `PLAYER_VEHICLES`) and its
+   * weapons by hardpoint (ids in `WEAPONS`), first on a run's first tick: both
+   * machines start the run with a tank each, and swap in what each player drives.
+   */
+  | {
+      readonly kind: 'drive';
+      readonly player: PlayerId;
+      readonly vehicle: string;
+      readonly weapons: Readonly<Record<string, string>>;
+    };
 
 /** A weapon swapped onto a hardpoint (the walker spike's weapon picker, a soldier's kit). */
 export interface RefitAction {

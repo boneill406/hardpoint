@@ -139,6 +139,8 @@ export interface SessionDeps {
    * stay off.
    */
   readonly battle?: boolean;
+  /** What the player drives, as the run is built (the garage); `?chassis=`'s when left out. */
+  readonly vehicle?: () => VehicleDef;
   /** The player destroyed a tank: the app's hit-stop (M6-1b). */
   readonly onPlayerKill: () => void;
   /** One of the player's weapons hit an enemy: the crosshair's hitmarker (P13; deployables' hits show nothing, P14). */
@@ -237,7 +239,7 @@ export class GameSession {
     private readonly deps: SessionDeps,
   ) {
     const { debug, playerId } = deps;
-    const chosen = playerVehicle(debug.chassis);
+    const chosen = deps.vehicle?.() ?? playerVehicle(debug.chassis);
     const player = debug.invincible ? { ...chosen, invincible: true } : chosen;
     this.battle = deps.battle === true ? new BattleMode(MENU_BATTLE) : undefined;
     const mode = deps.battle === true ? 'battle' : debug.mode;
@@ -591,6 +593,8 @@ export class GameSession {
       const { controller } = entity;
       if (controller instanceof PlayerController && controller.playerId === this.deps.playerId) {
         this.stats.onPlayerVehicle(id);
+        this.stats.setLoadout(entity.mounts.map((mount) => mount.weapon.def.name));
+        this.deps.hud.resetWeapons(); // perhaps another vehicle, with other weapons
       } else if (controller instanceof PlayerController) {
         this.partnerStats?.onPlayerVehicle(id);
       }

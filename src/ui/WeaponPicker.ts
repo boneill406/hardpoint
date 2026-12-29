@@ -51,7 +51,7 @@ export class WeaponPicker {
 
   constructor(
     parent: HTMLElement,
-    private readonly options: readonly WeaponOption[],
+    private options: readonly WeaponOption[],
     private readonly onPick: (slot: WeaponSlot, weaponId: string) => void,
     /** The line under the weapons. */
     private readonly note = 'Debug: swaps at once, kept on restart. Grayed-out weapons don’t suit this vehicle.',
@@ -88,6 +88,11 @@ export class WeaponPicker {
   /** Adds a section under the weapons (the crosshair editor, P8); it shares the panel's key and click isolation. */
   addSection(section: HTMLElement): void {
     this.root.append(section);
+  }
+
+  /** Another vehicle, which carries other weapons; `setChoices` then shows them. */
+  setOptions(options: readonly WeaponOption[]): void {
+    this.options = options;
   }
 
   toggle(): void {

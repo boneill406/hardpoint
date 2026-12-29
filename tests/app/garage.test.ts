@@ -5,6 +5,7 @@ describe('garage', () => {
   it('keeps the weapons fitted to each vehicle between visits', () => {
     const tank = withLoadout(NEW_GARAGE, 'tank', { primary: 'laser' });
     const both = withLoadout(tank, 'walker', { secondary: 'machine-gun' });
+    expect(parseGarage(serializeGarage(both)).vehicle).toBe('walker');
     expect(parseGarage(serializeGarage(both)).loadouts).toEqual({
       tank: { primary: 'laser' },
       walker: { secondary: 'machine-gun' },

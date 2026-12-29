@@ -8,6 +8,7 @@ import {
   VIEW_KEY,
   KIT_KEYS,
   PAD_SCHEMES,
+  type PadScheme,
   WALKER_PAD_SCHEME,
 } from '../input/bindings';
 import { aimAssistTurn, assistTarget } from '../input/aimAssist';
@@ -39,6 +40,7 @@ import type { WeaponMount } from '../sim/combat/WeaponMount';
 import type { VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
 import { SLICE_ARENA } from '../sim/defs/arenas';
 import { SLICE_WAVES } from '../sim/defs/waves';
+import { playerVehicleById, STARTING_VEHICLE } from '../sim/defs/playerVehicles';
 import { WEAPONS } from '../sim/defs/weapons';
 import type { SimDebugAction } from '../sim/core/SimDebugAction';
 import { Vehicle } from '../sim/vehicles/Vehicle';
@@ -76,7 +78,7 @@ import { CardPick } from '../ui/CardPick';
 import { CheckpointPrompt } from '../ui/CheckpointPrompt';
 import { KILL_BOARD_KEY } from '../input/bindings';
 import { Toast } from '../ui/Toast';
-import { WeaponPicker } from '../ui/WeaponPicker';
+import { WeaponPicker, type WeaponOption } from '../ui/WeaponPicker';
 import {
   MenuScreen,
   type MenuContent,
@@ -93,6 +95,7 @@ import { GameSession } from './GameSession';
 import {
   carriedBy,
   fittedWith,
+  picksByHardpoint,
   refitsFor,
   refitsForChoice,
   keptLoadout,
@@ -112,6 +115,8 @@ import {
   boostCount,
   buy,
   buyBoost,
+  buyVehicle,
+  ownsVehicle,
   earn,
   hasUnlocked,
   heldBoosts,
@@ -125,8 +130,8 @@ import {
 } from './unlocks';
 import { loadSoldierModels } from '../render/views/infantry/soldierModel';
 import { MenuBattle } from './MenuBattle';
-import { GARAGE_KEY, parseGarage, serializeGarage, withLoadout } from './garage';
-import { GarageMenus, mountOf, type GarageAction } from './GarageMenus';
+import { GARAGE_KEY, parseGarage, serializeGarage, withLoadout, type Garage } from './garage';
+import { GarageMenus, type GarageAction, type GarageTab } from './GarageMenus';
 import { GARAGE_PAGE_KEY, parseTryOut, TRYING_KEY, tryQuery, type TryOut } from './tryOut';
 import { boostIcon } from '../ui/boostIcons';
 import { MenuCamera } from '../render/camera/MenuCamera';
@@ -135,7 +140,7 @@ import { MatchTally } from './MatchTally';
 import { matchTotals, parseStats, serializeStats, STATS_KEY } from './PlayerStats';
 import { playerStatsContent, type StatsLook } from './playerStatsMenu';
 import { vehicleLabel, vehicleNamed } from './knownVehicles';
-import { playerVehicle, type ChassisName } from './playerVehicle';
+import { playerVehicle } from './playerVehicle';
 import { RunPerformance, type PerformanceSummary } from './RunPerformance';
 import {
   formatAccuracy,
@@ -225,8 +230,8 @@ const PLAYER_ID: PlayerId = 1;
 const CROSSHAIR_PREVIEW_HEIGHT = 0.25;
 /** Co-op: a match's summary; the Garage is the lobby's. */
 const COOP_SUMMARY_ITEMS = ['Restart', 'Lobby'] as const;
-/** Co-op: the weapons chosen in the lobby, kept across the reload into the match (per tab). */
-const COOP_LOADOUT = 'hardpoint.coopLoadout';
+/** Co-op: the vehicle and weapons chosen in the lobby, kept across the reload into the match (per tab). */
+const COOP_GARAGE = 'hardpoint.coopGarage';
 /**
  * The boost chosen in the garage, kept across the reload into the match. Per tab and not
  * between visits, so one chosen last week isn't spent by surprise.
@@ -238,6 +243,23 @@ const PLAYGROUND_GARAGE_KEY = 'hardpoint.garage.playground';
 const MATCH_STARTING = 'hardpoint.matchStarting';
 /** How wide (px) a map's picture is on the map browser's cards. */
 const MAP_PICTURE_WIDTH = 168;
+/** The mounts a loadout picks weapons for. */
+const SLOTS: readonly WeaponSlot[] = ['primary', 'secondary', 'utility'];
+
+function isSlot(tab: GarageTab): tab is WeaponSlot {
+  return SLOTS.some((slot) => slot === tab);
+}
+
+/** Every weapon as the picker offers it on `vehicle`. */
+function pickerOptions(vehicle: VehicleDef): WeaponOption[] {
+  return Object.entries(WEAPONS).map(([id, def]) => ({
+    id,
+    name: def.name,
+    slots: slotsOn(vehicle, def),
+    blocked: blockedSlots(vehicle, def),
+  }));
+}
+
 function getCanvas(): HTMLCanvasElement {
   const canvas = document.getElementById('game');
   if (!(canvas instanceof HTMLCanvasElement)) {
@@ -649,10 +671,49 @@ async function start(): Promise<void> {
   await renderer.warmUp();
   window.addEventListener('resize', () => renderer.resize());
 
+  // Stars and the weapons bought with them, kept on this Mac (campaign plan D8).
+  let unlocks: Unlocks = parseUnlocks(localStorage.getItem(UNLOCKS_KEY));
+  /** Garage → Try it: the weapon on trial in this sandbox. */
+  const trying =
+    debug.mode === 'sandbox' && coop === undefined
+      ? parseTryOut(sessionStorage.getItem(TRYING_KEY))
+      : undefined;
+  if (trying === undefined) {
+    sessionStorage.removeItem(TRYING_KEY);
+  }
+  /**
+   * Whether you drive what is in your garage (step 5): not where `?chassis=` says, nor in the
+   * sandbox, whose own Vehicle row says, unless something from the garage is on trial there.
+   */
+  const ownVehicles =
+    debug.chassis === 'tank' &&
+    (coop !== undefined || debug.mode !== 'sandbox' || trying !== undefined);
+  const garageKey = debug.arsenal && trying === undefined ? PLAYGROUND_GARAGE_KEY : GARAGE_KEY;
+  /** What was in the garage last time; in co-op this tab's own, from the lobby. */
+  const savedGarage = (): Garage => {
+    const own = coop === undefined ? null : sessionStorage.getItem(COOP_GARAGE);
+    return parseGarage(own ?? localStorage.getItem(garageKey));
+  };
+  const mayDrive = (id: string | undefined): id is string =>
+    id !== undefined &&
+    playerVehicleById(id) !== undefined &&
+    (debug.arsenal || ownsVehicle(unlocks, id));
+  const keptVehicle = trying?.vehicle ?? savedGarage().vehicle;
+  /** The vehicle you drive: one of `PLAYER_VEHICLES`, or a `?chassis=` name (on foot, the tank stands in the garage). */
+  let driving: string = !ownVehicles
+    ? debug.chassis === 'soldier'
+      ? 'tank'
+      : debug.chassis
+    : mayDrive(keptVehicle)
+      ? keptVehicle
+      : STARTING_VEHICLE;
+  const drivenDef = (): VehicleDef =>
+    (ownVehicles ? playerVehicleById(driving)?.vehicle : undefined) ?? playerVehicle(debug.chassis);
+
   // Walker spike: twin-stick driving and its own pad layout, whatever `?pad=` says.
   const onFoot = debug.chassis === 'soldier';
-  const twinStick = debug.chassis === 'walker' || onFoot;
-  const padScheme = twinStick ? WALKER_PAD_SCHEME : PAD_SCHEMES[debug.pad];
+  const twinStick = (): boolean => onFoot || drivenDef().locomotion.kind === 'legged';
+  const padScheme = (): PadScheme => (twinStick() ? WALKER_PAD_SCHEME : PAD_SCHEMES[debug.pad]);
   const gamepad = new GamepadDevice(padScheme);
   const keyboard = new KeyboardMouseDevice(canvas, (x, y) => renderer.screenToGround(x, y));
   const input = new InputManager([keyboard, gamepad]);
@@ -685,6 +746,8 @@ async function start(): Promise<void> {
     hud,
     playerId: coop === undefined ? PLAYER_ID : coop.seat,
     ...(coop === undefined ? {} : { coopSeats: COOP_SEATS }),
+    // Co-op: both machines build the same run, then each player's own vehicle is brought in (`drive`).
+    ...(coop === undefined ? { vehicle: drivenDef } : {}),
     onRunEnded: (outcome: 'victory' | 'defeat') => flow.runEnded(outcome),
     onPlayerKill: () => hitStop.trigger(HIT_STOP_SECONDS),
     onPlayerHit: (kill: boolean) => crosshair.flashHit(kill),
@@ -701,11 +764,15 @@ async function start(): Promise<void> {
   };
   const opensOnMenu =
     flow.state === 'title' && sessionStorage.getItem(MATCH_STARTING) === null && battles;
+  /** What this run was built with: Start builds it anew if you drive another by then. */
+  let builtWith = driving;
   /** A run for the title is a battle; its seed is never the pinned one. */
-  const buildSession = (battle: boolean, seed?: number): Promise<GameSession> =>
-    battle
+  const buildSession = (battle: boolean, seed?: number): Promise<GameSession> => {
+    builtWith = driving;
+    return battle
       ? GameSession.create(Math.floor(Math.random() * 2 ** 31), battleDeps)
       : GameSession.create(seed ?? seedFor(debug), deps);
+  };
   let session = await buildSession(opensOnMenu);
   let menuBattle = new MenuBattle(debug.quality === 'low');
   let menuCamera = new MenuCamera(Math.random() * 2 * Math.PI);
@@ -745,14 +812,6 @@ async function start(): Promise<void> {
     hitstop: debug.hitstop,
     assist: debug.assist,
   };
-  /** Garage → Try it: the weapon on trial in this sandbox. */
-  const trying =
-    debug.mode === 'sandbox' && coop === undefined
-      ? parseTryOut(sessionStorage.getItem(TRYING_KEY))
-      : undefined;
-  if (trying === undefined) {
-    sessionStorage.removeItem(TRYING_KEY);
-  }
   const pauseMenus = new PauseMenus(
     { scheme: padScheme, coop: coop !== undefined, trying: trying !== undefined },
     live,
@@ -774,7 +833,7 @@ async function start(): Promise<void> {
       restart();
     } else if (action.kind === 'title' && trying !== undefined) {
       sessionStorage.removeItem(TRYING_KEY);
-      sessionStorage.setItem(GARAGE_PAGE_KEY, trying.weapon);
+      sessionStorage.setItem(GARAGE_PAGE_KEY, JSON.stringify(trying));
       loadQuery(trying.from);
     } else if (action.kind === 'title') {
       toTitle();
@@ -852,8 +911,6 @@ async function start(): Promise<void> {
       menu.show(titleMenus.content());
     }
   };
-  // Stars and the weapons bought with them, kept on this Mac (campaign plan D8).
-  let unlocks: Unlocks = parseUnlocks(localStorage.getItem(UNLOCKS_KEY));
   titleMenus.setStars(unlocks.stars);
   const saveUnlocks = (): void => {
     localStorage.setItem(UNLOCKS_KEY, serializeUnlocks(unlocks));
@@ -982,12 +1039,7 @@ async function start(): Promise<void> {
     !onFoot && session.battle === undefined && (debug.arsenal || session.keepsLoadouts)
       ? new WeaponPicker(
           document.body,
-          Object.entries(WEAPONS).map(([id, def]) => ({
-            id,
-            name: def.name,
-            slots: slotsOn(session.playerTank.def, def),
-            blocked: blockedSlots(session.playerTank.def, def),
-          })),
+          pickerOptions(drivenDef()),
           (slot, weaponId) => {
             weaponChoice[slot] = weaponId;
             keepLoadout();
@@ -1005,16 +1057,10 @@ async function start(): Promise<void> {
   const limitPicker = (): void =>
     weaponPicker?.setChoices(pickable(), debug.arsenal || hasUnlocked(unlocks));
   limitPicker();
-  /** The vehicle in the garage (on foot there is none, so the tank stands there). */
-  const garageVehicle: ChassisName = onFoot ? 'tank' : debug.chassis;
-  const garageKey = debug.arsenal ? PLAYGROUND_GARAGE_KEY : GARAGE_KEY;
-  /** What was fitted last time, of what you may still pick; in co-op this tab's own, from the lobby. */
-  const savedLoadout = (): WeaponChoice => {
-    const own = coop === undefined ? null : sessionStorage.getItem(COOP_LOADOUT);
-    const kept = parseGarage(localStorage.getItem(garageKey)).loadouts[garageVehicle];
-    return keptLoadout(own ?? JSON.stringify(kept ?? {}), pickable());
-  };
-  if (!onFoot && trying === undefined) {
+  /** What was fitted to this vehicle last time, of what you may still pick. */
+  const savedLoadout = (): WeaponChoice =>
+    keptLoadout(JSON.stringify(savedGarage().loadouts[driving] ?? {}), pickable());
+  if (!onFoot) {
     Object.assign(weaponChoice, savedLoadout());
   }
   /** The boost to take into the next run (boosts plan), kept across restarts while one is held. */
@@ -1031,15 +1077,17 @@ async function start(): Promise<void> {
   const garageMenus = new GarageMenus(
     {
       unlocks: () => unlocks,
-      vehicle: () => playerVehicle(garageVehicle),
-      fitted: () => carriedBy(playerVehicle(garageVehicle), weaponChoice),
+      vehicle: drivenDef,
+      driving: () => (ownVehicles ? driving : undefined),
+      fitted: () => carriedBy(drivenDef(), weaponChoice),
       boost: () =>
         chosenBoost !== undefined && boostCount(unlocks, chosenBoost) > 0 ? chosenBoost : undefined,
       everything: debug.arsenal,
       vehiclePicture: (def) => {
         // One def per loadout, since a picture is made once per def.
-        const key = JSON.stringify([def.name, carriedBy(def, weaponChoice)]);
-        const fitted = dressed.get(key) ?? fittedWith(def, weaponChoice);
+        const weapons = def === drivenDef() ? weaponChoice : {};
+        const key = JSON.stringify([def.name, carriedBy(def, weapons)]);
+        const fitted = dressed.get(key) ?? fittedWith(def, weapons);
         dressed.set(key, fitted);
         return renderer.vehiclePicture(fitted);
       },
@@ -1056,8 +1104,9 @@ async function start(): Promise<void> {
   showWeapons();
   if (trying !== undefined) {
     // On trial from the Garage: fitted from the first tick.
-    const slot = mountOf(trying.weapon);
-    weaponChoice[slot] = trying.weapon;
+    if (isSlot(trying.tab)) {
+      weaponChoice[trying.tab] = trying.id;
+    }
     showWeapons();
   }
   /** The tank your picks were last fitted to: a new one (back after being destroyed) gets them too. */
@@ -1075,7 +1124,16 @@ async function start(): Promise<void> {
       boostQueued = undefined;
       return;
     }
-    pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
+    if (coop === undefined) {
+      pendingDebug.push(...refitsForChoice(session.playerTank, weaponChoice));
+    } else {
+      pendingDebug.push({
+        kind: 'drive',
+        player: session.playerId,
+        vehicle: driving,
+        weapons: picksByHardpoint(drivenDef(), weaponChoice),
+      });
+    }
     pendingDebug.push({ kind: 'invincible', on: testPanel.invincible });
     if (!debug.arsenal) {
       // The campaign's weapon cards offer this player only what they have unlocked.
@@ -1139,9 +1197,12 @@ async function start(): Promise<void> {
   const restart = (): void => (coop === undefined ? void newRun('playing') : coop.restart());
   // Co-op: the title is the lobby, for both (menus plan D6).
   const toTitle = (): void => (coop === undefined ? void newRun('title') : coop.toLobby());
+  const ownsAnother = (): boolean => (unlocks.vehicles ?? []).length > 0;
   /** Whether a match starts with the garage (solo): once there is something to choose. */
   const garageFirst = (): boolean =>
-    coop === undefined && !onFoot && (debug.arsenal || hasUnlocked(unlocks) || boostsHere());
+    coop === undefined &&
+    !onFoot &&
+    (debug.arsenal || hasUnlocked(unlocks) || ownsAnother() || boostsHere());
   /** Opens the garage; `last`: Start before a match or after one, else the way out. */
   let garageLast: 'Start' | 'Back' | 'Done' = 'Back';
   const openGarage = (last: 'Start' | 'Back' | 'Done'): void => {
@@ -1161,6 +1222,10 @@ async function start(): Promise<void> {
     }
     if (afterRun) {
       restart();
+      return;
+    }
+    if (builtWith !== driving) {
+      void newRun('playing'); // the run waiting here has the vehicle you had before
       return;
     }
     flow.start();
@@ -1226,18 +1291,15 @@ async function start(): Promise<void> {
     void newRun('title');
     return true;
   };
-  /** What is fitted, kept between visits; and per tab in co-op, for the match the page reloads into. */
+  /** What you drive and have fitted, kept between visits; and per tab in co-op, for the match the page reloads into. */
   const keepLoadout = (): void => {
     if (trying !== undefined || onFoot) {
       return;
     }
-    const garage = parseGarage(localStorage.getItem(garageKey));
-    localStorage.setItem(
-      garageKey,
-      serializeGarage(withLoadout(garage, garageVehicle, weaponChoice)),
-    );
+    const garage = serializeGarage(withLoadout(savedGarage(), driving, weaponChoice));
+    localStorage.setItem(garageKey, garage);
     if (coop !== undefined) {
-      sessionStorage.setItem(COOP_LOADOUT, JSON.stringify(weaponChoice));
+      sessionStorage.setItem(COOP_GARAGE, garage);
     }
   };
   queueChoice(); // the first run's: picks kept, unlocks for its cards, a weapon on trial
@@ -1245,7 +1307,10 @@ async function start(): Promise<void> {
   if (triedPage !== null && flow.state === 'title') {
     sessionStorage.removeItem(GARAGE_PAGE_KEY);
     openGarage('Back');
-    garageMenus.show(triedPage); // back from trying it
+    const tried = parseTryOut(triedPage);
+    if (tried !== undefined) {
+      garageMenus.show(tried.id, tried.tab); // back from trying it
+    }
   }
   if (sessionStorage.getItem(MATCH_STARTING) !== null) {
     sessionStorage.removeItem(MATCH_STARTING);
@@ -1253,6 +1318,16 @@ async function start(): Promise<void> {
       begin();
     }
   }
+  /** Another vehicle out in front, with the weapons it had last. */
+  const changeVehicle = (id: string): void => {
+    driving = id;
+    for (const slot of SLOTS) {
+      delete weaponChoice[slot];
+    }
+    Object.assign(weaponChoice, savedLoadout());
+    weaponPicker?.setOptions(pickerOptions(drivenDef()));
+    limitPicker();
+  };
   /** Carries out a choice in the garage. Returns whether the garage is still up. */
   const garageAction = (action: GarageAction): boolean => {
     switch (action.kind) {
@@ -1263,7 +1338,12 @@ async function start(): Promise<void> {
         leaveGarage(action.kind === 'done');
         return false;
       case 'try': {
-        const out: TryOut = { weapon: action.id, from: window.location.search };
+        const out: TryOut = {
+          id: action.id,
+          tab: action.tab,
+          vehicle: action.tab === 'vehicle' ? action.id : driving,
+          from: window.location.search,
+        };
         sessionStorage.setItem(TRYING_KEY, JSON.stringify(out));
         loadQuery(tryQuery(window.location.search));
         return false;
@@ -1291,6 +1371,20 @@ async function start(): Promise<void> {
       }
       case 'fit':
         weaponChoice[action.slot] = action.id;
+        break;
+      case 'buyVehicle': {
+        const after = buyVehicle(unlocks, action.id);
+        if (after === undefined) {
+          return true;
+        }
+        unlocks = after;
+        saveUnlocks();
+        garageMenus.closePage();
+        changeVehicle(action.id);
+        break;
+      }
+      case 'drive':
+        changeVehicle(action.id);
         break;
     }
     keepLoadout();
@@ -1405,9 +1499,10 @@ async function start(): Promise<void> {
   const steerDot = new SteerDot(document.body, LOOK_AIM.pointer.still);
   const viewToast = new Toast(document.body);
   if (trying !== undefined) {
-    const fires = MOUSE_FIRE_TAG[mountOf(trying.weapon)];
-    const name = WEAPONS[trying.weapon]?.name ?? '';
-    viewToast.show(`${name}: ${fires} fires · P, then Back to the Garage`);
+    const what = isSlot(trying.tab)
+      ? `${WEAPONS[trying.id]?.name ?? ''}: ${MOUSE_FIRE_TAG[trying.tab]} fires`
+      : vehicleLabel(drivenDef());
+    viewToast.show(`${what} · P, then Back to the Garage`);
   }
   const faceTurret = (): void => lookAim.face(session.playerTank.turret.heading);
   const setView = (next: ViewMode): void => {
@@ -1482,7 +1577,7 @@ async function start(): Promise<void> {
     }
     // The pad's `direct` driving points where to go on the screen: from the camera, not from the north.
     const drive: DriveIntent =
-      intent.drive.kind === 'direct' && !twinStick
+      intent.drive.kind === 'direct' && !twinStick()
         ? { kind: 'direct', direction: moveFacing(intent.drive.direction, lookAim.heading) }
         : intent.drive;
     return { ...intent, drive, aim: { kind: 'point', point: lookPoint() } };
@@ -1752,7 +1847,7 @@ async function start(): Promise<void> {
       }
       const tag = line.slots
         .map((slot) =>
-          device === 'pad' ? padButtonName(padScheme[FIRE_BUTTON[slot]]) : MOUSE_FIRE_TAG[slot],
+          device === 'pad' ? padButtonName(padScheme()[FIRE_BUTTON[slot]]) : MOUSE_FIRE_TAG[slot],
         )
         .join(' ');
       return [{ ...path, tag }];
@@ -1974,7 +2069,7 @@ async function start(): Promise<void> {
       view === 'top'
         ? padAimIntent(raw, steadyPlay, elapsedSeconds)
         : lookIntent(raw, steadyPlay, elapsedSeconds);
-    const wanted = intentToCommand(intent, session.playerTank.transform, twinStick);
+    const wanted = intentToCommand(intent, session.playerTank.transform, twinStick());
     if (placeClicked) {
       placeClicked = false;
       const at = wanted.aimPoint;

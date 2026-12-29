@@ -11,7 +11,10 @@ import { openGround } from '../modes/openGround';
 import { hullPoints, roomFor } from '../modes/roomFor';
 import type { EnemyDef, WaveSurvivalDef } from '../modes/WaveDef';
 import { PlayerController } from '../vehicles/controllers/PlayerController';
+import { playerVehicleById } from '../defs/playerVehicles';
+import { armedVehicle } from '../vehicles/armedVehicle';
 import { Vehicle } from '../vehicles/Vehicle';
+import type { VehicleDef } from '../vehicles/VehicleDef';
 import type { PlayerId } from '../vehicles/VehicleCommand';
 
 /** What the bench may do beyond a mode: what only the simulation can (its damage and nav grids). */
@@ -43,10 +46,12 @@ export interface BoostPlayer {
   boost(context: ModeContext, player: PlayerId, boost: string): void;
 }
 
-/** Who keeps the players' weapons in a run (`Team`, through its mode): a refit of their tank goes through it. */
+/** Who keeps the players' vehicles and weapons in a run (`Team`, through its mode): changes to them go through it. */
 export interface LoadoutKeeper {
   /** Records `weapon` on `vehicle` if it is a player's, and returns what to fit (their boons in it). */
   fitting(vehicle: EntityId, hardpoint: string, weapon: WeaponDef): WeaponDef;
+  /** `player` drives `vehicle` from now on, in place of what they have. */
+  drive(context: ModeContext, player: PlayerId, vehicle: VehicleDef): void;
 }
 
 export interface TestBenchOptions {
@@ -139,6 +144,14 @@ export class TestBench {
       case 'boost':
         this.options.boosts?.boost(context, action.player, action.boost);
         break;
+      case 'drive': {
+        const chosen = playerVehicleById(action.vehicle);
+        if (chosen !== undefined) {
+          const armed = armedVehicle(chosen.vehicle, action.weapons);
+          this.options.loadouts?.drive(context, action.player, armed);
+        }
+        break;
+      }
     }
   }
 
