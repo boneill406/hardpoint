@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Simulation } from '../../../src/sim/core/Simulation';
+import type { ArenaDef } from '../../../src/sim/arena/ArenaDef';
+import { Prop } from '../../../src/sim/arena/Prop';
+import { ALLIES } from '../../../src/sim/defs/allies';
 import { SLICE_ARENA } from '../../../src/sim/defs/arenas';
+import { WAVE_MAP_NAMES, WAVE_MAPS } from '../../../src/sim/defs/waveMaps';
+import { openGround } from '../../../src/sim/modes/openGround';
 import { CARDS } from '../../../src/sim/defs/cards';
 import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { AUTOCANNON, GRENADE_LAUNCHER } from '../../../src/sim/defs/weapons';
@@ -23,10 +28,12 @@ class Probe implements GameMode {
   }
 }
 
-async function world(): Promise<{ sim: Simulation; context: ModeContext }> {
+async function world(
+  arena: ArenaDef = SLICE_ARENA,
+): Promise<{ sim: Simulation; context: ModeContext }> {
   const probe = new Probe();
   const physics = await RapierPhysicsWorld.create();
-  const sim = new Simulation({ seed: 1, physics, arena: SLICE_ARENA, mode: probe });
+  const sim = new Simulation({ seed: 1, physics, arena, mode: probe });
   if (probe.context === undefined) {
     throw new Error('no context');
   }
@@ -110,4 +117,26 @@ describe('Team', () => {
     // Someone else's vehicle is fitted as asked, and kept by no one.
     expect(team.fitting(999, 'main', AUTOCANNON)).toBe(AUTOCANNON);
   });
+});
+
+describe('Team: where allies are put down', () => {
+  it.each(WAVE_MAP_NAMES)(
+    'on %s, players and allies of every tier stand on open floor inside the walls',
+    async (map) => {
+      const arena = WAVE_MAPS[map];
+      const { sim, context } = await world(arena);
+      for (let run = 0; run < 12; run++) {
+        const team = new Team(PLAYER_TANK, [1, 2], ALLIES);
+        team.seatAll(context, arena.playerStart);
+        team.reinforce(context, 1 + (run % 4), arena.playerStart);
+        const units = context.world.ofType(Vehicle);
+        expect(units.length).toBeGreaterThan(2);
+        const open = openGround(context.arena, context.world.ofType(Prop), []);
+        const misplaced = units.filter((unit) => !open(unit.transform.position));
+        expect(misplaced.map((unit) => [unit.def.name, unit.transform.position])).toEqual([]);
+        units.forEach((unit) => context.world.remove(unit.id));
+      }
+      sim.dispose();
+    },
+  );
 });

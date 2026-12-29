@@ -14,7 +14,7 @@ describe('drawAllies', () => {
   });
 
   it('a power limit rises by the same amount each tier', () => {
-    expect([1, 2, 3].map((tier) => allyPowerLimit(ALLIES, tier))).toEqual([20, 38, 56]);
+    expect([1, 2, 3].map((tier) => allyPowerLimit(ALLIES, tier))).toEqual([32, 56, 80]);
   });
 
   it('never spends past the budget, and stops only when nothing else fits', () => {

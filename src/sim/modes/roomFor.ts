@@ -11,15 +11,16 @@ const SEARCH_SPOKES = 16;
 
 /**
  * The nearest place to `at` where a vehicle of `hull` fits, facing `facing`:
- * rings outward until one has room, or undefined within `SEARCH_RADIUS`.
+ * rings outward until one has room, or undefined if none does `within` u.
  */
 export function roomFor(
   hull: HullDef,
   at: Vec2,
   facing: Vec2,
   open: (point: Vec2) => boolean,
+  within: number = SEARCH_RADIUS,
 ): Transform | undefined {
-  for (let radius = 0; radius <= SEARCH_RADIUS; radius += SEARCH_STEP) {
+  for (let radius = 0; radius <= within; radius += SEARCH_STEP) {
     const spokes = radius === 0 ? 1 : SEARCH_SPOKES;
     for (let i = 0; i < spokes; i++) {
       const position = at.add(Vec2.fromHeading((i / spokes) * 2 * Math.PI).scale(radius));

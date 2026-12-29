@@ -4,7 +4,7 @@ import { Vec2 } from '../core/Vec2';
 import { Prop } from '../arena/Prop';
 import { PlayerController } from '../vehicles/controllers/PlayerController';
 import { Vehicle } from '../vehicles/Vehicle';
-import type { VehicleDef } from '../vehicles/VehicleDef';
+import type { HullDef, VehicleDef } from '../vehicles/VehicleDef';
 import type { PlayerId } from '../vehicles/VehicleCommand';
 import { createVehicle } from '../vehicles/VehicleFactory';
 import { allyPowerLimit, drawAllies, unitPower } from './drawAllies';
@@ -61,6 +61,8 @@ const ALLY_PLACE = { behind: 5, spacing: 6 } as const;
 
 /** Where a mode wants a unit put: the spot it asks for, moved somewhere allowed (inside a room). */
 export type KeepIn = (wanted: Vec2) => Vec2;
+/** How far (u) from the players' start a unit is put when there is no room where it belongs. */
+const NEAR_START = 25;
 const ANYWHERE: KeepIn = (wanted) => wanted;
 
 /**
@@ -316,7 +318,6 @@ export class Team implements AlliedRun {
     start: Transform,
     keepIn: KeepIn,
   ): void {
-    const forward = Vec2.fromHeading(start.heading);
     const right = Vec2.fromHeading(start.heading + Math.PI / 2);
     const wanted = keepIn(start.position.add(right.scale(SEAT_SPACING * index)));
     const open = openGround(
@@ -324,8 +325,7 @@ export class Team implements AlliedRun {
       context.world.ofType(Prop),
       context.world.ofType(Vehicle),
     );
-    const found = roomFor(this.player.hull, wanted, wanted.add(forward.scale(10)), open);
-    const transform: Transform = found ?? { position: wanted, heading: start.heading };
+    const transform = placeNear(this.player.hull, wanted, start, open);
     const vehicle = context.world.add(
       createVehicle(this.tankFor(seat), {
         transform,
@@ -362,14 +362,32 @@ export class Team implements AlliedRun {
       context.world.ofType(Prop),
       context.world.ofType(Vehicle),
     );
-    const found = roomFor(unit.def.vehicle.hull, wanted, wanted.add(forward.scale(10)), open);
-    const transform: Transform = found ?? { position: wanted, heading: start.heading };
+    const transform = placeNear(unit.def.vehicle.hull, wanted, start, open);
     unit.slots = placeEnemy(unit.def, transform, open, 'player').map((vehicle) => {
       vehicle.health.grow(vehicle.health.max * (this.allyArmor - 1));
       return context.world.add(vehicle).id;
     });
     unit.members = [...unit.slots];
   }
+}
+
+/**
+ * Where a vehicle that wants to stand at `wanted` is put: the nearest open
+ * ground to it, or, when a start against a wall leaves none there (Alcoves
+ * put allies outside the arena), the nearest to the players' start.
+ */
+function placeNear(
+  hull: HullDef,
+  wanted: Vec2,
+  start: Transform,
+  open: (point: Vec2) => boolean,
+): Transform {
+  const ahead = Vec2.fromHeading(start.heading).scale(10);
+  return (
+    roomFor(hull, wanted, wanted.add(ahead), open) ??
+    roomFor(hull, start.position, start.position.add(ahead), open, NEAR_START) ??
+    start
+  );
 }
 
 /** The hardpoints a card changes the weapon on: its own, every one for a weapon's numbers, none for armor. */

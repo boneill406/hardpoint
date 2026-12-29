@@ -13,9 +13,10 @@ import {
  * Computer allies in a wave run (Brendan, 2026-12-26): the enemies' own kinds
  * and AI on your side, in your colors. Squads only to start; light tanks and
  * scouts from wave 6, heavies from wave 11. Power is a unit's threat
- * (`unitPower`: a rifle squad 15, a light tank 7, a heavy 50): 20 at first,
- * 18 more at each checkpoint. Starting values for playing with;
- * `?allies=off` leaves them out.
+ * (`unitPower`: a rifle squad 15, a light tank 7, a heavy 50): 32 at first,
+ * 24 more at each checkpoint (20 and 18 until 2026-12-28, when Brendan found
+ * them little help: they made 1 kill in 50 in waves 1–5 and were all down by
+ * wave 4). `?allies=off` leaves them out.
  */
 export const ALLIES: AllyDef = {
   kinds: [
@@ -27,9 +28,13 @@ export const ALLIES: AllyDef = {
     { unit: SCOUT_CAR, fromTier: 2 },
     { unit: HEAVY, fromTier: 3 },
   ],
-  power: { first: 20, perTier: 18 },
+  power: { first: 32, perTier: 24 },
   mostUnits: 6,
 };
 
-/** The campaign's: as a wave run's, but fewer units at once (2026-12-28: they outnumbered the enemies 2 to 1). */
-export const CAMPAIGN_ALLIES: AllyDef = { ...ALLIES, mostUnits: 4 };
+/** The campaign's: weaker than a wave run's and fewer at once (2026-12-28: they outnumbered the enemies 2 to 1). */
+export const CAMPAIGN_ALLIES: AllyDef = {
+  ...ALLIES,
+  power: { first: 20, perTier: 18 },
+  mostUnits: 4,
+};
