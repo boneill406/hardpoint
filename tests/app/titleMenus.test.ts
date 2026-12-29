@@ -23,6 +23,16 @@ describe('title menus', () => {
     expect(menus.content().title).toBe('HARDPOINT');
   });
 
+  it('the main menu shows which version this is, above any note; other screens do not', () => {
+    const menus = menusFor('');
+    expect(menus.content().lines).toEqual([]);
+    menus.setVersion('Version 9041268');
+    menus.note('That room has gone');
+    expect(menus.content().lines).toEqual(['Version 9041268', 'That room has gone']);
+    menus.choose(0);
+    expect(menus.content().lines ?? []).not.toContain('Version 9041268');
+  });
+
   it('Play lists every mode; a mode shows its own options, then Start, highlighted first', () => {
     const menus = menusFor('');
     expect(menus.content().items).toEqual(['Play', 'Store', 'Settings', 'Credits']);

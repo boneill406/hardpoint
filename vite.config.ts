@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { coopRelay } from './tools/coopRelay';
 
 /**
@@ -22,8 +22,19 @@ function buildStamp(): { readonly id: string; readonly at: number } {
 
 const build = buildStamp();
 
+/** Writes `version.json` beside the built game: a page left open asks it whether a newer build is live. */
+function versionFile(): Plugin {
+  return {
+    name: 'hardpoint-version-file',
+    apply: 'build',
+    generateBundle(): void {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(build) });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [coopRelay()],
+  plugins: [coopRelay(), versionFile()],
   define: {
     'import.meta.env.VITE_BUILD_ID': JSON.stringify(build.id),
     'import.meta.env.VITE_BUILD_AT': JSON.stringify(String(build.at)),

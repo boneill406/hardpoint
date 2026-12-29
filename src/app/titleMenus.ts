@@ -191,6 +191,8 @@ export class TitleMenus {
   private code = '';
   /** A line the app has for the screen up now (a room that couldn't be made, a link copied); gone when the screen changes. */
   private noteText: string | undefined;
+  /** Which build this page runs, and whether it is the latest (`versionLine`), under the main menu's title. */
+  private version: string | undefined;
 
   /** `values`: every option as the URL has it now (`currentDevValues`); the match screens start from them. */
   constructor(
@@ -220,6 +222,11 @@ export class TitleMenus {
     this.noteText = text;
   }
 
+  /** The main menu's version line, from the app. */
+  setVersion(text: string): void {
+    this.version = text;
+  }
+
   /** Join: what is in the code field now; returns it as kept (capitals, the alphabet only, a pasted link's code). */
   type(text: string): string {
     this.code = readCode(text);
@@ -244,7 +251,7 @@ export class TitleMenus {
         return this.lobbyView === undefined
           ? {
               title: 'HARDPOINT',
-              lines: this.noted(),
+              lines: [...(this.version === undefined ? [] : [this.version]), ...this.noted()],
               items: this.mainItems(),
               selected: selected ?? 0,
             }

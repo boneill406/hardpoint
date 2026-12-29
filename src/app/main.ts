@@ -66,6 +66,8 @@ import { CoopLink } from './coop/CoopLink';
 import { COOP_SEATS } from './coop/CoopLink';
 import { checkRoom, createRoom, relayBase, roomLink } from './coop/hostedRooms';
 import { CoopPlay } from './coop/CoopPlay';
+import { thisBuild } from './coop/buildStamp';
+import { askLiveBuild, versionLine } from './siteVersion';
 import { CoopStatus } from '../ui/CoopStatus';
 import { teamRows } from '../ui/teamHud';
 import { KillBoard, type KillBoardRow } from '../ui/KillBoard';
@@ -1148,6 +1150,29 @@ async function start(): Promise<void> {
     }
   };
   window.addEventListener('blur', pauseOnLeave);
+  /**
+   * The main menu's version line: this build, and whether the site still serves
+   * it, asked at start and each time the tab is looked at again. The dev server
+   * serves the code as it is, so there it has no version to compare.
+   */
+  const checkVersion = async (): Promise<void> => {
+    const live = await askLiveBuild((url, init) => fetch(url, init));
+    titleMenus.setVersion(versionLine(thisBuild(), live));
+    if (menu.visible && flow.state === 'title' && titleMenus.screenKind === 'main') {
+      menu.show(titleMenus.content(menu.selectedIndex));
+    }
+  };
+  if (import.meta.env.PROD) {
+    titleMenus.setVersion(versionLine(thisBuild(), undefined));
+    void checkVersion();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        void checkVersion();
+      }
+    });
+  } else {
+    titleMenus.setVersion('Dev build');
+  }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       pauseOnLeave();

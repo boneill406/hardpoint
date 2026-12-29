@@ -58,6 +58,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · The site shows its version
+
+Brendan asked how to tell whether the hosted site is the latest. The main menu now has a line, "Version 9041268 · Dec 28, 7:45 PM · latest": the build id co-op already compares (T-285), made readable by `app/siteVersion` (pure, tested). A build also writes `version.json` (`vite.config.ts`); the page asks it past the cache at start and each time its tab is looked at again, and says to reload once the site serves another build, newer or rolled back. The dev server says "Dev build". Also committed: `npm audit fix`'s patched dev tools in `package-lock.json`. **Trade-offs:** T-288.
+
 ### 2026-12-28 · Deploy on merge: the `deploy:ci` script and ADR-0013
 
 [ADR-0013](adr/0013-deploy-on-merge.md) replaces deploys by hand (ADR-0012, hosting plan D4). `npm run deploy:ci` runs lint, tests and then `npm run deploy`, stopping at the first failure; Cloudflare's Workers Builds is to run it on each push to `main`. The README's **Putting it online** has the dashboard steps. **Trade-offs:** T-287. **Still to do (Brendan):** connect the repository in Cloudflare, then confirm in the first build log that it uses Node from `.nvmrc` and that co-op still connects. Until then, deploys are still by hand.

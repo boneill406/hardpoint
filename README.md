@@ -55,6 +55,8 @@ The game and its co-op relay run on Cloudflare's free plan ([ADR-0012](docs/adr/
 4. Build watch paths: include `*`, exclude `docs/*`.
 5. Push a small change outside `docs/`, then check the build log: it should use the Node version in `.nvmrc`, and pass lint and tests before it deploys.
 
+**Which version is live:** the main menu shows it: `Version 9041268 · Dec 28, 7:45 PM · latest`, the commit and when it was built. "Latest" means the site is serving that build; a page left open says to reload once a newer one is out. To check it against GitHub, compare the commit with the newest on `main` (a merge that only touches `docs/` doesn't deploy, so it won't show here).
+
 **Each update:** merge to `main`. Cloudflare runs lint, tests and the build, and publishes only if all pass; the result is under the Worker's **Deployments**. Don't merge while someone is playing co-op (T-287). To deploy by hand instead: `git pull`, then `npm run deploy`. Pages already open keep the old build: a co-op page on it is told "A newer version of Hardpoint is out: reload this page", and a reload gets the new one.
 
 **Co-op there:** main menu → Co-op → Host, then Copy link and send it. The other player opens it (or Join and the code), clicks Ready, and you Start. The lobby shows each page's ping to the relay.
