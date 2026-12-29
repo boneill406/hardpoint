@@ -44,7 +44,7 @@ export interface PauseOptions {
   readonly scheme: PadScheme;
   /** Co-op leaves for the lobby, and has no hit-stop (it would hold one machine's game). */
   readonly coop: boolean;
-  /** Trying a weapon from the Store: leaves back to it. */
+  /** Trying a weapon from the Garage: leaves back to it. */
   readonly trying?: boolean;
 }
 
@@ -147,7 +147,7 @@ export class PauseMenus {
 
   private mainItems(): string[] {
     const { coop, trying } = this.options;
-    const leave = coop ? 'Lobby' : trying === true ? 'Back to the Store' : 'Title';
+    const leave = coop ? 'Lobby' : trying === true ? 'Back to the Garage' : 'Title';
     return [PAUSE.resume, PAUSE.restart, PAUSE.settings, PAUSE.crosshair, PAUSE.controls, leave];
   }
 

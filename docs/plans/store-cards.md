@@ -19,4 +19,4 @@ _Status: built 2026-12-28 (1.6.0). Brendan pre-approved the garage's steps while
 | SC5 | No Try it from a co-op lobby | It would leave the room |
 
 ## Later
-The garage (step 4) takes these cards over for choosing as well as buying.
+The [garage](garage-screen.md) (step 4, 1.7.0) took these cards over for choosing as well as buying; there is no Store screen any more.

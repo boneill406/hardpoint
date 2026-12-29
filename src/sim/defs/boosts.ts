@@ -18,7 +18,7 @@ export interface BoostDef {
   /** Stable, for the save, the wire (co-op) and tests. */
   readonly id: string;
   readonly name: string;
-  /** The store's line on it. */
+  /** The garage's line on it. */
   readonly text: string;
   /** In stars. */
   readonly price: number;

@@ -36,7 +36,7 @@ import { Vec2 } from '../sim/core/Vec2';
 import type { EntityId } from '../sim/core/Entity';
 import { aimLinePlan, arcPoints, rangedAimPoint, type FloorBounds } from './padAim';
 import type { WeaponMount } from '../sim/combat/WeaponMount';
-import type { HardpointSize, VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
+import type { VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
 import { SLICE_ARENA } from '../sim/defs/arenas';
 import { SLICE_WAVES } from '../sim/defs/waves';
 import { WEAPONS } from '../sim/defs/weapons';
@@ -79,7 +79,6 @@ import { Toast } from '../ui/Toast';
 import { WeaponPicker } from '../ui/WeaponPicker';
 import {
   MenuScreen,
-  type MenuChoice,
   type MenuContent,
   type MenuPicture,
   type MenuTable,
@@ -92,18 +91,18 @@ import { currentDevValues, devQuery } from './devQuery';
 import { GameFlow, type FlowState } from './GameFlow';
 import { GameSession } from './GameSession';
 import {
-  nextWeaponId,
+  carriedBy,
+  fittedWith,
   refitsFor,
   refitsForChoice,
   keptLoadout,
   shownWeapons,
-  slotSize,
   slotsOn,
   blockedSlots,
   type WeaponChoice,
 } from './weaponChoice';
 import { HitStop } from './HitStop';
-import { boostChoice, nextBoost, starsLine, summaryItems } from './progressMenus';
+import { starsLine, summaryItems } from './progressMenus';
 import { boostById } from '../sim/defs/boosts';
 import { PauseMenus, type LiveSetting, type PauseAction } from './pauseMenus';
 import { TitleMenus, type Multiplayer, type TitleAction } from './titleMenus';
@@ -126,8 +125,9 @@ import {
 } from './unlocks';
 import { loadSoldierModels } from '../render/views/infantry/soldierModel';
 import { MenuBattle } from './MenuBattle';
-import { mountOf, StoreMenus, type StoreAction } from './StoreMenus';
-import { parseTryOut, STORE_PAGE_KEY, TRYING_KEY, tryQuery, type TryOut } from './tryOut';
+import { GARAGE_KEY, parseGarage, serializeGarage, withLoadout } from './garage';
+import { GarageMenus, mountOf, type GarageAction } from './GarageMenus';
+import { GARAGE_PAGE_KEY, parseTryOut, TRYING_KEY, tryQuery, type TryOut } from './tryOut';
 import { boostIcon } from '../ui/boostIcons';
 import { MenuCamera } from '../render/camera/MenuCamera';
 import { Fade } from '../ui/Fade';
@@ -135,6 +135,7 @@ import { MatchTally } from './MatchTally';
 import { matchTotals, parseStats, serializeStats, STATS_KEY } from './PlayerStats';
 import { playerStatsContent, type StatsLook } from './playerStatsMenu';
 import { vehicleLabel, vehicleNamed } from './knownVehicles';
+import { playerVehicle, type ChassisName } from './playerVehicle';
 import { RunPerformance, type PerformanceSummary } from './RunPerformance';
 import {
   formatAccuracy,
@@ -222,23 +223,21 @@ const PLAYER_ID: PlayerId = 1;
 
 /** Where pause → Crosshair shows it: this share of the way down the window, clear of the menu's words. */
 const CROSSHAIR_PREVIEW_HEIGHT = 0.25;
-/** Co-op: a match's summary; the Store and Loadout are the lobby's. */
+/** Co-op: a match's summary; the Garage is the lobby's. */
 const COOP_SUMMARY_ITEMS = ['Restart', 'Lobby'] as const;
 /** Co-op: the weapons chosen in the lobby, kept across the reload into the match (per tab). */
 const COOP_LOADOUT = 'hardpoint.coopLoadout';
-/** Co-op: the boost chosen in the lobby, kept across the reload into the match (per tab). */
-const COOP_BOOST = 'hardpoint.coopBoost';
+/**
+ * The boost chosen in the garage, kept across the reload into the match. Per tab and not
+ * between visits, so one chosen last week isn't spent by surprise.
+ */
+const CHOSEN_BOOST = 'hardpoint.chosenBoost';
+/** localStorage: the playground's own garage, where every weapon can be fitted. */
+const PLAYGROUND_GARAGE_KEY = 'hardpoint.garage.playground';
 /** Set just before the main menu's Start reloads the page: the new page starts the match at once. */
 const MATCH_STARTING = 'hardpoint.matchStarting';
 /** How wide (px) a map's picture is on the map browser's cards. */
 const MAP_PICTURE_WIDTH = 168;
-/** The loadout screen's rows, top to bottom. */
-const LOADOUT_SLOTS: readonly { readonly slot: WeaponSlot; readonly label: string }[] = [
-  { slot: 'primary', label: 'Primary' },
-  { slot: 'secondary', label: 'Secondary' },
-  { slot: 'utility', label: 'Utility' },
-];
-
 function getCanvas(): HTMLCanvasElement {
   const canvas = document.getElementById('game');
   if (!(canvas instanceof HTMLCanvasElement)) {
@@ -396,49 +395,18 @@ function performanceTable(summary: PerformanceSummary | undefined): MenuTable {
   return { heading: 'Performance', rows };
 }
 
-/** A slot with the size of its hardpoint (P36): "Primary (large)". */
-function slotLabel(label: string, size: HardpointSize | undefined): string {
-  return size === undefined ? label : `${label} (${size})`;
-}
-
-/** The weapons to take into the run, then Start, which is highlighted first so Enter twice still starts at once. */
-function loadoutMenu(
-  vehicle: VehicleDef,
-  weapons: WeaponChoice,
-  last: string,
-  /** The Boost row (boosts plan), when there are boosts to take. */
-  boost: MenuChoice | undefined,
-  selected?: number,
-): MenuContent {
-  const rows: MenuChoice[] = LOADOUT_SLOTS.map(({ slot, label }) => ({
-    label: slotLabel(label, slotSize(vehicle, slot)),
-    value: WEAPONS[weapons[slot] ?? '']?.name ?? '—',
-  }));
-  const choices = boost === undefined ? rows : [...rows, boost];
-  return {
-    title: 'LOADOUT',
-    lines: ['Up / down: slot · Left / right: weapon'],
-    items: [...choices, last],
-    selected: selected ?? choices.length,
-  };
-}
-
 /** What the menus show of the stars and unlocks (campaign plan D8). */
 interface MenuProgress {
   /** The title's menus as they stand (main menu, Play, a mode's match). */
   readonly title: MenuContent;
   readonly unlocks: Unlocks;
-  /** The Store as it stands. */
-  readonly store: MenuContent;
+  /** The garage as it stands (asked for only when shown: it draws pictures). */
+  readonly garage: () => MenuContent;
   /** Stars this run earned, once it has ended; undefined for a run that earns none. */
   readonly earned: number | undefined;
   readonly summaryItems: readonly string[];
   /** The pause menu's screen as it stands. */
   readonly pause: MenuContent;
-  /** The loadout screen's last item: Start (solo) or Done (the co-op lobby's). */
-  readonly loadoutLast: string;
-  /** The loadout's Boost row, when there are boosts to take. */
-  readonly boostRow: MenuChoice | undefined;
   /** The star booster's factor on this run's stars (1 without it). */
   readonly starFactor: number;
 }
@@ -449,17 +417,14 @@ function menuFor(
   session: GameSession,
   flow: GameFlow,
   performanceShown: MenuTable | undefined,
-  weapons: WeaponChoice,
   progress: MenuProgress,
   renderer: Renderer,
 ): MenuContent | undefined {
   switch (state) {
     case 'title':
       return progress.title;
-    case 'loadout':
-      return loadoutMenu(session.playerTank.def, weapons, progress.loadoutLast, progress.boostRow);
-    case 'unlocks':
-      return progress.store;
+    case 'garage':
+      return progress.garage();
     case 'paused':
       return progress.pause;
     case 'summary': {
@@ -713,8 +678,6 @@ async function start(): Promise<void> {
   if (coop !== undefined) {
     await coop.seated; // the session's player is this page's seat
   }
-  /** The loadout screen's last item: Start, or in the co-op lobby Done. */
-  const loadoutLast = coop === undefined ? 'Start' : 'Done';
 
   const deps = {
     debug,
@@ -761,7 +724,7 @@ async function start(): Promise<void> {
   let runPerformance = new RunPerformance();
   // Debug weapon picker (playground): picks become refits, applied on the next tick and kept on restart.
   const weaponChoice: WeaponChoice = {};
-  // The title's menus: Play (a mode, its match options), the Store (menus plan).
+  // The title's menus: Play (a mode, its match options), the Garage (menus plan).
   const mapPictures = new Map<string, string>();
   const titleMenus = new TitleMenus(
     currentDevValues(window.location.search, DEBUG_PARAM_SPECS),
@@ -782,7 +745,7 @@ async function start(): Promise<void> {
     hitstop: debug.hitstop,
     assist: debug.assist,
   };
-  /** Store → Try it: the weapon on trial in this sandbox. */
+  /** Garage → Try it: the weapon on trial in this sandbox. */
   const trying =
     debug.mode === 'sandbox' && coop === undefined
       ? parseTryOut(sessionStorage.getItem(TRYING_KEY))
@@ -811,7 +774,7 @@ async function start(): Promise<void> {
       restart();
     } else if (action.kind === 'title' && trying !== undefined) {
       sessionStorage.removeItem(TRYING_KEY);
-      sessionStorage.setItem(STORE_PAGE_KEY, trying.weapon);
+      sessionStorage.setItem(GARAGE_PAGE_KEY, trying.weapon);
       loadQuery(trying.from);
     } else if (action.kind === 'title') {
       toTitle();
@@ -860,12 +823,10 @@ async function start(): Promise<void> {
       );
     }
   };
-  /** What a title menu choice asks for: the store, a match, settings saved and applied, or the lobby's own. */
+  /** What a title menu choice asks for: the garage, a match, settings saved and applied, or the lobby's own. */
   const titleAction = (action: TitleAction): void => {
-    if (action.kind === 'store') {
-      flow.openUnlocks();
-    } else if (action.kind === 'loadout') {
-      flow.openLoadout();
+    if (action.kind === 'garage') {
+      openGarage(coop === undefined ? 'Back' : 'Done');
     } else if (action.kind === 'ready') {
       coop?.ready(action.on);
     } else if (action.kind === 'setup') {
@@ -1031,8 +992,8 @@ async function start(): Promise<void> {
             weaponChoice[slot] = weaponId;
             keepLoadout();
             pendingDebug.push(...refitsFor(session.playerTank, slot, weaponId));
-            if (flow.state === 'loadout') {
-              menu.show(loadoutContent());
+            if (flow.state === 'garage') {
+              menu.show(garageMenus.content(menu.selectedIndex));
             }
           },
           ...(debug.arsenal ? [] : ['Your unlocked weapons: swaps at once, kept on restart.']),
@@ -1044,38 +1005,44 @@ async function start(): Promise<void> {
   const limitPicker = (): void =>
     weaponPicker?.setChoices(pickable(), debug.arsenal || hasUnlocked(unlocks));
   limitPicker();
-  // Co-op: the weapons chosen in the lobby before this page reloaded into the match.
-  if (coop !== undefined) {
-    Object.assign(weaponChoice, keptLoadout(sessionStorage.getItem(COOP_LOADOUT), pickable()));
+  /** The vehicle in the garage (on foot there is none, so the tank stands there). */
+  const garageVehicle: ChassisName = onFoot ? 'tank' : debug.chassis;
+  const garageKey = debug.arsenal ? PLAYGROUND_GARAGE_KEY : GARAGE_KEY;
+  /** What was fitted last time, of what you may still pick; in co-op this tab's own, from the lobby. */
+  const savedLoadout = (): WeaponChoice => {
+    const own = coop === undefined ? null : sessionStorage.getItem(COOP_LOADOUT);
+    const kept = parseGarage(localStorage.getItem(garageKey)).loadouts[garageVehicle];
+    return keptLoadout(own ?? JSON.stringify(kept ?? {}), pickable());
+  };
+  if (!onFoot && trying === undefined) {
+    Object.assign(weaponChoice, savedLoadout());
   }
   /** The boost to take into the next run (boosts plan), kept across restarts while one is held. */
-  let chosenBoost: string | undefined =
-    coop === undefined ? undefined : (sessionStorage.getItem(COOP_BOOST) ?? undefined);
+  let chosenBoost: string | undefined = sessionStorage.getItem(CHOSEN_BOOST) || undefined;
   /** The boost on this run's first tick, until that tick runs and spends it. */
   let boostQueued: string | undefined;
   /** The boost this run was started with (its star booster counts at the summary). */
   let runBoost: string | undefined;
   /** Whether this run can take a boost: wave runs and the campaign, with one held. */
   const boostsHere = (): boolean => session.keepsLoadouts && heldBoosts(unlocks).length > 0;
-  const boostRow = (): MenuChoice | undefined =>
-    boostsHere() ? boostChoice(unlocks, chosenBoost) : undefined;
-  /** The loadout screen as it stands, the highlight on `row` (else Start). */
-  const loadoutContent = (row?: number): MenuContent =>
-    loadoutMenu(
-      session.playerTank.def,
-      shownWeapons(session.playerTank, weaponChoice),
-      loadoutLast,
-      boostRow(),
-      row,
-    );
-  const keepBoost = (): void => {
-    if (coop !== undefined) {
-      sessionStorage.setItem(COOP_BOOST, chosenBoost ?? '');
-    }
-  };
-  const storeMenus = new StoreMenus(
+  const keepBoost = (): void => sessionStorage.setItem(CHOSEN_BOOST, chosenBoost ?? '');
+  /** Vehicles as fitted, for their pictures. */
+  const dressed = new Map<string, VehicleDef>();
+  const garageMenus = new GarageMenus(
     {
       unlocks: () => unlocks,
+      vehicle: () => playerVehicle(garageVehicle),
+      fitted: () => carriedBy(playerVehicle(garageVehicle), weaponChoice),
+      boost: () =>
+        chosenBoost !== undefined && boostCount(unlocks, chosenBoost) > 0 ? chosenBoost : undefined,
+      everything: debug.arsenal,
+      vehiclePicture: (def) => {
+        // One def per loadout, since a picture is made once per def.
+        const key = JSON.stringify([def.name, carriedBy(def, weaponChoice)]);
+        const fitted = dressed.get(key) ?? fittedWith(def, weaponChoice);
+        dressed.set(key, fitted);
+        return renderer.vehiclePicture(fitted);
+      },
       weaponPicture: (id) => {
         const def = WEAPONS[id];
         return def === undefined ? '' : renderer.weaponPicture(def);
@@ -1088,7 +1055,7 @@ async function start(): Promise<void> {
     weaponPicker?.show(shownWeapons(session.playerTank, weaponChoice));
   showWeapons();
   if (trying !== undefined) {
-    // On trial from the Store: fitted from the first tick.
+    // On trial from the Garage: fitted from the first tick.
     const slot = mountOf(trying.weapon);
     weaponChoice[slot] = trying.weapon;
     showWeapons();
@@ -1131,7 +1098,7 @@ async function start(): Promise<void> {
       pendingDebug.push(kitRefit(session.playerTank, soldierKit));
     }
   };
-  const newRun = async (next: 'title' | 'loadout' | 'playing', seed?: number): Promise<void> => {
+  const newRun = async (next: 'title' | 'playing', seed?: number): Promise<void> => {
     saveStats(); // before the flow forgets how it ended: quit half way, it counts as left
     matchTally = new MatchTally();
     panelUsed = false;
@@ -1172,16 +1139,33 @@ async function start(): Promise<void> {
   const restart = (): void => (coop === undefined ? void newRun('playing') : coop.restart());
   // Co-op: the title is the lobby, for both (menus plan D6).
   const toTitle = (): void => (coop === undefined ? void newRun('title') : coop.toLobby());
-  const toLoadout = (): void => void newRun('loadout');
-  /**
-   * The loadout screen: the playground's, or once weapons are unlocked; not in
-   * co-op, where a run starts for both at once (pick with L instead).
-   */
-  const loadoutScreen = (): boolean =>
+  /** Whether a match starts with the garage (solo): once there is something to choose. */
+  const garageFirst = (): boolean =>
     coop === undefined && !onFoot && (debug.arsenal || hasUnlocked(unlocks) || boostsHere());
-  /** The lobby's Loadout (co-op): as the loadout screen, for weapons chosen before the match. */
-  const lobbyLoadout = (): boolean =>
-    !onFoot && (debug.arsenal || hasUnlocked(unlocks) || boostsHere());
+  /** Opens the garage; `last`: Start before a match or after one, else the way out. */
+  let garageLast: 'Start' | 'Back' | 'Done' = 'Back';
+  const openGarage = (last: 'Start' | 'Back' | 'Done'): void => {
+    garageLast = last;
+    garageMenus.enter(last);
+    flow.openGarage();
+  };
+  /** Out of the garage: `onward` by its last item (into the match, when that is Start), else back. */
+  const leaveGarage = (onward: boolean): void => {
+    const afterRun = flow.outcome !== undefined;
+    if (!onward || garageLast !== 'Start') {
+      flow.leaveGarage();
+      if (garageLast === 'Start' && !afterRun && battles) {
+        toTitle(); // a run waits here: the main menu has its battle again
+      }
+      return;
+    }
+    if (afterRun) {
+      restart();
+      return;
+    }
+    flow.start();
+    gate.block(); // a click lands between frames, so the frame loop can't see the change
+  };
   /** The star booster's factor on this run's stars, if it was started with one (boosts plan B5). */
   const starFactor = (): number => {
     const effect = runBoost === undefined ? undefined : boostById(runBoost)?.effect;
@@ -1189,11 +1173,11 @@ async function start(): Promise<void> {
   };
   /** Whether this run earns stars: wave runs and the campaign. */
   const earnsStars = (): boolean => session.keepsLoadouts;
-  // Co-op: the Store and Loadout are the lobby's, so a match's summary goes back there.
+  // Co-op: the Garage is the lobby's, so a match's summary goes back there.
   const summaryChoices = (): string[] =>
-    coop === undefined ? summaryItems(loadoutScreen(), earnsStars()) : [...COOP_SUMMARY_ITEMS];
+    coop === undefined ? summaryItems(garageFirst() || earnsStars()) : [...COOP_SUMMARY_ITEMS];
   const begin = (): void => {
-    if (loadoutScreen()) flow.openLoadout();
+    if (garageFirst()) openGarage('Start');
     else flow.start();
   };
   /**
@@ -1214,13 +1198,12 @@ async function start(): Promise<void> {
       coop.setup(setup.query, setup.label);
     }
   };
-  /** Co-op: the lobby view as it stands (the relay's last word, and whether there are weapons to choose). */
+  /** Co-op: the lobby view as it stands (the relay's last word). */
   const refreshLobby = (): void => {
     if (coop !== undefined) {
       titleMenus.setLobby({
         seat: coop.seat,
         state: coop.lobby,
-        loadout: lobbyLoadout(),
         room: CoopLink.hosted() ? debug.room : undefined,
         ping: coop.ping,
       });
@@ -1237,21 +1220,32 @@ async function start(): Promise<void> {
     if (flow.state === 'title') {
       menu.show(titleMenus.content(menu.selectedIndex));
     }
-    if (flow.state === 'title' || flow.state === 'loadout' || flow.state === 'unlocks') {
+    if (flow.state === 'title' || flow.state === 'garage') {
       return false;
     }
     void newRun('title');
     return true;
   };
-  /** Co-op: the lobby's weapons, kept for the match the page reloads into. */
+  /** What is fitted, kept between visits; and per tab in co-op, for the match the page reloads into. */
   const keepLoadout = (): void => {
+    if (trying !== undefined || onFoot) {
+      return;
+    }
+    const garage = parseGarage(localStorage.getItem(garageKey));
+    localStorage.setItem(
+      garageKey,
+      serializeGarage(withLoadout(garage, garageVehicle, weaponChoice)),
+    );
     if (coop !== undefined) {
       sessionStorage.setItem(COOP_LOADOUT, JSON.stringify(weaponChoice));
     }
   };
   queueChoice(); // the first run's: picks kept, unlocks for its cards, a weapon on trial
-  if (sessionStorage.getItem(STORE_PAGE_KEY) !== null) {
-    flow.openUnlocks();
+  const triedPage = sessionStorage.getItem(GARAGE_PAGE_KEY);
+  if (triedPage !== null && flow.state === 'title') {
+    sessionStorage.removeItem(GARAGE_PAGE_KEY);
+    openGarage('Back');
+    garageMenus.show(triedPage); // back from trying it
   }
   if (sessionStorage.getItem(MATCH_STARTING) !== null) {
     sessionStorage.removeItem(MATCH_STARTING);
@@ -1259,31 +1253,67 @@ async function start(): Promise<void> {
       begin();
     }
   }
-  /** Carries out a choice in the Store. `cards`: the card to highlight again if it shut its page. */
-  const storeAction = (action: StoreAction, cards?: number): void => {
-    if (action.kind === 'leave') {
-      flow.leaveUnlocks();
-      return;
-    }
-    if (action.kind === 'try') {
-      const out: TryOut = { weapon: action.id, from: window.location.search };
-      sessionStorage.setItem(TRYING_KEY, JSON.stringify(out));
-      loadQuery(tryQuery(window.location.search));
-      return;
-    }
-    if (action.kind !== 'none') {
-      const { kind, id } = action;
-      const after = kind === 'buyWeapon' ? buy(unlocks, id) : buyBoost(unlocks, id);
-      if (after !== undefined) {
+  /** Carries out a choice in the garage. Returns whether the garage is still up. */
+  const garageAction = (action: GarageAction): boolean => {
+    switch (action.kind) {
+      case 'none':
+        return true;
+      case 'leave':
+      case 'done':
+        leaveGarage(action.kind === 'done');
+        return false;
+      case 'try': {
+        const out: TryOut = { weapon: action.id, from: window.location.search };
+        sessionStorage.setItem(TRYING_KEY, JSON.stringify(out));
+        loadQuery(tryQuery(window.location.search));
+        return false;
+      }
+      case 'takeBoost':
+        chosenBoost = action.id;
+        keepBoost();
+        garageMenus.closePage();
+        break;
+      case 'buyBoost':
+        unlocks = buyBoost(unlocks, action.id) ?? unlocks;
+        saveUnlocks();
+        break;
+      case 'buyWeapon': {
+        const after = buy(unlocks, action.id);
+        if (after === undefined) {
+          return true;
+        }
         unlocks = after;
         saveUnlocks();
         limitPicker();
+        garageMenus.closePage();
+        weaponChoice[action.slot] = action.id;
+        break;
       }
+      case 'fit':
+        weaponChoice[action.slot] = action.id;
+        break;
     }
-    menu.show(storeMenus.content(storeMenus.openIndex === undefined ? cards : undefined));
+    keepLoadout();
+    queueChoice();
+    showWeapons();
+    return true;
   };
-  /** The loadout screen's left / right (P26): the next or previous weapon for that row's slot. */
-  const stepWeapon = (row: number, step: 1 | -1): void => {
+  /**
+   * One step in the garage, then its screen again: the highlight on the card
+   * come back from when it went up a screen, where it was (`row`) when it stayed.
+   */
+  const inGarage = (step: () => GarageAction, row?: number): void => {
+    const { returnTo, depth } = garageMenus;
+    const action = step();
+    if (!garageAction(action)) {
+      return;
+    }
+    const moved = garageMenus.depth - depth;
+    const stayed = action.kind === 'buyBoost' ? undefined : row;
+    menu.show(garageMenus.content(moved < 0 ? returnTo : moved === 0 ? stayed : undefined));
+  };
+  /** Left / right on a row that steps through values. */
+  const stepRow = (row: number, step: 1 | -1): void => {
     if (flow.state === 'paused') {
       pauseAction(pauseMenus.step(row), row);
       return;
@@ -1294,27 +1324,6 @@ async function start(): Promise<void> {
       syncSetup();
       return;
     }
-    if (flow.state === 'loadout' && row === LOADOUT_SLOTS.length && boostRow() !== undefined) {
-      chosenBoost = nextBoost(unlocks, chosenBoost, step);
-      keepBoost();
-      queueChoice();
-      menu.show(loadoutContent(row));
-      return;
-    }
-    const slot = LOADOUT_SLOTS[row]?.slot;
-    if (flow.state !== 'loadout' || slot === undefined) {
-      return;
-    }
-    const current = shownWeapons(session.playerTank, weaponChoice)[slot];
-    const next = nextWeaponId(session.playerTank.def, slot, current, step, pickable());
-    if (next === undefined) {
-      return; // this vehicle has no such hardpoint
-    }
-    weaponChoice[slot] = next;
-    keepLoadout();
-    queueChoice();
-    showWeapons();
-    menu.show(loadoutContent(row));
   };
 
   const chooseItem = (index: number): void => {
@@ -1323,8 +1332,7 @@ async function start(): Promise<void> {
     } else if (flow.state === 'summary') {
       const chosen = summaryChoices()[index];
       if (chosen === 'Restart') restart();
-      else if (chosen === 'Loadout') toLoadout();
-      else if (chosen === 'Store') flow.openUnlocks();
+      else if (chosen === 'Garage') openGarage('Start');
       else if (chosen === 'Title' || chosen === 'Lobby') toTitle();
     } else if (flow.state === 'title') {
       const before = titleMenus.screenKind;
@@ -1334,31 +1342,20 @@ async function start(): Promise<void> {
       } else {
         titleAction(action);
       }
-    } else if (flow.state === 'unlocks') {
-      const from = storeMenus.openIndex;
-      storeAction(storeMenus.choose(index), from);
-    } else if (
-      flow.state === 'loadout' &&
-      index === LOADOUT_SLOTS.length + (boostRow() === undefined ? 0 : 1)
-    ) {
-      if (coop !== undefined) {
-        flow.leaveLoadout(); // the lobby's Loadout: Done, back to the lobby
-        return;
-      }
-      flow.start();
-      gate.block(); // a click lands between frames, so the frame loop can't see the change
+    } else if (flow.state === 'garage') {
+      inGarage(() => garageMenus.choose(index), index);
     }
   };
   const turnTab = (tab: number): void => {
-    if (flow.state === 'unlocks') {
-      storeMenus.turnTo(tab);
-      menu.show(storeMenus.content());
+    if (flow.state === 'garage') {
+      garageMenus.turnTo(tab);
+      menu.show(garageMenus.content());
     }
   };
   const menu = new MenuScreen(
     document.body,
     chooseItem,
-    stepWeapon,
+    stepRow,
     (text) => titleMenus.type(text),
     turnTab,
   );
@@ -1410,7 +1407,7 @@ async function start(): Promise<void> {
   if (trying !== undefined) {
     const fires = MOUSE_FIRE_TAG[mountOf(trying.weapon)];
     const name = WEAPONS[trying.weapon]?.name ?? '';
-    viewToast.show(`${name}: ${fires} fires · P, then Back to the Store`);
+    viewToast.show(`${name}: ${fires} fires · P, then Back to the Garage`);
   }
   const faceTurret = (): void => lookAim.face(session.playerTank.turret.heading);
   const setView = (next: ViewMode): void => {
@@ -1496,7 +1493,7 @@ async function start(): Promise<void> {
     if (session.battle !== undefined) {
       return; // the menu's own camera
     }
-    if (view === 'top' || flow.state === 'title' || flow.state === 'loadout') {
+    if (view === 'top' || flow.state === 'title' || flow.state === 'garage') {
       renderer.look(undefined);
       return;
     }
@@ -1532,10 +1529,13 @@ async function start(): Promise<void> {
         if (has('right')) menu.step(1);
         if (has('confirm')) menu.confirm();
         break;
-      case 'unlocks':
+      case 'garage':
         if (has('back')) {
-          const from = storeMenus.openIndex;
-          storeAction(storeMenus.back(), from);
+          inGarage(() => garageMenus.back());
+          break;
+        }
+        if (has('pause')) {
+          leaveGarage(true); // the pad's Start button
           break;
         }
         if (has('tabBefore')) menu.turnTab(-1);
@@ -1545,21 +1545,6 @@ async function start(): Promise<void> {
         if (has('left')) menu.step(-1);
         if (has('right')) menu.step(1);
         if (has('confirm')) menu.confirm();
-        break;
-      case 'loadout':
-        if (has('back')) {
-          flow.leaveLoadout();
-          break;
-        }
-        if (has('up')) menu.move(-1);
-        if (has('down')) menu.move(1);
-        if (has('left')) menu.step(-1);
-        if (has('right')) menu.step(1);
-        if (has('pause')) {
-          if (coop === undefined)
-            flow.start(); // the pad's Start button
-          else flow.leaveLoadout();
-        } else if (has('confirm')) menu.confirm();
         break;
       case 'playing':
         if (has('back') || has('pause')) flow.pause();
@@ -2073,33 +2058,22 @@ async function start(): Promise<void> {
       shownState = flow.state;
       pauseMenus.reset(); // paused anew, or play resumed (in co-op, by either player)
       crosshairPanel.setOpen(false);
-      if (flow.state === 'unlocks') {
-        const page = sessionStorage.getItem(STORE_PAGE_KEY);
-        sessionStorage.removeItem(STORE_PAGE_KEY);
-        storeMenus.reset();
-        if (page !== null) {
-          storeMenus.show(page); // back from trying it
-        }
-      }
       if (flow.state === 'title') {
         titleMenus.toMain();
-        refreshLobby(); // a weapon bought in the Store brings the lobby's Loadout
+        refreshLobby();
       }
       const content = menuFor(
         flow.state,
         session,
         flow,
         debug.perf ? performanceTable(runPerformance.summary()) : undefined,
-        shownWeapons(session.playerTank, weaponChoice),
         {
           title: titleMenus.content(),
           unlocks,
-          store: storeMenus.content(),
+          garage: () => garageMenus.content(),
           earned,
           summaryItems: summaryChoices(),
           pause: pauseMenus.content(),
-          loadoutLast,
-          boostRow: boostRow(),
           starFactor: starFactor(),
         },
         renderer,
@@ -2130,8 +2104,7 @@ async function start(): Promise<void> {
     renderer.setPaused(paused || battleStill);
     renderer.render(simulation.world.all(), clock.alpha, session.playerTank.id, elapsedSeconds);
     const run = session.status;
-    const overMenus =
-      flow.state === 'title' || flow.state === 'loadout' || flow.state === 'unlocks';
+    const overMenus = flow.state === 'title' || flow.state === 'garage';
     hud.setVisible(!overMenus && session.battle === undefined);
     hud.update(session.playerTank, run);
     hud.showTeam(teamRows(session.teamUnits()));

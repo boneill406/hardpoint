@@ -1,10 +1,10 @@
 import { DEBUG_PARAM_SPECS } from './debugParams';
 import { currentDevValues, devQuery } from './devQuery';
 
-/** sessionStorage: the weapon being tried in the sandbox, and the page to go back to (Store → Try it). */
+/** sessionStorage: the weapon being tried in the sandbox, and the page to go back to (Garage → Try it). */
 export const TRYING_KEY = 'hardpoint.trying';
-/** sessionStorage: the weapon whose Store page to open on, back from trying it. */
-export const STORE_PAGE_KEY = 'hardpoint.storePage';
+/** sessionStorage: the weapon whose Garage page to open on, back from trying it. */
+export const GARAGE_PAGE_KEY = 'hardpoint.garagePage';
 
 /** A weapon out on trial, and the query of the page it was tried from. */
 export interface TryOut {

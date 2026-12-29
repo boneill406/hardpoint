@@ -4,8 +4,7 @@ import type { RunOutcome } from '../sim/modes/GameMode';
  * Where the app is (M5-4, plan D8). `ending` is the short beat after the run
  * is decided (the destruction moment, or "VICTORY"), while the sim still runs.
  */
-export type FlowState =
-  'title' | 'loadout' | 'unlocks' | 'playing' | 'paused' | 'ending' | 'summary';
+export type FlowState = 'title' | 'garage' | 'playing' | 'paused' | 'ending' | 'summary';
 
 /** Seconds of real time between the run ending and the summary (plan D7). */
 export interface FlowTiming {
@@ -23,17 +22,16 @@ export const FLOW_TIMING: FlowTiming = { defeatHold: 1.5, victoryHold: 2 };
  * ```
  * title ─start→ playing ⇄ paused
  *                  └─runEnded→ ending ─(hold)→ summary
- * title ⇄ loadout ─start→ playing (P26: the playground, or once weapons are unlocked)
- * title ⇄ unlocks ⇄ summary (stars buy weapons, campaign plan D8)
- * restart / loadout / title: the app builds a new run, then newRun()
+ * title ⇄ garage ⇄ summary (garage plan step 4), and garage ─start→ playing
+ * restart / title: the app builds a new run, then newRun()
  * ```
  */
 export class GameFlow {
   private current: FlowState;
   private holdLeft = 0;
   private ended: RunOutcome | undefined;
-  /** Where the unlock screen goes back to. */
-  private unlocksFrom: 'title' | 'summary' = 'title';
+  /** Where the garage goes back to. */
+  private garageFrom: 'title' | 'summary' = 'title';
 
   constructor(
     initial: 'title' | 'playing',
@@ -56,35 +54,25 @@ export class GameFlow {
     return this.current === 'playing' || this.current === 'ending';
   }
 
-  /** Title or loadout → playing. Returns whether it changed anything. */
+  /** Title or garage → playing. Returns whether it changed anything. */
   start(): boolean {
-    return this.move('title', 'playing') || this.move('loadout', 'playing');
+    return this.move('title', 'playing') || this.move('garage', 'playing');
   }
 
-  /** Title → choosing weapons before the run (P26). */
-  openLoadout(): boolean {
-    return this.move('title', 'loadout');
-  }
-
-  /** Loadout → title. The run hasn't begun, so nothing needs rebuilding. */
-  leaveLoadout(): boolean {
-    return this.move('loadout', 'title');
-  }
-
-  /** Title or summary → the unlock screen. */
-  openUnlocks(): boolean {
+  /** Title or summary → the garage. */
+  openGarage(): boolean {
     const from = this.current;
     if (from !== 'title' && from !== 'summary') {
       return false;
     }
-    this.unlocksFrom = from;
-    this.current = 'unlocks';
+    this.garageFrom = from;
+    this.current = 'garage';
     return true;
   }
 
-  /** The unlock screen → where it was opened from. */
-  leaveUnlocks(): boolean {
-    return this.move('unlocks', this.unlocksFrom);
+  /** The garage → where it was opened from. */
+  leaveGarage(): boolean {
+    return this.move('garage', this.garageFrom);
   }
 
   /** Playing → paused (Esc / Start, or the window losing focus). */
@@ -118,8 +106,8 @@ export class GameFlow {
     }
   }
 
-  /** A fresh run has been built (restart, choosing weapons first, or back to the title). */
-  newRun(state: 'title' | 'loadout' | 'playing'): void {
+  /** A fresh run has been built (restart, or back to the title). */
+  newRun(state: 'title' | 'playing'): void {
     this.current = state;
     this.ended = undefined;
     this.holdLeft = 0;

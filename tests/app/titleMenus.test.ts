@@ -60,7 +60,7 @@ describe('title menus', () => {
     const menus = menusFor('');
     expect(menus.content().items).toEqual([
       'Solo',
-      'Store',
+      'Garage',
       'Player stats',
       'Controls',
       'Settings',
@@ -108,7 +108,7 @@ describe('title menus', () => {
     expect(waves.choose(2)).toEqual({ kind: 'start', query: '' });
   });
 
-  it('Back goes a screen up, and Store asks for the store', () => {
+  it('Back goes a screen up, and Garage asks for the garage', () => {
     const menus = menusFor('');
     expect(menus.back()).toBeUndefined();
     menus.choose(0);
@@ -116,7 +116,7 @@ describe('title menus', () => {
     expect(menus.back()).toEqual({ kind: 'none' });
     expect(menus.content().title).toBe('SOLO');
     menus.back();
-    expect(menus.choose(1)).toEqual({ kind: 'store' });
+    expect(menus.choose(1)).toEqual({ kind: 'garage' });
   });
 
   it('Settings steps each setting from what was saved, and on leaving hands back the changes to save', () => {
@@ -171,7 +171,6 @@ describe('title menus', () => {
   describe('co-op lobby', () => {
     const lobby = (seat: number, ready: boolean, present = true) => ({
       seat,
-      loadout: true,
       state: {
         players: [
           { present: true, ready: false },
@@ -186,7 +185,7 @@ describe('title menus', () => {
       menus.setLobby(lobby(1, false));
       const shown = menus.content();
       expect(shown.title).toBe('CO-OP LOBBY');
-      expect(shown.items).toEqual(['Match', 'Start', 'Loadout', 'Store', 'Settings', 'Leave']);
+      expect(shown.items).toEqual(['Match', 'Start', 'Garage', 'Settings', 'Leave']);
       expect(shown.lines?.[0]).toBe('Match: Campaign · Doors: shut · Allies: on');
       expect(menus.choose(1)).toEqual({ kind: 'none' }); // Start waits for player 2
       menus.choose(0);
@@ -216,21 +215,21 @@ describe('title menus', () => {
       const menus = menusFor('?coop=on');
       menus.setLobby(lobby(2, false));
       const shown = menus.content();
-      expect(shown.items).toEqual(['Ready', 'Loadout', 'Store', 'Settings', 'Leave']);
+      expect(shown.items).toEqual(['Ready', 'Garage', 'Settings', 'Leave']);
       expect(shown.lines?.[0]).toBe('Match: Campaign · Doors: open · Allies: on');
       expect(shown.lines).toContain('Player 2 (you): not ready');
       expect(menus.choose(0)).toEqual({ kind: 'ready', on: true });
       menus.setLobby(lobby(2, true));
       expect(menus.content().items[0]).toBe('Not ready');
       expect(menus.choose(0)).toEqual({ kind: 'ready', on: false });
-      expect(menus.choose(1)).toEqual({ kind: 'loadout' });
+      expect(menus.choose(1)).toEqual({ kind: 'garage' });
     });
 
-    it('says when player 2 is not here yet, and leaves out Loadout with nothing to choose', () => {
+    it('says when player 2 is not here yet', () => {
       const menus = menusFor('?coop=on');
-      menus.setLobby({ ...lobby(1, false, false), loadout: false });
+      menus.setLobby(lobby(1, false, false));
       expect(menus.content().lines).toContain('Player 2: not here yet');
-      expect(menus.content().items).toEqual(['Match', 'Start', 'Store', 'Settings', 'Leave']);
+      expect(menus.content().items).toEqual(['Match', 'Start', 'Garage', 'Settings', 'Leave']);
       expect(menus.choose(4)).toEqual({ kind: 'leave' });
     });
   });
@@ -258,7 +257,7 @@ describe('title menus', () => {
 
   it('in the co-op lobby the browser starts with the co-op arena, and the match names the map', () => {
     const menus = menusFor('?coop=on');
-    menus.setLobby({ seat: 1, loadout: false, state: undefined });
+    menus.setLobby({ seat: 1, state: undefined });
     expect(menus.matchSetup().label).toBe('Wave survival · Map: Co-op arena · Allies: on');
     menus.choose(0); // Match
     menus.choose(0); // Wave survival
@@ -282,7 +281,7 @@ describe('title menus', () => {
       expect(menus.content().items).toEqual([
         'Solo',
         'Multiplayer',
-        'Store',
+        'Garage',
         'Player stats',
         'Controls',
         'Settings',
@@ -326,7 +325,6 @@ describe('title menus', () => {
       const menus = hostedMenus('?coop=host&room=K7MP3Q');
       menus.setLobby({
         seat: 1,
-        loadout: false,
         room: 'K7MP3Q',
         state: {
           players: [
@@ -341,7 +339,7 @@ describe('title menus', () => {
       expect(content.lines).toContain(
         'Waiting for player 2: send them the link (Copy link) or the code',
       );
-      expect(content.items).toEqual(['Match', 'Start', 'Copy link', 'Store', 'Settings', 'Leave']);
+      expect(content.items).toEqual(['Match', 'Start', 'Copy link', 'Garage', 'Settings', 'Leave']);
       expect(menus.choose(2)).toEqual({ kind: 'copyLink' });
       expect(menus.choose(5)).toEqual({ kind: 'leave' });
     });
@@ -355,11 +353,10 @@ describe('title menus', () => {
         ],
         match: undefined,
       });
-      menus.setLobby({ seat: 2, loadout: false, room: 'K7MP3Q', state: players(true) });
+      menus.setLobby({ seat: 2, room: 'K7MP3Q', state: players(true) });
       expect(menus.content().lines?.some((line) => line.startsWith('Ping'))).toBe(false);
       menus.setLobby({
         seat: 2,
-        loadout: false,
         room: 'K7MP3Q',
         state: players(true),
         ping: { you: 24, partner: 38 },
@@ -367,7 +364,6 @@ describe('title menus', () => {
       expect(menus.content().lines).toContain('Ping: you 24 ms · player 1 38 ms');
       menus.setLobby({
         seat: 1,
-        loadout: false,
         room: 'K7MP3Q',
         state: players(false),
         ping: { you: 24, partner: 38 },
@@ -377,7 +373,7 @@ describe('title menus', () => {
 
     it("the room's code rides along in the match player 1 sets", () => {
       const menus = hostedMenus('?coop=host&room=K7MP3Q');
-      menus.setLobby({ seat: 1, loadout: false, room: 'K7MP3Q', state: undefined });
+      menus.setLobby({ seat: 1, room: 'K7MP3Q', state: undefined });
       expect(menus.matchSetup().query).toContain('room=K7MP3Q');
       expect(menus.matchSetup().query).toContain('coop=host');
     });

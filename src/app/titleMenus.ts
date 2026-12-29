@@ -84,7 +84,7 @@ const LOW_QUALITY: Readonly<Record<string, string>> = { res: '1', shadows: 'off'
 const MAIN = {
   solo: 'Solo',
   multiplayer: 'Multiplayer',
-  store: 'Store',
+  garage: 'Garage',
   stats: 'Player stats',
   controls: 'Controls',
   settings: 'Settings',
@@ -111,8 +111,7 @@ const LOBBY = {
   start: 'Start',
   ready: 'Ready',
   notReady: 'Not ready',
-  loadout: 'Loadout',
-  store: 'Store',
+  garage: 'Garage',
   settings: 'Settings',
   copyLink: 'Copy link',
   leave: 'Leave',
@@ -132,11 +131,10 @@ function pingLine(view: LobbyView, partnerIn: boolean): string[] {
   return [`Ping: you ${view.ping.you} ms${theirs}`];
 }
 
-/** The co-op lobby as this page sees it: its seat, what the relay last said, and whether there are weapons to choose. */
+/** The co-op lobby as this page sees it: its seat, and what the relay last said. */
 export interface LobbyView {
   readonly seat: number;
   readonly state: LobbyState | undefined;
-  readonly loadout: boolean;
   /** Hosted co-op: the room's code, shown with Copy link and Leave (hosting plan step 4). */
   readonly room?: string;
   /** Hosted co-op: each page's round trip to the relay (ms), once timed (hosting plan step 6). */
@@ -146,13 +144,11 @@ export interface LobbyView {
 /** What a choice on the title menus asks the app to do. */
 export type TitleAction =
   | { readonly kind: 'none' }
-  | { readonly kind: 'store' }
+  | { readonly kind: 'garage' }
   /** Reload into a match with this query (the URL's other options kept). */
   | { readonly kind: 'start'; readonly query: string }
   /** Settings were changed: save these and reload, so they take effect. */
   | { readonly kind: 'settings'; readonly settings: Settings }
-  /** Lobby: choose weapons for the match. */
-  | { readonly kind: 'loadout' }
   /** Lobby, player 2: ready or not. */
   | { readonly kind: 'ready'; readonly on: boolean }
   /** Lobby, player 1: the match is set: its query, and in words for player 2. */
@@ -483,7 +479,7 @@ export class TitleMenus {
     this.values[name] = values[(at + step + values.length) % values.length] ?? '';
   }
 
-  /** Back to the main menu (the title shown again: after a run, or from the store). */
+  /** Back to the main menu (the title shown again: after a run, or from the garage). */
   toMain(): void {
     this.screen = { kind: 'main' };
   }
@@ -532,8 +528,8 @@ export class TitleMenus {
         }
         this.go({ kind: 'coop' });
         return NONE;
-      case MAIN.store:
-        return { kind: 'store' };
+      case MAIN.garage:
+        return { kind: 'garage' };
       case MAIN.stats:
         this.go({ kind: 'stats', page: STATS_PAGES[0] });
         return NONE;
@@ -574,14 +570,7 @@ export class TitleMenus {
     const first =
       view.seat === 1 ? [LOBBY.match, LOBBY.start] : [ready ? LOBBY.notReady : LOBBY.ready];
     const room = view.room === undefined ? [] : [LOBBY.copyLink];
-    return [
-      ...first,
-      ...room,
-      ...(view.loadout ? [LOBBY.loadout] : []),
-      LOBBY.store,
-      LOBBY.settings,
-      LOBBY.leave,
-    ];
+    return [...first, ...room, LOBBY.garage, LOBBY.settings, LOBBY.leave];
   }
 
   private lobbyContent(view: LobbyView, selected: number | undefined): MenuContent {
@@ -631,10 +620,8 @@ export class TitleMenus {
         return { kind: 'ready', on: true };
       case LOBBY.notReady:
         return { kind: 'ready', on: false };
-      case LOBBY.loadout:
-        return { kind: 'loadout' };
-      case LOBBY.store:
-        return { kind: 'store' };
+      case LOBBY.garage:
+        return { kind: 'garage' };
       case LOBBY.settings:
         this.screen = { kind: 'settings' };
         this.settingsChanged = false;

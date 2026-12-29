@@ -59,7 +59,7 @@ export function boostCount(unlocks: Unlocks, boost: string): number {
   return unlocks.boosts?.[boost] ?? 0;
 }
 
-/** The boosts held, in the store's order: the loadout's Boost row steps through these. */
+/** The boosts held, in the order they are sold. */
 export function heldBoosts(unlocks: Unlocks): string[] {
   return BOOSTS.map((boost) => boost.id).filter((id) => boostCount(unlocks, id) > 0);
 }

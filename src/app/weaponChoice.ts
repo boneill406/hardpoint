@@ -3,7 +3,7 @@ import { WEAPONS } from '../sim/defs/weapons';
 import type { WeaponDef } from '../sim/combat/WeaponDef';
 import type { Vehicle } from '../sim/vehicles/Vehicle';
 import { fitsHardpoint, withstandsRecoil } from '../sim/vehicles/hardpointSize';
-import type { HardpointSize, VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
+import type { VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
 
 /** The player's picked weapon per trigger (weapon ids from `WEAPONS`), kept across restarts. */
 export type WeaponChoice = Partial<Record<WeaponSlot, string>>;
@@ -86,14 +86,6 @@ export function blockedSlots(
   );
 }
 
-/** The size of the hardpoint `slot` fires on `vehicle`, for the menus; undefined without one. */
-export function slotSize(
-  vehicle: Pick<VehicleDef, 'hardpoints'>,
-  slot: WeaponSlot,
-): HardpointSize | undefined {
-  return vehicle.hardpoints.find((hardpoint) => hardpoint.trigger === slot)?.size;
-}
-
 /** Whether the weapon with this def name is a deployable (utility only): run stats count those apart (P4). */
 export function isDeployableName(name: string): boolean {
   const def = Object.values(WEAPONS).find((weapon) => weapon.name === name);
@@ -130,28 +122,37 @@ export function shownWeapons(vehicle: Vehicle, choice: WeaponChoice): WeaponChoi
 }
 
 /**
- * The next weapon (`step` 1) or the one before (−1) that `vehicle` can carry in
- * `slot`, wrapping round (loadout screen, P26); undefined if it has no such slot.
+ * What `vehicle` carries with `choice` fitted: each pick it can take, else the
+ * weapon it comes with. From the def alone, so the garage needs no tank in the world.
  */
-export function nextWeaponId(
-  vehicle: Pick<VehicleDef, 'hardpoints' | 'maxRecoil'>,
-  slot: WeaponSlot,
-  current: string | undefined,
-  step: 1 | -1,
-  /** Only these weapons (ids), e.g. those unlocked; every one when undefined. */
-  allowed?: ReadonlySet<string>,
-): string | undefined {
-  const ids = Object.keys(WEAPONS).filter((id) => {
-    const def = WEAPONS[id];
-    return (
-      def !== undefined &&
-      slotsOn(vehicle, def).includes(slot) &&
-      (allowed === undefined || allowed.has(id))
-    );
-  });
-  const at = current === undefined ? -1 : ids.indexOf(current);
-  const next = at < 0 ? 0 : (at + step + ids.length) % ids.length;
-  return ids[next];
+export function carriedBy(vehicle: VehicleDef, choice: WeaponChoice): WeaponChoice {
+  const carried: WeaponChoice = {};
+  for (const { id, trigger } of vehicle.hardpoints) {
+    if (carried[trigger] !== undefined) {
+      continue;
+    }
+    const picked = choice[trigger];
+    const def = picked === undefined ? undefined : WEAPONS[picked];
+    carried[trigger] =
+      def !== undefined && slotsOn(vehicle, def).includes(trigger)
+        ? picked
+        : Object.keys(WEAPONS).find((weapon) => WEAPONS[weapon] === vehicle.loadout[id]);
+  }
+  return carried;
+}
+
+/** `vehicle` with `choice` fitted in place of the guns it comes with, as `carriedBy` says. */
+export function fittedWith(vehicle: VehicleDef, choice: WeaponChoice): VehicleDef {
+  const carried = carriedBy(vehicle, choice);
+  const loadout = Object.fromEntries(
+    vehicle.hardpoints.flatMap(({ id, trigger }) => {
+      const picked = choice[trigger];
+      const def = picked === undefined || carried[trigger] !== picked ? undefined : WEAPONS[picked];
+      const fitted = def ?? vehicle.loadout[id];
+      return fitted === undefined ? [] : [[id, fitted]];
+    }),
+  );
+  return { ...vehicle, loadout };
 }
 
 /** The triggers a kept loadout may name. */

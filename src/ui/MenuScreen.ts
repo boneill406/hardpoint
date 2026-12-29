@@ -35,7 +35,7 @@ export interface MenuPicture {
 /** How big the summary's pictures are drawn: px per u. */
 const PICTURE_SCALE = 24;
 
-/** An item whose value is changed in place, with left / right (the loadout's weapons, P26). */
+/** An item whose value is changed in place, with left / right (a match option). */
 export interface MenuChoice {
   readonly label: string;
   readonly value: string;
@@ -90,7 +90,7 @@ export interface MenuContent {
   readonly columnLength?: number;
   /** Lays the items out in rows this many wide (cards); every arrow key moves through the grid. */
   readonly columns?: number;
-  /** A line under the items about the highlighted one, by index (the store's weapons); none for the rest. */
+  /** A line under the items about the highlighted one, by index; none for the rest. */
   readonly hints?: readonly (string | undefined)[];
   readonly tabs?: MenuTabs;
   /** Beside the items: what each one is, by its place in the list (nothing for one with none). */

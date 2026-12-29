@@ -11,33 +11,21 @@ describe('GameFlow', () => {
     expect(flow.ticking).toBe(true);
   });
 
-  it('the loadout sits between the title and the run, and does not tick', () => {
+  it('the garage opens from the title or the summary, goes back where it came from, and does not tick', () => {
     const flow = new GameFlow('title');
-    expect(flow.openLoadout()).toBe(true);
-    expect(flow.state).toBe('loadout');
+    expect(flow.openGarage()).toBe(true);
+    expect(flow.state).toBe('garage');
     expect(flow.ticking).toBe(false);
     expect(flow.pause()).toBe(false);
-    expect(flow.leaveLoadout()).toBe(true);
+    expect(flow.leaveGarage()).toBe(true);
     expect(flow.state).toBe('title');
-    flow.openLoadout();
-    expect(flow.start()).toBe(true);
-    expect(flow.state).toBe('playing');
-    expect(flow.openLoadout()).toBe(false);
-  });
-
-  it('the unlock screen opens from the title or the summary, goes back where it came from, and does not tick', () => {
-    const flow = new GameFlow('title');
-    expect(flow.openUnlocks()).toBe(true);
-    expect(flow.ticking).toBe(false);
-    expect(flow.start()).toBe(false);
-    expect(flow.leaveUnlocks()).toBe(true);
-    expect(flow.state).toBe('title');
-    flow.start();
-    expect(flow.openUnlocks()).toBe(false);
+    flow.openGarage();
+    expect(flow.start()).toBe(true); // straight into the match
+    expect(flow.openGarage()).toBe(false);
     flow.runEnded('defeat');
     flow.update(5);
-    expect(flow.openUnlocks()).toBe(true);
-    flow.leaveUnlocks();
+    expect(flow.openGarage()).toBe(true);
+    flow.leaveGarage();
     expect(flow.state).toBe('summary');
   });
 

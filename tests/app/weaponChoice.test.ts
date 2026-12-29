@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   blockedSlots,
+  carriedBy,
   fittedWeaponId,
+  fittedWith,
   keptLoadout,
-  nextWeaponId,
   refitsFor,
   refitsForChoice,
   shownWeapons,
-  slotSize,
   slotsFor,
   slotsOn,
 } from '../../src/app/weaponChoice';
@@ -75,22 +75,6 @@ describe('weapon picker choices (walker spike)', () => {
     expect(fittedWeaponId(tank, 'secondary')).toBe('machine-gun');
   });
 
-  it('steps through the weapons a slot takes, both ways, wrapping round', () => {
-    const seen = new Set<string>();
-    let id = 'mine-layer';
-    do {
-      seen.add(id);
-      const next = nextWeaponId(PLAYER_TANK, 'utility', id, 1) ?? '';
-      expect(nextWeaponId(PLAYER_TANK, 'utility', next, -1)).toBe(id);
-      id = next;
-    } while (!seen.has(id));
-    expect(id).toBe('mine-layer');
-    expect(seen).toEqual(
-      new Set(['mine-layer', 'emp-launcher', 'smoke-launcher', 'sentry-turret', 'barricade']),
-    );
-    expect(seen.has(nextWeaponId(PLAYER_TANK, 'primary', 'light-cannon', -1) ?? '')).toBe(false);
-  });
-
   it('shows the picks on a restarted tank that still carries its default loadout (P24)', () => {
     const tank = build(PLAYER_TANK);
     expect(shownWeapons(tank, { primary: 'laser' })).toEqual({
@@ -137,16 +121,16 @@ describe('weapon picker choices (walker spike)', () => {
     expect(blockedSlots(PLAYER_TANK, MINE_LAYER)).toEqual({});
   });
 
-  it('never steps onto a weapon that does not fit, and gives nothing for a missing slot', () => {
-    const start = 'machine-gun';
-    let id = start;
-    do {
-      id = nextWeaponId(PLAYER_TANK, 'secondary', id, 1) ?? '';
-      expect(WEAPONS[id]?.size).toBe('small');
-    } while (id !== start);
-    expect(nextWeaponId(SCOUT, 'utility', undefined, 1)).toBeUndefined();
-    expect(slotSize(PLAYER_TANK, 'primary')).toBe('large');
-    expect(slotSize(SCOUT, 'utility')).toBeUndefined();
+  it('knows what a vehicle carries from its def: the picks it can take, else its own guns', () => {
+    expect(carriedBy(PLAYER_TANK, { primary: 'laser' })).toEqual({
+      primary: 'laser',
+      secondary: 'machine-gun',
+      utility: 'mine-layer',
+    });
+    expect(carriedBy(PLAYER_TANK, { secondary: 'mortar' }).secondary).toBe('machine-gun'); // too big
+    expect(carriedBy(SCOUT, { utility: 'mine-layer' }).utility).toBeUndefined(); // no such mount
+    const fitted = fittedWith(PLAYER_TANK, { primary: 'laser' });
+    expect(fitted.loadout).toEqual({ ...PLAYER_TANK.loadout, main: WEAPONS.laser });
   });
 });
 

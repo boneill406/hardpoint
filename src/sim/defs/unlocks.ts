@@ -36,7 +36,7 @@ export const WEAPON_COSTS: Readonly<Record<string, number>> = {
   railgun: 25,
 };
 
-/** The store's line on each weapon: what it does, in a few words (menus plan step 3). */
+/** The garage's line on each weapon: what it does, in a few words (menus plan step 3). */
 export const WEAPON_LINES: Readonly<Record<string, string>> = {
   'light-cannon': 'Quick, straight shells: the steadiest damage there is',
   'machine-gun': 'Rides beside the main gun; mind the heat',

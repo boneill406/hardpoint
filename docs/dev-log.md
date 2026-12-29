@@ -58,6 +58,11 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · Garage 4: one screen to choose and buy (1.7.0)
+- **Built:** [`plans/garage-screen.md`](plans/garage-screen.md): `GarageMenus` replaces `StoreMenus` and the Loadout screen; `GameFlow` has one `garage` state in place of `loadout` and `unlocks`. How it fits: architecture §6c.
+- **New:** what you fit is remembered between visits (it was forgotten at each reload, so at each match started from the menu). The weapon picker's swaps in a match (L) are remembered too.
+- **Checked:** in headless Chrome: fitting, taking a boost, Start with both in the match (boost spent once), Try it and back. Not checked: the pad, and a co-op match by hand.
+
 ### 2026-12-28 · Garage 3: the Store as cards, with numbers and Try it (1.6.0)
 - **Built:** [`plans/store-cards.md`](plans/store-cards.md): tabs by mount, cards with pictures from the game's models, bars and traits for the highlighted one, a page to buy or try each. How it fits: architecture §6c.
 - **Found and fixed:** a page's first run was never told which weapons are unlocked. Every solo match starts by loading the page, so campaign weapon cards could offer weapons you hadn't bought. The first run is now sent the same actions as a restart (`queueChoice` at startup).
