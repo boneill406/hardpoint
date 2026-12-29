@@ -26,4 +26,16 @@ describe('HitStop', () => {
     stop.trigger(0.06);
     expect(stop.frozen).toBe(false);
   });
+
+  it('switched off mid-run, it lets go at once and stays off until switched on', () => {
+    const stop = new HitStop(true);
+    stop.trigger(0.06);
+    stop.setEnabled(false);
+    expect(stop.frozen).toBe(false);
+    stop.trigger(0.06);
+    expect(stop.frozen).toBe(false);
+    stop.setEnabled(true);
+    stop.trigger(0.06);
+    expect(stop.frozen).toBe(true);
+  });
 });

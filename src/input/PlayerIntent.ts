@@ -31,6 +31,8 @@ export interface LookIntent {
    * positive); undefined while the arrow keys are in charge.
    */
   readonly pointer: { readonly x: number; readonly y: number } | undefined;
+  /** The pad's right stick, sideways: -1 left … 1 right, how hard it is pushed; undefined from the keyboard and mouse. */
+  readonly stick?: number;
 }
 
 /**
@@ -49,7 +51,7 @@ export interface PlayerIntent {
   /** D-pad up / down held (pad only): step the aim range (P6, `PadRange`). */
   readonly rangeUp?: boolean;
   readonly rangeDown?: boolean;
-  /** Set only by the keyboard and mouse, in the chase and first-person views. */
+  /** For the chase and first-person views: from the keyboard and mouse only in them, from the pad always. */
   readonly look?: LookIntent;
 }
 

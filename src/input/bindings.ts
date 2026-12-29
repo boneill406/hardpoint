@@ -56,6 +56,7 @@ export const LOOK_AIM = {
   slowTurn: 0.5,
   fastTurn: 2.6,
   rampSeconds: 0.4,
+  stick: { curve: 1.6 },
   rangeRate: 9,
   pointer: { still: 0.06, full: 0.8, curve: 1.6, reach: 0.7 },
 } as const;

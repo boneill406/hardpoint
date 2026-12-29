@@ -14,7 +14,7 @@ Solo hobby project by Brendan (software engineer). He wants Claude to do most of
 - `docs/dev-log.md`: per-task log of what was built, issues and resolutions; open follow-ups; known environment issues
 - `docs/tradeoffs.md`: register of every deliberate trade-off (`T-nn`), with what was given up and when to revisit
 - `docs/plans/`: approved plan per milestone (decisions, build order, task status). Read the current one before starting a task
-- `docs/design/`: design drafts beyond the slice (`weapons.md`: weapon families, upgrades, weapon HUD; `expansion.md`: brainstorm of where the game could go; `expedition.md`: what Brendan has decided from it, with proposals; `props.md`: props and hazards to pick from; `soldiers.md`: the brief for the next soldier pass: bugs, AI, sergeant, hits with height, weapons, behaviors, deaths, gore, models, gamepad, wrecks)
+- `docs/design/`: design drafts beyond the slice (`weapons.md`: weapon families, upgrades, weapon HUD; `expansion.md`: brainstorm of where the game could go; `expedition.md`: what Brendan has decided from it, with proposals; `props.md`: props and hazards to pick from; `side-view.md`: the side-view war mode, to prototype; `enemy-variety.md`: enemy weapons by wave and fog of war, proposed; `soldiers.md`: the brief for the next soldier pass: bugs, AI, sergeant, hits with height, weapons, behaviors, deaths, gore, models, gamepad, wrecks)
 - `docs/pending.md`: playtests, decisions and downloads parked while Brendan is away from testing; ask him about them
 
 @docs/architecture.md
@@ -27,8 +27,8 @@ TypeScript (strict) · Vite · Babylon.js (rendering, VFX, audio) · Rapier 2D (
 ## Commands
 _(Update this list if they change; README.md has the same table.)_
 - `npm run dev`: dev server; `npm run preview`: serve the production build
-- Co-op on two Macs (ADR-0010): `npm run dev -- --host`, then both open its Network address with `?coop=on`
-- Hosted (ADR-0012): `npm run relay:dev` builds and runs the hosted game and relay locally (`wrangler dev`, no account); `npm run deploy` builds and publishes it to Cloudflare (after `npx wrangler login` once); `npm run deploy:ci` (lint, tests, then deploy) is what Cloudflare runs on each push to `main` once connected (ADR-0013), so a merge changes the live game; co-op there: main menu → Co-op → Host, Copy link
+- Co-op on two Macs (ADR-0010): `npm run dev -- --host`, then both open its Network address and choose Multiplayer (or `?coop=on`)
+- Hosted (ADR-0012): `npm run relay:dev` builds and runs the hosted game and relay locally (`wrangler dev`, no account); `npm run deploy` builds and publishes it to Cloudflare (after `npx wrangler login` once); `npm run deploy:ci` (lint, tests, then deploy) is what Cloudflare runs on each push to `main` once connected (ADR-0013), so a merge changes the live game; co-op there: main menu → Multiplayer → Host, Copy link
 - `npm run build`: production build
 - `npm test`: Vitest (single run); `npm run test:watch` re-runs on save
 - `npm run soak`: whole runs of the slice played by AI pilots with no graphics, checked every tick (160 runs, and 18 on the wave maps, ~4 min; `SOAK_SEEDS=`, `SOAK_FROM=`, `MAP_SOAK=all`); a few of them also run in `npm test`

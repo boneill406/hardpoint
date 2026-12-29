@@ -6,7 +6,15 @@
 export class HitStop {
   private left = 0;
 
-  constructor(private readonly enabled: boolean) {}
+  constructor(private enabled: boolean) {}
+
+  /** On or off from here on (pause → Settings); off lets go of a freeze already running. */
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled) {
+      this.left = 0;
+    }
+  }
 
   get frozen(): boolean {
     return this.left > 0;

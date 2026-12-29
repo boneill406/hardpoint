@@ -311,7 +311,7 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     kind: 'text',
     default: '',
     placeholder: 'none',
-    help: 'Hosted site only: the room code to play co-op in. Set by Co-op → Host or Join on the main menu',
+    help: 'Hosted site only: the room code to play co-op in. Set by Multiplayer → Host or Join on the main menu',
   },
   {
     name: 'invincible',
@@ -511,7 +511,7 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     kind: 'choice',
     options: ['top', 'chase', 'first'],
     optionLabels: { top: 'overhead', chase: 'from behind', first: 'first person' },
-    default: 'top',
+    default: 'chase',
     help: 'V switches between overhead and chase, and first person on foot. Trackpad or arrows look, WASD drives',
   },
   {
@@ -751,7 +751,7 @@ export function readDebugParams(search: string): DebugParams {
     grid: params.get('grid') === 'on',
     cam: camValid ? cam : 'slice',
     look: lookValid ? look : 'game',
-    view: viewValid ? view : 'top',
+    view: viewValid ? view : 'chase',
     armor: armorValid ? armor : undefined,
     hp: params.get('hp') !== 'off',
     mode: modeValid ? mode : 'waves',

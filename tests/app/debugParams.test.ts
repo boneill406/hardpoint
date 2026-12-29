@@ -82,7 +82,7 @@ describe('readDebugParams', () => {
       grid: false,
       cam: 'slice',
       look: 'game',
-      view: 'top',
+      view: 'chase',
       armor: undefined,
       hp: true,
       mode: 'waves',

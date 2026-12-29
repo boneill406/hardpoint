@@ -11,14 +11,14 @@ const indexOf = (name: string): number => MODE_ENTRIES.findIndex((entry) => entr
 describe('title menus', () => {
   it('Credits shows a box for each model and engine, and Back or Esc returns to the main menu', () => {
     const menus = menusFor('');
-    expect(menus.choose(3)).toEqual({ kind: 'none' });
+    expect(menus.choose(4)).toEqual({ kind: 'none' });
     const credits = menus.content();
     expect(credits.title).toBe('CREDITS');
     expect(credits.tables?.map((table) => table.heading)).toContain('Russian Soldier');
     expect(credits.items).toEqual(['Back']);
     menus.choose(0);
     expect(menus.content().title).toBe('HARDPOINT');
-    menus.choose(3);
+    menus.choose(4);
     expect(menus.back()).toEqual({ kind: 'none' });
     expect(menus.content().title).toBe('HARDPOINT');
   });
@@ -33,9 +33,9 @@ describe('title menus', () => {
     expect(menus.content().lines ?? []).not.toContain('Version 9041268');
   });
 
-  it('Play lists every mode; a mode shows its own options, then Start, highlighted first', () => {
+  it('Solo lists every mode; a mode shows its own options, then Start, highlighted first', () => {
     const menus = menusFor('');
-    expect(menus.content().items).toEqual(['Play', 'Store', 'Settings', 'Credits']);
+    expect(menus.content().items).toEqual(['Solo', 'Store', 'Controls', 'Settings', 'Credits']);
     menus.choose(0);
     expect(menus.content().items).toEqual([...MODE_ENTRIES.map((entry) => entry.name), 'Back']);
     menus.choose(indexOf('Campaign'));
@@ -84,27 +84,58 @@ describe('title menus', () => {
     menus.choose(0);
     menus.choose(indexOf('Rooms'));
     expect(menus.back()).toEqual({ kind: 'none' });
-    expect(menus.content().title).toBe('PLAY');
+    expect(menus.content().title).toBe('SOLO');
     menus.back();
     expect(menus.choose(1)).toEqual({ kind: 'store' });
   });
 
   it('Settings steps each setting from what was saved, and on leaving hands back the changes to save', () => {
     const menus = new TitleMenus(currentDevValues('', DEBUG_PARAM_SPECS), { shadows: 'off' });
-    menus.choose(2);
+    menus.choose(3);
     const items = menus.content().items;
     expect(items[2]).toEqual({ label: 'Shadows', value: 'off' });
     expect(items.at(-1)).toBe('Back');
     expect(menus.back()).toEqual({ kind: 'none' }); // nothing changed: no reload
-    menus.choose(2);
+    menus.choose(3);
     menus.step(0, 1); // quality: full → low
     expect(menus.back()).toEqual({
       kind: 'settings',
       settings: { shadows: 'off', quality: 'low' },
     });
     expect(menus.content().title).toBe('HARDPOINT');
-    menus.choose(2);
+    menus.choose(3);
     expect(menus.content().items[3]).toEqual({ label: 'Bloom', value: 'off' }); // as low quality has it
+  });
+
+  it('a setting changed from pause is kept when Settings saves', () => {
+    const menus = menusFor('');
+    menus.keepSetting('shake', 'off');
+    menus.choose(3);
+    menus.step(0, 1); // quality: full → low
+    expect(menus.back()).toEqual({ kind: 'settings', settings: { shake: 'off', quality: 'low' } });
+  });
+
+  it('Controls opens the keys and buttons, and Back or Esc closes them', () => {
+    const menus = menusFor('');
+    menus.choose(2);
+    expect(menus.content().title).toBe('CONTROLS');
+    menus.choose(0);
+    expect(menus.content().title).toBe('HARDPOINT');
+    menus.choose(2);
+    expect(menus.back()).toEqual({ kind: 'none' });
+    expect(menus.content().title).toBe('HARDPOINT');
+  });
+
+  it("on a home network Multiplayer opens the dev server's lobby", () => {
+    const menus = new TitleMenus(
+      currentDevValues('', DEBUG_PARAM_SPECS),
+      {},
+      DEBUG_PARAM_SPECS,
+      () => '',
+      'lan',
+    );
+    expect(menus.content().items[1]).toBe('Multiplayer');
+    expect(menus.choose(1)).toEqual({ kind: 'lan' });
   });
 
   describe('co-op lobby', () => {
@@ -125,7 +156,7 @@ describe('title menus', () => {
       menus.setLobby(lobby(1, false));
       const shown = menus.content();
       expect(shown.title).toBe('CO-OP LOBBY');
-      expect(shown.items).toEqual(['Match', 'Start', 'Loadout', 'Store', 'Settings']);
+      expect(shown.items).toEqual(['Match', 'Start', 'Loadout', 'Store', 'Settings', 'Leave']);
       expect(shown.lines?.[0]).toBe('Match: Campaign · Doors: shut · Allies: on');
       expect(menus.choose(1)).toEqual({ kind: 'none' }); // Start waits for player 2
       menus.choose(0);
@@ -155,7 +186,7 @@ describe('title menus', () => {
       const menus = menusFor('?coop=on');
       menus.setLobby(lobby(2, false));
       const shown = menus.content();
-      expect(shown.items).toEqual(['Ready', 'Loadout', 'Store', 'Settings']);
+      expect(shown.items).toEqual(['Ready', 'Loadout', 'Store', 'Settings', 'Leave']);
       expect(shown.lines?.[0]).toBe('Match: Campaign · Doors: open · Allies: on');
       expect(shown.lines).toContain('Player 2 (you): not ready');
       expect(menus.choose(0)).toEqual({ kind: 'ready', on: true });
@@ -169,7 +200,8 @@ describe('title menus', () => {
       const menus = menusFor('?coop=on');
       menus.setLobby({ ...lobby(1, false, false), loadout: false });
       expect(menus.content().lines).toContain('Player 2: not here yet');
-      expect(menus.content().items).toEqual(['Match', 'Start', 'Store', 'Settings']);
+      expect(menus.content().items).toEqual(['Match', 'Start', 'Store', 'Settings', 'Leave']);
+      expect(menus.choose(4)).toEqual({ kind: 'leave' });
     });
   });
 
@@ -212,14 +244,21 @@ describe('title menus', () => {
         {},
         DEBUG_PARAM_SPECS,
         () => '',
-        true,
+        'rooms',
       );
 
-    it('the main menu has Co-op, whose screen offers Host and Join', () => {
+    it('the main menu has Multiplayer, whose screen offers Host and Join', () => {
       const menus = hostedMenus();
-      expect(menus.content().items).toEqual(['Play', 'Co-op', 'Store', 'Settings', 'Credits']);
+      expect(menus.content().items).toEqual([
+        'Solo',
+        'Multiplayer',
+        'Store',
+        'Controls',
+        'Settings',
+        'Credits',
+      ]);
       menus.choose(1);
-      expect(menus.content().title).toBe('CO-OP');
+      expect(menus.content().title).toBe('MULTIPLAYER');
       expect(menus.content().items).toEqual(['Host', 'Join', 'Back']);
       expect(menus.choose(0)).toEqual({ kind: 'host' });
       menus.choose(2);
@@ -238,7 +277,7 @@ describe('title menus', () => {
       expect(menus.content().lines).not.toContain('A room code is 6 characters');
       expect(menus.choose(0)).toEqual({ kind: 'join', code: 'K7MP3Q' });
       menus.back();
-      expect(menus.content().title).toBe('CO-OP');
+      expect(menus.content().title).toBe('MULTIPLAYER');
     });
 
     it("shows the app's note on the screen up now, until the screen changes", () => {

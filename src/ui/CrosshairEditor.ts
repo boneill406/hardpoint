@@ -61,7 +61,7 @@ export interface EditorFold {
 
 /**
  * The crosshair's look, edited live (P8, P9, Brendan): a fold-out section of
- * the weapon picker (L, `?arsenal=on`). A reticle preset, or its shape and
+ * the weapon picker (L, `?arsenal=on`), and pause → Crosshair (`CrosshairPanel`). A reticle preset, or its shape and
  * center mark chosen apart; a slider per size (`NUMBER_SPECS`, off where the
  * choice doesn't use it); the barrel marker (the center mark follows the
  * barrel and snaps back, or none, P10) and slashes. Every change is reported at once; the app redraws the

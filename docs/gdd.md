@@ -11,7 +11,7 @@ The player drives one tracked tank through **5 escalating waves** of insurgent t
 ## 2. Run flow
 
 ```
-Main menu (Play: a mode and its match options; Store: weapons for good and one-use boosts; was "Press any key / A" until 2026-12-27) → Wave 1 → breather → Wave 2 → … → Wave 5 → Victory summary
+Main menu (Solo: a mode and its match options; Store: weapons for good and one-use boosts; was "Press any key / A" until 2026-12-27) → Wave 1 → breather → Wave 2 → … → Wave 5 → Victory summary
                                      ↘ tank destroyed → Defeat summary
 Summary → Restart (instant, new arena) | Title
 ```
@@ -77,11 +77,11 @@ Escalation uses **count, enemy type, timing (staggered or together), clustering 
 |---|---|---|
 | Throttle / reverse | W / S | RT / LT (analog) |
 | Turn hull | A / D | Left stick X |
-| Aim turret | Mouse (ground point) | Right stick (smoothed: follows once pushed past half way, swings at up to 3 rad/s); D-pad up/down sets the aim range (4–18 u, 2 u steps); an aim line shows the shot's path |
+| Aim turret | Chase view (the default since 2026-12-28): the mouse or ← / → turn the look, and the turret follows. Overhead: mouse (ground point) | Chase: right stick sideways turns the look, D-pad up/down sets the lob distance, no aim assist. Overhead: right stick (smoothed: follows once pushed past half way, swings at up to 3 rad/s); D-pad up/down sets the aim range (4–18 u, 2 u steps); an aim line shows the shot's path |
 | Fire cannon (primary) | LMB / Space | RB |
 | Fire machine gun (secondary) | RMB / F (hold) | LB (hold) |
 | Drop a mine (utility) | E | X |
-| Switch view (overhead / chase) | V | None yet (T-182) |
+| Switch view (chase / overhead) | V | Main menu → Settings → Camera |
 | Pause | P or Esc (in fullscreen the browser also exits fullscreen on Esc) | Start |
 
 _Xbox: the `triggers` scheme, chosen by Brendan in play over `tank` (left stick Y throttle, X turn; fire on the triggers) and `direct` (left stick points where to go). The others stay available as `?pad=tank` / `?pad=direct`._

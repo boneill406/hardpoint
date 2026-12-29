@@ -439,3 +439,19 @@ Mods that fit (upgrade cards):
 ## Playground (now)
 
 On `spike/walker`, **L** opens the debug weapon picker: choose the primary and secondary weapon from every def, mid-run, no restart. The choice is kept on restart. Any weapon goes in either slot for now. Defs added for trying families: light cannon, heavy cannon, autocannon, chain gun (and the heavy MG at spec), grenade launcher, mortar, gauss gun, railgun, flamethrower, flame projector. In the sandbox, `?dummies=on` dummies respawn 2 s after dying.
+
+## Automatic guns (Brendan's idea, 2026-12-28; not decided)
+
+Brendan: "you can make it so coax light weapons fire manually, but you can also have auto-firing turrets depending on your tank build. think about how the panzer iv has a front mounted machine gun on the body, not the turret. maybe that fires automatically at enemies in front of you."
+
+**Proposal (Claude):** a hardpoint that fires by itself instead of on a trigger.
+
+| Gun | Covers | Good against | Which vehicles |
+|---|---|---|---|
+| **Hull machine gun** | A narrow arc ahead of the hull (about 30° each way) | Soldiers in front | Medium tank |
+| **Roof gun** | All round, slowly | Soldiers closing in from the sides | Heavy tank |
+
+- **It rewards facing them.** The hull gun covers only where your front armor points, so turning into a fight gains you its fire. That is pillar 1.
+- **It must stay a helper:** light rounds, soldiers first, short bursts, and a range shorter than the coax's. If it wins fights alone, the player has less to do.
+- **It costs something:** a build choice in the garage (step 4), against extra armor or another charge, not a free extra.
+- **How:** targeting as the sentry's (`SentryController`: nearest in arc and sight), run in the simulation so co-op agrees. The hardpoint's `trigger` is one of three slots today, so this adds a fourth, automatic kind.

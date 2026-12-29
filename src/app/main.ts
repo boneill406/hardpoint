@@ -15,7 +15,7 @@ import { LookAim, type RangeLimits } from '../input/LookAim';
 import { moveFacing } from '../input/moveFacing';
 import { PadRange } from '../input/PadRange';
 import { padButtonName } from '../input/padButtonName';
-import type { PlayerIntent } from '../input/PlayerIntent';
+import type { DriveIntent, PlayerIntent } from '../input/PlayerIntent';
 import { InputGate } from '../input/InputGate';
 import { InputManager } from '../input/InputManager';
 import { intentToCommand } from '../input/intentToCommand';
@@ -51,6 +51,7 @@ import { clipToView } from '../ui/clipToView';
 import { Crosshair } from '../ui/Crosshair';
 import { crosshairGauges } from '../ui/crosshairGauges';
 import { CrosshairEditor } from '../ui/CrosshairEditor';
+import { CrosshairPanel } from '../ui/CrosshairPanel';
 import { parseStyle, serializeStyle, type CrosshairStyle } from '../ui/crosshairStyle';
 import { hudState } from '../ui/hudState';
 import { FpsCounter } from '../ui/FpsCounter';
@@ -112,7 +113,8 @@ import {
   unlocksMenu,
 } from './progressMenus';
 import { BOOSTS, boostById } from '../sim/defs/boosts';
-import { TitleMenus, type TitleAction } from './titleMenus';
+import { PauseMenus, type LiveSetting, type PauseAction } from './pauseMenus';
+import { TitleMenus, type Multiplayer, type TitleAction } from './titleMenus';
 import { mapPreview } from '../ui/mapPreview';
 import { parseSettings, serializeSettings, SETTINGS_KEY, withSettings } from './settings';
 import {
@@ -212,9 +214,8 @@ const FOOT_LABEL: Readonly<Record<ViewMode, string>> = {
 /** The one local player in the slice. */
 const PLAYER_ID: PlayerId = 1;
 
-const PAUSE_ITEMS = ['Resume', 'Restart', 'Title'] as const;
-/** Co-op: the title is the lobby (menus plan D6), for both players. */
-const COOP_PAUSE_ITEMS = ['Resume', 'Restart', 'Lobby'] as const;
+/** Where pause → Crosshair shows it: this share of the way down the window, clear of the menu's words. */
+const CROSSHAIR_PREVIEW_HEIGHT = 0.25;
 /** Co-op: a match's summary; the Store and Loadout are the lobby's. */
 const COOP_SUMMARY_ITEMS = ['Restart', 'Lobby'] as const;
 /** Co-op: the weapons chosen in the lobby, kept across the reload into the match (per tab). */
@@ -281,7 +282,7 @@ function coopParams(debug: DebugParams): DebugParams {
     return { ...debug, coop: 'off' };
   }
   if (CoopLink.hosted() && debug.room === undefined) {
-    // The hosted site plays co-op in a room (hosting plan step 4): Co-op → Host or Join on the main menu.
+    // The hosted site plays co-op in a room (hosting plan step 4): Multiplayer → Host or Join on the main menu.
     return { ...debug, coop: 'off' };
   }
   // Co-op plays a wave run or the campaign; rooms mode and the sandbox are one player's.
@@ -419,7 +420,8 @@ interface MenuProgress {
   /** Stars this run earned, once it has ended; undefined for a run that earns none. */
   readonly earned: number | undefined;
   readonly summaryItems: readonly string[];
-  readonly pauseItems: readonly string[];
+  /** The pause menu's screen as it stands. */
+  readonly pause: MenuContent;
   /** The loadout screen's last item: Start (solo) or Done (the co-op lobby's). */
   readonly loadoutLast: string;
   /** The loadout's Boost row, when there are boosts to take. */
@@ -446,7 +448,7 @@ function menuFor(
     case 'unlocks':
       return unlocksMenu(progress.unlocks);
     case 'paused':
-      return { title: 'PAUSED', items: progress.pauseItems };
+      return progress.pause;
     case 'summary': {
       const picture = (vehicle: string, note: string): MenuPicture[] => {
         const def = session.vehicleDefs.get(vehicle);
@@ -562,6 +564,21 @@ function roomQuery(room: string | undefined): string {
   return query === '' ? '' : `?${query}`;
 }
 
+/** This page's query with the dev server's lobby open: two Macs on one network (ADR-0010). */
+function lanQuery(): string {
+  const params = new URLSearchParams(window.location.search);
+  params.set('coop', 'on');
+  return `?${params.toString()}`;
+}
+
+/** How two can play from this page's main menu. */
+function multiplayerHere(): Multiplayer {
+  if (CoopLink.hosted()) {
+    return 'rooms';
+  }
+  return CoopLink.available() ? 'lan' : 'none';
+}
+
 /** Loads the page with this query (or reloads it, if it already has it). */
 function loadQuery(query: string): void {
   if (query === window.location.search) {
@@ -573,7 +590,7 @@ function loadQuery(query: string): void {
 
 async function start(): Promise<void> {
   // Settings (menus plan D4) apply under the URL: an option in the address wins.
-  const settings = parseSettings(localStorage.getItem(SETTINGS_KEY));
+  let settings = parseSettings(localStorage.getItem(SETTINGS_KEY));
   const debug = coopParams(readDebugParams(withSettings(window.location.search, settings)));
   logDebug(debug);
   // Co-op (ADR-0010): join the relay at once, so the other page can pair while this one loads.
@@ -692,8 +709,41 @@ async function start(): Promise<void> {
       mapPictures.set(card.id, drawn);
       return drawn;
     },
-    CoopLink.hosted(),
+    multiplayerHere(),
+    padScheme,
   );
+  /** The settings that can change mid-run, as they stand (pause → Settings, garage plan step 1). */
+  const live: Record<LiveSetting, boolean> = {
+    shake: debug.shake,
+    hitstop: debug.hitstop,
+    assist: debug.assist,
+  };
+  const pauseMenus = new PauseMenus({ scheme: padScheme, coop: coop !== undefined }, live);
+  const changeLive = (name: LiveSetting, on: boolean): void => {
+    live[name] = on;
+    renderer.setShake(live.shake);
+    hitStop.setEnabled(live.hitstop);
+    const value = on ? 'on' : 'off';
+    settings = { ...settings, [name]: value };
+    localStorage.setItem(SETTINGS_KEY, serializeSettings(settings));
+    titleMenus.keepSetting(name, value);
+  };
+  /** Carries out a choice on the pause menu, keeping the highlight on row `keep` if the screen stays. */
+  const pauseAction = (action: PauseAction, keep?: number): void => {
+    if (action.kind === 'resume') {
+      flow.resume();
+    } else if (action.kind === 'restart') {
+      restart();
+    } else if (action.kind === 'title') {
+      toTitle();
+    } else {
+      if (action.kind === 'setting') {
+        changeLive(action.name, action.on);
+      }
+      menu.show(pauseMenus.content(keep));
+      crosshairPanel.setOpen(pauseMenus.editingCrosshair);
+    }
+  };
   // The note of a room just found gone (above), on the main menu.
   const roomGone = sessionStorage.getItem(ROOM_GONE);
   if (roomGone !== null) {
@@ -707,6 +757,10 @@ async function start(): Promise<void> {
   };
   /** Hosted co-op (hosting plan step 4): Host makes a room, Join checks one, and either opens its lobby. */
   const roomAction = (action: TitleAction): void => {
+    if (action.kind === 'leave') {
+      loadQuery(roomQuery(undefined));
+      return;
+    }
     const base = relayBase();
     if (base === undefined) {
       return;
@@ -725,8 +779,6 @@ async function start(): Promise<void> {
         () => noteOnMenu(`Link copied: ${link}`),
         () => noteOnMenu(`Send them this link: ${link}`),
       );
-    } else if (action.kind === 'leave') {
-      loadQuery(roomQuery(undefined));
     }
   };
   /** What a title menu choice asks for: the store, a match, settings saved and applied, or the lobby's own. */
@@ -747,6 +799,8 @@ async function start(): Promise<void> {
     } else if (action.kind === 'settings') {
       localStorage.setItem(SETTINGS_KEY, serializeSettings(action.settings));
       window.location.reload(); // most of them are read as the page starts
+    } else if (action.kind === 'lan') {
+      loadQuery(lanQuery());
     } else if (
       action.kind === 'host' ||
       action.kind === 'join' ||
@@ -1074,6 +1128,10 @@ async function start(): Promise<void> {
   };
   /** The loadout screen's left / right (P26): the next or previous weapon for that row's slot. */
   const stepWeapon = (row: number, step: 1 | -1): void => {
+    if (flow.state === 'paused') {
+      pauseAction(pauseMenus.step(row), row);
+      return;
+    }
     if (flow.state === 'title') {
       titleMenus.step(row, step);
       menu.show(titleMenus.content(row));
@@ -1105,7 +1163,7 @@ async function start(): Promise<void> {
 
   const chooseItem = (index: number): void => {
     if (flow.state === 'paused') {
-      [() => flow.resume(), restart, toTitle][index]?.();
+      pauseAction(pauseMenus.choose(index));
     } else if (flow.state === 'summary') {
       const chosen = summaryChoices()[index];
       if (chosen === 'Restart') restart();
@@ -1248,14 +1306,22 @@ async function start(): Promise<void> {
     const reach = Math.max(hit?.distanceTo(pivot) ?? LOOK_REACH, nearest);
     return pivot.add(direction.scale(reach));
   };
+  /** Whether the pad was looking around last: its crosshair has no steering dot, and its own button tags. */
+  let padLooking = false;
   const lookIntent = (intent: PlayerIntent, playing: boolean, seconds: number): PlayerIntent => {
     if (view === 'top' || !playing) {
       return intent;
     }
     if (intent.look !== undefined) {
       lookAim.update(intent.look, lobLimits() ?? NO_LOB, seconds);
+      padLooking = intent.look.stick !== undefined;
     }
-    return { ...intent, aim: { kind: 'point', point: lookPoint() } };
+    // The pad's `direct` driving points where to go on the screen: from the camera, not from the north.
+    const drive: DriveIntent =
+      intent.drive.kind === 'direct' && !twinStick
+        ? { kind: 'direct', direction: moveFacing(intent.drive.direction, lookAim.heading) }
+        : intent.drive;
+    return { ...intent, drive, aim: { kind: 'point', point: lookPoint() } };
   };
   /** Points the renderer's camera for this frame. */
   const poseCamera = (): void => {
@@ -1325,12 +1391,18 @@ async function start(): Promise<void> {
         if (has('back') || has('pause')) flow.pause();
         break;
       case 'paused':
-        if (has('back') || has('pause')) {
-          flow.resume();
+        if (has('pause')) {
+          flow.resume(); // the pad's Start button, from any of its screens
+          break;
+        }
+        if (has('back')) {
+          pauseAction(pauseMenus.back());
           break;
         }
         if (has('up')) menu.move(-1);
         if (has('down')) menu.move(1);
+        if (has('left')) menu.step(-1);
+        if (has('right')) menu.step(1);
         if (has('confirm')) menu.confirm();
         break;
       case 'summary':
@@ -1347,25 +1419,27 @@ async function start(): Promise<void> {
   const aimLine = new AimLine(document.body);
   const savedLook = parseStyle(localStorage.getItem(CROSSHAIR_KEY));
   const crosshair = new Crosshair(document.body, savedLook);
-  // The crosshair editor (P8) lives in the weapon picker, so only in the playground.
-  if (weaponPicker !== undefined) {
-    const editor = new CrosshairEditor(
-      savedLook,
-      (look) => {
-        crosshair.setStyle(look);
-        localStorage.setItem(CROSSHAIR_KEY, serializeStyle(look));
-      },
-      {
-        open: localStorage.getItem(CROSSHAIR_EDITOR_OPEN_KEY) === 'true',
-        onToggle: (open) => localStorage.setItem(CROSSHAIR_EDITOR_OPEN_KEY, String(open)),
-      },
-      {
-        saved: savedDefault(),
-        onSet: (look) => localStorage.setItem(CROSSHAIR_DEFAULT_KEY, serializeStyle(look)),
-      },
-    );
-    weaponPicker.addSection(editor.element);
-  }
+  // The crosshair editor (P8): a section of the weapon picker, and pause → Crosshair (garage plan step 1).
+  const crosshairEditor = new CrosshairEditor(
+    savedLook,
+    (look) => {
+      crosshair.setStyle(look);
+      localStorage.setItem(CROSSHAIR_KEY, serializeStyle(look));
+    },
+    {
+      open: localStorage.getItem(CROSSHAIR_EDITOR_OPEN_KEY) === 'true',
+      onToggle: (open) => localStorage.setItem(CROSSHAIR_EDITOR_OPEN_KEY, String(open)),
+    },
+    {
+      saved: savedDefault(),
+      onSet: (look) => localStorage.setItem(CROSSHAIR_DEFAULT_KEY, serializeStyle(look)),
+    },
+  );
+  const crosshairPanel = new CrosshairPanel(
+    document.body,
+    crosshairEditor.element,
+    weaponPicker === undefined ? undefined : (editor) => weaponPicker.addSection(editor),
+  );
   /**
    * The crosshair (M5-7): a reticle at the aim point and a dot where the barrel
    * points at the same distance, from the tank as drawn this frame. The system
@@ -1376,7 +1450,11 @@ async function start(): Promise<void> {
     const tank = session.playerTank;
     const drawn = renderer.drawnTransformOf(tank.id);
     if (flow.state !== 'playing' || drawn === undefined) {
-      crosshair.update(undefined, undefined);
+      // Editing it from pause: shown above the menu's words, so each change is seen.
+      const preview = crosshairPanel.open
+        ? { x: canvas.clientWidth / 2, y: canvas.clientHeight * CROSSHAIR_PREVIEW_HEIGHT }
+        : undefined;
+      crosshair.update(preview, preview);
       aimLine.update(undefined);
       compass.update(undefined);
       steerDot.update(undefined);
@@ -1422,7 +1500,7 @@ async function start(): Promise<void> {
     const reticle = renderer.groundToScreen(far.point.add(toDrawn), CROSSHAIR_HEIGHT);
     const barrel = barrelPoint(pivot.add(toDrawn), LOOK_REACH);
     crosshair.update(reticle, renderer.groundToScreen(barrel, CROSSHAIR_HEIGHT));
-    steerDot.update(keyboard.lookPointer);
+    steerDot.update(padLooking ? undefined : keyboard.lookPointer);
     // A soldier's body turns with his look: no hull to show.
     if (!onFoot && tank.def !== compassDef) {
       compassDef = tank.def; // your vehicle from above, made once per kind (C10)
@@ -1437,7 +1515,7 @@ async function start(): Promise<void> {
       reticle === undefined
         ? undefined
         : {
-            ...aimLineShape(far, reticle, toDrawn, 'mouse', landing),
+            ...aimLineShape(far, reticle, toDrawn, padLooking ? 'pad' : 'mouse', landing),
             // The arc crosses the crosshair on its way up: don't cut it there.
             ...(lobbed === undefined
               ? {}
@@ -1608,7 +1686,7 @@ async function start(): Promise<void> {
     const { queries } = session.simulation;
     let direction = intent.aim.direction;
     let locked: { readonly id: EntityId; readonly position: Vec2 } | undefined;
-    if (debug.assist) {
+    if (live.assist) {
       const targets = queries
         .vehicles()
         .filter((vehicle) => vehicle.faction !== tank.faction)
@@ -1785,6 +1863,8 @@ async function start(): Promise<void> {
         keyboard.setLooking(view !== 'top'); // the cursor was on a menu: wait for it to move
       }
       shownState = flow.state;
+      pauseMenus.reset(); // paused anew, or play resumed (in co-op, by either player)
+      crosshairPanel.setOpen(false);
       if (flow.state === 'unlocks') {
         storePage = 'weapons'; // the Store opens on its weapons
       }
@@ -1803,7 +1883,7 @@ async function start(): Promise<void> {
           unlocks,
           earned,
           summaryItems: summaryChoices(),
-          pauseItems: coop === undefined ? PAUSE_ITEMS : COOP_PAUSE_ITEMS,
+          pause: pauseMenus.content(),
           loadoutLast,
           boostRow: boostRow(),
           starFactor: starFactor(),

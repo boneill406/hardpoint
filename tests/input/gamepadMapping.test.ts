@@ -60,6 +60,15 @@ describe('gamepadIntent', () => {
     });
   });
 
+  it('the right stick sideways looks around, and the D-pad sets the lob distance', () => {
+    const scheme = PAD_SCHEMES.triggers;
+    const right = gamepadIntent(pad({ [PAD.axes.rightX]: 1 }), scheme).look;
+    expect(right?.stick).toBeCloseTo(1, 12);
+    const up = gamepadIntent(pad({ [PAD.axes.rightY]: -1 }, { [PAD.buttons.dpadUp]: 1 }), scheme);
+    expect(up.look?.stick).toBeCloseTo(0, 12);
+    expect(up.look?.range).toBe(1);
+  });
+
   describe('direct scheme', () => {
     it('left stick becomes a world direction: up = +z, right = +x', () => {
       const drive = gamepadIntent(pad({ [PAD.axes.leftX]: 1 }), PAD_SCHEMES.direct).drive;

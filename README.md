@@ -28,7 +28,7 @@ You should see the arena floor from the game's high-angle camera. The browser co
 | `npm run build` | Typecheck, then production build into `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run relay:dev` | Build, then run the hosted game and its co-op relay locally on Cloudflare's runtime (`wrangler dev`, http://localhost:8787; no account needed) |
-| `npm run deploy` | Build, then publish the game and relay to Cloudflare (ADR-0012); run `npx wrangler login` once first. Co-op there: main menu → Co-op → Host, then Copy link for the other player |
+| `npm run deploy` | Build, then publish the game and relay to Cloudflare (ADR-0012); run `npx wrangler login` once first. Co-op there: main menu → Multiplayer → Host, then Copy link for the other player |
 | `npm run deploy:ci` | Lint and tests, then `npm run deploy`: what Cloudflare runs on every push to `main` (ADR-0013) |
 | `npm test` | Run the Vitest suite once |
 | `npm run soak` | Whole runs of the slice played by AI pilots, checked every tick, on generated cover and on each wave map (~4 min) |
@@ -59,7 +59,7 @@ The game and its co-op relay run on Cloudflare's free plan ([ADR-0012](docs/adr/
 
 **Each update:** merge to `main`. Cloudflare runs lint, tests and the build, and publishes only if all pass; the result is under the Worker's **Deployments**. Don't merge while someone is playing co-op (T-287). To deploy by hand instead: `git pull`, then `npm run deploy`. Pages already open keep the old build: a co-op page on it is told "A newer version of Hardpoint is out: reload this page", and a reload gets the new one.
 
-**Co-op there:** main menu → Co-op → Host, then Copy link and send it. The other player opens it (or Join and the code), clicks Ready, and you Start. The lobby shows each page's ping to the relay.
+**Co-op there:** main menu → Multiplayer → Host, then Copy link and send it. The other player opens it (or Join and the code), clicks Ready, and you Start. The lobby shows each page's ping to the relay.
 
 **If something goes wrong**
 - `npx wrangler deployments list` shows past deploys; `npx wrangler rollback` puts the one before back. Then revert the change on `main` too, or the next merge deploys it again.

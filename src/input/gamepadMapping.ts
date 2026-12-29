@@ -40,6 +40,14 @@ export function gamepadIntent(state: GamepadState, scheme: PadScheme): PlayerInt
     fireUtility: pressed(state, scheme.fireUtility),
     rangeUp: pressed(state, PAD.buttons.dpadUp),
     rangeDown: pressed(state, PAD.buttons.dpadDown),
+    // In the chase view the right stick turns the look, and the D-pad still sets the lob's distance.
+    look: {
+      turn: 0,
+      range:
+        Number(pressed(state, PAD.buttons.dpadUp)) - Number(pressed(state, PAD.buttons.dpadDown)),
+      pointer: undefined,
+      stick: right.x,
+    },
   };
 }
 

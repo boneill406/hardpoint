@@ -9,6 +9,8 @@ export interface LookAimDef {
   /** ...rising to this, rad/s, after `rampSeconds` held. */
   readonly fastTurn: number;
   readonly rampSeconds: number;
+  /** The pad's right stick: fully pushed turns at `fastTurn`; `curve` above 1 keeps small pushes fine. */
+  readonly stick: { readonly curve: number };
   /** u/s the lob range changes while held. */
   readonly rangeRate: number;
   /**
@@ -74,12 +76,18 @@ export class LookAim {
     }
     const { slowTurn, fastTurn, rampSeconds } = this.def;
     const rate = slowTurn + (fastTurn - slowTurn) * Math.min(1, this.heldFor / rampSeconds);
-    this.yaw = wrapAngle(this.yaw + look.turn * rate * seconds);
+    const turn = look.stick === undefined ? look.turn * rate : this.stickTurn(look.stick);
+    this.yaw = wrapAngle(this.yaw + turn * seconds);
     this.reach = clamp(
       this.reach + look.range * this.def.rangeRate * seconds,
       limits.min,
       limits.max,
     );
+  }
+
+  /** rad/s for the pad's stick pushed `x` (-1 … 1) sideways. */
+  private stickTurn(x: number): number {
+    return Math.sign(x) * Math.abs(x) ** this.def.stick.curve * this.def.fastTurn;
   }
 
   /** rad/s for a cursor `x` (-1 … 1) to the side of the middle. */

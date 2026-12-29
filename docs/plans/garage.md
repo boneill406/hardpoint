@@ -17,7 +17,7 @@ Brendan (2026-12-28): "I think the menus and store need some development." His p
 
 ## Build order
 
-1. **Basics:** Solo / Multiplayer; a Controls screen; Settings and the crosshair editor from pause.
+1. ✅ **Basics:** Solo / Multiplayer; a Controls screen; Settings (shake, hit-stop, aim assist: the ones that need no reload) and the crosshair editor from pause. With it, chase as the default view (Brendan) and looking around with the pad.
 2. **Main menu:** menu on the left, star count, the battle behind it (matchups of similar strength by threat; a slow camera; when one side wins, fade to a new fight).
 3. **Store cards:** pictures from the game's own models, stat bars, tabs by mount, what you can afford, confirm to buy, Try it (the sandbox with that weapon fitted).
 4. **Garage:** your vehicle, its mounts and boost; buy and equip in one place. Replaces Store and Loadout.

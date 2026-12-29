@@ -58,6 +58,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · Garage 1: Solo / Multiplayer, Controls, more in pause; chase by default
+
+[Garage plan](plans/garage.md) step 1, version 1.1.0. **Main menu:** Solo (was Play), Multiplayer (was Co-op; on the dev server it opens the lobby, `?coop=on`, and every lobby now has Leave), Store, Controls, Settings, Credits. **Controls** (`app/controlsMenu`) is read off the bindings. **Pause** (`app/pauseMenus`, pure) has Settings (shake, hit-stop, aim assist, at once: `HitStop.setEnabled`, `Renderer.setShake`), Crosshair (the playground's editor, `ui/CrosshairPanel`, with a preview) and Controls. **Chase is the default view** (Brendan); a camera saved in Settings still wins.
+
+**Issues:** the pad had no look input, so its right stick did nothing in chase or first person (Brendan had never tried them on the pad): the right stick now turns the look (`LookIntent.stick`), the D-pad sets the lob distance, and the `direct` scheme drives relative to the camera. Seen in headless Chrome at 1280 × 713: the Controls screen was too tall (rows merged) and the editor's dropdowns ran out of the panel (fixed). **Trade-offs:** T-290, T-291; T-182 updated. **Also:** design drafts for the side-view mode, enemy variety and fog, and automatic guns. **Still to do (Brendan):** play chase and first person on the pad.
+
 ### 2026-12-28 · First deploy on merge; the Worker's logs set in the repo
 
 Brendan connected Cloudflare to GitHub, and merging 1.0.0 deployed it: live about 6 minutes after the push, its version on the main menu matching `main`. Cloudflare then asked for its dashboard's logging settings to be in `wrangler.jsonc`, so deploys keep them: logs and traces of every request to the Worker (`/relay/`; the game's files don't run it), kept 7 days on the dashboard, within the free plan's 0.5 GB a day (past it, logging stops until midnight UTC, nothing is charged). They can include players' IP addresses, seen only in Brendan's account. Its `issue_detection` block is left out: Wrangler 4.177.0 doesn't know the field, and it only said "off". **Still to do (Brendan):** co-op on the live site, the watch paths, and Node 26 in the build log.

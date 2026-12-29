@@ -268,7 +268,7 @@ export class Renderer {
   private readonly vfx: Vfx;
   private readonly shaker = new CameraShake(SHAKE);
   private readonly instrumentation: SceneInstrumentation;
-  private readonly shakeOn: boolean;
+  private shakeOn: boolean;
   private readonly navView: NavGridView | undefined;
   private readonly aiView: AiDebugView | undefined;
 
@@ -1120,6 +1120,14 @@ export class Renderer {
     }
     const side = seen.x < 0 ? -FAR_ASIDE : FAR_ASIDE;
     return { x: side * canvas.clientWidth, y: canvas.clientHeight / 2 };
+  }
+
+  /** Screen shake on or off from here on (pause → Settings). */
+  setShake(on: boolean): void {
+    this.shakeOn = on;
+    if (!on) {
+      this.shaker.reset();
+    }
   }
 
   /** Adds screen-shake trauma (0..1, M6-1b); ignored with `?shake=off`. */

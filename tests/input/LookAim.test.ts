@@ -40,6 +40,19 @@ describe('LookAim', () => {
     expect(turned(-0.7)).toBeCloseTo(-turned(0.7));
   });
 
+  it("the pad's stick turns faster the harder it is pushed, full speed at the edge, with no ramp", () => {
+    const turned = (stick: number): number => {
+      const aim = new LookAim(LOOK_AIM);
+      aim.update({ ...STILL, stick }, LIMITS, 0.1);
+      return aim.heading;
+    };
+    expect(turned(1)).toBeCloseTo(LOOK_AIM.fastTurn * 0.1);
+    expect(turned(0.5)).toBeGreaterThan(0);
+    expect(turned(0.5)).toBeLessThan(turned(1) / 2);
+    expect(turned(-1)).toBeCloseTo(-turned(1));
+    expect(turned(0)).toBe(0);
+  });
+
   it('cursor height sets the lob distance: high is far, low is near', () => {
     const aim = new LookAim(LOOK_AIM);
     const at = (y: number): number => {
