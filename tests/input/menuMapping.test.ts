@@ -16,7 +16,8 @@ describe('keyMenuActions', () => {
     expect(keyMenuActions('Enter')).toEqual(['any', 'confirm']);
     expect(keyMenuActions('Escape')).toEqual(['any', 'back']);
     expect(keyMenuActions('KeyP')).toEqual(['any', 'back']);
-    expect(keyMenuActions('KeyQ')).toEqual(['any']);
+    expect(keyMenuActions('KeyX')).toEqual(['any']);
+    expect(keyMenuActions('KeyQ')).toEqual(['any', 'tabBefore']);
     expect(keyMenuActions('Backquote')).toEqual([]); // the dev panel key
     expect(keyMenuActions('KeyT')).toEqual([]); // the playtest panel key
   });

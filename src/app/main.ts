@@ -103,16 +103,8 @@ import {
   type WeaponChoice,
 } from './weaponChoice';
 import { HitStop } from './HitStop';
-import {
-  boostChoice,
-  boostsMenu,
-  nextBoost,
-  starsLine,
-  summaryItems,
-  UNLOCK_ORDER,
-  unlocksMenu,
-} from './progressMenus';
-import { BOOSTS, boostById } from '../sim/defs/boosts';
+import { boostChoice, nextBoost, starsLine, summaryItems } from './progressMenus';
+import { boostById } from '../sim/defs/boosts';
 import { PauseMenus, type LiveSetting, type PauseAction } from './pauseMenus';
 import { TitleMenus, type Multiplayer, type TitleAction } from './titleMenus';
 import { mapPreview } from '../ui/mapPreview';
@@ -134,6 +126,9 @@ import {
 } from './unlocks';
 import { loadSoldierModels } from '../render/views/infantry/soldierModel';
 import { MenuBattle } from './MenuBattle';
+import { mountOf, StoreMenus, type StoreAction } from './StoreMenus';
+import { parseTryOut, STORE_PAGE_KEY, TRYING_KEY, tryQuery, type TryOut } from './tryOut';
+import { boostIcon } from '../ui/boostIcons';
 import { MenuCamera } from '../render/camera/MenuCamera';
 import { Fade } from '../ui/Fade';
 import { MatchTally } from './MatchTally';
@@ -433,6 +428,8 @@ interface MenuProgress {
   /** The title's menus as they stand (main menu, Play, a mode's match). */
   readonly title: MenuContent;
   readonly unlocks: Unlocks;
+  /** The Store as it stands. */
+  readonly store: MenuContent;
   /** Stars this run earned, once it has ended; undefined for a run that earns none. */
   readonly earned: number | undefined;
   readonly summaryItems: readonly string[];
@@ -462,7 +459,7 @@ function menuFor(
     case 'loadout':
       return loadoutMenu(session.playerTank.def, weapons, progress.loadoutLast, progress.boostRow);
     case 'unlocks':
-      return unlocksMenu(progress.unlocks);
+      return progress.store;
     case 'paused':
       return progress.pause;
     case 'summary': {
@@ -561,6 +558,18 @@ function killBoardRows(session: GameSession, renderer: Renderer): KillBoardRow[]
 function vehiclePicture(def: VehicleDef, renderer: Renderer): MenuPicture {
   const name = vehicleLabel(def);
   return { ...renderer.vehicleProfile(def), name, note: name };
+}
+
+/** A boost's card: the unit that joins you, or a drawing of what it does. */
+function boostPicture(id: string, renderer: Renderer): string {
+  const effect = boostById(id)?.effect;
+  if (effect?.kind !== 'card' || effect.card.effect.kind !== 'squad') {
+    return boostIcon(id) ?? '';
+  }
+  const { vehicle } = effect.card.effect.unit;
+  return vehicle.infantry === undefined
+    ? renderer.vehiclePicture(vehicle)
+    : renderer.vehicleProfile(vehicle).src;
 }
 
 /** The Player stats page's pictures, names and sizes. */
@@ -773,7 +782,18 @@ async function start(): Promise<void> {
     hitstop: debug.hitstop,
     assist: debug.assist,
   };
-  const pauseMenus = new PauseMenus({ scheme: padScheme, coop: coop !== undefined }, live);
+  /** Store → Try it: the weapon on trial in this sandbox. */
+  const trying =
+    debug.mode === 'sandbox' && coop === undefined
+      ? parseTryOut(sessionStorage.getItem(TRYING_KEY))
+      : undefined;
+  if (trying === undefined) {
+    sessionStorage.removeItem(TRYING_KEY);
+  }
+  const pauseMenus = new PauseMenus(
+    { scheme: padScheme, coop: coop !== undefined, trying: trying !== undefined },
+    live,
+  );
   const changeLive = (name: LiveSetting, on: boolean): void => {
     live[name] = on;
     renderer.setShake(live.shake);
@@ -789,6 +809,10 @@ async function start(): Promise<void> {
       flow.resume();
     } else if (action.kind === 'restart') {
       restart();
+    } else if (action.kind === 'title' && trying !== undefined) {
+      sessionStorage.removeItem(TRYING_KEY);
+      sessionStorage.setItem(STORE_PAGE_KEY, trying.weapon);
+      loadQuery(trying.from);
     } else if (action.kind === 'title') {
       toTitle();
     } else {
@@ -1049,11 +1073,26 @@ async function start(): Promise<void> {
       sessionStorage.setItem(COOP_BOOST, chosenBoost ?? '');
     }
   };
-  /** Which page of the Store is up. */
-  let storePage: 'weapons' | 'boosts' = 'weapons';
+  const storeMenus = new StoreMenus(
+    {
+      unlocks: () => unlocks,
+      weaponPicture: (id) => {
+        const def = WEAPONS[id];
+        return def === undefined ? '' : renderer.weaponPicture(def);
+      },
+      boostPicture: (id) => boostPicture(id, renderer),
+    },
+    coop === undefined,
+  );
   const showWeapons = (): void =>
     weaponPicker?.show(shownWeapons(session.playerTank, weaponChoice));
   showWeapons();
+  if (trying !== undefined) {
+    // On trial from the Store: fitted from the first tick.
+    const slot = mountOf(trying.weapon);
+    weaponChoice[slot] = trying.weapon;
+    showWeapons();
+  }
   /** The tank your picks were last fitted to: a new one (back after being destroyed) gets them too. */
   let fittedTank: number | undefined;
   /** On foot: the gun last picked, kept on restart. */
@@ -1210,39 +1249,38 @@ async function start(): Promise<void> {
       sessionStorage.setItem(COOP_LOADOUT, JSON.stringify(weaponChoice));
     }
   };
+  queueChoice(); // the first run's: picks kept, unlocks for its cards, a weapon on trial
+  if (sessionStorage.getItem(STORE_PAGE_KEY) !== null) {
+    flow.openUnlocks();
+  }
   if (sessionStorage.getItem(MATCH_STARTING) !== null) {
     sessionStorage.removeItem(MATCH_STARTING);
     if (flow.state === 'title' && coop === undefined) {
       begin();
     }
   }
-  /** The unlock screen's Enter: buys the highlighted weapon if the stars cover it. */
-  const buyAt = (index: number): void => {
-    const weapon = UNLOCK_ORDER[index];
-    const after = weapon === undefined ? undefined : buy(unlocks, weapon);
-    if (after === undefined) {
+  /** Carries out a choice in the Store. `cards`: the card to highlight again if it shut its page. */
+  const storeAction = (action: StoreAction, cards?: number): void => {
+    if (action.kind === 'leave') {
+      flow.leaveUnlocks();
       return;
     }
-    unlocks = after;
-    saveUnlocks();
-    limitPicker();
-    menu.show(unlocksMenu(unlocks, index));
-  };
-  /** The boosts page's Enter: buys one of the highlighted boost if the stars cover it. */
-  const buyBoostAt = (index: number): void => {
-    const boost = BOOSTS[index];
-    const after = boost === undefined ? undefined : buyBoost(unlocks, boost.id);
-    if (after === undefined) {
+    if (action.kind === 'try') {
+      const out: TryOut = { weapon: action.id, from: window.location.search };
+      sessionStorage.setItem(TRYING_KEY, JSON.stringify(out));
+      loadQuery(tryQuery(window.location.search));
       return;
     }
-    unlocks = after;
-    saveUnlocks();
-    menu.show(boostsMenu(unlocks, index));
-  };
-  /** The Store's other page, or back out of it. */
-  const showStorePage = (page: 'weapons' | 'boosts'): void => {
-    storePage = page;
-    menu.show(page === 'boosts' ? boostsMenu(unlocks) : unlocksMenu(unlocks, UNLOCK_ORDER.length));
+    if (action.kind !== 'none') {
+      const { kind, id } = action;
+      const after = kind === 'buyWeapon' ? buy(unlocks, id) : buyBoost(unlocks, id);
+      if (after !== undefined) {
+        unlocks = after;
+        saveUnlocks();
+        limitPicker();
+      }
+    }
+    menu.show(storeMenus.content(storeMenus.openIndex === undefined ? cards : undefined));
   };
   /** The loadout screen's left / right (P26): the next or previous weapon for that row's slot. */
   const stepWeapon = (row: number, step: 1 | -1): void => {
@@ -1296,13 +1334,9 @@ async function start(): Promise<void> {
       } else {
         titleAction(action);
       }
-    } else if (flow.state === 'unlocks' && storePage === 'boosts') {
-      if (index < BOOSTS.length) buyBoostAt(index);
-      else showStorePage('weapons');
     } else if (flow.state === 'unlocks') {
-      if (index < UNLOCK_ORDER.length) buyAt(index);
-      else if (index === UNLOCK_ORDER.length) showStorePage('boosts');
-      else flow.leaveUnlocks();
+      const from = storeMenus.openIndex;
+      storeAction(storeMenus.choose(index), from);
     } else if (
       flow.state === 'loadout' &&
       index === LOADOUT_SLOTS.length + (boostRow() === undefined ? 0 : 1)
@@ -1315,8 +1349,18 @@ async function start(): Promise<void> {
       gate.block(); // a click lands between frames, so the frame loop can't see the change
     }
   };
-  const menu = new MenuScreen(document.body, chooseItem, stepWeapon, (text) =>
-    titleMenus.type(text),
+  const turnTab = (tab: number): void => {
+    if (flow.state === 'unlocks') {
+      storeMenus.turnTo(tab);
+      menu.show(storeMenus.content());
+    }
+  };
+  const menu = new MenuScreen(
+    document.body,
+    chooseItem,
+    stepWeapon,
+    (text) => titleMenus.type(text),
+    turnTab,
   );
 
   // Leaving the window pauses (plan D8), so the run doesn't carry on unseen.
@@ -1363,6 +1407,11 @@ async function start(): Promise<void> {
   let compassDef: VehicleDef | undefined;
   const steerDot = new SteerDot(document.body, LOOK_AIM.pointer.still);
   const viewToast = new Toast(document.body);
+  if (trying !== undefined) {
+    const fires = MOUSE_FIRE_TAG[mountOf(trying.weapon)];
+    const name = WEAPONS[trying.weapon]?.name ?? '';
+    viewToast.show(`${name}: ${fires} fires · P, then Back to the Store`);
+  }
   const faceTurret = (): void => lookAim.face(session.playerTank.turret.heading);
   const setView = (next: ViewMode): void => {
     if (view === 'top') {
@@ -1485,12 +1534,16 @@ async function start(): Promise<void> {
         break;
       case 'unlocks':
         if (has('back')) {
-          if (storePage === 'boosts') showStorePage('weapons');
-          else flow.leaveUnlocks();
+          const from = storeMenus.openIndex;
+          storeAction(storeMenus.back(), from);
           break;
         }
+        if (has('tabBefore')) menu.turnTab(-1);
+        if (has('tabAfter')) menu.turnTab(1);
         if (has('up')) menu.move(-1);
         if (has('down')) menu.move(1);
+        if (has('left')) menu.step(-1);
+        if (has('right')) menu.step(1);
         if (has('confirm')) menu.confirm();
         break;
       case 'loadout':
@@ -2021,7 +2074,12 @@ async function start(): Promise<void> {
       pauseMenus.reset(); // paused anew, or play resumed (in co-op, by either player)
       crosshairPanel.setOpen(false);
       if (flow.state === 'unlocks') {
-        storePage = 'weapons'; // the Store opens on its weapons
+        const page = sessionStorage.getItem(STORE_PAGE_KEY);
+        sessionStorage.removeItem(STORE_PAGE_KEY);
+        storeMenus.reset();
+        if (page !== null) {
+          storeMenus.show(page); // back from trying it
+        }
       }
       if (flow.state === 'title') {
         titleMenus.toMain();
@@ -2036,6 +2094,7 @@ async function start(): Promise<void> {
         {
           title: titleMenus.content(),
           unlocks,
+          store: storeMenus.content(),
           earned,
           summaryItems: summaryChoices(),
           pause: pauseMenus.content(),
@@ -2071,9 +2130,9 @@ async function start(): Promise<void> {
     renderer.setPaused(paused || battleStill);
     renderer.render(simulation.world.all(), clock.alpha, session.playerTank.id, elapsedSeconds);
     const run = session.status;
-    hud.setVisible(
-      flow.state !== 'title' && flow.state !== 'loadout' && session.battle === undefined,
-    );
+    const overMenus =
+      flow.state === 'title' || flow.state === 'loadout' || flow.state === 'unlocks';
+    hud.setVisible(!overMenus && session.battle === undefined);
     hud.update(session.playerTank, run);
     hud.showTeam(teamRows(session.teamUnits()));
     crosshair.setGauges(crosshairGauges(hudState(session.playerTank).weapons), elapsedSeconds);

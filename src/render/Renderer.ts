@@ -83,6 +83,7 @@ import type { Death } from './views/infantry/deaths';
 import { RagdollWorld } from './ragdoll/RagdollWorld';
 import type { MuzzlePose } from './views/muzzlePose';
 import { VehicleProfiles, type VehicleProfile } from './VehicleProfiles';
+import { ModelPictures } from './pictures/ModelPictures';
 import { VehicleTopViews, type VehicleTopView } from './VehicleTopViews';
 import { FLIGHT_HEIGHT, ProjectileView } from './views/ProjectileView';
 
@@ -241,6 +242,7 @@ export class Renderer {
   private readonly particleHold = new ParticleHold();
   private readonly profiles: VehicleProfiles;
   private readonly topViews: VehicleTopViews;
+  private readonly pictures: ModelPictures;
   private readonly sliceCamera: SliceCamera;
   private readonly lookCamera: LookCamera;
   private lookView: LookView | undefined;
@@ -313,6 +315,7 @@ export class Renderer {
     this.wearsModels = options.soldiers !== undefined;
     this.profiles = new VehicleProfiles(this.scene, this.bridge);
     this.topViews = new VehicleTopViews(this.scene, this.bridge);
+    this.pictures = new ModelPictures(this.scene, this.bridge);
     this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.slug);
     this.instrumentation = new SceneInstrumentation(this.scene);
     // Groups after the arena keep its depth buffer: silhouettes test against it,
@@ -369,6 +372,16 @@ export class Renderer {
   /** A side-on picture of a kind of vehicle, taken from the model the game draws (P47). */
   vehicleProfile(def: VehicleDef): VehicleProfile {
     return this.profiles.of(def);
+  }
+
+  /** A weapon by itself in color, or what a deployable puts down, for its card (garage plan step 3). */
+  weaponPicture(def: WeaponDef): string {
+    return this.pictures.weapon(def);
+  }
+
+  /** A kind of vehicle in color, from ahead and above, in your colors. */
+  vehiclePicture(def: VehicleDef): string {
+    return this.pictures.vehicle(def);
   }
 
   /** A kind of vehicle from above, in your colors, for the hull compass (C10). */

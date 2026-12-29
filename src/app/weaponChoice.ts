@@ -29,13 +29,18 @@ export function refitsFor(vehicle: Vehicle, slot: WeaponSlot, weaponId: string):
  * other weapon only in primary or secondary.
  */
 export function slotsFor(weapon: WeaponDef): readonly WeaponSlot[] {
-  const deployable =
+  return isDeployable(weapon) ? ['utility'] : ['primary', 'secondary'];
+}
+
+/** Whether a weapon puts something down (or pops smoke, or an EMP) rather than being a gun. */
+export function isDeployable(weapon: WeaponDef): boolean {
+  return (
     weapon.deploy !== undefined ||
     weapon.emp !== undefined ||
     weapon.smoke !== undefined ||
     weapon.sentry !== undefined ||
-    weapon.barricade !== undefined;
-  return deployable ? ['utility'] : ['primary', 'secondary'];
+    weapon.barricade !== undefined
+  );
 }
 
 /** The slots of `vehicle` that can carry `weapon`: the right kind (`slotsFor`), a hardpoint big enough (P36), recoil it can take (P42). */
@@ -92,7 +97,7 @@ export function slotSize(
 /** Whether the weapon with this def name is a deployable (utility only): run stats count those apart (P4). */
 export function isDeployableName(name: string): boolean {
   const def = Object.values(WEAPONS).find((weapon) => weapon.name === name);
-  return def !== undefined && slotsFor(def).includes('utility');
+  return def !== undefined && isDeployable(def);
 }
 
 /** Every refit a choice needs on a fresh vehicle (a restart keeps the picked weapons). */

@@ -58,6 +58,12 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · Garage 3: the Store as cards, with numbers and Try it (1.6.0)
+- **Built:** [`plans/store-cards.md`](plans/store-cards.md): tabs by mount, cards with pictures from the game's models, bars and traits for the highlighted one, a page to buy or try each. How it fits: architecture §6c.
+- **Found and fixed:** a page's first run was never told which weapons are unlocked. Every solo match starts by loading the page, so campaign weapon cards could offer weapons you hadn't bought. The first run is now sent the same actions as a restart (`queueChoice` at startup).
+- **Found, not changed:** by these numbers the light cannon you start with has the best steady damage of any weapon (28 a second; heavy cannon 22, railgun 14). What the others sell is reach over cover, blasts and piercing. A question of prices and balance for Brendan.
+- Trade-offs: T-298, T-299.
+
 ### 2026-12-28 · Garage 2: a battle behind the main menu (1.5.0)
 - **Built:** `BattleMode` (two computer sides of about equal power, on a random wave map or generated cover), `MenuBattle` (the opening fought in the dark, up to 90 s shown, then another), `MenuCamera` (drifts round the thick of the fight), `Fade`; the menu in a left column with your stars; Settings → Menu battle. How it fits: architecture §6c.
 - **Changed from the plan:** nothing dropped. Menus taller than the window now scroll instead of losing their top line (Settings was at the limit).

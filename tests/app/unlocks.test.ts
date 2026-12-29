@@ -60,7 +60,9 @@ describe('unlocks', () => {
   it('lists prices cheapest first, each weapon with its store line, the flamethrower no longer cheap', () => {
     const prices = Object.values(WEAPON_COSTS);
     expect(prices).toEqual([...prices].sort((a, b) => a - b));
-    expect(Object.keys(WEAPON_LINES).sort()).toEqual(Object.keys(WEAPON_COSTS).sort());
+    expect(Object.keys(WEAPON_LINES).sort()).toEqual(
+      [...STARTING_WEAPONS, ...Object.keys(WEAPON_COSTS)].sort(),
+    );
     expect(WEAPON_COSTS.flamethrower).toBeGreaterThanOrEqual(14);
   });
 });

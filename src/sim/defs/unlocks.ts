@@ -38,6 +38,9 @@ export const WEAPON_COSTS: Readonly<Record<string, number>> = {
 
 /** The store's line on each weapon: what it does, in a few words (menus plan step 3). */
 export const WEAPON_LINES: Readonly<Record<string, string>> = {
+  'light-cannon': 'Quick, straight shells: the steadiest damage there is',
+  'machine-gun': 'Rides beside the main gun; mind the heat',
+  'mine-layer': 'Drops mines behind you, armed after a second',
   'smoke-launcher': 'A cloud no one sees through: break contact, or cover a push',
   barricade: 'Stands a wall where you aim it; one at a time',
   'grenade-launcher': 'Lobs grenades over cover; hold to pick when they go off',

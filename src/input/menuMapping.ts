@@ -4,7 +4,17 @@ import { DEV_PANEL_KEY, MENU_KEYS, MENU_STICK_THRESHOLD, PAD, TEST_PANEL_KEY } f
  * What menu input means (M5-4). `back` is Esc or B; `pause` is the pad's
  * Start; `any` is any press at all ("press any key / A" on the title).
  */
-export type MenuAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'pause' | 'any';
+export type MenuAction =
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | 'confirm'
+  | 'back'
+  | 'pause'
+  | 'tabBefore'
+  | 'tabAfter'
+  | 'any';
 
 /** The parts of a pad the menus read, at one moment. */
 export interface PadMenuSnapshot {
@@ -27,6 +37,8 @@ export function keyMenuActions(code: string): MenuAction[] {
   if (MENU_KEYS.right.includes(code)) actions.push('right');
   if (MENU_KEYS.confirm.includes(code)) actions.push('confirm');
   if (MENU_KEYS.back.includes(code)) actions.push('back');
+  if (MENU_KEYS.tabBefore.includes(code)) actions.push('tabBefore');
+  if (MENU_KEYS.tabAfter.includes(code)) actions.push('tabAfter');
   return actions;
 }
 
@@ -82,6 +94,8 @@ export function padMenuActions(
   if (pressedNow(PAD.buttons.dpadRight) || stick === 'right') actions.push('right');
   if (pressedNow(PAD.buttons.a)) actions.push('confirm');
   if (pressedNow(PAD.buttons.b)) actions.push('back');
+  if (pressedNow(PAD.buttons.lb)) actions.push('tabBefore');
+  if (pressedNow(PAD.buttons.rb)) actions.push('tabAfter');
   if (pressedNow(PAD.buttons.start)) actions.push('pause');
   return actions;
 }

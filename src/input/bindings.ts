@@ -159,6 +159,9 @@ export interface MenuKeyBindings {
   readonly right: readonly string[];
   readonly confirm: readonly string[];
   readonly back: readonly string[];
+  /** Q / E: a menu's tabs. */
+  readonly tabBefore: readonly string[];
+  readonly tabAfter: readonly string[];
 }
 
 export const MENU_KEYS: MenuKeyBindings = {
@@ -168,6 +171,8 @@ export const MENU_KEYS: MenuKeyBindings = {
   right: ['ArrowRight', 'KeyD'],
   confirm: ['Enter', 'Space'],
   back: ['Escape', 'KeyP'],
+  tabBefore: ['KeyQ'],
+  tabAfter: ['KeyE'],
 };
 
 /** The left stick moves the menu highlight once it passes this (then must return first). */

@@ -48,6 +48,31 @@ export interface MenuCard {
   readonly picture: string;
   /** A short line under the label. */
   readonly note?: string;
+  /** How the note reads: yours already, or more than you can pay. */
+  readonly state?: 'owned' | 'short' | 'fitted';
+}
+
+/** Pages of one screen, across its top: Q / E, the pad's bumpers or a click turn them. */
+export interface MenuTabs {
+  readonly names: readonly string[];
+  readonly selected: number;
+}
+
+/** What the highlighted item is, beside the list: a picture, a few words, and its numbers. */
+export interface MenuDetails {
+  readonly title: string;
+  readonly text?: string;
+  readonly picture?: string;
+  readonly stats?: readonly MenuStat[];
+  /** Short words on what sets it apart. */
+  readonly traits?: readonly string[];
+}
+
+/** A number on a details panel; with `share` (0..1) a bar under it. */
+export interface MenuStat {
+  readonly label: string;
+  readonly text: string;
+  readonly share?: number;
 }
 
 /** What a screen shows: a heading, optional lines under it, and the choices. */
@@ -67,6 +92,9 @@ export interface MenuContent {
   readonly columns?: number;
   /** A line under the items about the highlighted one, by index (the store's weapons); none for the rest. */
   readonly hints?: readonly (string | undefined)[];
+  readonly tabs?: MenuTabs;
+  /** Beside the items: what each one is, by its place in the list (nothing for one with none). */
+  readonly details?: readonly (MenuDetails | undefined)[];
   /** In a column down the left side, the game showing on the right (the main menu, over its battle). */
   readonly side?: boolean;
   /** A text field above the items (Join's room code): what it holds, its placeholder, and its length. */
@@ -127,6 +155,32 @@ const CSS = `
 .menu-card img { display: block; image-rendering: pixelated; }
 .menu-card small { opacity: 0.7; font-size: 11px; letter-spacing: 0.05em; text-transform: none; }
 .menu.side .menu-choice { grid-template-columns: 130px 24px 180px 24px; padding: 5px 14px; }
+.menu-card .menu-note { font-size: 13px; opacity: 1; }
+.menu-card .menu-note.owned { color: #9fef7a; } .menu-card .menu-note.fitted { color: #9fef7a; }
+.menu-card .menu-note.short { color: #ff9a80; opacity: 0.8; }
+.menu-card.selected .menu-note { color: #141414; opacity: 1; }
+.menu-tabs { display: flex; gap: 4px; }
+.menu-tab { font: inherit; letter-spacing: inherit; text-transform: uppercase; color: inherit; cursor: pointer;
+  background: none; border: 0; border-bottom: 2px solid rgba(255, 255, 255, 0.16); padding: 6px 16px; opacity: 0.7; }
+.menu-tab.selected { color: #f2e6b8; border-color: #f2e6b8; opacity: 1; }
+.menu-body { display: flex; gap: 20px; align-items: flex-start; justify-content: center; }
+.menu-body .menu-item:not(.selected) { background: rgba(24, 26, 23, 0.82); }
+.menu-body .menu-card { width: 142px; box-sizing: border-box; font-size: 12px; letter-spacing: 0.03em; justify-content: space-between; }
+.menu-body .menu-card.selected { background: #3a3d31; color: #f2e6b8; box-shadow: 0 0 0 2px #f2e6b8; }
+.menu-body .menu-card.selected .menu-note { color: #f2e6b8; }
+.menu-body .menu-items > :not(.menu-card) { align-self: start; }
+.menu-body .menu-card img { width: 124px; height: 72px; object-fit: contain; image-rendering: auto; }
+.menu-details { width: 300px; min-height: 380px; box-sizing: border-box; margin-top: 10px; padding: 16px 18px;
+  background: rgba(24, 26, 23, 0.82); border: 1px solid rgba(255, 255, 255, 0.16); letter-spacing: 0.03em; }
+.menu-details img { display: block; width: 100%; height: 150px; object-fit: contain; margin-bottom: 10px; }
+.menu-details h3 { margin: 0 0 6px; font: 700 18px/1.2 ui-monospace, Menlo, monospace; color: #f2e6b8; }
+.menu-details p { margin: 0 0 12px; opacity: 0.85; }
+.menu-stat { display: flex; justify-content: space-between; margin-top: 7px; }
+.menu-stat span:first-child { opacity: 0.7; }
+.menu-stat span:last-child { color: #f2e6b8; }
+.menu-bar { height: 5px; margin-top: 3px; background: rgba(255, 255, 255, 0.1); }
+.menu-bar div { height: 100%; background: #c9b56a; }
+.menu-traits { margin-top: 14px; font-size: 12px; opacity: 0.85; }
 .menu-field { font: 700 28px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.4em; text-align: center;
   text-transform: uppercase; width: 9em; padding: 10px 0 10px 0.4em; color: #f2e6b8; background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(242, 230, 184, 0.5); outline: none; user-select: text; }
@@ -148,6 +202,9 @@ export class MenuScreen {
   private hints: readonly (string | undefined)[] = [];
   private columns: number | undefined;
   private hint: HTMLDivElement | undefined;
+  private tabs: MenuTabs | undefined;
+  private details: readonly (MenuDetails | undefined)[] = [];
+  private panel: HTMLDivElement | undefined;
 
   constructor(
     parent: HTMLElement,
@@ -156,6 +213,8 @@ export class MenuScreen {
     private readonly onStep: (index: number, step: 1 | -1) => void = () => undefined,
     /** The text field was typed in: what it holds; returns what it should show (tidied). */
     private readonly onField: (text: string) => string = (text) => text,
+    /** Another tab was asked for. */
+    private readonly onTab: (index: number) => void = () => undefined,
   ) {
     this.style = document.createElement('style');
     this.style.textContent = CSS;
@@ -177,6 +236,10 @@ export class MenuScreen {
     title.className = `menu-title ${content.tone ?? 'info'}`;
     title.textContent = content.title;
     this.root.append(title);
+    this.tabs = content.tabs;
+    if (content.tabs !== undefined) {
+      this.root.append(this.tabRow(content.tabs));
+    }
     // Side by side, wrapping, and only they scroll: the title and buttons always fit.
     const tables = document.createElement('div');
     tables.className = 'menu-tables';
@@ -254,7 +317,16 @@ export class MenuScreen {
       list.append(button);
       return button;
     });
-    if (this.buttons.length > 0) {
+    this.details = content.details ?? [];
+    this.panel = undefined;
+    if (content.details !== undefined) {
+      const body = document.createElement('div');
+      body.className = 'menu-body';
+      this.panel = document.createElement('div');
+      this.panel.className = 'menu-details';
+      body.append(list, this.panel);
+      this.root.append(body);
+    } else if (this.buttons.length > 0) {
       this.root.append(list);
     }
     this.hints = content.hints ?? [];
@@ -330,6 +402,14 @@ export class MenuScreen {
     }
   }
 
+  /** Q / E or the pad's bumpers: the tab before or after, round. */
+  turnTab(step: 1 | -1): void {
+    if (this.tabs !== undefined) {
+      const { names, selected } = this.tabs;
+      this.onTab((selected + step + names.length) % names.length);
+    }
+  }
+
   /** Enter / Space / A: choose the highlighted button, or step the highlighted choice. */
   confirm(): void {
     if (this.choices[this.navigator.index] === true) {
@@ -344,6 +424,19 @@ export class MenuScreen {
     this.style.remove();
   }
 
+  private tabRow({ names, selected }: MenuTabs): HTMLDivElement {
+    const row = document.createElement('div');
+    row.className = 'menu-tabs';
+    names.forEach((name, index) => {
+      const tab = document.createElement('button');
+      tab.className = `menu-tab${index === selected ? ' selected' : ''}`;
+      tab.textContent = name;
+      tab.addEventListener('click', () => this.onTab(index));
+      row.append(tab);
+    });
+    return row;
+  }
+
   private cardButton(card: MenuCard, index: number): HTMLButtonElement {
     const button = document.createElement('button');
     button.className = 'menu-item menu-card';
@@ -355,6 +448,7 @@ export class MenuScreen {
     button.append(image, label);
     if (card.note !== undefined) {
       const note = document.createElement('small');
+      note.className = `menu-note ${card.state ?? ''}`;
       note.textContent = card.note;
       button.append(note);
     }
@@ -392,6 +486,47 @@ export class MenuScreen {
     if (this.hint !== undefined) {
       this.hint.textContent = this.hints[this.navigator.index] ?? '';
     }
+    this.buttons[this.navigator.index]?.scrollIntoView({ block: 'nearest' });
+    if (this.panel !== undefined) {
+      const details = this.details[this.navigator.index];
+      this.panel.style.visibility = details === undefined ? 'hidden' : 'visible';
+      if (details !== undefined) {
+        fillDetails(this.panel, details);
+      }
+    }
+  }
+}
+
+function fillDetails(panel: HTMLElement, details: MenuDetails): void {
+  panel.replaceChildren();
+  const add = (tag: string, className: string, text = '', parent = panel): HTMLElement => {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    parent.append(element);
+    return element;
+  };
+  if (details.picture !== undefined) {
+    const image = document.createElement('img');
+    image.src = details.picture;
+    image.alt = details.title;
+    panel.append(image);
+  }
+  add('h3', '', details.title);
+  if (details.text !== undefined) {
+    add('p', '', details.text);
+  }
+  for (const { label, text, share } of details.stats ?? []) {
+    const row = add('div', 'menu-stat');
+    add('span', '', label, row);
+    add('span', '', text, row);
+    if (share !== undefined) {
+      const bar = add('div', 'menu-bar');
+      add('div', '', '', bar).style.width = `${Math.round(100 * Math.min(1, share))}%`;
+    }
+  }
+  if (details.traits !== undefined && details.traits.length > 0) {
+    add('div', 'menu-traits', details.traits.join(' · '));
   }
 }
 

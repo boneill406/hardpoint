@@ -1,10 +1,10 @@
-import { PBRMaterial, StandardMaterial, VertexBuffer } from '@babylonjs/core';
-import type { AbstractMesh, Color3, Scene, TransformNode } from '@babylonjs/core';
+import type { AbstractMesh, Scene, TransformNode } from '@babylonjs/core';
 import type { Transform } from '../sim/core/Transform';
 import { Vec2 } from '../sim/core/Vec2';
 import { IDLE_COMMAND } from '../sim/vehicles/VehicleCommand';
 import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import { createVehicle } from '../sim/vehicles/VehicleFactory';
+import { modelTriangles } from './pictures/modelTriangles';
 import type { RenderBridge } from './RenderBridge';
 import { topShade, topViewFrame, type TopPoint } from './topViewFrame';
 
@@ -27,8 +27,6 @@ const OUTLINE = 2.5;
 const OUTLINE_COLOR = 'rgba(242, 230, 184, 0.9)';
 /** Outline (px) that closes the hairline seams between neighboring triangles. */
 const SEAM = 0.75;
-/** Textured parts (the treads' scrolling pattern) are drawn this gray. */
-const TEXTURED: readonly [number, number, number] = [0.5, 0.52, 0.53];
 /** The darkest any channel is drawn (0..1). */
 const FLOOR = 0.2;
 const NAME = 'top-view';
@@ -110,32 +108,10 @@ function pivotOf(turret: TransformNode | undefined): TopPoint {
 
 /** A mesh's triangles in world space, flattened onto the ground and shaded by how they face. */
 function faces(mesh: AbstractMesh): Face[] {
-  const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
-  const indices = mesh.getIndices();
-  if (positions === null || indices === null) {
-    return [];
-  }
-  const world = mesh.computeWorldMatrix(true).asArray();
-  const corner = (index: number): [number, number, number] => {
-    const x = positions[index * 3] ?? 0;
-    const y = positions[index * 3 + 1] ?? 0;
-    const z = positions[index * 3 + 2] ?? 0;
-    const at = (column: number): number =>
-      x * (world[column] ?? 0) +
-      y * (world[column + 4] ?? 0) +
-      z * (world[column + 8] ?? 0) +
-      (world[column + 12] ?? 0);
-    return [at(0), at(1), at(2)];
-  };
-  const base = baseColor(mesh);
-  const result: Face[] = [];
-  for (let i = 0; i + 2 < indices.length; i += 3) {
-    const a = corner(indices[i] ?? 0);
-    const b = corner(indices[i + 1] ?? 0);
-    const c = corner(indices[i + 2] ?? 0);
+  return modelTriangles(mesh).map(({ corners: [a, b, c], color }) => {
     const shade = topShade(upward(a, b, c));
-    const [r, g, bl] = base.map((channel) => Math.round(lift(channel * shade) * 255));
-    result.push({
+    const [r, g, bl] = color.map((channel) => Math.round(lift(channel * shade) * 255));
+    return {
       corners: [
         { x: a[0], z: a[2] },
         { x: b[0], z: b[2] },
@@ -143,9 +119,8 @@ function faces(mesh: AbstractMesh): Face[] {
       ],
       height: (a[1] + b[1] + c[1]) / 3,
       color: `rgb(${r}, ${g}, ${bl})`,
-    });
-  }
-  return result;
+    };
+  });
 }
 
 /** Darks raised toward gray (`FLOOR`), so dark tracks still read on the compass's dark ground. */
@@ -167,26 +142,6 @@ function upward(a: readonly number[], b: readonly number[], c: readonly number[]
   const nz = ux * vy - uy * vx;
   const length = Math.hypot(nx, ny, nz);
   return length > 0 ? ny / length : 0;
-}
-
-/** The color a mesh is drawn in, near enough: its material's own, glow added. */
-function baseColor(mesh: AbstractMesh): readonly [number, number, number] {
-  const { material } = mesh;
-  let color: Color3 | undefined;
-  let glow: Color3 | undefined;
-  if (material instanceof StandardMaterial) {
-    if (material.diffuseTexture !== null) {
-      return TEXTURED;
-    }
-    color = material.diffuseColor;
-    glow = material.emissiveColor;
-  } else if (material instanceof PBRMaterial) {
-    color = material.albedoColor;
-    glow = material.emissiveColor;
-  }
-  const add = (channel: 'r' | 'g' | 'b'): number =>
-    (color?.[channel] ?? 0.5) + (glow?.[channel] ?? 0);
-  return [add('r'), add('g'), add('b')];
 }
 
 /** Fills `faces` lowest first on a square `half` u from `pivot` each way, outlined in light. */
