@@ -1,6 +1,6 @@
 # Garage: main menu, store, garage, vehicles, records, paint
 
-_Status: approved 2026-12-28. Post-slice. Follows [menus](menus.md) and [boosts](boosts.md)._
+_Status: approved 2026-12-28; all seven steps built by 2026-12-29. Post-slice. Follows [menus](menus.md) and [boosts](boosts.md)._
 
 Brendan (2026-12-28): "I think the menus and store need some development." His picks from the brainstorm: weapon cards first, then a garage; a controls screen; more in pause; a main menu with character; challenges, records, paint and decals, and vehicles to unlock ("even more vehicles to come"). His own ideas: a battle playing out behind the main menu ("you cant play but you can watch … maybe it's randomized. you dont see anyone spawn in, you just see the action already going"), and "Solo" and "Multiplayer" in place of Play and Co-op.
 
@@ -23,6 +23,6 @@ Brendan (2026-12-28): "I think the menus and store need some development." His p
 4. ✅ **Garage** (1.7.0; [plan](garage-screen.md)): your vehicle, its mounts and boost; buy and equip in one place. Replaces Store and Loadout.
 5. ✅ **Vehicles** (1.8.0; [plan](vehicles.md)): scout, heavy, walker; balance, prices, loadouts. Later ones are data.
 6. ✅ **Records and challenges** (1.9.0; [plan](records.md); lifetime [player stats](player-stats.md), built 2026-12-28): best wave per map on the map cards; goals that pay stars.
-7. **Paint and decals:** last, so it covers every vehicle.
+7. ✅ **Paint and decals** (1.11.0; [plan](paint.md)): last, so it covers every vehicle.
 
 Each step's files and tests are agreed before its code.

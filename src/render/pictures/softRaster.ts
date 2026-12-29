@@ -168,23 +168,29 @@ function average(
   { width, height }: PictureSize,
 ): Uint8ClampedArray<ArrayBuffer> {
   const picture = new Uint8ClampedArray(width * height * 4);
+  const across = width * SAMPLES;
+  // Plain sums, no arrays: a picture is a hundred thousand pixels, and the garage draws a page of them.
   for (let i = 0; i < width * height; i++) {
-    const x = (i % width) * SAMPLES;
-    const y = Math.floor(i / width) * SAMPLES;
-    const sum = [0, 0, 0];
+    const corner = Math.floor(i / width) * SAMPLES * across + (i % width) * SAMPLES;
     let hits = 0;
+    let r = 0;
+    let g = 0;
+    let b = 0;
     for (let s = 0; s < SAMPLES * SAMPLES; s++) {
-      const at = (y + Math.floor(s / SAMPLES)) * width * SAMPLES + x + (s % SAMPLES);
+      const at = corner + Math.floor(s / SAMPLES) * across + (s % SAMPLES);
       if ((depth[at] ?? Infinity) < Infinity) {
         hits++;
-        for (let channel = 0; channel < 3; channel++) {
-          sum[channel] = (sum[channel] ?? 0) + (colors[at * 3 + channel] ?? 0);
-        }
+        r += colors[at * 3] ?? 0;
+        g += colors[at * 3 + 1] ?? 0;
+        b += colors[at * 3 + 2] ?? 0;
       }
     }
     if (hits > 0) {
-      const [r = 0, g = 0, b = 0] = sum.map((channel) => (channel / hits) * 255);
-      picture.set([r, g, b, (hits / (SAMPLES * SAMPLES)) * 255], i * 4);
+      const share = 255 / hits;
+      picture[i * 4] = r * share;
+      picture[i * 4 + 1] = g * share;
+      picture[i * 4 + 2] = b * share;
+      picture[i * 4 + 3] = (hits / (SAMPLES * SAMPLES)) * 255;
     }
   }
   return picture;

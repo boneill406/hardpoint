@@ -2,9 +2,12 @@ import { Color3, TransformNode } from '@babylonjs/core';
 import type { Scene } from '@babylonjs/core';
 import type { WeaponMount } from '../../../sim/combat/WeaponMount';
 import type { Faction } from '../../../sim/vehicles/Faction';
+import type { Livery } from '../../../sim/vehicles/VehicleDef';
 import { RENDER_GROUP } from '../../renderGroups';
 import { castShadow } from '../../shadows';
 import { WALKER_GUN_HEIGHT } from '../muzzlePose';
+import { addDecals } from '../tank/addDecals';
+import { sideDecals, type DecalSpot } from '../tank/DecalSpot';
 import { FittedGun } from '../tank/guns/FittedGun';
 import { mergeByMaterial } from '../tank/mergeByMaterial';
 import { paletteFor, type Palette } from '../tank/palettes';
@@ -16,6 +19,12 @@ import { TANK_FIRE } from '../../vfx/effects';
 const WAIST = 0.14;
 const CANOPY = Color3.FromHexString('#e0963c');
 const EXHAUST = Color3.FromHexString('#ff7a2e');
+/** On the outside of each shoulder, on its back plate, and across the engine behind. */
+const DECAL_SPOTS: readonly DecalSpot[] = [
+  ...sideDecals('turret', { height: 0.4, forward: 0, size: 0.32 }),
+  { on: 'turret', from: [0, 2, -0.14], toward: [0, -1, 0], up: [0, 0, 1], size: 0.32 },
+  { on: 'turret', from: [0, 0.34, -2], toward: [0, 0, 1], up: [0, 1, 0], size: 0.32 },
+];
 /** The cannon tube an arm gun gets: the player tank's. */
 const TUBE = { diameter: 0.13, brake: 'box', sleeve: false } as const;
 
@@ -34,8 +43,14 @@ export class WalkerModel {
   readonly legs: LegRig;
   private readonly parts: TankParts;
 
-  constructor(scene: Scene, name: string, mounts: readonly WeaponMount[], faction: Faction) {
-    const palette = paletteFor(faction);
+  constructor(
+    scene: Scene,
+    name: string,
+    mounts: readonly WeaponMount[],
+    faction: Faction,
+    livery?: Livery,
+  ) {
+    const palette = paletteFor(faction, livery);
     this.parts = new TankParts(scene, name);
     this.root = new TransformNode(name, scene);
     this.pelvis = new TransformNode(`${name}-pelvis`, scene);
@@ -47,6 +62,7 @@ export class WalkerModel {
     this.legs = new LegRig(this.parts, this.root, palette);
     this.buildPelvis(palette);
     this.buildTorso(palette);
+    addDecals(this.parts, { hull: this.pelvis, turret: this.torso }, DECAL_SPOTS, livery, palette);
     for (const mount of mounts) {
       if (mount.hardpoint.on === 'turret') {
         this.buildArm(mount, palette);

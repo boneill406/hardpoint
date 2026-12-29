@@ -13,7 +13,10 @@ import {
   heldBoosts,
   spendBoost,
   type Unlocks,
+  buyLivery,
   buyVehicle,
+  ownedLivery,
+  ownsLivery,
   ownsVehicle,
 } from '../../src/app/unlocks';
 import { STARTING_WEAPONS, WEAPON_COSTS, WEAPON_LINES } from '../../src/sim/defs/unlocks';
@@ -127,5 +130,22 @@ describe('vehicles', () => {
     expect(parseUnlocks(serializeUnlocks(after))).toEqual(after);
     const odd = JSON.stringify({ stars: 1, bought: [], vehicles: ['scout', 'gone', 'tank', 3] });
     expect(parseUnlocks(odd).vehicles).toEqual(['scout']);
+  });
+
+  it('sells paints and decals once each, and wears only what you have', () => {
+    const navy = buyLivery({ stars: 5, bought: [] }, 'paint-navy');
+    expect(navy).toMatchObject({ stars: 1, liveries: ['paint-navy'] });
+    expect(buyLivery(navy ?? NO_UNLOCKS, 'paint-navy')).toBeUndefined();
+    expect(buyLivery(navy ?? NO_UNLOCKS, 'decal-star')).toBeUndefined(); // 2 stars, and 1 left
+    expect(buyLivery({ stars: 99, bought: [] }, 'paint-olive')).toBeUndefined();
+    expect(ownsLivery(NO_UNLOCKS, 'paint-olive')).toBe(true);
+    const worn = { paint: 'paint-navy', decal: 'decal-skull' };
+    expect(ownedLivery(worn, navy ?? NO_UNLOCKS)).toEqual({ paint: 'paint-navy' });
+    expect(ownedLivery(worn, NO_UNLOCKS, true)).toEqual(worn);
+    expect(parseUnlocks(serializeUnlocks(navy ?? NO_UNLOCKS))).toEqual(navy);
+    expect(parseUnlocks('{"stars":1,"bought":[],"liveries":["gone","paint-olive"]}')).toEqual({
+      stars: 1,
+      bought: [],
+    });
   });
 });

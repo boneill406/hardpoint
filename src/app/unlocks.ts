@@ -1,6 +1,8 @@
 import { BOOST_CAP, boostById, BOOSTS } from '../sim/defs/boosts';
+import { decalById, paintById, type LiveryItem } from '../sim/defs/liveries';
 import { playerVehicleById } from '../sim/defs/playerVehicles';
 import { STAR_RULES, STARTING_WEAPONS, WEAPON_COSTS, type StarRules } from '../sim/defs/unlocks';
+import type { Livery } from '../sim/vehicles/VehicleDef';
 
 /** One machine's progress between runs (campaign plan D8): stars to spend, weapons bought with them. */
 export interface Unlocks {
@@ -11,6 +13,8 @@ export interface Unlocks {
   readonly boosts?: Readonly<Record<string, number>>;
   /** Vehicles bought, ids in `PLAYER_VEHICLES`; none when left out (everyone has the tank). */
   readonly vehicles?: readonly string[];
+  /** Paints and decals bought, ids in `defs/liveries`; none when left out (everyone has the plain ones). */
+  readonly liveries?: readonly string[];
   /** Challenges already paid, ids in `CHALLENGES`. */
   readonly challenges?: readonly string[];
 }
@@ -65,6 +69,34 @@ export function buyVehicle(unlocks: Unlocks, vehicle: string): Unlocks | undefin
     ...unlocks,
     stars: unlocks.stars - price,
     vehicles: [...(unlocks.vehicles ?? []), vehicle],
+  };
+}
+
+/** Whether the paint or decal `id` may be worn: a free one, or one bought. */
+export function ownsLivery(unlocks: Unlocks, id: string): boolean {
+  return liveryItem(id)?.price === 0 || (unlocks.liveries ?? []).includes(id);
+}
+
+/** `livery` with only what may be worn (`everything`: the playground, where all of it may). */
+export function ownedLivery(livery: Livery, unlocks: Unlocks, everything = false): Livery {
+  const { paint, decal } = livery;
+  const mine = (id: string): boolean => everything || ownsLivery(unlocks, id);
+  return {
+    ...(paint !== undefined && mine(paint) ? { paint } : {}),
+    ...(decal !== undefined && mine(decal) ? { decal } : {}),
+  };
+}
+
+/** The unlocks after buying the paint or decal `id`; undefined if it isn't for sale, is owned, or costs more than the stars. */
+export function buyLivery(unlocks: Unlocks, id: string): Unlocks | undefined {
+  const price = liveryItem(id)?.price;
+  if (price === undefined || ownsLivery(unlocks, id) || price > unlocks.stars) {
+    return undefined;
+  }
+  return {
+    ...unlocks,
+    stars: unlocks.stars - price,
+    liveries: [...(unlocks.liveries ?? []), id],
   };
 }
 
@@ -129,11 +161,12 @@ export function parseUnlocks(text: string | null): Unlocks {
     if (typeof data !== 'object' || data === null) {
       return NO_UNLOCKS;
     }
-    const { stars, bought, boosts, vehicles, challenges } = data as {
+    const { stars, bought, boosts, vehicles, liveries, challenges } = data as {
       stars?: unknown;
       bought?: unknown;
       boosts?: unknown;
       vehicles?: unknown;
+      liveries?: unknown;
       challenges?: unknown;
     };
     const count = typeof stars === 'number' && Number.isFinite(stars) ? Math.max(0, stars) : 0;
@@ -144,6 +177,11 @@ export function parseUnlocks(text: string | null): Unlocks {
     const driven = Array.isArray(vehicles)
       ? vehicles.filter((id): id is string => typeof id === 'string' && forSale(id))
       : [];
+    const worn = Array.isArray(liveries)
+      ? liveries.filter(
+          (id): id is string => typeof id === 'string' && (liveryItem(id)?.price ?? 0) > 0,
+        )
+      : [];
     const paid = Array.isArray(challenges)
       ? challenges.filter((id): id is string => typeof id === 'string')
       : [];
@@ -152,11 +190,16 @@ export function parseUnlocks(text: string | null): Unlocks {
       bought: [...new Set(ids)],
       ...(Object.keys(held).length === 0 ? {} : { boosts: held }),
       ...(driven.length === 0 ? {} : { vehicles: [...new Set(driven)] }),
+      ...(worn.length === 0 ? {} : { liveries: [...new Set(worn)] }),
       ...(paid.length === 0 ? {} : { challenges: [...new Set(paid)] }),
     };
   } catch {
     return NO_UNLOCKS;
   }
+}
+
+function liveryItem(id: string): LiveryItem | undefined {
+  return paintById(id) ?? decalById(id);
 }
 
 function forSale(vehicle: string): boolean {

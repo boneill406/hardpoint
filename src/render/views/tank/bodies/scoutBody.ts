@@ -1,4 +1,5 @@
 import { Color3 } from '@babylonjs/core';
+import { sideDecals } from '../DecalSpot';
 import type { BodyContext, TankBody } from './TankBody';
 
 const WHEEL = { diameter: 0.5, width: 0.2, axle: 0.7 };
@@ -17,6 +18,12 @@ export const SCOUT_BODY: TankBody = {
   trackWidth: WHEEL.width,
   wheels: WHEEL,
   tube: { diameter: 0.08, brake: 'none', sleeve: false },
+  decals: [
+    // Below the windows on each door, the hood, and the hatch behind, between its ribs.
+    ...sideDecals('hull', { height: 0.09, forward: -0.14, size: 0.2 }),
+    { on: 'hull', from: [0, 2, 0.6], toward: [0, -1, 0], up: [0, 0, 1], size: 0.4 },
+    { on: 'hull', from: [0, 2, -0.74], toward: [0, -1, 0], up: [0, 0, 1], size: 0.32 },
+  ],
   build: (context) => {
     buildChassis(context);
     buildCabin(context);

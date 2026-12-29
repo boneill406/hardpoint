@@ -1,6 +1,7 @@
 import type { SimDebugAction } from '../../sim/core/SimDebugAction';
 import { Vec2 } from '../../sim/core/Vec2';
 import type { VehicleCommand } from '../../sim/vehicles/VehicleCommand';
+import type { Livery } from '../../sim/vehicles/VehicleDef';
 import { WEAPONS } from '../../sim/defs/weapons';
 import { TEST_SPAWNS } from '../testPanelActions';
 
@@ -44,6 +45,7 @@ export type WireAction =
       readonly player: number;
       readonly vehicle: string;
       readonly weapons: Readonly<Record<string, string>>;
+      readonly livery?: Livery;
     }
   | {
       readonly kind: 'refit';

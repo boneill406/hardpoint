@@ -147,7 +147,7 @@ export class TestBench {
       case 'drive': {
         const chosen = playerVehicleById(action.vehicle);
         if (chosen !== undefined) {
-          const armed = armedVehicle(chosen.vehicle, action.weapons);
+          const armed = armedVehicle(chosen.vehicle, action.weapons, action.livery);
           this.options.loadouts?.drive(context, action.player, armed);
         }
         break;

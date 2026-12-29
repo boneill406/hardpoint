@@ -22,7 +22,7 @@ import { softRaster, type PictureSize, type PictureView, type Triangle } from '.
 const VIEW: PictureView = { yaw: 1.05, pitch: 0.42 };
 /** px, twice the size they are shown at (Retina). */
 const GUN_PICTURE: PictureSize = { width: 288, height: 168, least: 0.42, margin: 10 };
-const VEHICLE_PICTURE: PictureSize = { width: 640, height: 400, margin: 8 };
+const VEHICLE_PICTURE: PictureSize = { width: 480, height: 300, margin: 6 };
 /** Dark parts are lifted toward this gray, to read against a dark card. */
 const LIFT = 0.16;
 /** Long enough for anything that unfolds or rises to have done so (s). */

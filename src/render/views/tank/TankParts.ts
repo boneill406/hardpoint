@@ -119,7 +119,8 @@ export class TankParts {
     return this.loft(part, bottom, top, material, place);
   }
 
-  private loft(
+  /** A solid between two outlines with the same number of points (`convexLoft`). */
+  loft(
     part: string,
     from: readonly Point3[],
     to: readonly Point3[],

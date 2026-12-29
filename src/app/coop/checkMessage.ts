@@ -125,13 +125,22 @@ function isAction(data: unknown, player: PlayerId): data is WireAction {
         isText(data.vehicle) &&
         isRecord(data.weapons) &&
         Object.keys(data.weapons).length <= MESSAGE_LIMITS.entries &&
-        Object.entries(data.weapons).every(([mount, weapon]) => isText(mount) && isText(weapon))
+        Object.entries(data.weapons).every(([mount, weapon]) => isText(mount) && isText(weapon)) &&
+        (data.livery === undefined || isLivery(data.livery))
       );
     case 'refit':
       return isIndex(data.vehicle) && isText(data.hardpoint) && isText(data.weapon);
     default:
       return false;
   }
+}
+
+function isLivery(data: unknown): boolean {
+  return (
+    isRecord(data) &&
+    (data.paint === undefined || isText(data.paint)) &&
+    (data.decal === undefined || isText(data.decal))
+  );
 }
 
 function isRules(data: unknown): boolean {

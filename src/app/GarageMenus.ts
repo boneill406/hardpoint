@@ -1,11 +1,21 @@
-import type { VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
+import type { Livery, VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
 import { BOOST_CAP, boostById, BOOSTS } from '../sim/defs/boosts';
+import {
+  decalById,
+  DECALS,
+  FACTORY_PAINT,
+  NO_DECAL,
+  paintById,
+  PAINTS,
+  wearing,
+  type LiveryItem,
+} from '../sim/defs/liveries';
 import { PLAYER_VEHICLES, playerVehicleById } from '../sim/defs/playerVehicles';
 import { STARTING_WEAPONS, WEAPON_COSTS, WEAPON_LINES } from '../sim/defs/unlocks';
 import { WEAPONS } from '../sim/defs/weapons';
 import type { MenuCard, MenuContent, MenuDetails } from '../ui/MenuScreen';
 import { vehicleLabel } from './knownVehicles';
-import { boostCount, ownsVehicle, type Unlocks } from './unlocks';
+import { boostCount, ownsLivery, ownsVehicle, type Unlocks } from './unlocks';
 import { vehicleStats, vehicleTraits } from './vehicleStats';
 import { slotsOn, type WeaponChoice } from './weaponChoice';
 import { weaponStats, weaponTraits } from './weaponStats';
@@ -22,6 +32,10 @@ export type GarageAction =
   | { readonly kind: 'drive'; readonly id: string }
   /** Buy a vehicle and drive it. */
   | { readonly kind: 'buyVehicle'; readonly id: string }
+  /** Wear a paint or decal you have, on every vehicle. */
+  | { readonly kind: 'wear'; readonly id: string }
+  /** Buy a paint or decal and wear it. */
+  | { readonly kind: 'buyLivery'; readonly id: string }
   /** Take this boost into the next match; undefined: none. */
   | { readonly kind: 'takeBoost'; readonly id: string | undefined }
   | { readonly kind: 'try'; readonly id: string; readonly tab: GarageTab }
@@ -37,6 +51,8 @@ export interface GarageLook {
   readonly driving: () => string | undefined;
   /** What is fitted, by slot. */
   readonly fitted: () => WeaponChoice;
+  /** The paint and decal your vehicles wear. */
+  readonly livery: () => Livery;
   /** The boost chosen for the next match. */
   readonly boost: () => string | undefined;
   /** The playground: everything is yours. */
@@ -44,7 +60,9 @@ export interface GarageLook {
   /** Image URLs. */
   readonly weaponPicture: (id: string) => string;
   readonly boostPicture: (id: string) => string;
-  readonly vehiclePicture: (def: VehicleDef) => string;
+  readonly vehiclePicture: (def: VehicleDef, livery: Livery) => string;
+  /** A decal by itself. */
+  readonly decalPicture: (id: string) => string;
 }
 
 /** Weapon ids, the starting ones first, then by price as `WEAPON_COSTS` lists them. */
@@ -57,12 +75,15 @@ export const GARAGE_TABS = [
   'primary',
   'secondary',
   'utility',
+  'paint',
+  'decal',
   'boosts',
 ] as const;
 export type GarageTab = (typeof GARAGE_TABS)[number];
 
-/** Cards across. */
+/** Cards across, and on your vehicle's tab, where there may be seven. */
 const COLUMNS = 5;
+const OVERVIEW_COLUMNS = 4;
 const NONE: GarageAction = { kind: 'none' };
 const BACK = 'Back';
 /** What a card says of something you have: in use now, or only yours. */
@@ -76,7 +97,7 @@ const LEAVE_OUT = 'Leave it out';
  * The garage (garage plan step 4), which replaced the Store and the Loadout:
  * your vehicle with what is on each mount, and a tab of cards for each mount
  * and the boosts, where a weapon you have is fitted and one you haven't is
- * bought. Pure, like `TitleMenus`: the app shows `content` and carries out
+ * bought, and paints and decals likewise. Pure, like `TitleMenus`: the app shows `content` and carries out
  * what a choice returns.
  */
 export class GarageMenus {
@@ -127,7 +148,9 @@ export class GarageMenus {
         this.starsLine(),
         this.tab === 'boosts'
           ? 'One a match, spent when it starts · wave survival and the campaign'
-          : 'Stars: a room taken, five waves cleared, 25 kills, +3 for a win',
+          : isLook(this.tab)
+            ? 'Worn by every vehicle you drive · looks only'
+            : 'Stars: a room taken, five waves cleared, 25 kills, +3 for a win',
       ],
       items: [...ids.map((id) => this.card(id)), BACK],
       details: ids.map((id) => this.details(id)),
@@ -156,6 +179,9 @@ export class GarageMenus {
     }
     const { tab } = this;
     if (tab !== 'boosts' && this.isYours(id) && this.chosen(tab) !== id) {
+      if (isLook(tab)) {
+        return { kind: 'wear', id };
+      }
       return tab === 'vehicle' ? { kind: 'drive', id } : { kind: 'fit', slot: tab, id };
     }
     this.open = id;
@@ -193,14 +219,14 @@ export class GarageMenus {
     return this.open !== undefined ? 2 : this.tab === 'loadout' ? 0 : 1;
   }
 
-  /** The vehicles, where they are yours to choose; the mounts this one has; the boosts. */
+  /** The vehicles and their looks, where they are yours to choose; the mounts this one has; the boosts. */
   private tabs(): GarageTab[] {
     const { hardpoints } = this.look.vehicle();
     return GARAGE_TABS.filter((tab) => {
       if (tab === 'loadout' || tab === 'boosts') {
         return true;
       }
-      return tab === 'vehicle'
+      return tab === 'vehicle' || isLook(tab)
         ? this.look.driving() !== undefined
         : hardpoints.some(({ trigger }) => trigger === tab);
     });
@@ -210,6 +236,12 @@ export class GarageMenus {
   private chosen(tab: Exclude<GarageTab, 'loadout'>): string | undefined {
     if (tab === 'vehicle') {
       return this.look.driving();
+    }
+    if (tab === 'paint') {
+      return this.look.livery().paint ?? FACTORY_PAINT;
+    }
+    if (tab === 'decal') {
+      return this.look.livery().decal ?? NO_DECAL;
     }
     return tab === 'boosts' ? this.look.boost() : this.look.fitted()[tab];
   }
@@ -241,12 +273,12 @@ export class GarageMenus {
         ...cards.map(({ details }) => details),
         {
           title: vehicleLabel(vehicle),
-          picture: this.look.vehiclePicture(vehicle),
+          picture: this.look.vehiclePicture(vehicle, this.look.livery()),
           stats: vehicleStats(vehicle),
           traits: vehicleTraits(vehicle),
         },
       ],
-      columns: cards.length,
+      columns: Math.min(cards.length, OVERVIEW_COLUMNS),
       selected: selected ?? cards.length, // Start first: Enter plays
     };
   }
@@ -289,7 +321,7 @@ export class GarageMenus {
           : { label: `Needs ${price - stars} ★ more`, action: NONE },
       );
     }
-    if (this.canTry && !boost) {
+    if (this.canTry && !boost && !isLook(this.tab)) {
       items.push({ label: TRY_IT, action: { kind: 'try', id, tab: this.tab } });
     }
     return [...items, { label: BACK, action: NONE }];
@@ -297,6 +329,9 @@ export class GarageMenus {
 
   private buyLabel(): string {
     const { tab } = this;
+    if (isLook(tab)) {
+      return tab === 'paint' ? 'Buy and paint' : 'Buy and put on';
+    }
     return tab === 'boosts' ? 'Buy one' : tab === 'vehicle' ? 'Buy and drive' : 'Buy and equip';
   }
 
@@ -308,6 +343,9 @@ export class GarageMenus {
         return { kind: 'buyBoost', id };
       case 'vehicle':
         return { kind: 'buyVehicle', id };
+      case 'paint':
+      case 'decal':
+        return { kind: 'buyLivery', id };
       default:
         return { kind: 'buyWeapon', slot: this.tab, id };
     }
@@ -333,6 +371,9 @@ export class GarageMenus {
     }
     if (tab === 'vehicle') {
       return PLAYER_VEHICLES.map(({ id }) => id);
+    }
+    if (isLook(tab)) {
+      return (tab === 'paint' ? PAINTS : DECALS).map(({ id }) => id);
     }
     const vehicle = this.look.vehicle();
     return WEAPON_IDS.filter((id) => {
@@ -378,6 +419,7 @@ export class GarageMenus {
     return (
       this.look.everything ||
       ownsVehicle(this.look.unlocks(), id) ||
+      ownsLivery(this.look.unlocks(), id) ||
       STARTING_WEAPONS.includes(id) ||
       this.look.unlocks().bought.includes(id)
     );
@@ -390,20 +432,43 @@ export class GarageMenus {
   private nameOf(id: string): string {
     const vehicle = playerVehicleById(id)?.vehicle;
     return vehicle === undefined
-      ? (boostById(id)?.name ?? WEAPONS[id]?.name ?? id)
+      ? (boostById(id)?.name ?? liveryItem(id)?.name ?? WEAPONS[id]?.name ?? id)
       : vehicleLabel(vehicle);
   }
 
   private picture(id: string): string {
     const vehicle = playerVehicleById(id)?.vehicle;
     if (vehicle !== undefined) {
-      return this.look.vehiclePicture(vehicle);
+      return this.look.vehiclePicture(vehicle, this.look.livery());
+    }
+    if (paintById(id) !== undefined) {
+      return this.worn(id);
+    }
+    if (decalById(id) !== undefined) {
+      return this.look.decalPicture(id);
     }
     return boostById(id) === undefined ? this.look.weaponPicture(id) : this.look.boostPicture(id);
   }
 
+  /** Your vehicle with the paint or decal `id` on it. */
+  private worn(id: string): string {
+    return this.look.vehiclePicture(this.look.vehicle(), wearing(this.look.livery(), id));
+  }
+
   private details(id: string): MenuDetails {
     const title = this.nameOf(id);
+    const livery = liveryItem(id);
+    if (livery !== undefined) {
+      const worn = (): string => this.worn(id);
+      return {
+        title,
+        // Drawn when it is highlighted: a page of them at once held the garage up.
+        get picture() {
+          return worn();
+        },
+        text: livery.line,
+      };
+    }
     const picture = this.picture(id);
     const vehicle = playerVehicleById(id);
     if (vehicle !== undefined) {
@@ -426,6 +491,21 @@ export class GarageMenus {
   }
 }
 
+/** The tabs of looks: what every vehicle of yours wears. */
+function isLook(tab: GarageTab): tab is 'paint' | 'decal' {
+  return tab === 'paint' || tab === 'decal';
+}
+
+function liveryItem(id: string): LiveryItem | undefined {
+  return paintById(id) ?? decalById(id);
+}
+
 function priceOf(id: string): number {
-  return playerVehicleById(id)?.price ?? boostById(id)?.price ?? WEAPON_COSTS[id] ?? 0;
+  return (
+    playerVehicleById(id)?.price ??
+    boostById(id)?.price ??
+    liveryItem(id)?.price ??
+    WEAPON_COSTS[id] ??
+    0
+  );
 }

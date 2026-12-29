@@ -16,6 +16,7 @@ import { LIGHT_BODY } from './bodies/lightBody';
 import { MEDIUM_BODY } from './bodies/mediumBody';
 import { SCOUT_BODY } from './bodies/scoutBody';
 import { FittedGun } from './guns/FittedGun';
+import { addDecals } from './addDecals';
 import { mergeByMaterial } from './mergeByMaterial';
 import { HULL } from './bodies/hullHeights';
 import type { TankBody } from './bodies/TankBody';
@@ -75,7 +76,7 @@ export class PrimitiveTankModel implements TankModel {
     faction: Faction,
   ) {
     const footprint = def.hull;
-    const palette = paletteFor(faction);
+    const palette = paletteFor(faction, def.livery);
     this.parts = new TankParts(scene, name);
     this.body = BODIES[def.look ?? 'medium'];
     this.root = new TransformNode(name, scene);
@@ -106,6 +107,7 @@ export class PrimitiveTankModel implements TankModel {
       turret: this.turret,
       footprint,
     });
+    addDecals(this.parts, this, this.body.decals, def.livery, palette);
 
     for (const hardpoint of def.hardpoints) {
       const weapon = def.loadout[hardpoint.id];

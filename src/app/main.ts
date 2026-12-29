@@ -37,7 +37,7 @@ import { Vec2 } from '../sim/core/Vec2';
 import type { EntityId } from '../sim/core/Entity';
 import { aimLinePlan, arcPoints, rangedAimPoint, type FloorBounds } from './padAim';
 import type { WeaponMount } from '../sim/combat/WeaponMount';
-import type { VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
+import type { Livery, VehicleDef, WeaponSlot } from '../sim/vehicles/VehicleDef';
 import { SLICE_ARENA } from '../sim/defs/arenas';
 import { SLICE_WAVES } from '../sim/defs/waves';
 import { playerVehicleById, STARTING_VEHICLE } from '../sim/defs/playerVehicles';
@@ -115,7 +115,9 @@ import {
   boostCount,
   buy,
   buyBoost,
+  buyLivery,
   buyVehicle,
+  ownedLivery,
   ownsVehicle,
   earn,
   hasUnlocked,
@@ -130,9 +132,18 @@ import {
 } from './unlocks';
 import { loadSoldierModels } from '../render/views/infantry/soldierModel';
 import { MenuBattle } from './MenuBattle';
-import { GARAGE_KEY, parseGarage, serializeGarage, withLoadout, type Garage } from './garage';
+import {
+  GARAGE_KEY,
+  parseGarage,
+  serializeGarage,
+  withLivery,
+  withLoadout,
+  type Garage,
+} from './garage';
 import { GarageMenus, type GarageAction, type GarageTab } from './GarageMenus';
 import { GARAGE_PAGE_KEY, parseTryOut, TRYING_KEY, tryQuery, type TryOut } from './tryOut';
+import { decalPicture } from '../ui/decalPicture';
+import { wearing } from '../sim/defs/liveries';
 import { boostIcon } from '../ui/boostIcons';
 import { MenuCamera } from '../render/camera/MenuCamera';
 import { Fade } from '../ui/Fade';
@@ -739,8 +750,22 @@ async function start(): Promise<void> {
     : mayDrive(keptVehicle)
       ? keptVehicle
       : STARTING_VEHICLE;
-  const drivenDef = (): VehicleDef =>
-    (ownVehicles ? playerVehicleById(driving)?.vehicle : undefined) ?? playerVehicle(debug.chassis);
+  /** The paint and decal every vehicle of yours wears (step 7): only what you have. */
+  let livery: Livery = ownVehicles
+    ? ownedLivery(savedGarage().livery ?? {}, unlocks, debug.arsenal)
+    : {};
+  /** Vehicles as painted: one def each, since pictures and the compass go by the def itself. */
+  const paintedDefs = new Map<string, VehicleDef>();
+  const drivenDef = (): VehicleDef => {
+    const vehicle = ownVehicles ? playerVehicleById(driving)?.vehicle : undefined;
+    if (vehicle === undefined) {
+      return playerVehicle(debug.chassis);
+    }
+    const key = JSON.stringify([driving, livery]);
+    const painted = paintedDefs.get(key) ?? { ...vehicle, livery };
+    paintedDefs.set(key, painted);
+    return painted;
+  };
 
   // Walker spike: twin-stick driving and its own pad layout, whatever `?pad=` says.
   const onFoot = debug.chassis === 'soldier';
@@ -797,11 +822,11 @@ async function start(): Promise<void> {
   };
   const opensOnMenu =
     flow.state === 'title' && sessionStorage.getItem(MATCH_STARTING) === null && battles();
-  /** What this run was built with: Start builds it anew if you drive another by then. */
-  let builtWith = driving;
+  /** What this run was built with: Start builds it anew if you drive another, or in other paint, by then. */
+  let builtWith = drivenDef();
   /** A run for the title is a battle; its seed is never the pinned one. */
   const buildSession = (battle: boolean, seed?: number): Promise<GameSession> => {
-    builtWith = driving;
+    builtWith = drivenDef();
     return battle
       ? GameSession.create(Math.floor(Math.random() * 2 ** 31), battleDeps)
       : GameSession.create(seed ?? seedFor(debug), deps);
@@ -1176,11 +1201,13 @@ async function start(): Promise<void> {
       boost: () =>
         chosenBoost !== undefined && boostCount(unlocks, chosenBoost) > 0 ? chosenBoost : undefined,
       everything: debug.arsenal,
-      vehiclePicture: (def) => {
-        // One def per loadout, since a picture is made once per def.
-        const weapons = def === drivenDef() ? weaponChoice : {};
-        const key = JSON.stringify([def.name, carriedBy(def, weapons)]);
-        const fitted = dressed.get(key) ?? fittedWith(def, weapons);
+      livery: () => livery,
+      decalPicture,
+      vehiclePicture: (def, worn) => {
+        // One def per loadout and look, since a picture is made once per def.
+        const weapons = def.name === drivenDef().name ? weaponChoice : {};
+        const key = JSON.stringify([def.name, carriedBy(def, weapons), worn]);
+        const fitted = dressed.get(key) ?? { ...fittedWith(def, weapons), livery: worn };
         dressed.set(key, fitted);
         return renderer.vehiclePicture(fitted);
       },
@@ -1225,6 +1252,7 @@ async function start(): Promise<void> {
         player: session.playerId,
         vehicle: driving,
         weapons: picksByHardpoint(drivenDef(), weaponChoice),
+        livery,
       });
     }
     pendingDebug.push({ kind: 'invincible', on: testPanel.invincible });
@@ -1296,7 +1324,8 @@ async function start(): Promise<void> {
   const restart = (): void => (coop === undefined ? void newRun('playing') : coop.restart());
   // Co-op: the title is the lobby, for both (menus plan D6).
   const toTitle = (): void => (coop === undefined ? void newRun('title') : coop.toLobby());
-  const ownsAnother = (): boolean => (unlocks.vehicles ?? []).length > 0;
+  const ownsAnother = (): boolean =>
+    (unlocks.vehicles ?? []).length > 0 || (unlocks.liveries ?? []).length > 0;
   /** Whether a match starts with the garage (solo): once there is something to choose. */
   const garageFirst = (): boolean =>
     coop === undefined &&
@@ -1323,7 +1352,7 @@ async function start(): Promise<void> {
       restart();
       return;
     }
-    if (builtWith !== driving) {
+    if (builtWith !== drivenDef()) {
       void newRun('playing'); // the run waiting here has the vehicle you had before
       return;
     }
@@ -1395,7 +1424,9 @@ async function start(): Promise<void> {
     if (trying !== undefined || onFoot) {
       return;
     }
-    const garage = serializeGarage(withLoadout(savedGarage(), driving, weaponChoice));
+    const garage = serializeGarage(
+      withLivery(withLoadout(savedGarage(), driving, weaponChoice), livery),
+    );
     localStorage.setItem(garageKey, garage);
     if (coop !== undefined) {
       sessionStorage.setItem(COOP_GARAGE, garage);
@@ -1484,6 +1515,20 @@ async function start(): Promise<void> {
       }
       case 'drive':
         changeVehicle(action.id);
+        break;
+      case 'buyLivery': {
+        const after = buyLivery(unlocks, action.id);
+        if (after === undefined) {
+          return true;
+        }
+        unlocks = after;
+        saveUnlocks();
+        garageMenus.closePage();
+        livery = wearing(livery, action.id);
+        break;
+      }
+      case 'wear':
+        livery = wearing(livery, action.id);
         break;
     }
     keepLoadout();

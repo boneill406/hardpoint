@@ -18,6 +18,13 @@ const ACTIONS: readonly WireAction[] = [
   { kind: 'pickCard', player: 2, card: 'armor' },
   { kind: 'unlocks', player: 2, weapons: ['mortar', 'railgun'] },
   { kind: 'drive', player: 2, vehicle: 'scout', weapons: { main: 'heavy-mg' } },
+  {
+    kind: 'drive',
+    player: 2,
+    vehicle: 'scout',
+    weapons: {},
+    livery: { paint: 'paint-navy', decal: 'decal-star' },
+  },
   { kind: 'boost', player: 2, boost: 'light-tank' },
   { kind: 'refit', vehicle: 7, hardpoint: 'turret', weapon: 'heavy-cannon' },
 ];

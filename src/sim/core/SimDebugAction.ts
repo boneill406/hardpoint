@@ -1,3 +1,4 @@
+import type { Livery } from '../vehicles/VehicleDef';
 import type { WeaponDef } from '../combat/WeaponDef';
 import type { EnemyDef } from '../modes/WaveDef';
 import type { PlayerId } from '../vehicles/VehicleCommand';
@@ -62,6 +63,8 @@ export type SimDebugAction =
       readonly player: PlayerId;
       readonly vehicle: string;
       readonly weapons: Readonly<Record<string, string>>;
+      /** Its paint and decal, so the other machine draws them. */
+      readonly livery?: Livery;
     };
 
 /** A weapon swapped onto a hardpoint (the walker spike's weapon picker, a soldier's kit). */

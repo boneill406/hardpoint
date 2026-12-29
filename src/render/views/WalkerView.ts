@@ -76,7 +76,7 @@ export class WalkerView implements EntityView {
     private readonly vehicle: Vehicle,
     silhouette: SilhouetteStyle = 'off',
   ) {
-    this.model = new WalkerModel(scene, name, vehicle.mounts, vehicle.faction);
+    this.model = new WalkerModel(scene, name, vehicle.mounts, vehicle.faction, vehicle.def.livery);
     for (const mount of vehicle.mounts) {
       const model = this.model.guns.get(mount.hardpoint.id);
       if (model !== undefined) {

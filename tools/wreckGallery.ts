@@ -152,7 +152,10 @@ function start(): void {
   // `apart=s`: s seconds after it is ready, every wreck is shot apart (W4); with `motion`, bit by bit (W7).
   const apart = query.get('apart');
   const baked: { mesh: Mesh; at: Vec2; def: VehicleDef; wreck: WreckOf }[] = [];
-  shown.forEach((def, row) => {
+  // `paint=navy`, `decal=skull`: every vehicle wears them (ids in `defs/liveries`, without their prefix).
+  const livery = { paint: `paint-${query.get('paint')}`, decal: `decal-${query.get('decal')}` };
+  shown.forEach((plain, row) => {
+    const def: VehicleDef = { ...plain, livery };
     const live = new PrimitiveTankModel(scene, `live-${row}`, def, 'insurgent');
     live.root.position = toBabylonPosition(new Vec2(columnX(0), rowZ(row)));
     live.root.getChildMeshes().forEach((mesh) => shadows.addShadowCaster(mesh));

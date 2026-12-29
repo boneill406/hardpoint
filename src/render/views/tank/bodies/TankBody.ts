@@ -2,6 +2,7 @@ import type { TransformNode } from '@babylonjs/core';
 import type { HullDef } from '../../../../sim/vehicles/VehicleDef';
 import type { Palette } from '../palettes';
 import type { TankParts } from '../TankParts';
+import type { DecalSpot } from '../DecalSpot';
 import type { WheelSetDef } from '../WheelSet';
 
 /** What a body builder gets: empty nodes to fill, and the hull footprint it must stay inside. */
@@ -31,5 +32,7 @@ export interface TankBody {
     readonly brake: 'box' | 'baffles' | 'none';
     readonly sleeve: boolean;
   };
+  /** Where a decal goes, if the vehicle wears one. */
+  readonly decals: readonly DecalSpot[];
   build(context: BodyContext): void;
 }

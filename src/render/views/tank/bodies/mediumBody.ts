@@ -1,3 +1,4 @@
+import { sideDecals } from '../DecalSpot';
 import type { BodyContext, TankBody } from './TankBody';
 
 const TRACK_WIDTH = 0.36;
@@ -16,6 +17,12 @@ const ROOF = 0.34;
 export const MEDIUM_BODY: TankBody = {
   trackWidth: TRACK_WIDTH,
   tube: { diameter: 0.12, brake: 'baffles', sleeve: false },
+  decals: [
+    ...sideDecals('turret', { height: 0.17, forward: -0.1, size: 0.25 }),
+    // The roof ahead of the cupola, beside the fan; and the back of the stowage bin.
+    { on: 'turret', from: [-0.09, 2, 0.13], toward: [0, -1, 0], up: [0, 0, 1], size: 0.34 },
+    { on: 'turret', from: [0, 0.16, -2], toward: [0, 0, 1], up: [0, 1, 0], size: 0.19 },
+  ],
   build: (context) => {
     buildHull(context);
     buildNose(context);

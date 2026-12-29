@@ -58,6 +58,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Garage 7: paint and decals — 2026-12-29 (1.11.0)
+
+- **Built** ([plan](plans/paint.md)): 8 paints and 7 decals to buy, worn by all your vehicles, on two new garage tabs. The choice is `VehicleDef.livery`, so respawns, wrecks, pictures, the compass and the co-op partner's screen all have it with no code of their own. The last step of the garage plan.
+- **Garage:** your vehicle's tab has up to seven cards now, so it is laid out four across.
+- **Pictures:** a page of paint cards took 1.5 s to draw in the test browser. `softRaster` averaged each pixel through arrays; plain sums, and vehicle pictures at 480 × 300 (exactly what the panel shows on Retina, was 640 × 400), halve it. A decal's vehicle picture is drawn only when highlighted.
+- **Checked:** headless, all four vehicles in several paints and decals, chase and top view; wrecks in the gallery; two pages in co-op, each seeing the other's. First pass: winter and pink glared in the sun (darkened), the heavy's front decal hung over its nose, the scout had none in chase view.
+- Trade-offs: T-303, T-304.
+
 ### Brendan's notes: loading, lobby battle, menu camera, soldier pictures, boosts, cover — 2026-12-29 (1.10.0)
 
 - **The screen that flashed while loading** was the game drawing an explosion, a wreck and a shot in advance (`warmUp`, P59), left on the canvas until the first real frame. A dark sheet now covers the page until then. Checked by logging the page every 30 ms as it loads.

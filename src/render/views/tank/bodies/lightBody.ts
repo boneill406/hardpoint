@@ -1,3 +1,4 @@
+import { sideDecals } from '../DecalSpot';
 import type { BodyContext, TankBody } from './TankBody';
 
 const TRACK_WIDTH = 0.28;
@@ -11,6 +12,10 @@ const TURRET = { diameter: 0.8, top: 0.6, height: 0.27 };
 export const LIGHT_BODY: TankBody = {
   trackWidth: TRACK_WIDTH,
   tube: { diameter: 0.1, brake: 'none', sleeve: false },
+  decals: [
+    ...sideDecals('turret', { height: 0.17, forward: 0, size: 0.22 }),
+    { on: 'turret', from: [-0.08, 2, 0.14], toward: [0, -1, 0], up: [0, 0, 1], size: 0.2 },
+  ],
   build: (context) => {
     buildHull(context);
     buildTurret(context);

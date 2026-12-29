@@ -1,4 +1,6 @@
+import { decalById, paintById } from '../sim/defs/liveries';
 import { WEAPONS } from '../sim/defs/weapons';
+import type { Livery } from '../sim/vehicles/VehicleDef';
 import type { WeaponChoice } from './weaponChoice';
 
 /** localStorage: what you last fitted, kept between visits. */
@@ -10,13 +12,20 @@ export interface Garage {
   readonly vehicle?: string;
   /** The weapons fitted, by vehicle. */
   readonly loadouts: Readonly<Record<string, WeaponChoice>>;
+  /** The paint and decal all your vehicles wear; the plain ones when left out. */
+  readonly livery?: Livery;
 }
 
 export const NEW_GARAGE: Garage = { loadouts: {} };
 
 /** The garage with `vehicle` out in front, fitted with `weapons`. */
 export function withLoadout(garage: Garage, vehicle: string, weapons: WeaponChoice): Garage {
-  return { vehicle, loadouts: { ...garage.loadouts, [vehicle]: { ...weapons } } };
+  return { ...garage, vehicle, loadouts: { ...garage.loadouts, [vehicle]: { ...weapons } } };
+}
+
+/** The garage with every vehicle wearing `livery`. */
+export function withLivery(garage: Garage, livery: Livery): Garage {
+  return { ...garage, livery };
 }
 
 export function serializeGarage(garage: Garage): string {
@@ -30,7 +39,8 @@ export function parseGarage(text: string | null): Garage {
     if (typeof data !== 'object' || data === null) {
       return NEW_GARAGE;
     }
-    const { vehicle, loadouts } = data as { vehicle?: unknown; loadouts?: unknown };
+    const { vehicle, loadouts, livery } = data as Record<string, unknown>;
+    const worn = liveryOf(livery);
     if (typeof loadouts !== 'object' || loadouts === null) {
       return NEW_GARAGE;
     }
@@ -39,10 +49,22 @@ export function parseGarage(text: string | null): Garage {
       loadouts: Object.fromEntries(
         Object.entries(loadouts).map(([vehicle, weapons]) => [vehicle, weaponsOf(weapons)]),
       ),
+      ...(Object.keys(worn).length === 0 ? {} : { livery: worn }),
     };
   } catch {
     return NEW_GARAGE;
   }
+}
+
+function liveryOf(data: unknown): Livery {
+  if (typeof data !== 'object' || data === null) {
+    return {};
+  }
+  const { paint, decal } = data as Record<string, unknown>;
+  return {
+    ...(typeof paint === 'string' && paintById(paint) !== undefined ? { paint } : {}),
+    ...(typeof decal === 'string' && decalById(decal) !== undefined ? { decal } : {}),
+  };
 }
 
 function weaponsOf(data: unknown): WeaponChoice {

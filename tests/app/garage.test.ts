@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { NEW_GARAGE, parseGarage, serializeGarage, withLoadout } from '../../src/app/garage';
+import {
+  NEW_GARAGE,
+  parseGarage,
+  serializeGarage,
+  withLivery,
+  withLoadout,
+} from '../../src/app/garage';
 
 describe('garage', () => {
   it('keeps the weapons fitted to each vehicle between visits', () => {
@@ -20,5 +26,16 @@ describe('garage', () => {
     for (const bad of [null, 'not json', '7', '{"loadouts":null}']) {
       expect(parseGarage(bad)).toEqual(NEW_GARAGE);
     }
+  });
+
+  it('keeps the paint and decal whatever you drive or fit next, and drops ones the game lost', () => {
+    const painted = withLivery(NEW_GARAGE, { paint: 'paint-navy', decal: 'decal-star' });
+    const later = withLoadout(painted, 'scout', { primary: 'laser' });
+    expect(parseGarage(serializeGarage(later)).livery).toEqual({
+      paint: 'paint-navy',
+      decal: 'decal-star',
+    });
+    const old = JSON.stringify({ loadouts: {}, livery: { paint: 'gone', decal: 4 } });
+    expect(parseGarage(old).livery).toBeUndefined();
   });
 });

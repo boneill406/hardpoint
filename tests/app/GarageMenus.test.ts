@@ -6,7 +6,7 @@ import { BOOSTS } from '../../src/sim/defs/boosts';
 import { STARTING_WEAPONS, WEAPON_COSTS } from '../../src/sim/defs/unlocks';
 import { PLAYER_TANK, SCOUT } from '../../src/sim/defs/vehicles';
 import { WEAPONS } from '../../src/sim/defs/weapons';
-import type { VehicleDef } from '../../src/sim/vehicles/VehicleDef';
+import type { Livery, VehicleDef } from '../../src/sim/vehicles/VehicleDef';
 import type { MenuCard } from '../../src/ui/MenuScreen';
 
 interface Setup {
@@ -15,6 +15,7 @@ interface Setup {
   readonly driving?: string;
   readonly choice?: WeaponChoice;
   readonly boost?: string;
+  readonly livery?: Livery;
   readonly everything?: boolean;
   readonly canTry?: boolean;
 }
@@ -28,10 +29,13 @@ function garage(setup: Setup = {}): GarageMenus {
       driving: () => setup.driving,
       fitted: () => carriedBy(vehicle, setup.choice ?? {}),
       boost: () => setup.boost,
+      livery: () => setup.livery ?? {},
       everything: setup.everything ?? false,
       weaponPicture: (id) => `picture of ${id}`,
       boostPicture: (id) => `drawing of ${id}`,
-      vehiclePicture: (def) => `picture of ${def.name}`,
+      vehiclePicture: (def, { paint, decal }) =>
+        [def.name, paint, decal].filter((part) => part !== undefined).join(' + '),
+      decalPicture: (id) => `drawing of ${id}`,
     },
     setup.canTry ?? true,
   );
@@ -171,5 +175,30 @@ describe('GarageMenus', () => {
     menu.back();
     expect(menu.depth).toBe(0);
     expect(menu.back()).toEqual({ kind: 'leave' });
+  });
+
+  it('wears a paint of yours at once, and buys another from its page, seen on your vehicle', () => {
+    const menu = garage({
+      driving: 'tank',
+      unlocks: { stars: 4, bought: [], liveries: ['paint-navy'] },
+      livery: { decal: 'decal-star' },
+    });
+    expect(pick(menu, 'paint', 'Navy')).toEqual({ kind: 'wear', id: 'paint-navy' });
+    expect(card(menu, 'Olive drab')).toMatchObject({ note: 'Equipped' });
+    expect(card(menu, 'Navy')).toMatchObject({
+      note: 'Owned',
+      picture: 'Player tank + paint-navy + decal-star',
+    });
+    expect(card(menu, 'Desert pink')).toMatchObject({ state: 'short' });
+    expect(pick(menu, 'paint', 'Slate')).toEqual({ kind: 'none' });
+    expect(menu.content().items).toEqual(['Buy and paint · 3 ★', 'Back']);
+    expect(menu.choose(0)).toEqual({ kind: 'buyLivery', id: 'paint-slate' });
+  });
+
+  it('shows a decal by itself on its card and on your vehicle beside it', () => {
+    const menu = garage({ driving: 'tank', livery: { paint: 'paint-navy' } });
+    tabTo(menu, 'decal');
+    expect(card(menu, 'Star')?.picture).toBe('drawing of decal-star');
+    expect(menu.content().details?.[1]?.picture).toBe('Player tank + paint-navy + decal-star');
   });
 });

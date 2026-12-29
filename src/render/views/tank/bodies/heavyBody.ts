@@ -1,4 +1,5 @@
 import { Color3 } from '@babylonjs/core';
+import { sideDecals } from '../DecalSpot';
 import type { BodyContext, TankBody } from './TankBody';
 
 const TRACK_WIDTH = 0.4;
@@ -15,6 +16,12 @@ const ENGINE_GLOW = new Color3(0.24, 0.07, 0.03);
 export const HEAVY_BODY: TankBody = {
   trackWidth: TRACK_WIDTH,
   tube: { diameter: 0.17, brake: 'none', sleeve: true },
+  decals: [
+    ...sideDecals('turret', { height: 0.17, forward: -0.15, size: 0.27 }),
+    // The roof ahead of the hatches, and the glacis beside the gun.
+    { on: 'turret', from: [-0.05, 2, 0.24], toward: [0, -1, 0], up: [0, 0, 1], size: 0.34 },
+    { on: 'hull', from: [-0.33, 2, 0.98], toward: [0, -1, 0], up: [0, 0, -1], size: 0.34 },
+  ],
   build: (context) => {
     buildHull(context);
     buildSkirts(context);

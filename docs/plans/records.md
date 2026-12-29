@@ -13,7 +13,7 @@ _Status: built 2026-12-29 (1.9.0). Step 6 of the [garage plan](garage.md). Built
 - 17 goals (`src/sim/defs/challenges.ts`, data only), each paid once: enemies destroyed, by kind, run over, with deployables, with many weapons; waves in one run, in each vehicle, with another player, across maps; campaign rooms.
 - Main menu → Challenges: what is left with how far along it is, and what is done. One finished shows on the summary with its stars.
 - They are worked out from the saved stats and records, never counted by themselves, so what was done before they existed pays the next time the menu opens.
-- Together they pay 89 stars, about a quarter of what the garage sells.
+- Together they pay 89 stars, about a fifth of what the garage sells, paints and decals included.
 
 ## What counts
 

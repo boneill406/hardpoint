@@ -21,6 +21,8 @@ export interface VehicleDef {
   readonly name: string;
   /** Which tank shape is drawn (M7-2b2); `medium` when left out. Cosmetic: the sim never reads it. */
   readonly look?: TankLook;
+  /** Its paint and decal, for a vehicle whose player chose them (garage plan step 7). Cosmetic, like `look`. */
+  readonly livery?: Livery;
   /** Relative units. Heavier vehicles shove harder and are harder to shove (M2-3). */
   readonly mass: number;
   readonly hull: HullDef;
@@ -49,6 +51,12 @@ export interface VehicleDef {
   readonly infantry?: InfantryDef;
   /** Destroyed, it leaves a wreck on its footprint (wrecks plan W1): tanks and the Humvee. */
   readonly leavesWreck?: boolean;
+}
+
+/** What a vehicle wears, ids in `defs/liveries`. One left out, or unknown, is the plain one. */
+export interface Livery {
+  readonly paint?: string;
+  readonly decal?: string;
 }
 
 /** The player's medium tank, the insurgents' light and heavy ones, or their Humvee scout. */
