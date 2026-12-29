@@ -1,5 +1,7 @@
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core';
 import type JoltModule from 'jolt-physics';
+import type { BoxDef } from '../../sim/arena/ArenaDef';
+import { nearBox } from './nearBox';
 import { RAGDOLL_STEP } from './Ragdoll';
 import { JOLT_LAYERS, type RagdollWorld } from './RagdollWorld';
 
@@ -31,17 +33,20 @@ interface Placement {
  * One part thrown off a wreck (wrecks plan W3b), a box in the corpses' Jolt
  * world: it touches the arena and the cover standing, never corpses or other
  * parts. Read between steps like a ragdoll's parts; once at rest (or after
- * `LONGEST` s) it leaves the world and keeps its last pose.
+ * `LONGEST` s) it leaves the world and keeps its last pose, until what it lay
+ * on goes and `wake` drops it from there.
  */
 export class ThrownPart {
   private body: JoltModule.BodyID | undefined;
   private previous: Placement;
   private now: Placement;
   private steps = 0;
+  /** Taken away for good: its wreck's view is gone. */
+  private removed = false;
 
   constructor(
     private readonly world: RagdollWorld,
-    start: ThrowStart,
+    private readonly start: ThrowStart,
   ) {
     this.body = this.create(start);
     this.now = { at: start.position.clone(), turn: start.rotation.clone() };
@@ -51,6 +56,31 @@ export class ThrownPart {
   /** Whether it has stopped (at rest, past its time, or taken away). */
   get asleep(): boolean {
     return this.body === undefined;
+  }
+
+  /** Whether it is gone for good, so the world can forget it. */
+  get gone(): boolean {
+    return this.removed;
+  }
+
+  /** What it lay on has gone or moved: it falls on from where it lies. */
+  wake(): void {
+    if (this.removed || !this.asleep) {
+      return;
+    }
+    this.steps = 0;
+    this.body = this.create({
+      ...this.start,
+      position: this.now.at,
+      rotation: this.now.turn,
+      velocity: Vector3.Zero(),
+      spin: Vector3.Zero(),
+    });
+  }
+
+  /** Whether it is within `reach` (u) of the box `box`, turned `heading`, `height` tall. */
+  near(box: BoxDef, heading: number, height: number, reach: number): boolean {
+    return nearBox(this.now.at, box, heading, height, reach + this.start.half.length());
   }
 
   afterStep(): void {
@@ -63,7 +93,7 @@ export class ThrownPart {
     this.now = this.placementOf(body);
     if (!this.world.bodies.IsActive(body) || this.steps * RAGDOLL_STEP >= LONGEST) {
       this.previous = this.now;
-      this.remove();
+      this.leaveWorld();
     }
   }
 
@@ -74,8 +104,14 @@ export class ThrownPart {
     return Matrix.Compose(Vector3.One(), turn, at);
   }
 
-  /** Out of the physics (its wreck went, or it came to rest); its pose stays. */
+  /** Its wreck's view is gone: out of the physics for good. */
   remove(): void {
+    this.removed = true;
+    this.leaveWorld();
+  }
+
+  /** Out of the physics; its pose stays. */
+  private leaveWorld(): void {
     if (this.body !== undefined) {
       this.world.bodies.RemoveBody(this.body);
       this.world.bodies.DestroyBody(this.body);

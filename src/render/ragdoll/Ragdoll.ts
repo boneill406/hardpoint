@@ -1,8 +1,8 @@
+import { nearBox } from './nearBox';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core';
 import type JoltModule from 'jolt-physics';
 import type { BoxDef } from '../../sim/arena/ArenaDef';
 import { clamp } from '../../sim/core/scalar';
-import { toBabylonPosition, toBabylonRotationY } from '../coords';
 import { type FullPose, placeJoints, type Rig } from '../views/infantry/rig';
 import { type Joint, JOINTS } from '../views/infantry/soldierBody';
 import type { Part, PieceShape } from './ragdollParts';
@@ -221,19 +221,7 @@ export class Ragdoll {
 
   /** Whether any part of him is within `reach` (u) of the box `box`, turned `heading`, `height` tall. */
   near(box: BoxDef, heading: number, height: number, reach: number): boolean {
-    const center = toBabylonPosition(box.center);
-    const turn = toBabylonRotationY(heading);
-    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-    return this.entries.some(({ now }) => {
-      const off = now.at.subtract(center);
-      const across = off.x * cos - off.z * sin;
-      const along = off.x * sin + off.z * cos;
-      return (
-        Math.abs(across) <= box.width / 2 + reach &&
-        Math.abs(along) <= box.depth / 2 + reach &&
-        now.at.y <= height + reach
-      );
-    });
+    return this.entries.some(({ now }) => nearBox(now.at, box, heading, height, reach));
   }
 
   drawn(alpha: number): RagdollPose {

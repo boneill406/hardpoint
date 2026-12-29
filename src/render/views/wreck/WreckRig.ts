@@ -131,7 +131,8 @@ export class WreckRig {
     if (!world.equals(this.at)) {
       this.moveTo(world);
     }
-    if (this.settled) {
+    // At rest, unless a part it threw off has been woken: what that lay on has gone.
+    if (this.settled && this.flying.every(({ body }) => body.asleep)) {
       return;
     }
     this.age += seconds;

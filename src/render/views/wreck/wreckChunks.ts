@@ -123,11 +123,14 @@ function keyOf(
   ) {
     return undefined;
   }
-  if (bone === rules.turretBone) {
-    return { name: 'turret', kind: 'turret', onTurret: true };
-  }
   const [x, z] = centroid(soup, corners);
   const part = rules.partOf(soup.groups[first] ?? 0, x);
+  if (bone === rules.turretBone) {
+    // Its guns come off by themselves, before it does.
+    return part.startsWith('gun')
+      ? { name: part, kind: 'gun', onTurret: true }
+      : { name: 'turret', kind: 'turret', onTurret: true };
+  }
   if (part !== 'hull') {
     const kind: ChunkKind = part.startsWith('gun')
       ? 'gun'

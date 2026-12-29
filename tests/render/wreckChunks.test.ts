@@ -149,6 +149,17 @@ describe('wreck chunks (wrecks plan W7)', () => {
     expect(chunks.map((chunk) => chunk.bone)).toEqual(chunks.map((_, i) => BONE.first + i));
   });
 
+  it('a gun on a turret still on its ring is a chunk of its own, first to go, riding the turret', () => {
+    const { soup, bones } = wreck();
+    const onTurret = bones.map((bone, v) => (soup.groups[v] === GROUP.gun ? BONE.turret : bone));
+    const { chunks } = cutChunks(soup, onTurret, RULES, BONE.first);
+    const gun = chunks.find((chunk) => chunk.kind === 'gun');
+    expect(gun?.onTurret).toBe(true);
+    expect(chunks.filter((chunk) => chunk.kind === 'turret')).toHaveLength(1);
+    const first = nextChunk(chunks, new Set(), new Vector3(0, 0, -1));
+    expect(chunks[first ?? -1]).toBe(gun);
+  });
+
   it('a long hull (over 2.5 u) has four rows of cells', () => {
     expect(hullCells(2.9)).toEqual({ across: 2, along: 4 });
   });

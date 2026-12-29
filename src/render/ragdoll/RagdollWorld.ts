@@ -31,7 +31,7 @@ const FLOOR_MARGIN = 4;
 const SCENERY_FRICTION = 0.8;
 /** How far (u) a body may rest inside another before Jolt pushes it out (its default is 0.02). */
 const PENETRATION_SLOP = 0.004;
-/** A part this near (u) cover that goes may have lain on it: he is woken to fall on. */
+/** A part (his, or a wreck's) this near (u) cover that goes may have lain on it: it is woken to fall on. */
 const LEANING = 0.35;
 /** A wreck's box, and the pieces knocked off it, in the wreck's own collision group (W7). */
 const WRECK_SUBGROUP = { box: 0, piece: 1 } as const;
@@ -61,6 +61,7 @@ export class RagdollWorld {
     { body: JoltModule.BodyID; prop: Prop; placed: Transform }
   >();
   private ragdolls: Ragdoll[] = [];
+  /** Parts off wrecks, moving or lying, until their wreck's view goes. */
   private thrown: ThrownPart[] = [];
   /** A wreck's box and the pieces coming off it never meet (W7): sub-groups 0 and 1 of its own group. */
   private readonly pieces: JoltModule.GroupFilterTable;
@@ -178,6 +179,11 @@ export class RagdollWorld {
         ragdoll.wake();
       }
     }
+    for (const part of this.thrown) {
+      if (part.near(box, heading, heightOf(prop), LEANING)) {
+        part.wake();
+      }
+    }
   }
 
   /** A soldier goes limp into the physics, as `start` says. */
@@ -226,6 +232,7 @@ export class RagdollWorld {
 
   step(seconds: number): void {
     this.owed += seconds;
+    this.thrown = this.thrown.filter((part) => !part.gone);
     let steps = Math.floor(this.owed / RAGDOLL_STEP);
     if (steps > MOST_STEPS) {
       this.owed -= (steps - MOST_STEPS) * RAGDOLL_STEP;
@@ -234,15 +241,15 @@ export class RagdollWorld {
     for (let i = 0; i < steps; i++) {
       this.capAwake();
       const moving = this.ragdolls.filter((ragdoll) => !ragdoll.asleep);
-      this.thrown = this.thrown.filter((part) => !part.asleep);
-      if (moving.length === 0 && this.thrown.length === 0) {
+      const flying = this.thrown.filter((part) => !part.asleep);
+      if (moving.length === 0 && flying.length === 0) {
         continue;
       }
       this.physics.Step(RAGDOLL_STEP, 1);
       for (const ragdoll of moving) {
         ragdoll.afterStep();
       }
-      for (const part of this.thrown) {
+      for (const part of flying) {
         part.afterStep();
       }
     }
