@@ -1,5 +1,5 @@
 import type { CardDef, CardEffect, GrowingShare } from '../modes/CardDef';
-import { GUN_SQUAD, HEAVY, LIGHT, RIFLE_SQUAD, ROCKET_TEAM } from './enemies';
+import { GUN_SQUAD, HEAVY, LIGHT, MEDIUM, RIFLE_SQUAD, ROCKET_TEAM, SCOUT_CAR } from './enemies';
 
 /**
  * What a boost does for its one match (boosts plan B1): a card played on the
@@ -52,9 +52,23 @@ export const BOOSTS: readonly BoostDef[] = [
     kind: 'squad',
     unit: ROCKET_TEAM,
   }),
+  card(
+    'boost-humvee',
+    'Humvee',
+    'An allied Humvee joins you for the match: quick, thin, a machine gun',
+    10,
+    {
+      kind: 'squad',
+      unit: SCOUT_CAR,
+    },
+  ),
   card('boost-light-tank', 'Light tank', 'An allied light tank joins you for the match', 12, {
     kind: 'squad',
     unit: LIGHT,
+  }),
+  card('boost-medium-tank', 'Medium tank', 'An allied medium tank joins you for the match', 16, {
+    kind: 'squad',
+    unit: MEDIUM,
   }),
   card('boost-heavy-tank', 'Heavy tank', 'An allied heavy tank joins you for the match', 20, {
     kind: 'squad',

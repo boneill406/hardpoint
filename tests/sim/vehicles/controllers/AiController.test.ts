@@ -513,3 +513,38 @@ describe('AiController: smoke (P69)', () => {
     expect(s.ai.debug.state).not.toBe('blind');
   });
 });
+
+describe('AiController: shooting cover away', () => {
+  /** Hunting a player it can't see, its gun on where they are; `cover` is what a shot would meet. */
+  function hunting(cover: Vec2 | undefined): Scene {
+    const s = scene(new Vec2(0, 15));
+    s.me.turret.heading = Math.PI;
+    s.world.sight = () => false;
+    s.world.breakable = cover;
+    return s;
+  }
+  const fired = (s: Scene, ticks: number): boolean[] =>
+    Array.from({ length: ticks }, () => s.decide().firePrimary);
+
+  it('fires at the crate its target has been hiding behind, while it drives round', () => {
+    const s = hunting(new Vec2(0, 2));
+    const wait = Math.round((ENGAGE.breach?.after ?? 0) * 60);
+    expect(fired(s, wait - 1)).not.toContain(true); // not at every step behind a crate
+    s.decide();
+    const command = s.decide();
+    expect(command.firePrimary).toBe(true);
+    expect(command.fireSecondary).toBe(false); // a machine gun breaks nothing
+    expect(command.aimPoint).toEqual(s.player.transform.position);
+  });
+
+  it('leaves cover that is far from its target, or that it cannot break', () => {
+    expect(fired(hunting(new Vec2(0, 9)), 120)).not.toContain(true);
+    expect(fired(hunting(undefined), 120)).not.toContain(true);
+  });
+
+  it('holds fire with one of its own in the way', () => {
+    const s = hunting(new Vec2(0, 2));
+    s.world.add(fakeVehicle(3, 'insurgent', new Vec2(0, 7)));
+    expect(fired(s, 120)).not.toContain(true);
+  });
+});

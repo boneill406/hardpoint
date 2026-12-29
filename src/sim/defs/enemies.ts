@@ -10,7 +10,7 @@ import {
   SERGEANT_AI,
 } from './ai';
 import { FLAME_SOLDIER, MACHINE_GUNNER, RIFLEMAN, ROCKET_SOLDIER, SERGEANT } from './infantry';
-import { HEAVY_TANK, INSURGENT_TANK, SCOUT } from './vehicles';
+import { ALLY_TANK, HEAVY_TANK, INSURGENT_TANK, SCOUT } from './vehicles';
 
 // The insurgents' roster (M7-2b): a vehicle and the AI that drives it. Waves
 // (`waves.ts`) list which of these each spawn group brings.
@@ -25,6 +25,17 @@ export const LIGHT: EnemyDef = {
   vehicle: INSURGENT_TANK,
   ai: INSURGENT_AI,
   threat: { secondsToBeat: 3, damagePerSecond: 2.2 },
+};
+
+/**
+ * Between the light and the heavy: only a boost brings one, on your side. Its
+ * threat is a guess between theirs, not fitted; it counts only toward what
+ * allies are drawn at the next checkpoint.
+ */
+export const MEDIUM: EnemyDef = {
+  vehicle: ALLY_TANK,
+  ai: INSURGENT_AI,
+  threat: { secondsToBeat: 5, damagePerSecond: 4 },
 };
 
 /** Slow, tough in front, hits hard: flank it, or lure it over mines. */

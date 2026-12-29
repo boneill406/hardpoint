@@ -22,7 +22,7 @@ Brendan: a battle playing out behind the main menu ("you cant play but you can w
 | B4 | Sides carry their own guns for now | G5 wants random weapons from a tested list. That list is the enemy variants of [`enemy-variety.md`](../design/enemy-variety.md) §1; the battle picks them up when they exist |
 | B5 | Maps: the wave maps and generated cover | Shows off the maps, Brendan's included |
 | B6 | Low quality plays the opening, then holds it still; a Settings switch, Menu battle, turns it off everywhere (a plain backdrop) | G6: Liam's Mac is limited by rendering |
-| B7 | Solo menus and the Store have the battle; the co-op lobby keeps its still scene | The lobby also has to keep the connection alive and hold each player's loadout. Worth adding once the rest works |
+| B7 | Solo menus and the Store have the battle; the co-op lobby keeps its still scene. **Changed 2026-12-29 (Brendan): the lobby has one too**, each page its own | The lobby also has to keep the connection alive and hold each player's loadout. Worth adding once the rest works |
 
 ## Build order
 

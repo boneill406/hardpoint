@@ -7,6 +7,7 @@ export const EMPTY_WORLD: SimQueries = {
   lineOfSight: () => true,
   firstVehicleHit: () => undefined,
   firstHitPoint: () => undefined,
+  breakableCover: () => undefined,
   findPath: (_from, to) => [to],
   lobLanding: (_shooter, _slot, aimPoint) => aimPoint,
   fires: () => [],

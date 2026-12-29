@@ -180,13 +180,18 @@ export function soldierTexture(scene: Scene, faction: Faction): Texture {
   let texture = sheets.get(faction);
   if (texture === undefined) {
     // The model's uvs are glTF's: v runs down from the image's top.
-    texture = new Texture(`${import.meta.env.BASE_URL}${TEXTURE_URLS[faction]}`, scene, {
+    texture = new Texture(soldierSheetUrl(faction), scene, {
       invertY: false,
     });
     texture.name = `soldier-sheet-${faction}`;
     sheets.set(faction, texture);
   }
   return texture;
+}
+
+/** Where a side's sheet is served from. */
+export function soldierSheetUrl(faction: Faction): string {
+  return `${import.meta.env.BASE_URL}${TEXTURE_URLS[faction]}`;
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   GUN_SQUAD,
   HEAVY,
   LIGHT,
+  MEDIUM,
   RIFLE_SQUAD,
   ROCKET_TEAM,
   SCOUT_CAR,
@@ -21,6 +22,7 @@ export const TEST_SPAWNS: readonly { readonly label: string; readonly enemy: Ene
   { label: 'Rocket team', enemy: ROCKET_TEAM },
   { label: 'MG squad', enemy: GUN_SQUAD },
   { label: 'Flame squad', enemy: FLAME_SQUAD },
+  { label: 'Medium tank', enemy: MEDIUM },
 ];
 
 /**

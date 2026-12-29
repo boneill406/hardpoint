@@ -123,6 +123,13 @@ export class FakeWorld implements SimQueries {
     return undefined;
   }
 
+  /** What can be shot away to see the target; default: nothing. */
+  breakable: Vec2 | undefined;
+
+  breakableCover(): Vec2 | undefined {
+    return this.breakable;
+  }
+
   /** Straight to the goal: these tests are about decisions, not routes. */
   findPath(_from: Vec2, to: Vec2): readonly Vec2[] | undefined {
     return [to];

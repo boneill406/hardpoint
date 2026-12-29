@@ -626,6 +626,7 @@ export class TitleMenus {
             : 'Start once player 2 is ready';
     return {
       title: 'CO-OP LOBBY',
+      side: true, // the battle shows beside it, as on the main menu
       lines: [
         ...(view.room === undefined ? [] : [`Room: ${view.room}`]),
         `Match: ${match}`,

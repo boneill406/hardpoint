@@ -28,6 +28,8 @@ const LIFT = 0.16;
 /** Long enough for anything that unfolds or rises to have done so (s). */
 const SETTLED = 60;
 const NAME = 'picture';
+/** Where a squad's soldiers stand for their picture (u): side by side from its angle, none hiding another. */
+const SQUAD_SPOTS: readonly Vec2[] = [Vec2.ZERO, new Vec2(-0.42, 0.34), new Vec2(0.08, -0.58)];
 const AT_REST: Transform = { position: Vec2.ZERO, heading: 0 };
 
 /**
@@ -47,6 +49,15 @@ export class ModelPictures {
   /** An image URL of the gun by itself, or what a deployable puts down. */
   weapon(def: WeaponDef): string {
     return this.keep(def, GUN_PICTURE, () => this.buildWeapon(def));
+  }
+
+  /** An image URL of a squad, the first of them in front, in your colors. */
+  squad(leader: VehicleDef, others: readonly VehicleDef[]): string {
+    return this.keep(leader, VEHICLE_PICTURE, () => {
+      const men = [leader, ...others].slice(0, SQUAD_SPOTS.length);
+      const views = men.map((def, i) => this.buildVehicle(def, SQUAD_SPOTS[i]));
+      return { dispose: () => views.forEach((view) => view.dispose()) };
+    });
   }
 
   /** An image URL of the vehicle in your colors. */
@@ -79,15 +90,16 @@ export class ModelPictures {
     return triangles;
   }
 
-  private buildVehicle(def: VehicleDef): { dispose(): void } {
+  private buildVehicle(def: VehicleDef, position = Vec2.ZERO): { dispose(): void } {
+    const place: Transform = { position, heading: 0 };
     // Never added to a world: just something for the view to read.
     const vehicle = createVehicle(def, {
-      transform: AT_REST,
+      transform: place,
       faction: 'player',
       controller: { decide: () => IDLE_COMMAND },
     });
     const view = this.bridge.createVehicleView(vehicle, NAME);
-    view.update(AT_REST, { seconds: SETTLED, alpha: 1 });
+    view.update(place, { seconds: SETTLED, alpha: 1 });
     return view;
   }
 

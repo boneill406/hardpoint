@@ -1,3 +1,4 @@
+import { Prop } from '../arena/Prop';
 import { Exposure } from '../ai/Exposure';
 import type { Cell, NavGrid } from '../ai/NavGrid';
 import { Pathfinder, type CellCost } from '../ai/Pathfinder';
@@ -10,7 +11,7 @@ import {
 } from '../defs/ai';
 import { Hazard } from '../hazards/Hazard';
 import type { PhysicsBridge } from '../physics/PhysicsBridge';
-import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import type { BodyHandle, PhysicsWorld } from '../physics/PhysicsWorld';
 import { Vehicle } from '../vehicles/Vehicle';
 import type { WeaponSlot } from '../vehicles/VehicleDef';
 import type { VehicleView } from '../vehicles/VehicleView';
@@ -21,6 +22,8 @@ import type { Vec2 } from './Vec2';
 import type { World } from './World';
 
 const KEPT_EXPOSURES = 4;
+/** The most pieces of cover between a tank and its target that it still tries to shoot away. */
+const SHOT_THROUGH = 2;
 /** A tank's path ending this far (u) or more short of its goal tries the way through wrecks (W6). */
 const SHOVE_SHORTFALL = 1.5;
 
@@ -107,6 +110,43 @@ export class WorldQueries implements SimQueries {
   firstHitPoint(from: Vec2, to: Vec2, radius: number, ignore?: EntityId): Vec2 | undefined {
     const body = ignore === undefined ? undefined : this.bodies.bodyOf(ignore);
     return this.physics.castCircle(from, to, radius, body)?.point;
+  }
+
+  breakableCover(from: Vec2, viewer: VehicleView, target: VehicleView): Vec2 | undefined {
+    const to = target.transform.position;
+    if (this.smokeCrosses(from, to)) {
+      return undefined;
+    }
+    const soldiers = this.bodies.soldiers(undefined, target.id);
+    const passed = new Set<BodyHandle>();
+    const skip = (body: BodyHandle): boolean => passed.has(body) || soldiers(body);
+    let first: Vec2 | undefined;
+    // One cast for each piece, and a last one that must reach the target.
+    for (let pieces = 0; pieces <= SHOT_THROUGH; pieces++) {
+      const hit = this.physics.castCircle(
+        from,
+        to,
+        SIGHT.radius,
+        this.bodies.bodyOf(viewer.id),
+        skip,
+      );
+      const entity = hit === undefined ? undefined : this.bodies.entityOf(hit.body);
+      if (hit === undefined || entity?.id === target.id) {
+        return first;
+      }
+      if (!(entity instanceof Prop) || !this.shootsAway(entity, viewer)) {
+        return undefined;
+      }
+      first ??= hit.point;
+      passed.add(hit.body);
+    }
+    return undefined;
+  }
+
+  /** Cover a cannon can remove that isn't this side's own barricade. */
+  private shootsAway(prop: Prop, viewer: VehicleView): boolean {
+    const owner = prop.owner === undefined ? undefined : this.vehicle(prop.owner);
+    return (prop.destructible || prop.health !== undefined) && owner?.faction !== viewer.faction;
   }
 
   findPath(

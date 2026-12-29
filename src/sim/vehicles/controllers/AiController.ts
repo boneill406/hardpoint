@@ -43,6 +43,8 @@ export class AiController implements EnemyController {
   private readonly rally = new Rally();
   private readonly follower: PathFollower;
   private ticksWithoutSight = 0;
+  /** Ticks since it last saw its target, whatever it is doing. */
+  private ticksHidden = 0;
   /** Holding the trigger last tick (a windup may be running). */
   private holding = false;
   private needsSpot = true;
@@ -101,6 +103,7 @@ export class AiController implements EnemyController {
     this.wasLoaded = vehicle.mainGunReload >= LOADED;
     const { maxRange } = this.def.engage;
     const seen = canSee(world, vehicle, target);
+    this.ticksHidden = seen ? 0 : this.ticksHidden + 1;
     this.smoke.update(world, vehicle, target, seen);
     const distance = vehicle.transform.position.distanceTo(target.transform.position);
     // In hiding it stays put until the smoke is gone, though a wall now hides the target as well.
@@ -176,7 +179,8 @@ export class AiController implements EnemyController {
     if (step.status === 'idle' && this.spot !== undefined) {
       this.withoutRoute(self, target, world, due);
     }
-    return { ...this.drive(self, step), ...this.shootOnTheMove(self, target, world) };
+    const shot = this.breach(self, target, world) ?? this.shootOnTheMove(self, target, world);
+    return { ...this.drive(self, step), ...shot };
   }
 
   /** True once, when an ally pins the target while this tank is still on its way: it goes round. */
@@ -340,7 +344,8 @@ export class AiController implements EnemyController {
     }
     const turn = this.turnToward(offNose);
     const throttle = seen ? this.pushThrottle(self, world, offNose, distance) : 0;
-    return { ...IDLE_COMMAND, throttle, turn, ...this.aimAndFire(self, target, world, seen) };
+    const shot = this.breach(self, target, world) ?? this.aimAndFire(self, target, world, seen);
+    return { ...IDLE_COMMAND, throttle, turn, ...shot };
   }
 
   /** Turns the hull's front toward something `offNose` (rad) away, once it is far enough off. */
@@ -389,6 +394,39 @@ export class AiController implements EnemyController {
     const { length, width } = self.def.hull;
     const ahead = position.add(Vec2.fromHeading(heading).scale(length / 2 + push.clearAhead));
     return world.firstHitPoint(position, ahead, width / 2, self.id) === undefined ? 1 : 0;
+  }
+
+  /**
+   * Shoots away the crate, wreck or barricade the target hides behind, while
+   * it drives round to see it (Brendan, 2026-12-29). Undefined when there is
+   * nothing to break, or its gun breaks nothing. Never while it hides itself,
+   * or it would shoot its own cover.
+   */
+  private breach(
+    self: VehicleView,
+    target: VehicleView,
+    world: SimQueries,
+  ): Partial<VehicleCommand> | undefined {
+    const { breach, maxRange, turretTolerance, holdSlack, allyCheckRadius } = this.def.engage;
+    const aimPoint = target.transform.position;
+    const pivot = self.turretPivot();
+    if (
+      breach === undefined ||
+      this.ticksHidden * TICK_SECONDS < breach.after ||
+      pivot.distanceTo(aimPoint) > maxRange ||
+      Object.values(self.def.loadout)[0]?.breaksCover !== true
+    ) {
+      return undefined;
+    }
+    const cover = world.breakableCover(pivot, self, target);
+    if (cover === undefined || cover.distanceTo(aimPoint) > breach.within) {
+      return undefined;
+    }
+    const error = angleDelta(self.turret.heading, aimPoint.sub(pivot).heading());
+    const onTarget = Math.abs(error) <= turretTolerance * (this.holding ? holdSlack : 1);
+    this.allyInLine = onTarget && allyBefore(world, self, cover, allyCheckRadius);
+    this.holding = onTarget && !this.allyInLine;
+    return { aimPoint, firePrimary: this.holding, fireSecondary: false };
   }
 
   /** Track the target with the turret; hold the trigger while on target, in sight and clear of allies. */

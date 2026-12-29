@@ -20,6 +20,17 @@ export const LIGHT_TANK_CANNON: WeaponDef = tuneWeapon(LIGHT_CANNON, {
 });
 
 /**
+ * An allied medium tank's (a boost, `defs/boosts`): the player's gun, two
+ * thirds as hard and about half as often, since a computer never tires.
+ */
+export const ALLY_TANK_CANNON: WeaponDef = tuneWeapon(LIGHT_CANNON, {
+  damage: 0.68,
+  reload: 1.8,
+  addSpread: degToRad(2),
+  warning: { seconds: 0.5 },
+});
+
+/**
  * The heavy tank's main gun (M7-2b): a third of the player's armor on a side
  * hit, so it warns for twice as long as a light tank does. Dodge it or be
  * behind something.

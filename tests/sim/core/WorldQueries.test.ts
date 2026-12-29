@@ -97,6 +97,26 @@ describe('SimQueries: line of sight (real Rapier)', () => {
     simulation.dispose();
   });
 
+  it('says where a shot meets cover that can be shot away, and only when that is all there is', async () => {
+    const box = (z: number) => ({ center: new Vec2(0, z), width: 1, depth: 1 });
+    const cover = async (arena: Partial<ArenaDef>): Promise<Vec2 | undefined> => {
+      const { world, simulation } = await queriesFor({
+        arena: room(arena),
+        tanks: [at(0, 0), at(0, 12)],
+      });
+      const [me, them] = world.vehicles();
+      if (me === undefined || them === undefined) throw new Error('setup');
+      const point = world.breakableCover(me.turretPivot(), me, them);
+      simulation.dispose();
+      return point;
+    };
+    expect((await cover({ crates: [box(8)] }))?.z).toBeCloseTo(7.5, 1);
+    expect((await cover({ crates: [box(5), box(8)] }))?.z).toBeCloseTo(4.5, 1);
+    expect(await cover({})).toBeUndefined(); // in plain view
+    expect(await cover({ crates: [box(5)], pillars: [box(8)] })).toBeUndefined();
+    expect(await cover({ crates: [box(3), box(5.5), box(8)] })).toBeUndefined(); // too much of it
+  });
+
   it('another tank in between blocks the view', async () => {
     const { world, simulation } = await queriesFor({
       tanks: [at(0, 0), at(0, 12), at(0, 6, Math.PI / 2)],

@@ -71,6 +71,16 @@ export interface EngageDef {
   readonly stealth?: StealthDef;
   readonly flank: FlankDef;
   readonly push: PushDef;
+  /** Shoots away the cover its target hides behind; left out, it only drives round. */
+  readonly breach?: BreachDef;
+}
+
+/** Shooting away cover (Brendan, 2026-12-29), on the way to a spot that sees the target. */
+export interface BreachDef {
+  /** Only once the target has been out of sight this long (s): not at every step behind a crate. */
+  readonly after: number;
+  /** Only cover this near the target (u): what it hides behind, not every crate between them. */
+  readonly within: number;
 }
 
 /**

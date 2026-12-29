@@ -10,7 +10,7 @@
         margin: 0;
         height: 100%;
         overflow: hidden;
-        background: #111;
+        background: #10110e;
       }
       #game {
         display: block;
@@ -19,10 +19,18 @@
         outline: none;
         touch-action: none;
       }
+      /* Over everything but co-op's status line (z-index 45) until the first real frame (main.ts). */
+      #cover {
+        position: fixed;
+        inset: 0;
+        z-index: 44;
+        background: #10110e;
+      }
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
+    <div id="cover"></div>
     <script type="module" src="/src/app/main.ts"></script>
   </body>
 </html>

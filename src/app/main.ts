@@ -567,10 +567,13 @@ function boostPicture(id: string, renderer: Renderer): string {
   if (effect?.kind !== 'card' || effect.card.effect.kind !== 'squad') {
     return boostIcon(id) ?? '';
   }
-  const { vehicle } = effect.card.effect.unit;
+  const { vehicle, followers } = effect.card.effect.unit;
   return vehicle.infantry === undefined
     ? renderer.vehiclePicture(vehicle)
-    : renderer.vehicleProfile(vehicle).src;
+    : renderer.squadPicture(
+        vehicle,
+        (followers ?? []).map((man) => man.vehicle),
+      );
 }
 
 /** The Player stats page's pictures, names and sizes. */
@@ -634,6 +637,17 @@ function loadQuery(query: string): void {
   } else {
     window.location.search = query;
   }
+}
+
+/** Joining a co-op match, the page stays covered at most this long (ms since it opened), so there is a way out. */
+const COVER_LIMIT_MS = 15_000;
+
+/**
+ * Takes away the dark sheet `index.html` starts with, once there is a real
+ * frame to show. Until then the canvas holds what `Renderer.warmUp` drew.
+ */
+function liftCover(): void {
+  document.getElementById('cover')?.remove();
 }
 
 async function start(): Promise<void> {
@@ -771,9 +785,10 @@ async function start(): Promise<void> {
     onPlayerHit: (kill: boolean) => crosshair.flashHit(kill),
   };
   // Physics loads asynchronously; the first session must exist before the first frame.
-  // The main menu has a battle behind it (menu battle plan), but not the co-op lobby. Every match
-  // solo starts by reloading, so a page that opens on the menu needs no run of its own.
-  const battles = debug.battle && coop === undefined;
+  // The main menu and the co-op lobby have a battle behind them (menu battle plan). Every match
+  // starts by reloading, so a page that opens on the menu needs no run of its own; one that joins
+  // a co-op match waits for the run the relay deals. In co-op each page has its own battle.
+  const battles = (): boolean => debug.battle && (coop === undefined || coop.phase === 'lobby');
   const battleDeps = {
     ...deps,
     battle: true,
@@ -781,7 +796,7 @@ async function start(): Promise<void> {
     onPlayerHit: () => undefined,
   };
   const opensOnMenu =
-    flow.state === 'title' && sessionStorage.getItem(MATCH_STARTING) === null && battles;
+    flow.state === 'title' && sessionStorage.getItem(MATCH_STARTING) === null && battles();
   /** What this run was built with: Start builds it anew if you drive another by then. */
   let builtWith = driving;
   /** A run for the title is a battle; its seed is never the pinned one. */
@@ -1242,7 +1257,7 @@ async function start(): Promise<void> {
     menu.hide();
     session.dispose();
     renderer.resetWorld();
-    session = await buildSession(battles && next === 'title', seed);
+    session = await buildSession(next === 'title' && battles(), seed);
     menuBattle = new MenuBattle(debug.quality === 'low');
     fade.set(session.battle === undefined ? 0 : 1);
     renderer.setShake(live.shake && session.battle === undefined);
@@ -1299,7 +1314,7 @@ async function start(): Promise<void> {
     const afterRun = flow.outcome !== undefined;
     if (!onward || garageLast !== 'Start') {
       flow.leaveGarage();
-      if (garageLast === 'Start' && !afterRun && battles) {
+      if (garageLast === 'Start' && !afterRun && battles()) {
         toTitle(); // a run waits here: the main menu has its battle again
       }
       return;
@@ -2090,8 +2105,14 @@ async function start(): Promise<void> {
     }
     const fighters = simulation.world
       .ofType(Vehicle)
-      .map(({ transform, faction }) => ({ at: transform.position, side: faction }));
-    renderer.look(menuCamera.update(fighters, step.run === 'still' ? 0 : seconds));
+      .map(({ id, transform, faction }) => ({ id, at: transform.position, side: faction }));
+    if (step.run === 'opening') {
+      menuCamera.cut(); // in the dark: the picture comes up already on a fight
+    }
+    const view = menuCamera.update(fighters, step.run === 'still' ? 0 : seconds, ({ id, at }, to) =>
+      simulation.queries.lineOfSight(at, to, { viewer: id, throughSmoke: true }),
+    );
+    renderer.look(view);
     return step.run === 'still';
   };
 
@@ -2331,6 +2352,9 @@ async function start(): Promise<void> {
       );
     }
     showCrosshair(steadyPlay ? command.aimPoint : undefined);
+    if (coop?.phase !== 'match' || flow.state !== 'title' || nowMs > COVER_LIMIT_MS) {
+      liftCover(); // but not on the lobby shown while a match is being joined
+    }
     lastCpuSeconds = (performance.now() - cpuStarted) / 1000;
     lastSimSeconds = simSeconds;
   };
@@ -2338,5 +2362,6 @@ async function start(): Promise<void> {
 }
 
 start().catch((error: unknown) => {
+  liftCover();
   console.error('Hardpoint failed to start', error);
 });

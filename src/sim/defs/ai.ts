@@ -106,6 +106,8 @@ export const INSURGENT_AI: AiDef = {
     // Worth a drive of up to 24 u to come at you from the side.
     flank: { penalty: 24, angle: degToRad(90) },
     push: { closeTo: 0, clearAhead: 1 },
+    // Brendan, 2026-12-29: hunting you, they should break your cover more often. Heavies do too.
+    breach: { after: 0.75, within: 5 },
   },
 };
 

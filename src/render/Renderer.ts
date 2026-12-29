@@ -66,7 +66,7 @@ import { FogView } from './fog/FogView';
 import type { SightFan } from './fog/SightFan';
 import type { EntityView } from './views/EntityView';
 import { InfantryView } from './views/InfantryView';
-import { soldierTexture } from './views/infantry/soldierModel';
+import { soldierSheetUrl, soldierTexture } from './views/infantry/soldierModel';
 import { TankView } from './views/TankView';
 import { SentryView } from './views/SentryView';
 import { BarricadeView } from './views/BarricadeView';
@@ -76,6 +76,7 @@ import { damageEffects, damageVent, steadyPuffs } from './views/tank/damageLook'
 import { WalkerView } from './views/WalkerView';
 import { WreckView } from './views/WreckView';
 import { Projectile } from '../sim/combat/Projectile';
+import { readSheet } from './pictures/sheetColors';
 import { warmUpShots } from './warmUpShots';
 import { warmUpSoldier } from './warmUpSoldier';
 import { warmUpWreck } from './warmUpWreck';
@@ -351,6 +352,8 @@ export class Renderer {
         new Promise<void>((resolve) => Texture.WhenAllReady(sheets, resolve)),
         new Promise((resolve) => setTimeout(resolve, SHEETS_WAIT_MS)),
       ]);
+      // For the garage's pictures of squads; nothing waits for it.
+      void readSheet(soldierTexture(this.scene, 'player'), soldierSheetUrl('player'));
     }
     const canvas = this.engine.getRenderingCanvas();
     const extras = [...warmUpShots(), warmUpSoldier(), warmUpWreck()];
@@ -382,6 +385,11 @@ export class Renderer {
   /** A kind of vehicle in color, from ahead and above, in your colors. */
   vehiclePicture(def: VehicleDef): string {
     return this.pictures.vehicle(def);
+  }
+
+  /** A squad in color, in your colors: its leader and two of the others. */
+  squadPicture(leader: VehicleDef, others: readonly VehicleDef[]): string {
+    return this.pictures.squad(leader, others);
   }
 
   /** A kind of vehicle from above, in your colors, for the hull compass (C10). */

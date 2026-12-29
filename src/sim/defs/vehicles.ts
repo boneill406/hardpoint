@@ -1,7 +1,13 @@
 import { degToRad } from '../core/angles';
 import type { HardpointDef, VehicleDef } from '../vehicles/VehicleDef';
 import { HEAVY_ARMOR, SCOUT_ARMOR, TANK_ARMOR } from './armor';
-import { HEAVY_TANK_CANNON, HEAVY_TANK_MG, LIGHT_TANK_CANNON, SCOUT_MG } from './enemyWeapons';
+import {
+  ALLY_TANK_CANNON,
+  HEAVY_TANK_CANNON,
+  HEAVY_TANK_MG,
+  LIGHT_TANK_CANNON,
+  SCOUT_MG,
+} from './enemyWeapons';
 import { LIGHT_CANNON, HEAVY_MG, MACHINE_GUN, MINE_LAYER, MISSILE_POD } from './weapons';
 
 // Vehicle tuning (GDD §3, §5; M2 plan D3, D4). Starting values: edit and save,
@@ -43,6 +49,19 @@ const REAR: HardpointDef = {
   height: 0,
 };
 
+/** The player's tank's tracks, which an allied one's are a slower version of. */
+const MEDIUM_TRACKS = {
+  kind: 'tracked',
+  topSpeed: 7,
+  reverseFactor: 0.6,
+  accelTime: 0.4,
+  stopTime: 0.25,
+  shiftTime: 0.15,
+  turnRate: 2.3,
+  turnAccelTime: 0.1,
+  grip: 40,
+} as const;
+
 export const PLAYER_TANK: VehicleDef = {
   name: 'Player tank',
   leavesWreck: true,
@@ -51,17 +70,7 @@ export const PLAYER_TANK: VehicleDef = {
   hull: { length: 2.4, width: 1.6 },
   health: 100,
   armor: TANK_ARMOR,
-  locomotion: {
-    kind: 'tracked',
-    topSpeed: 7,
-    reverseFactor: 0.6,
-    accelTime: 0.4,
-    stopTime: 0.25,
-    shiftTime: 0.15,
-    turnRate: 2.3,
-    turnAccelTime: 0.1,
-    grip: 40,
-  },
+  locomotion: MEDIUM_TRACKS,
   turret: {
     traverseRate: 4.0,
     spinUpTime: 0.05,
@@ -72,6 +81,20 @@ export const PLAYER_TANK: VehicleDef = {
   maxRecoil: 'high',
   hardpoints: [MAIN_GUN, COAX, REAR],
   loadout: { main: LIGHT_CANNON, coax: MACHINE_GUN, rear: MINE_LAYER },
+};
+
+/**
+ * A computer ally in a tank like yours (a boost): slower, a little thinner,
+ * with weaker guns and no deployable.
+ */
+export const ALLY_TANK: VehicleDef = {
+  ...PLAYER_TANK,
+  name: 'Medium tank',
+  health: 85,
+  locomotion: { ...MEDIUM_TRACKS, topSpeed: 4.5, turnRate: 1.6 },
+  turret: { ...PLAYER_TANK.turret, traverseRate: 2.2 },
+  hardpoints: [MAIN_GUN, COAX],
+  loadout: { main: ALLY_TANK_CANNON, coax: HEAVY_TANK_MG },
 };
 
 /**

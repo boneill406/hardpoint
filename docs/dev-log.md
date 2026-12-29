@@ -58,6 +58,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Brendan's notes: loading, lobby battle, menu camera, soldier pictures, boosts, cover — 2026-12-29 (1.10.0)
+
+- **The screen that flashed while loading** was the game drawing an explosion, a wreck and a shot in advance (`warmUp`, P59), left on the canvas until the first real frame. A dark sheet now covers the page until then. Checked by logging the page every 30 ms as it loads.
+- **The co-op lobby** has a battle behind it, and its menu in the left column. Each page fights its own; nothing crosses the wire. Checked with two pages through to a match.
+- **Menu camera:** it followed whichever two enemies were closest, so two fights about as close pulled it to and fro. It now stays with a fight until it is decided, or 12 s and one twice as close; eases between them; looks from higher; and goes round to a side nothing hides the fight from (T-302).
+- **Soldier pictures** on the boosts are three of the squad in color, from the model, in place of a silhouette. The summary and stats keep silhouettes for everything.
+- **Boosts:** an allied Humvee (10 stars) and medium tank (16). The medium is new (`ALLY_TANK`): your tank, slower, 85 armor, weaker guns. Also in the playtest panel.
+- **Cover:** hunting tanks on either side shoot away what their target hides behind (T-301). With a player sitting behind a crate, light and heavy tanks broke it in 12 of 12 tries (0 before), and a heavy's first hit came at 2.4 s instead of 5.6. In menu battles 2.1 crates a minute go, up from 1.7. 34 soak runs: no rule broken.
+
 ### Records and challenges; garage labels and stars — 2026-12-29 (1.9.0)
 
 **Built** ([plan](plans/records.md)): the best run on each map and in each vehicle (map cards, Player stats → Records, "New best" on the summary), and 17 challenges that pay stars once (main menu → Challenges). Both are worked out from saves, so earlier play counts.

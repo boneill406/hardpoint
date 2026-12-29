@@ -62,6 +62,13 @@ export interface SimQueries {
    */
   firstHitPoint(from: Vec2, to: Vec2, radius: number, ignore?: EntityId): Vec2 | undefined;
   /**
+   * Where a shot from `from` meets the first piece of cover hiding `target`,
+   * if all that hides it is cover `viewer` can shoot away: crates, wrecks, and
+   * barricades that aren't its own side's, two pieces at most. Undefined if it
+   * is in plain view, or a wall, pillar, smoke or another tank is in the way too.
+   */
+  breakableCover(from: Vec2, viewer: VehicleView, target: VehicleView): Vec2 | undefined;
+  /**
    * Waypoints from `from` to `to` (see `Pathfinder.findPath`). With `forVehicle`,
    * cells near every *other* vehicle cost extra, so tanks route around each
    * other (plan D6). With `stealth`, so do cells `watcher` can see and cells

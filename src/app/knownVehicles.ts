@@ -5,12 +5,14 @@ import {
   ROCKET_SOLDIER,
   SERGEANT,
 } from '../sim/defs/infantry';
+import { ALLY_TANK } from '../sim/defs/vehicles';
 import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import { CHASSIS, playerVehicle } from './playerVehicle';
 
 const KNOWN: ReadonlyMap<string, VehicleDef> = new Map(
   [
     ...CHASSIS.map(playerVehicle),
+    ALLY_TANK,
     RIFLEMAN,
     SERGEANT,
     MACHINE_GUNNER,
