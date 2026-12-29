@@ -3,6 +3,7 @@ import type { BoxDef } from '../../../src/sim/arena/ArenaDef';
 import { NavGrid } from '../../../src/sim/ai/NavGrid';
 import { Vec2 } from '../../../src/sim/core/Vec2';
 import { NAV_GRID } from '../../../src/sim/defs/ai';
+import { HEAVY } from '../../../src/sim/defs/enemies';
 import { ROOM_FLOOR } from '../../../src/sim/defs/rooms';
 import { PLAYER_TANK } from '../../../src/sim/defs/vehicles';
 import { SLICE_WAVES } from '../../../src/sim/defs/waves';
@@ -23,13 +24,21 @@ const MAPS = [
   ...WAVE_MAP_NAMES.map((name) => ({
     name,
     map: WAVE_MAPS[name],
-    size: ROOM_FLOOR.room,
-    gates: 8,
+    ...(name === 'alcoves'
+      ? { size: { width: 69, depth: 30 }, gates: 11, gateClear: 3 }
+      : { size: ROOM_FLOOR.room, gates: 8, gateClear: RULES.gateClear }),
   })),
-  { name: 'co-op', map: COOP_ARENA, size: { width: 60, depth: 52 }, gates: 7 },
+  {
+    name: 'co-op',
+    map: COOP_ARENA,
+    size: { width: 60, depth: 52 },
+    gates: 7,
+    gateClear: RULES.gateClear,
+  },
 ];
 
-describe.each(MAPS)('wave map $name', ({ map, size, gates }) => {
+describe.each(MAPS)('wave map $name', ({ name, map, size, gates, gateClear }) => {
+  const walls = map.innerWalls ?? [];
   const pieces = [...map.pillars, ...map.crates];
 
   it('is its size, every piece on its floor', () => {
@@ -40,7 +49,8 @@ describe.each(MAPS)('wave map $name', ({ map, size, gates }) => {
     }
   });
 
-  it('leaves a tank room between pieces, or has them touch', () => {
+  // Alcoves has gaps only soldiers fit through, on purpose; its routes are checked below.
+  it.skipIf(name === 'alcoves')('leaves a tank room between pieces, or has them touch', () => {
     pieces.forEach((piece, i) => {
       for (const other of pieces.slice(i + 1)) {
         const gap = gapBetween(piece, other);
@@ -54,17 +64,18 @@ describe.each(MAPS)('wave map $name', ({ map, size, gates }) => {
     for (const gate of map.gates) {
       const onWall =
         Math.abs(Math.abs(gate.position.x) - map.width / 2) < 1e-9 ||
-        Math.abs(Math.abs(gate.position.z) - map.depth / 2) < 1e-9;
+        Math.abs(Math.abs(gate.position.z) - map.depth / 2) < 1e-9 ||
+        walls.some((wall) => gapBetween(point(gate.position), wall) < 1e-9);
       expect(onWall, gate.name).toBe(true);
       for (const piece of pieces) {
         expect(gapBetween(point(gate.position), piece), gate.name).toBeGreaterThanOrEqual(
-          RULES.gateClear - 1e-9,
+          gateClear - 1e-9,
         );
       }
     }
     // Your tank's hull, half its length round where you start, clear of every piece.
     const hull = PLAYER_TANK.hull.length / 2;
-    for (const piece of pieces) {
+    for (const piece of [...pieces, ...walls]) {
       expect(gapBetween(point(map.playerStart.position), piece)).toBeGreaterThan(hull);
     }
   });
@@ -72,7 +83,7 @@ describe.each(MAPS)('wave map $name', ({ map, size, gates }) => {
   it('lets a tank drive from every spot a gate puts one, to where you start, and walls off no ground', () => {
     const grid = new NavGrid(
       { minX: -map.width / 2, maxX: map.width / 2, minZ: -map.depth / 2, maxZ: map.depth / 2 },
-      pieces,
+      [...pieces, ...walls],
       NAV_GRID,
     );
     const regionAt = (at: Vec2): number => {
@@ -90,6 +101,13 @@ describe.each(MAPS)('wave map $name', ({ map, size, gates }) => {
       for (const offset of [0, -0.5, 0.5]) {
         const spot = center.add(across.scale(offset * spacing));
         expect(regionAt(spot), `${spot.x.toFixed(2)}, ${spot.z.toFixed(2)}`).toBe(yours);
+        // The widest hull there is clear of the walls: near a corner, one of two came out inside one.
+        const half = HEAVY.vehicle.hull.width / 2;
+        expect(map.width / 2 - Math.abs(spot.x)).toBeGreaterThan(half);
+        expect(map.depth / 2 - Math.abs(spot.z)).toBeGreaterThan(half);
+        for (const wall of walls) {
+          expect(gapBetween(point(spot), wall)).toBeGreaterThan(half);
+        }
       }
     }
     let open = 0;

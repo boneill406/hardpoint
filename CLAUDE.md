@@ -31,7 +31,7 @@ _(Update this list if they change; README.md has the same table.)_
 - Hosted (ADR-0012): `npm run relay:dev` builds and runs the hosted game and relay locally (`wrangler dev`, no account); `npm run deploy` builds and publishes it to Cloudflare (after `npx wrangler login` once); `npm run deploy:ci` (lint, tests, then deploy) is what Cloudflare runs on each push to `main` once connected (ADR-0013), so a merge changes the live game; co-op there: main menu → Multiplayer → Host, Copy link
 - `npm run build`: production build
 - `npm test`: Vitest (single run); `npm run test:watch` re-runs on save
-- `npm run soak`: whole runs of the slice played by AI pilots with no graphics, checked every tick (160 runs, and 18 on the wave maps, ~4 min; `SOAK_SEEDS=`, `SOAK_FROM=`, `MAP_SOAK=all`); a few of them also run in `npm test`
+- `npm run soak`: whole runs of the slice played by AI pilots with no graphics, checked every tick (160 runs, and 20 on the wave maps, ~4 min; `SOAK_SEEDS=`, `SOAK_FROM=`, `MAP_SOAK=all`); a few of them also run in `npm test`
 - `npm run soak:arsenal`: the same with every weapon on every vehicle that can carry it (288 runs, ~5 min; `ARSENAL_SEEDS=`)
 - `npm run lint` / `npm run typecheck` / `npm run format` (`format:check` in CI; Prettier skips `*.md`)
 

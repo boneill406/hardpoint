@@ -58,6 +58,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · Alcoves, Brendan's sketch as a wave map; fog off by default
+
+Version 1.3.0. **Alcoves** (`?map=alcoves`, the map browser): his 69 × 30 sketch, kept as the sketcher wrote it in `defs/waveMaps` and read by `arenaFromSketch`; its cutouts are inner walls, and it is the first wave map with gates on them. **Fog** starts off in every mode (T-294).
+
+- **Changed from his drawing:** (1) the crate at (30.25, 1.75) is 1.5 u further up. It left 3 u, which shut out every enemy tank in the east half; half a unit up was enough on the grid, but a tank and a scout got stuck there in the soak. (2) The ten corner gates are 3 u from the end wall instead of 1.5: one of two tanks side by side came out inside the wall. (3) You start facing out of your alcove, not into the wall.
+- **Checked:** the wave map tests now know inner walls and that a gate's tanks come out clear of them. 24 soak runs on fresh seeds: 22 clean, no tank stuck or in a wall. Two had one report each: a squad that stood at its gate over 10 s (seed 6, patient), and a rocket soldier who walked 10 u in your sight before firing (seed 5, patient).
+- **Known:** in chase, the camera starts behind the wall at your back until you drive off.
+- **Plan:** garage step 2, [menu-battle](plans/menu-battle.md), waiting for approval.
+
 ### 2026-12-28 · Fog of war, overhead view
 
 Brendan's idea ([design](design/enemy-variety.md) §2), version 1.2.0. From overhead, enemies nobody on your side can see fade out, and the ground out of sight lies under a drifting haze. On in every mode; the playtest panel switches it live, `?fog=off` at the start. New: `render/fog/SightFan` (what one eye sees), `app/FogOfWar` (who shows, whose turn to look again), `render/fog/FogView` (the haze), `EntityView.setShown`; `GameSession.sees` gates arrows, bars, numbers, signs, casings and the pad's lob lock (T-158). Picture and HUD only: the sim is untouched. Trade-offs T-292, T-293.

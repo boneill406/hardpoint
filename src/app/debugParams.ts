@@ -57,7 +57,7 @@ export interface DebugParams {
    * (M3-5; brief since P5). On by default (Brendan); `?hp=off` hides them.
    */
   readonly hp: boolean;
-  /** Fog of war, overhead view only: enemies out of your side's sight hidden, that ground hazy. `?fog=off`. */
+  /** Fog of war, overhead view only: enemies out of your side's sight hidden, that ground hazy. Off unless `?fog=on`. */
   readonly fog: boolean;
   /**
    * `waves` (default): the real run, wave survival (M5). `sandbox`: the debug
@@ -445,7 +445,7 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     label: 'Fog of war',
     group: 'Feel',
     kind: 'toggle',
-    default: 'on',
+    default: 'off',
     help: 'Overhead view: hides enemies nobody on your side can see, under a haze. The playtest panel switches it without a reload',
   },
   {
@@ -765,7 +765,7 @@ export function readDebugParams(search: string): DebugParams {
     view: viewValid ? view : 'chase',
     armor: armorValid ? armor : undefined,
     hp: params.get('hp') !== 'off',
-    fog: params.get('fog') !== 'off',
+    fog: params.get('fog') === 'on',
     mode: modeValid ? mode : 'waves',
     doors: doorsValid ? doors : 'shut',
     wave: waveValid ? wave : 1,

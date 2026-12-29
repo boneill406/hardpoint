@@ -31,6 +31,6 @@ Brendan: "the above-looking-down mode … has a cheaty advantage that you can se
 | Something that fires unseen | Its flash and shell show; it doesn't, nor do its smoke, tracks and flames |
 | Clues | Edge arrows, health bars, damage numbers, warning signs and lob lock-on (T-158) only for enemies in sight; gate warnings stay, and so does the hitmarker |
 | Views | Overhead only. Brendan: in chase, obstacles already block your view |
-| Switch | On in every mode; a toggle in the playtest panel, and `?fog=off` |
+| Switch | Off in every mode since 1.3.0 (Brendan, 2026-12-28: "im not sure how i feel about the fog yet"); a toggle in the playtest panel, and `?fog=on` |
 
 **Costs:** lobbing over cover gets harder, since you must guess or remember. On Brendan's Mac the campaign holds 60 fps with it on or off; not yet measured on Liam's.

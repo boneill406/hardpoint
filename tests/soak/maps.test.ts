@@ -4,7 +4,7 @@ import { soakRun } from './soakRun';
 
 // A whole wave run on each of the room sketcher's maps (`?map=`), checked every tick as the
 // slice's are: a patient run (enemies live, drive about and crowd) and a hunting one.
-// `npm test` plays two of them; `MAP_SOAK=all` (set by `npm run soak`) plays all 18.
+// `npm test` plays two of them; `MAP_SOAK=all` (set by `npm run soak`) plays all 20.
 
 const env = import.meta.env as Readonly<Record<string, string | undefined>>;
 interface MapRun {

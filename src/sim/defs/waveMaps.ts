@@ -1,12 +1,14 @@
 import type { ArenaDef, BoxDef, GateDef } from '../arena/ArenaDef';
+import { arenaFromSketch, type RoomSketch } from '../arena/arenaFromSketch';
 import { Vec2 } from '../core/Vec2';
 
 /**
  * Hand-made arenas for wave runs (`?map=`), from the room sketcher: rooms of
  * rooms mode's size (`ROOM_FLOOR.room`, 40 × 34), each enemy gate where the
  * sketcher marks one, and you starting where it puts "You". The first six are
- * the sketcher's own rooms as it starts them; the last three Brendan drew on
- * its blank room (2026-12-24). Without `?map=`, each run's cover is generated
+ * the sketcher's own rooms as it starts them; the next three Brendan drew on
+ * its blank room (2026-12-24); Alcoves is his too, with its own size and gates
+ * (`ALCOVES`). Without `?map=`, each run's cover is generated
  * (`WAVE_ARENA`).
  */
 export const WAVE_MAP_NAMES = [
@@ -19,6 +21,7 @@ export const WAVE_MAP_NAMES = [
   'center-block',
   'twin-blocks',
   'corridors',
+  'alcoves',
 ] as const;
 export type WaveMapName = (typeof WAVE_MAP_NAMES)[number];
 
@@ -82,6 +85,80 @@ function room(name: string, pillars: BoxDef[], crates: BoxDef[]): ArenaDef {
     pillars,
     crates,
   };
+}
+
+/**
+ * Brendan's sketch of 2026-12-28, as the sketcher wrote it: a long lane with
+ * alcoves off both sides, enemy gates on the alcoves' own walls, and crates
+ * set close enough that soldiers fit between them and tanks don't. Changed from
+ * his drawing: the crate at (30.25, 1.75) stood 3 u from the lower block, too
+ * narrow for a tank, which shut every enemy tank in the east half out, so it is
+ * 1.5 u further up; and the gates in the alcoves' corners were 1.5 u from the
+ * end wall, where one of two tanks side by side came out inside it, so they are
+ * 3 u from it.
+ */
+const ALCOVES: RoomSketch = {
+  name: 'Alcoves',
+  floor: [{ l: -21, r: 48, b: -14, t: 16 }],
+  cut: [
+    { l: 8, r: 20, b: 4, t: 16 },
+    { l: -2, r: 10, b: -14, t: -2 },
+    { l: 18, r: 30, b: -14, t: -2 },
+    { l: 28, r: 40, b: 4, t: 16 },
+    { l: -12, r: 0, b: 4, t: 16 },
+  ],
+  gates: [
+    { x: 40, z: 13, faces: '+x' },
+    { x: 10, z: -11, faces: '+x' },
+    { x: 18, z: -11, faces: '-x' },
+    { x: 48, z: 13, faces: '-x' },
+    { x: 20, z: 13, faces: '+x' },
+    { x: 28, z: 13, faces: '-x' },
+    { x: 8, z: 13, faces: '-x' },
+    { x: 0, z: 13, faces: '+x' },
+    { x: 30, z: -11, faces: '+x' },
+    { x: 48, z: -11, faces: '-x' },
+    { x: 39.25, z: -14, faces: '+z' },
+  ],
+  doors: [
+    { x: -16.5, z: 16, faces: '-z' },
+    { x: -16.5, z: -14, faces: '+z' },
+  ],
+  start: { x: -16.5, z: 13.25 },
+  pillars: [{ x: -12, z: -7.5, width: 10, depth: 1 }],
+  crates: [
+    { x: -11.25, z: 1.75 },
+    { x: -14.25, z: 3.25 },
+    { x: 8.75, z: 3.25 },
+    { x: 18.75, z: -1.25 },
+    { x: 28.75, z: 3.25 },
+    { x: -1.25, z: -1.25 },
+    { x: 0.75, z: 4.75 },
+    { x: 7.25, z: 9.25 },
+    { x: 10.75, z: -2.75 },
+    { x: 17.25, z: -2.75 },
+    { x: 27.25, z: 4.75 },
+    { x: 20.75, z: 9.25 },
+    { x: 30.25, z: 3.25 }, // 1.75 as drawn
+    { x: 30.75, z: -4.25 },
+    { x: 33.25, z: 3.25 },
+    { x: 39.25, z: 3.25 },
+    { x: 35.75, z: -4.25 },
+    { x: 37.75, z: 3.25 },
+    { x: 40.75, z: 3.25 },
+    { x: 39.25, z: 1.75 },
+    { x: 47.25, z: -4.25 },
+    { x: 42.25, z: -4.25 },
+    { x: -12.75, z: 1.75 },
+    { x: -14.25, z: 4.75 },
+    { x: 15.75, z: -5.75 },
+  ],
+};
+
+/** `ALCOVES` as an arena, with you facing out of your alcove: a sketch has you facing up, here into the wall. */
+function alcoves(): ArenaDef {
+  const { arena } = arenaFromSketch(ALCOVES);
+  return { ...arena, playerStart: { ...arena.playerStart, heading: Math.PI } };
 }
 
 export const WAVE_MAPS: Readonly<Record<WaveMapName, ArenaDef>> = {
@@ -152,4 +229,5 @@ export const WAVE_MAPS: Readonly<Record<WaveMapName, ArenaDef>> = {
       crate(-3.5, 5),
     ],
   ),
+  alcoves: alcoves(),
 };
