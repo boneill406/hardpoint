@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { coopRelay } from './tools/coopRelay';
 
@@ -22,6 +23,9 @@ function buildStamp(): { readonly id: string; readonly at: number } {
 
 const build = buildStamp();
 
+/** The game's version number, raised in `package.json` with each change (CLAUDE.md, Workflow). */
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+
 /** Writes `version.json` beside the built game: a page left open asks it whether a newer build is live. */
 function versionFile(): Plugin {
   return {
@@ -36,6 +40,7 @@ function versionFile(): Plugin {
 export default defineConfig({
   plugins: [coopRelay(), versionFile()],
   define: {
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(version),
     'import.meta.env.VITE_BUILD_ID': JSON.stringify(build.id),
     'import.meta.env.VITE_BUILD_AT': JSON.stringify(String(build.at)),
   },

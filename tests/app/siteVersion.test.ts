@@ -9,24 +9,26 @@ const site =
     Promise.resolve({ ok, json: () => Promise.resolve(body) });
 
 describe('site version', () => {
-  it('shows the commit alone while the live build is unknown', () => {
-    const line = versionLine(mine, undefined);
-    expect(line).toMatch(/^Version 9041268 · /);
+  it('shows the version number and commit alone while the live build is unknown', () => {
+    const line = versionLine('1.0.1', mine, undefined);
+    expect(line).toMatch(/^Version 1\.0\.1 \(9041268\) · /);
     expect(line).not.toMatch(/latest|reload/);
   });
 
   it('says latest when the site serves this very build', () => {
-    expect(versionLine(mine, { ...mine })).toMatch(/ · latest$/);
+    expect(versionLine('1.0.1', mine, { ...mine })).toMatch(/ · latest$/);
   });
 
   it('asks for a reload when the site has a newer build, even of the same commit', () => {
-    expect(versionLine(mine, { id: '9041268-zzz', at: 2_000_000 })).toMatch(
+    expect(versionLine('1.0.1', mine, { id: '9041268-zzz', at: 2_000_000 })).toMatch(
       /a newer version is out: reload$/,
     );
   });
 
   it('asks for a reload after a rollback to an older build', () => {
-    expect(versionLine(mine, { id: 'dc6cb1c-aaa', at: 5 })).toMatch(/went back a version: reload$/);
+    expect(versionLine('1.0.1', mine, { id: 'dc6cb1c-aaa', at: 5 })).toMatch(
+      /went back a version: reload$/,
+    );
   });
 
   it('reads the live build past the cache', async () => {

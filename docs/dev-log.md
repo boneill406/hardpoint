@@ -58,6 +58,10 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### 2026-12-28 · Version numbers, from 1.0.0
+
+Brendan asked for normal version numbers on the main menu instead of a bare commit: "Version 1.0.0 (9e5aea4) · Dec 28, 7:54 PM · latest". The number is `package.json`'s, stamped in by `vite.config.ts` (`appVersion`); CLAUDE.md's workflow says when to raise it. README: Cloudflare's build watch paths are set after connecting, not on the connect form. **Trade-offs:** T-289.
+
 ### 2026-12-28 · The site shows its version
 
 Brendan asked how to tell whether the hosted site is the latest. The main menu now has a line, "Version 9041268 · Dec 28, 7:45 PM · latest": the build id co-op already compares (T-285), made readable by `app/siteVersion` (pure, tested). A build also writes `version.json` (`vite.config.ts`); the page asks it past the cache at start and each time its tab is looked at again, and says to reload once the site serves another build, newer or rolled back. The dev server says "Dev build". Also committed: `npm audit fix`'s patched dev tools in `package-lock.json`. **Trade-offs:** T-288.

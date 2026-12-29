@@ -28,8 +28,18 @@ export async function askLiveBuild(fetchFn: FetchVersion): Promise<BuildStamp | 
   }
 }
 
-/** The main menu's version line: this page's commit, when it was built, and whether the site has another build. */
-export function versionLine(mine: BuildStamp, live: BuildStamp | undefined): string {
+/** The game's version number, stamped in from `package.json` by `vite.config.ts`. */
+export function appVersion(): string {
+  const version: unknown = import.meta.env.VITE_APP_VERSION;
+  return typeof version === 'string' ? version : 'dev';
+}
+
+/** The main menu's version line: the version number, this page's commit, when it was built, and whether the site has another build. */
+export function versionLine(
+  number: string,
+  mine: BuildStamp,
+  live: BuildStamp | undefined,
+): string {
   const commit = mine.id.split('-')[0] ?? mine.id;
   const built = new Date(mine.at).toLocaleString(undefined, {
     month: 'short',
@@ -37,7 +47,7 @@ export function versionLine(mine: BuildStamp, live: BuildStamp | undefined): str
     hour: 'numeric',
     minute: '2-digit',
   });
-  const version = `Version ${commit} · ${built}`;
+  const version = `Version ${number} (${commit}) · ${built}`;
   if (live === undefined) {
     return version;
   }
