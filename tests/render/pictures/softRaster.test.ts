@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { softRaster, type Triangle } from '../../../src/render/pictures/softRaster';
+import { seenSize, softRaster, type Triangle } from '../../../src/render/pictures/softRaster';
 
 /** An upright square facing +z, `z` forward, 1 u across, in one color. */
 function square(z: number, color: Triangle['color'], half = 0.5): Triangle[] {
@@ -18,6 +18,19 @@ const SIZE = { width: 20, height: 10, margin: 0 };
 const pixel = (picture: Uint8ClampedArray, x: number, y: number): number[] => [
   ...picture.slice((y * SIZE.width + x) * 4, (y * SIZE.width + x) * 4 + 4),
 ];
+
+describe('seenSize', () => {
+  it('is how big the model looks from the view, foreshortened from the side', () => {
+    const face = square(0, [1, 0, 0]);
+    expect(seenSize(face, FRONT).width).toBeCloseTo(1);
+    expect(seenSize(face, FRONT).height).toBeCloseTo(1);
+    expect(seenSize(face, { yaw: Math.PI / 3, pitch: 0 }).width).toBeCloseTo(0.5);
+  });
+
+  it('is nothing for nothing', () => {
+    expect(seenSize([], FRONT)).toEqual({ width: 0, height: 0 });
+  });
+});
 
 describe('softRaster', () => {
   it('fits the model to the frame, centered, clear round it', () => {

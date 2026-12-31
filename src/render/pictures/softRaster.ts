@@ -114,6 +114,26 @@ function framing(points: readonly Point3D[], size: PictureSize): (point: Point3D
   ];
 }
 
+/** How wide and tall triangles look from `view` (u), to size a picture by. */
+export function seenSize(
+  triangles: readonly Triangle[],
+  view: PictureView,
+): { readonly width: number; readonly height: number } {
+  const { right, up } = axes(view);
+  // A loop, not Math.min(...points): a model has thousands of corners.
+  const low = [Infinity, Infinity] as [number, number];
+  const high = [-Infinity, -Infinity] as [number, number];
+  for (const point of triangles.flatMap(({ corners }) => corners)) {
+    [dot(point, right), dot(point, up)].forEach((at, axis) => {
+      low[axis] = Math.min(low[axis] ?? 0, at);
+      high[axis] = Math.max(high[axis] ?? 0, at);
+    });
+  }
+  return triangles.length === 0
+    ? { width: 0, height: 0 }
+    : { width: high[0] - low[0], height: high[1] - low[1] };
+}
+
 /** How brightly a face is lit; whichever way it is wound, the side seen is the side lit. */
 function lit([a, b, c]: readonly [Point3D, Point3D, Point3D]): number {
   const u: Point3D = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];

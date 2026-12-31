@@ -148,7 +148,14 @@ import { boostIcon } from '../ui/boostIcons';
 import { MenuCamera } from '../render/camera/MenuCamera';
 import { Fade } from '../ui/Fade';
 import { MatchTally } from './MatchTally';
-import { matchTotals, parseStats, serializeStats, STATS_KEY } from './PlayerStats';
+import {
+  addTotals,
+  matchTotals,
+  parseStats,
+  PLAYGROUND_STATS_KEY,
+  serializeStats,
+  STATS_KEY,
+} from './PlayerStats';
 import {
   challengeLine,
   challengesContent,
@@ -476,7 +483,9 @@ function menuFor(
     case 'summary': {
       const picture = (vehicle: string, note: string): MenuPicture[] => {
         const def = session.vehicleDefs.get(vehicle);
-        return def === undefined ? [] : [{ ...renderer.vehicleProfile(def), name: vehicle, note }];
+        return def === undefined
+          ? []
+          : [{ ...renderer.listedVehicle(def, 'insurgent'), name: vehicle, note }];
       };
       const defOf = (vehicle: string): VehicleDef | undefined => session.vehicleDefs.get(vehicle);
       const partner = session.partnerId;
@@ -551,7 +560,7 @@ function killBoardRows(session: GameSession, renderer: Renderer): KillBoardRow[]
         const def = defOf(vehicle);
         return def === undefined
           ? []
-          : [{ ...renderer.vehicleProfile(def), name: vehicle, note: `×${count}` }];
+          : [{ ...renderer.listedVehicle(def, 'insurgent'), name: vehicle, note: `×${count}` }];
       }),
     };
   };
@@ -569,7 +578,7 @@ function killBoardRows(session: GameSession, renderer: Renderer): KillBoardRow[]
 /** What you drove, for the summary (P70). "Player tank" would read oddly to the player. */
 function vehiclePicture(def: VehicleDef, renderer: Renderer): MenuPicture {
   const name = vehicleLabel(def);
-  return { ...renderer.vehicleProfile(def), name, note: name };
+  return { ...renderer.listedVehicle(def, 'player'), name, note: name };
 }
 
 /** A boost's card: the unit that joins you, or a drawing of what it does. */
@@ -590,11 +599,11 @@ function boostPicture(id: string, renderer: Renderer): string {
 /** The Player stats page's pictures, names and sizes. */
 function statsLook(renderer: Renderer): StatsLook {
   return {
-    picture: (vehicle, note) => {
+    picture: (vehicle, note, side) => {
       const def = vehicleNamed(vehicle);
       return def === undefined
         ? []
-        : [{ ...renderer.vehicleProfile(def), name: vehicleLabel(def), note }];
+        : [{ ...renderer.listedVehicle(def, side), name: vehicleLabel(def), note }];
     },
     nameOf: (vehicle) => {
       const def = vehicleNamed(vehicle);
@@ -991,6 +1000,8 @@ async function start(): Promise<void> {
   let matchTally = new MatchTally();
   let panelUsed = false;
   let statsWait = 0;
+  const statsKey = debug.arsenal ? PLAYGROUND_STATS_KEY : STATS_KEY;
+  /** What challenges are worked out from: nothing from the playground. */
   const facts = (): ChallengeFacts => ({
     stats: parseStats(localStorage.getItem(STATS_KEY)),
     records: parseRecords(localStorage.getItem(RECORDS_KEY)),
@@ -1056,18 +1067,21 @@ async function start(): Promise<void> {
       outcome: flow.outcome,
       timeOnly: debug.mode === 'sandbox' || panelUsed || testPanel.invincible || testPanel.holding,
     });
-    const saved = parseStats(localStorage.getItem(STATS_KEY));
-    localStorage.setItem(STATS_KEY, serializeStats(matchTally.save(saved, match)));
-    if (match.played > 0) {
+    const saved = parseStats(localStorage.getItem(statsKey));
+    localStorage.setItem(statsKey, serializeStats(matchTally.save(saved, match)));
+    if (match.played > 0 && !debug.arsenal) {
       keepRecord(summary.wavesCleared);
     }
     statsWait = 0;
   };
   window.addEventListener('pagehide', saveStats);
   const statsPictures = statsLook(renderer);
-  titleMenus.setStats((page, back, selected) =>
-    playerStatsContent(facts().stats, facts().records, page, statsPictures, back, selected),
-  );
+  titleMenus.setStats((page, back, selected) => {
+    const { stats, records } = facts();
+    const playground = parseStats(localStorage.getItem(PLAYGROUND_STATS_KEY));
+    const all = addTotals(stats, playground);
+    return playerStatsContent(all, records, page, statsPictures, back, selected);
+  });
   titleMenus.setProgress(
     (back) => challengesContent(unlocks, facts(), back),
     (map) => {

@@ -5,15 +5,14 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 ## The garage plan, built while he was away (Claude, 2026-12-29)
 Playtest rows P135–P141. Ask him:
 - **Vehicles:** is each worth driving (scout 15★, heavy 25★, walker 35★)? Balanced only from numbers and AI pilots (T-300).
-- **Light cannon:** free, and the best steady damage of any weapon (28 a second; heavy cannon 22, railgun 14). Raise the others, lower it, or leave it?
+- **Weapons:** he wants all of them rebalanced and rethought (2026-12-31). In discussion; no numbers change until it is agreed.
 - **Prices and pay:** paints 3–8★, decals 2–8★, ally Humvee 10★, ally medium tank 16★, 17 challenges paying 89★.
 - **Tanks breaking cover** (T-301): does cover go too fast? Nothing puts crates back.
 - **Menu battle:** does it hold the frame rate, now also behind the co-op lobby?
 - **On the pad:** none of the new screens or the walker's layout has been tried.
-- **Playground runs** count for records and challenges: right?
 
-## Alcoves (Brendan, 2026-12-28)
-He has changes to make to the map. **Ask him what they are.**
+## Alcoves (Brendan, 2026-12-31)
+"A bit too narrow and the alcoves should be deeper": the lane is 10 u across (was 6) and the alcoves 16 u deep (were 12) since 1.12.0. Right now? The alcoves are still 8 u wide.
 
 ## Fog of war (Claude, 2026-12-28)
 Off since 1.3.0: Brendan isn't sure of it yet. Keep, change or drop? To try it: V for the overhead view, then the playtest panel (T) → Fog of war. Is the haze clear but not distracting? Is lobbing over cover still worth it when you can't see the target? On Liam's Mac: does the frame rate drop with it on (playtest panel, T)?

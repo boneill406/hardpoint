@@ -17,7 +17,7 @@ _Status: built 2026-12-29 (1.9.0). Step 6 of the [garage plan](garage.md). Built
 
 ## What counts
 
-The same matches the player stats count: not the sandbox, and not a match where the playtest panel or invincibility was used. The playground (`?arsenal=on`) counts.
+The same matches the player stats count: not the sandbox, and not a match where the playtest panel or invincibility was used. The playground (`?arsenal=on`) counts for neither (Brendan, 2026-12-31): its stats are kept apart and still show on the Player stats page.
 
 ## Files
 

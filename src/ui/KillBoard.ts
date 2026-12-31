@@ -19,7 +19,7 @@ const CSS = `
 `;
 
 /** How big the board's pictures are drawn: px per u (the summary's are 24). */
-const PICTURE_SCALE = 11;
+const PICTURE_SCALE = 16;
 
 /** One player's line: who, how many kills, and a picture of each kind with its count. */
 export interface KillBoardRow {
@@ -32,7 +32,7 @@ export interface KillBoardRow {
 
 /**
  * The scoreboard while Tab is held: each player's kills, by kind of enemy
- * with its picture (the summary's, `VehicleProfiles`). Redrawn only when it
+ * with its picture (the summary's, `ModelPictures`). Redrawn only when it
  * changes, so holding Tab costs nothing per frame.
  */
 export class KillBoard {

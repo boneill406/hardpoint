@@ -20,6 +20,7 @@ import type { Entity, EntityId } from '../sim/core/Entity';
 import type { Transform } from '../sim/core/Transform';
 import { Vec2 } from '../sim/core/Vec2';
 import { Vehicle } from '../sim/vehicles/Vehicle';
+import type { Faction } from '../sim/vehicles/Faction';
 import type { VehicleDef } from '../sim/vehicles/VehicleDef';
 import { SliceCamera, type CameraPreset, type GroundBounds } from './camera/SliceCamera';
 import { LookCamera, type LookView } from './camera/LookCamera';
@@ -83,8 +84,7 @@ import { warmUpWreck } from './warmUpWreck';
 import type { Death } from './views/infantry/deaths';
 import { RagdollWorld } from './ragdoll/RagdollWorld';
 import type { MuzzlePose } from './views/muzzlePose';
-import { VehicleProfiles, type VehicleProfile } from './VehicleProfiles';
-import { ModelPictures } from './pictures/ModelPictures';
+import { ModelPictures, type ListedPicture } from './pictures/ModelPictures';
 import { VehicleTopViews, type VehicleTopView } from './VehicleTopViews';
 import { FLIGHT_HEIGHT, ProjectileView } from './views/ProjectileView';
 
@@ -241,7 +241,6 @@ export class Renderer {
   private readonly scene: Scene;
   private paused = false;
   private readonly particleHold = new ParticleHold();
-  private readonly profiles: VehicleProfiles;
   private readonly topViews: VehicleTopViews;
   private readonly pictures: ModelPictures;
   private readonly sliceCamera: SliceCamera;
@@ -314,7 +313,6 @@ export class Renderer {
     this.bridge = new RenderBridge(this.scene, options);
     this.bridge.setArena(options.arena);
     this.wearsModels = options.soldiers !== undefined;
-    this.profiles = new VehicleProfiles(this.scene, this.bridge);
     this.topViews = new VehicleTopViews(this.scene, this.bridge);
     this.pictures = new ModelPictures(this.scene, this.bridge);
     this.vfx = new Vfx(this.scene, FLIGHT_HEIGHT.slug);
@@ -352,8 +350,10 @@ export class Renderer {
         new Promise<void>((resolve) => Texture.WhenAllReady(sheets, resolve)),
         new Promise((resolve) => setTimeout(resolve, SHEETS_WAIT_MS)),
       ]);
-      // For the garage's pictures of squads; nothing waits for it.
-      void readSheet(soldierTexture(this.scene, 'player'), soldierSheetUrl('player'));
+      // For pictures of soldiers (the garage, the summary); nothing waits for it.
+      for (const side of ['insurgent', 'player'] as const) {
+        void readSheet(soldierTexture(this.scene, side), soldierSheetUrl(side));
+      }
     }
     const canvas = this.engine.getRenderingCanvas();
     const extras = [...warmUpShots(), warmUpSoldier(), warmUpWreck()];
@@ -372,9 +372,9 @@ export class Renderer {
     canvas?.style.removeProperty('visibility');
   }
 
-  /** A side-on picture of a kind of vehicle, taken from the model the game draws (P47). */
-  vehicleProfile(def: VehicleDef): VehicleProfile {
-    return this.profiles.of(def);
+  /** A kind of vehicle in a side's colors, sized to stand in a line with others (P47). */
+  listedVehicle(def: VehicleDef, faction: Faction): ListedPicture {
+    return this.pictures.listedVehicle(def, faction);
   }
 
   /** A weapon by itself in color, or what a deployable puts down, for its card (garage plan step 3). */

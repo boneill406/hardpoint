@@ -40,7 +40,7 @@ interface Face {
 
 /**
  * Pictures of vehicles from above for the hull compass (C10): your own
- * vehicle as the game draws it, in its colors. Like `VehicleProfiles`, each
+ * vehicle as the game draws it, in its colors. Like `ModelPictures`, each
  * is made once from the game's model, built off to the side, its triangles
  * flattened (here onto the ground) and filled, lowest first.
  */

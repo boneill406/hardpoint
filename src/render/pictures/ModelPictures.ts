@@ -6,6 +6,7 @@ import { Prop } from '../../sim/arena/Prop';
 import type { Transform } from '../../sim/core/Transform';
 import { Vec2 } from '../../sim/core/Vec2';
 import { IDLE_COMMAND } from '../../sim/vehicles/VehicleCommand';
+import type { Faction } from '../../sim/vehicles/Faction';
 import type { VehicleDef } from '../../sim/vehicles/VehicleDef';
 import { createVehicle } from '../../sim/vehicles/VehicleFactory';
 import type { RenderBridge } from '../RenderBridge';
@@ -16,13 +17,23 @@ import { FittedGun } from '../views/tank/guns/FittedGun';
 import { paletteFor } from '../views/tank/palettes';
 import { TankParts } from '../views/tank/TankParts';
 import { modelTriangles } from './modelTriangles';
-import { softRaster, type PictureSize, type PictureView, type Triangle } from './softRaster';
+import {
+  seenSize,
+  softRaster,
+  type PictureSize,
+  type PictureView,
+  type Triangle,
+} from './softRaster';
 
 /** From ahead of its right side and above, its nose to the right of the picture. */
 const VIEW: PictureView = { yaw: 1.05, pitch: 0.42 };
 /** px, twice the size they are shown at (Retina). */
 const GUN_PICTURE: PictureSize = { width: 288, height: 168, least: 0.42, margin: 10 };
 const VEHICLE_PICTURE: PictureSize = { width: 480, height: 300, margin: 6 };
+/** A listed vehicle (the summary, the stats page, the kill board): px per u, twice what it is shown at. */
+const LISTED_SCALE = 48;
+/** How much bigger than a tank's scale a listed soldier is drawn: at it he would be a few pixels. */
+const LISTED_SOLDIER = 2.5;
 /** Dark parts are lifted toward this gray, to read against a dark card. */
 const LIFT = 0.16;
 /** Long enough for anything that unfolds or rises to have done so (s). */
@@ -32,14 +43,26 @@ const NAME = 'picture';
 const SQUAD_SPOTS: readonly Vec2[] = [Vec2.ZERO, new Vec2(-0.42, 0.34), new Vec2(0.08, -0.58)];
 const AT_REST: Transform = { position: Vec2.ZERO, heading: 0 };
 
+/** A vehicle's picture for a list, and the size to show it at (u): all to one scale, but for soldiers, who are enlarged. */
+export interface ListedPicture {
+  /** An image URL. */
+  readonly src: string;
+  readonly width: number;
+  readonly height: number;
+}
+
 /**
  * Pictures of weapons and vehicles in color (store cards, garage plan step 3),
- * made once each from the models the game itself draws, like
- * `VehicleProfiles`, so a new weapon needs no drawing. A deployable shows what
+ * made once each from the models the game itself draws,
+ * so a new weapon needs no drawing. A deployable shows what
  * it puts down.
  */
 export class ModelPictures {
   private readonly made = new Map<WeaponDef | VehicleDef, string>();
+  private readonly listed: Readonly<Record<Faction, Map<VehicleDef, ListedPicture>>> = {
+    player: new Map(),
+    insurgent: new Map(),
+  };
 
   constructor(
     private readonly scene: Scene,
@@ -63,6 +86,25 @@ export class ModelPictures {
   /** An image URL of the vehicle in your colors. */
   vehicle(def: VehicleDef): string {
     return this.keep(def, VEHICLE_PICTURE, () => this.buildVehicle(def));
+  }
+
+  /** The vehicle in a side's colors, sized to stand in a line with others (P47). */
+  listedVehicle(def: VehicleDef, faction: Faction): ListedPicture {
+    let picture = this.listed[faction].get(def);
+    if (picture === undefined) {
+      const triangles = this.trianglesOf(() => this.buildVehicle(def, Vec2.ZERO, faction));
+      const seen = seenSize(triangles, VIEW);
+      const grown = def.infantry === undefined ? 1 : LISTED_SOLDIER;
+      const width = Math.max(1, Math.ceil(seen.width * grown * LISTED_SCALE));
+      const height = Math.max(1, Math.ceil(seen.height * grown * LISTED_SCALE));
+      picture = {
+        src: toImage(triangles, { width, height, margin: 0 }),
+        width: width / LISTED_SCALE,
+        height: height / LISTED_SCALE,
+      };
+      this.listed[faction].set(def, picture);
+    }
+    return picture;
   }
 
   private keep(
@@ -90,12 +132,16 @@ export class ModelPictures {
     return triangles;
   }
 
-  private buildVehicle(def: VehicleDef, position = Vec2.ZERO): { dispose(): void } {
+  private buildVehicle(
+    def: VehicleDef,
+    position = Vec2.ZERO,
+    faction: Faction = 'player',
+  ): { dispose(): void } {
     const place: Transform = { position, heading: 0 };
     // Never added to a world: just something for the view to read.
     const vehicle = createVehicle(def, {
       transform: place,
-      faction: 'player',
+      faction,
       controller: { decide: () => IDLE_COMMAND },
     });
     const view = this.bridge.createVehicleView(vehicle, NAME);

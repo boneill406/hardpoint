@@ -25,7 +25,7 @@ const MAPS = [
     name,
     map: WAVE_MAPS[name],
     ...(name === 'alcoves'
-      ? { size: { width: 69, depth: 30 }, gates: 11, gateClear: 3 }
+      ? { size: { width: 69, depth: 42 }, gates: 11, gateClear: 3 }
       : { size: ROOM_FLOOR.room, gates: 8, gateClear: RULES.gateClear }),
   })),
   {

@@ -32,7 +32,7 @@ Costs, health and damage start from the game's own defs and are then tuned for t
 A mortar is a short tube lobbing slow shells steeply over a shorter range. A howitzer is a longer, heavier gun: bigger, faster shells, far more range. As the player's tank gun it would be a second mortar (which already reaches 35 u in 40 × 34 arenas), against "few weapons, each distinct". It fits here, and in the main game as an **enemy artillery vehicle** whose shell is announced by a circle on the ground.
 
 ## Building it
-- **Looks:** black silhouettes from the pictures the game already makes of its vehicles side-on (`render/VehicleProfiles`), drawn flat, so it should be light on slow Macs.
+- **Looks:** black silhouettes from the game's own models seen side-on (`render/pictures/ModelPictures` draws them from any angle; the flat silhouettes the summary had went in 1.12.0), drawn flat, so it should be light on slow Macs.
 - **Simulation:** its own small one. The main one is seen from above and has no height (ADR-0005). It stays under `src/sim`'s rules: pure, seeded, fixed tick. Armor by face, cover and pathfinding don't carry over. Needs an ADR first.
 
 ## Prototype

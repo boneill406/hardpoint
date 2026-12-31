@@ -178,7 +178,7 @@ export class RenderBridge {
     return this.drawn.get(id);
   }
 
-  /** A view outside the game, for a picture (`VehicleProfiles`): no silhouette; the caller disposes it. */
+  /** A view outside the game, for a picture (`ModelPictures`): no silhouette; the caller disposes it. */
   createVehicleView(vehicle: Vehicle, name: string): EntityView {
     return vehicleView(this.scene, name, vehicle, 'off', this.fallen, this.modelFor(vehicle));
   }

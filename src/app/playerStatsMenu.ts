@@ -1,3 +1,4 @@
+import type { Faction } from '../sim/vehicles/Faction';
 import type { HardpointSize } from '../sim/vehicles/VehicleDef';
 import type { MenuContent, MenuPicture, MenuRow, MenuTable } from '../ui/MenuScreen';
 import type { PlayerStats, UtilityTotals, WeaponTotals } from './PlayerStats';
@@ -10,8 +11,8 @@ export type StatsPage = (typeof STATS_PAGES)[number];
 
 /** What the page needs from the game: pictures, names and sizes. */
 export interface StatsLook {
-  /** A vehicle's side-on picture with a note under or after it; none for a kind the game no longer has. */
-  readonly picture: (vehicle: string, note: string) => MenuPicture[];
+  /** A vehicle's picture, in a side's colors, with a note under or after it; none for a kind the game no longer has. */
+  readonly picture: (vehicle: string, note: string, side: Faction) => MenuPicture[];
   /** A vehicle's name as the player knows it. */
   readonly nameOf: (vehicle: string) => string;
   readonly weakestFirst: (kills: readonly KillCount[]) => KillCount[];
@@ -86,7 +87,7 @@ function overview(stats: PlayerStats, look: StatsLook): MenuTable[] {
           'Vehicle',
           vehicle === undefined
             ? NONE
-            : { pictures: look.picture(vehicle[0], look.nameOf(vehicle[0])) },
+            : { pictures: look.picture(vehicle[0], look.nameOf(vehicle[0]), 'player') },
         ],
         ['Heavy weapon', gun('large')],
         ['Medium weapon', gun('medium')],
@@ -128,6 +129,7 @@ function kills(stats: PlayerStats, look: StatsLook): MenuTable[] {
   const gallery = (
     label: string,
     byKind: PlayerStats['enemies'],
+    side: Faction,
     textOf: (total: number) => string = whole,
   ): MenuRow => {
     const kinds = Object.entries(byKind)
@@ -136,20 +138,22 @@ function kills(stats: PlayerStats, look: StatsLook): MenuTable[] {
     const total = kinds.reduce((sum, kind) => sum + kind.count, 0);
     const pictures = look
       .weakestFirst(kinds)
-      .flatMap((kind) => look.picture(kind.vehicle, `×${whole(kind.count)}`));
+      .flatMap((kind) => look.picture(kind.vehicle, `×${whole(kind.count)}`, side));
     return [label, { text: textOf(total), pictures, labeled: true }];
   };
   return [
     {
       heading: 'Enemies',
       rows: [
-        gallery('Destroyed', stats.enemies, (total) => withPart(total, stats.runOver, 'run over')),
+        gallery('Destroyed', stats.enemies, 'insurgent', (total) =>
+          withPart(total, stats.runOver, 'run over'),
+        ),
       ],
     },
     {
       heading: 'Friendly fire',
       rows: [
-        gallery('Allies destroyed', stats.allies),
+        gallery('Allies destroyed', stats.allies, 'player'),
         ['Damage to allies', whole(stats.friendlyDamage)],
       ],
     },

@@ -58,6 +58,13 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Color pictures on the summary, a roomier Alcoves, playground kept apart — 2026-12-31 (1.12.0)
+
+- **Pictures:** the summary, Player stats and the Tab kill board showed flat side-on silhouettes. They now show the vehicles as the garage does, in color from the game's models: enemies in tan, yours in your paint, allies in green. One scale for vehicles; soldiers 2.5 times bigger, or they would be a few pixels. `VehicleProfiles` is gone.
+- **Alcoves** (Brendan: "a bit too narrow and the alcoves should be deeper"): the lane is 10 u across, was 6, and the alcoves 16 u deep, were 12. Every crate keeps its place against its wall. Records set on the smaller map stay.
+- **Playground runs** no longer count for records or challenges. Their stats are saved apart and still show on the Player stats page. Matches saved before this stay mixed in.
+- **Checked:** six whole runs on the new Alcoves by the AI pilot, no rule broken; headless looks at the pages, the map and a playground run's saves.
+
 ### Garage 7: paint and decals — 2026-12-29 (1.11.0)
 
 - **Built** ([plan](plans/paint.md)): 8 paints and 7 decals to buy, worn by all your vehicles, on two new garage tabs. The choice is `VehicleDef.livery`, so respawns, wrecks, pictures, the compass and the co-op partner's screen all have it with no code of their own. The last step of the garage plan.

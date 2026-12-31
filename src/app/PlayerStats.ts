@@ -69,6 +69,8 @@ const NO_UTILITY: UtilityTotals = { used: 0, damage: 0, kills: 0 };
 
 /** Where the app keeps them (localStorage). */
 export const STATS_KEY = 'hardpoint.stats';
+/** The playground's matches, kept apart: they show on the stats page but don't count for challenges. */
+export const PLAYGROUND_STATS_KEY = 'hardpoint.stats.playground';
 
 /** What a match's summary doesn't say. */
 export interface MatchFacts {

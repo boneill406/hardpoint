@@ -23,7 +23,7 @@ export type MenuValue =
 
 export interface MenuPicture {
   readonly src: string;
-  /** Size in u: every picture is drawn at one scale, so a heavy tank looks bigger than a scout. */
+  /** Size in u: vehicles are drawn at one scale, so a heavy tank looks bigger than a scout (soldiers are enlarged). */
   readonly width: number;
   readonly height: number;
   /** What it shows, for the tooltip. */
