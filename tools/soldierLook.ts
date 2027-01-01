@@ -109,7 +109,7 @@ class Stand {
     }
     this.walked += SPEEDS[pose] * seconds;
     // He walks along z; the root is moved back so he stays in view.
-    this.pose = stepSoldier(this.pose, new Vec2(0, this.walked), 0, false, seconds);
+    this.pose = stepSoldier(this.pose, new Vec2(0, this.walked), 0, false, false, seconds);
     this.figure.pose(this.pose);
     this.figure.root.position.set(this.x, this.figure.root.position.y, 0);
   }

@@ -145,7 +145,8 @@ export class ModelPictures {
       controller: { decide: () => IDLE_COMMAND },
     });
     const view = this.bridge.createVehicleView(vehicle, NAME);
-    view.update(place, { seconds: SETTLED, alpha: 1 });
+    // A soldier is made standing, as his picture should be; left longer, some would kneel.
+    view.update(place, { seconds: def.infantry === undefined ? SETTLED : 0, alpha: 1 });
     return view;
   }
 

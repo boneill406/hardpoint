@@ -21,6 +21,7 @@ import { PropView } from './views/PropView';
 import { BarricadeView } from './views/BarricadeView';
 import { SentryView } from './views/SentryView';
 import { TankView } from './views/TankView';
+import { besideLowCover } from './views/infantry/besideLowCover';
 import { WalkerView } from './views/WalkerView';
 import { WreckView } from './views/WreckView';
 import { WRECK_LOOK } from './views/wreck/wreckLook';
@@ -280,7 +281,9 @@ export class RenderBridge {
     if (entity instanceof Vehicle) {
       const { silhouette } = this.options;
       const name = `vehicle-${entity.id}`;
-      return vehicleView(this.scene, name, entity, silhouette, this.fallen, this.modelFor(entity));
+      const lowCover = (point: Vec2): boolean => besideLowCover(point, this.props);
+      const models = this.modelFor(entity);
+      return vehicleView(this.scene, name, entity, silhouette, this.fallen, models, lowCover);
     }
     throw new Error(`No view for entity ${entity.id} (${entity.constructor.name})`);
   }
@@ -331,9 +334,20 @@ function vehicleView(
   silhouette: SilhouetteStyle,
   fallen: FallenSoldiers,
   models: SoldierModels | undefined,
+  besideLowCover?: (point: Vec2) => boolean,
 ): EntityView {
   if (vehicle.infantry !== undefined) {
-    return new InfantryView(scene, name, vehicle, vehicle.infantry, silhouette, fallen, models);
+    const { infantry } = vehicle;
+    return new InfantryView(
+      scene,
+      name,
+      vehicle,
+      infantry,
+      silhouette,
+      fallen,
+      models,
+      besideLowCover,
+    );
   }
   switch (vehicle.def.locomotion.kind) {
     case 'static':

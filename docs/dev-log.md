@@ -58,6 +58,14 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Soldiers stand up — 2026-12-31 (1.13.1)
+
+Brendan: "the constant kneeling pose of the soldiers gets a bit goofy. out in the field and in the icons."
+
+- **Who kneels** (`soldierMotion.shootsKneeling`, `infantry/besideLowCover`): a soldier who stops now stays on his feet. Machine gunners and rocket men still take a knee, and so does anyone within 0.9 u of a crate, barricade or wreck: standing, his head shows over cover the sim says hides him, and he looks hittable when he isn't.
+- **Pictures** (garage, stats, summary, kill board) always show soldiers standing.
+- Picture only: aim, hits and AI are unchanged.
+
 ### Lob aiming in the chase view — 2026-12-31 (1.13.0)
 
 Brendan: "it's hard to see where the lob will land and it's hard to control the lob distance in a timely manner with moving targets." First step of the weapon rebalance; the mortar's damage waits until he has played this.

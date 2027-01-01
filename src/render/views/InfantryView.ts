@@ -2,6 +2,7 @@ import { Color3, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/cor
 import type { Mesh, Scene } from '@babylonjs/core';
 import { lerpAngle } from '../../sim/core/angles';
 import { lerp } from '../../sim/core/scalar';
+import type { Vec2 } from '../../sim/core/Vec2';
 import type { Transform } from '../../sim/core/Transform';
 import { HOLDS } from '../../sim/defs/infantry';
 import { kitOf } from '../../sim/defs/playerSoldier';
@@ -21,7 +22,12 @@ import { SoldierFigure } from './infantry/SoldierFigure';
 import { buildModelGun } from './infantry/gunModels';
 import { buildHeldGun, TUBE_BACK } from './infantry/soldierBody';
 import { buildFirstPersonArms, soldierTexture, type SoldierModels } from './infantry/soldierModel';
-import { standingAt, stepSoldier, type SoldierPose } from './infantry/soldierMotion';
+import {
+  shootsKneeling,
+  standingAt,
+  stepSoldier,
+  type SoldierPose,
+} from './infantry/soldierMotion';
 import { pitchToward, stepPitch, tiltedMuzzle, type MuzzlePose } from './muzzlePose';
 import { FLIGHT_HEIGHT } from './ProjectileView';
 import { isMoldedLook, isToyLook } from '../toy/toyLook';
@@ -71,6 +77,8 @@ export class InfantryView implements EntityView {
     silhouette: SilhouetteStyle,
     private readonly fallen: FallenSoldiers,
     private readonly models?: SoldierModels,
+    /** Whether a place is right beside cover lower than he stands. */
+    private readonly besideLowCover: (point: Vec2) => boolean = () => false,
   ) {
     const { faction, transform, turret } = vehicle;
     this.root = new TransformNode(name, scene);
@@ -197,7 +205,9 @@ export class InfantryView implements EntityView {
     const { turret, mounts } = this.vehicle;
     const facing = lerpAngle(turret.previousHeading, turret.heading, frame.alpha);
     const { pinned } = this.infantry;
-    this.pose = stepSoldier(this.pose, transform.position, facing, pinned, frame.seconds);
+    // Behind a crate he keeps down: the sim has it hide him, and his head over it would say otherwise.
+    const kneels = shootsKneeling(this.kit) || this.besideLowCover(transform.position);
+    this.pose = stepSoldier(this.pose, transform.position, facing, pinned, kneels, frame.seconds);
     // His gun turns in a little, so its shots meet at what he aims at (P1).
     const mount = mounts[0];
     const swing = mount === undefined ? 0 : lerp(mount.previousSwing, mount.swing, frame.alpha);

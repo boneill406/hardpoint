@@ -1,6 +1,7 @@
 import { angleDelta, lerpAngle } from '../../../sim/core/angles';
 import { clamp } from '../../../sim/core/scalar';
 import type { Vec2 } from '../../../sim/core/Vec2';
+import type { SoldierKit } from '../../../sim/vehicles/InfantryDef';
 import { strideLength } from './gait';
 
 /** One soldier as drawn. The sim knows where he is and which way he faces; the rest is for show. */
@@ -13,7 +14,7 @@ export interface SoldierPose {
   readonly speed: number;
   /** Which way his legs point against his chest (rad): he walks one way and aims another. */
   readonly hips: number;
-  /** 0 upright … 1 down on one knee: standing still, or bent double as he edges along. */
+  /** 0 upright … 1 down on one knee: a heavy weapon's man standing still, or anyone bent over as he edges along. */
   readonly crouch: number;
   /** Seconds he has been standing. */
   readonly still: number;
@@ -30,12 +31,17 @@ const TURN = 14;
 const DROP = 9;
 /** Slower than this (u/s) he is standing. */
 const STANDING = 0.15;
-/** He kneels once he has stood this long (s), how quickly (per s)... */
-const KNEEL = { after: 0.2, rate: 9 };
-/** ...and moving slower than this (u/s), he stays this far down. */
+/** One who shoots kneeling goes down once he has stood this long (s), this quickly (per s). */
+const KNEEL = { after: 0.6, rate: 9 };
+/** Moving slower than this (u/s), edging round cover, anyone is this far down. */
 const EDGING = { speed: 1.9, crouch: 0.5 };
 /** Further than this (u) in one frame, he was put there, not walking. */
 const TELEPORT = 2;
+
+/** Who goes down on a knee to shoot: the men with heavy weapons. All of them doing it looked odd (Brendan, 2026-12-31). */
+export function shootsKneeling(kit: SoldierKit): boolean {
+  return kit === 'machine-gun' || kit === 'rocket';
+}
 
 export function standingAt(place: Vec2, heading: number): SoldierPose {
   return {
@@ -52,12 +58,13 @@ export function standingAt(place: Vec2, heading: number): SoldierPose {
   };
 }
 
-/** One frame: the soldier is now at `place`, facing `heading`, upright or (`pinned`) flat on the ground. */
+/** One frame: the soldier is now at `place`, facing `heading`, upright or (`pinned`) flat on the ground; `kneels`, he takes a knee when he stops. */
 export function stepSoldier(
   pose: SoldierPose,
   place: Vec2,
   heading: number,
   pinned: boolean,
+  kneels: boolean,
   seconds: number,
 ): SoldierPose {
   if (seconds <= 0) {
@@ -85,7 +92,7 @@ export function stepSoldier(
       (pose.stride + (direction * walked * 2 * Math.PI) / strideLength(speed)) % (2 * Math.PI),
     speed,
     hips: ease01(pose.hips, turn, TURN),
-    crouch: ease01(pose.crouch, crouchFor(now, still), KNEEL.rate),
+    crouch: ease01(pose.crouch, crouchFor(now, still, kneels), KNEEL.rate),
     still,
     ready: ease01(pose.ready, now < EDGING.speed ? 1 : 0, 10),
     lift: ease01(pose.lift, jumping ? jumpHeight(now) : 0, JUMP.turn),
@@ -93,9 +100,9 @@ export function stepSoldier(
   };
 }
 
-function crouchFor(speed: number, still: number): number {
+function crouchFor(speed: number, still: number, kneels: boolean): number {
   if (speed < STANDING) {
-    return still > KNEEL.after ? 1 : EDGING.crouch;
+    return kneels && still > KNEEL.after ? 1 : 0;
   }
   return speed < EDGING.speed ? EDGING.crouch : 0;
 }

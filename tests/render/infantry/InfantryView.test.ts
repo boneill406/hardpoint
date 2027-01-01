@@ -44,6 +44,34 @@ describe('InfantryView', () => {
     },
   );
 
+  it.each([true, false])('stopped, a rifleman kneels only behind low cover (%s)', (cover) => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const transform = { position: Vec2.ZERO, heading: 0 };
+    const soldier = createVehicle(RIFLEMAN, {
+      transform,
+      faction: 'insurgent',
+      controller: new ScriptedController(() => IDLE_COMMAND),
+    });
+    if (soldier.infantry === undefined) throw new Error('not a soldier');
+    const view = new InfantryView(
+      scene,
+      'man',
+      soldier,
+      soldier.infantry,
+      'off',
+      new FallenSoldiers(),
+      undefined,
+      () => cover,
+    );
+    const gun = (): number => view.muzzlePose(soldier.mounts[0]?.hardpoint.id ?? '')?.height ?? 0;
+    view.update(transform, { seconds: 1 / 30, alpha: 1 });
+    const standing = gun();
+    for (let i = 0; i < 60; i++) view.update(transform, { seconds: 1 / 30, alpha: 1 });
+    expect(standing - gun() > 0.1).toBe(cover);
+    scene.dispose();
+  });
+
   it('alight, he burns from places on his body, goes on burning as he falls, and goes out', () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
