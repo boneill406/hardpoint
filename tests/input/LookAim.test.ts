@@ -6,32 +6,33 @@ import { moveFacing } from '../../src/input/moveFacing';
 import { Vec2 } from '../../src/sim/core/Vec2';
 
 const LIMITS = { min: 4, max: 14 };
+const rangeAt = (y: number): number => 9 + 10 * y;
 const STILL = { turn: 0, range: 0, pointer: undefined };
 
 describe('LookAim', () => {
   it('a tap right nudges the aim clockwise by under a degree; holding swings it fast', () => {
     const aim = new LookAim(LOOK_AIM);
-    aim.update({ ...STILL, turn: 1 }, LIMITS, 1 / 60);
+    aim.update({ ...STILL, turn: 1 }, LIMITS, 1 / 60, rangeAt);
     expect(aim.heading).toBeGreaterThan(0);
     expect(aim.heading).toBeLessThan(Math.PI / 180);
-    for (let i = 0; i < 60; i++) aim.update({ ...STILL, turn: 1 }, LIMITS, 1 / 60);
+    for (let i = 0; i < 60; i++) aim.update({ ...STILL, turn: 1 }, LIMITS, 1 / 60, rangeAt);
     const before = aim.heading;
-    aim.update({ ...STILL, turn: 1 }, LIMITS, 1 / 60);
+    aim.update({ ...STILL, turn: 1 }, LIMITS, 1 / 60, rangeAt);
     expect((aim.heading - before) * 60).toBeCloseTo(LOOK_AIM.fastTurn);
   });
 
   it('up sends lobs farther, down nearer, within what the weapon reaches', () => {
     const aim = new LookAim(LOOK_AIM);
-    aim.update({ ...STILL, range: 1 }, LIMITS, 5);
+    aim.update({ ...STILL, range: 1 }, LIMITS, 5, rangeAt);
     expect(aim.range).toBe(14);
-    aim.update({ ...STILL, range: -1 }, LIMITS, 5);
+    aim.update({ ...STILL, range: -1 }, LIMITS, 5, rangeAt);
     expect(aim.range).toBe(4);
   });
 
   it('turns faster the farther the cursor is from the middle, and not at all in the still zone', () => {
     const turned = (x: number): number => {
       const aim = new LookAim(LOOK_AIM);
-      aim.update({ ...STILL, pointer: { x, y: 0 } }, LIMITS, 0.1);
+      aim.update({ ...STILL, pointer: { x, y: 0 } }, LIMITS, 0.1, rangeAt);
       return aim.heading;
     };
     expect(turned(0.05)).toBeCloseTo(0);
@@ -43,7 +44,7 @@ describe('LookAim', () => {
   it("the pad's stick turns faster the harder it is pushed, full speed at the edge, with no ramp", () => {
     const turned = (stick: number): number => {
       const aim = new LookAim(LOOK_AIM);
-      aim.update({ ...STILL, stick }, LIMITS, 0.1);
+      aim.update({ ...STILL, stick }, LIMITS, 0.1, rangeAt);
       return aim.heading;
     };
     expect(turned(1)).toBeCloseTo(LOOK_AIM.fastTurn * 0.1);
@@ -53,10 +54,10 @@ describe('LookAim', () => {
     expect(turned(0)).toBe(0);
   });
 
-  it('cursor height sets the lob distance: high is far, low is near', () => {
+  it("set by hand, a lob goes to the ground at the cursor's height, within its reach", () => {
     const aim = new LookAim(LOOK_AIM);
     const at = (y: number): number => {
-      aim.update({ ...STILL, pointer: { x: 0, y } }, LIMITS, 1 / 60);
+      aim.update({ ...STILL, pointer: { x: 0, y } }, LIMITS, 1 / 60, rangeAt);
       return aim.range;
     };
     expect(at(0.9)).toBe(14);

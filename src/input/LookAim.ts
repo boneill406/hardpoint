@@ -24,8 +24,6 @@ export interface LookAimDef {
     readonly full: number;
     /** Above 1, speed builds slowly near the middle for fine aiming. */
     readonly curve: number;
-    /** This far above or below the middle is the longest or shortest lob. */
-    readonly reach: number;
   };
 }
 
@@ -62,16 +60,20 @@ export class LookAim {
     this.heldFor = 0;
   }
 
-  update(look: LookIntent, limits: RangeLimits, seconds: number): void {
+  /** `rangeAt`: how far out the ground is at a cursor height (-1 bottom … 1 top), which a lob set by hand goes to. */
+  update(
+    look: LookIntent,
+    limits: RangeLimits,
+    seconds: number,
+    rangeAt: (y: number) => number,
+  ): void {
     // Each press, and each change of direction, starts slow again.
     this.heldFor = look.turn !== 0 && look.turn === this.lastTurn ? this.heldFor + seconds : 0;
     this.lastTurn = look.turn;
     if (look.pointer !== undefined) {
       const { x, y } = look.pointer;
       this.yaw = wrapAngle(this.yaw + this.pointerTurn(x) * seconds);
-      const { reach } = this.def.pointer;
-      const high = clamp((y + reach) / (2 * reach), 0, 1);
-      this.reach = limits.min + (limits.max - limits.min) * high;
+      this.reach = clamp(rangeAt(y), limits.min, limits.max);
       return;
     }
     const { slowTurn, fastTurn, rampSeconds } = this.def;

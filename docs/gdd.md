@@ -77,7 +77,7 @@ Escalation uses **count, enemy type, timing (staggered or together), clustering 
 |---|---|---|
 | Throttle / reverse | W / S | RT / LT (analog) |
 | Turn hull | A / D | Left stick X |
-| Aim turret | Chase view (the default since 2026-12-28): the mouse or ← / → turn the look, and the turret follows. Overhead: mouse (ground point) | Chase: right stick sideways turns the look, D-pad up/down sets the lob distance, no aim assist. Overhead: right stick (smoothed: follows once pushed past half way, swings at up to 3 rad/s); D-pad up/down sets the aim range (4–18 u, 2 u steps); an aim line shows the shot's path |
+| Aim turret | Chase view (the default since 2026-12-28): the mouse or ← / → turn the look, and the turret follows; lobbed weapons lock onto the enemy nearest the look and lead it (1.13.0), or land level with the cursor. Overhead: mouse (ground point) | Chase: right stick sideways turns the look, lobbed weapons lock as with the mouse, D-pad up/down sets the distance with nobody locked; no other aim assist. Overhead: right stick (smoothed: follows once pushed past half way, swings at up to 3 rad/s); D-pad up/down sets the aim range (4–18 u, 2 u steps); an aim line shows the shot's path |
 | Fire cannon (primary) | LMB / Space | RB |
 | Fire machine gun (secondary) | RMB / F (hold) | LB (hold) |
 | Drop a mine (utility) | E | X |

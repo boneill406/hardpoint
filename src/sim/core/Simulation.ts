@@ -13,6 +13,7 @@ import {
   firstBlockingBox,
   insideFloor,
   lobApex,
+  lobFlightTime,
   lobLanding,
   type ArcShape,
 } from '../combat/landing';
@@ -117,6 +118,8 @@ export interface SimSnapshot {
 export interface LobPreview {
   readonly origin: Vec2;
   readonly landing: Vec2;
+  /** Seconds until it is there. */
+  readonly flightTime: number;
   /** Its arc's heights, for `arcHeight`. */
   readonly shape: ArcShape;
 }
@@ -1134,7 +1137,7 @@ export class Simulation {
       landHeight: mount.weapon.def.projectile.radius,
       apex: plan.apex,
     };
-    return { origin, landing: plan.landing, shape };
+    return { origin, landing: plan.landing, flightTime: plan.flightTime, shape };
   }
 
   /** `SimQueries.lobLanding`: thrown straight at `aimPoint` from where it would leave. */
@@ -1168,8 +1171,6 @@ export class Simulation {
     const margin = def.projectile.radius + LANDING_CLEARANCE;
     let landing = lobLanding(origin, heading, aimPoint, arc.minRange, arc.maxRange);
     const range = landing.distanceTo(origin);
-    const reach =
-      arc.maxRange > arc.minRange ? (range - arc.minRange) / (arc.maxRange - arc.minRange) : 0;
     if (scatter && arc.scatterAtMax !== undefined) {
       // Uniform over a disc that grows with range (no draw for weapons without scatter).
       const radius = arc.scatterAtMax * (range / arc.maxRange) * Math.sqrt(this.rng.next());
@@ -1178,8 +1179,7 @@ export class Simulation {
     if (this.arena !== undefined) {
       landing = insideFloor(landing, this.arena.halfWidth, this.arena.halfDepth, margin);
     }
-    const flightTime =
-      arc.flightTime + ((arc.flightTimeAtMax ?? arc.flightTime) - arc.flightTime) * reach;
+    const flightTime = lobFlightTime(arc, range);
     const apex = lobApex(arc, range);
     const cover = this.world.ofType(Prop).map((prop) => ({
       center: prop.transform.position,

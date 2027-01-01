@@ -1,8 +1,10 @@
 import { FireLatch } from '../input/FireLatch';
+import { blastRadius } from './blastRadius';
 import { weakestFirst } from './weakestFirst';
 import { GamepadDevice } from '../input/GamepadDevice';
 import {
   AIM_ASSIST,
+  LOB_AIM,
   LOOK_AIM,
   PAD_RANGE,
   VIEW_KEY,
@@ -12,6 +14,7 @@ import {
   WALKER_PAD_SCHEME,
 } from '../input/bindings';
 import { aimAssistTurn, assistTarget } from '../input/aimAssist';
+import { LobAim, type LobAimed } from '../input/LobAim';
 import { LookAim, type RangeLimits } from '../input/LookAim';
 import { moveFacing } from '../input/moveFacing';
 import { PadRange } from '../input/PadRange';
@@ -23,7 +26,9 @@ import { intentToCommand } from '../input/intentToCommand';
 import { KeyboardMouseDevice } from '../input/KeyboardMouseDevice';
 import { MenuInput } from '../input/MenuInput';
 import type { MenuAction } from '../input/menuMapping';
-import { rigFor, type ViewMode } from '../render/camera/lookPose';
+import { groundRange } from '../render/camera/groundRange';
+import { rigFor, type LookRig, type ViewMode } from '../render/camera/lookPose';
+import type { LandingSpot } from '../render/vfx/LandingMark';
 import { SOLDIER_KITS, SOLDIER_WEAPONS } from '../sim/defs/playerSoldier';
 import type { SoldierKit } from '../sim/vehicles/InfantryDef';
 import { kitRefit, nextView } from './onFoot';
@@ -1725,12 +1730,55 @@ async function start(): Promise<void> {
   };
   /** Whether the pad was looking around last: its crosshair has no steering dot, and its own button tags. */
   let padLooking = false;
+  const lobAim = new LobAim(LOB_AIM);
+  /** This frame's aim with a lobbed weapon fitted; undefined with none, or not playing. */
+  let lobbing: LobAimed | undefined;
+  /** Aims the lobbed weapons: onto an enemy near the look, or where the cursor points (`LobAim`). */
+  const aimLobs = (intent: PlayerIntent, seconds: number): LobAimed | undefined => {
+    const tank = session.playerTank;
+    const { queries } = session.simulation;
+    const enemies = live.assist
+      ? queries.vehicles().filter(({ id, faction }) => faction !== tank.faction && session.sees(id))
+      : [];
+    return lobAim.update(
+      {
+        heading: lookAim.heading,
+        from: tank.turretPivot(),
+        turretHeading: tank.turret.heading,
+        byHand: lookPoint(),
+        weapons: tank.mounts.map(({ hardpoint, weapon }) => ({
+          slot: hardpoint.trigger,
+          arc: weapon.def.projectile.arc,
+        })),
+        held: {
+          primary: intent.firePrimary,
+          secondary: intent.fireSecondary,
+          utility: intent.fireUtility,
+        },
+        targets: enemies.map(({ id, transform, linearVelocity }) => ({
+          id,
+          position: transform.position,
+          velocity: linearVelocity,
+        })),
+        stopAt: ({ id, position }, to) =>
+          queries.firstHitPoint(position, to, CROSSHAIR_RAY_RADIUS, id) ?? to,
+      },
+      seconds,
+    );
+  };
+  /** The camera's place for the view you are in. */
+  const lookRig = (from: 'chase' | 'first'): LookRig => {
+    const walker = session.playerTank.def.locomotion.kind === 'legged';
+    return rigFor(from, onFoot ? 'foot' : walker ? 'walker' : 'tank');
+  };
   const lookIntent = (intent: PlayerIntent, playing: boolean, seconds: number): PlayerIntent => {
+    lobbing = undefined;
     if (view === 'top' || !playing) {
       return intent;
     }
+    const rig = lookRig(view);
     if (intent.look !== undefined) {
-      lookAim.update(intent.look, lobLimits() ?? NO_LOB, seconds);
+      lookAim.update(intent.look, lobLimits() ?? NO_LOB, seconds, (y) => groundRange(rig, y));
       padLooking = intent.look.stick !== undefined;
     }
     // The pad's `direct` driving points where to go on the screen: from the camera, not from the north.
@@ -1738,7 +1786,16 @@ async function start(): Promise<void> {
       intent.drive.kind === 'direct' && !twinStick()
         ? { kind: 'direct', direction: moveFacing(intent.drive.direction, lookAim.heading) }
         : intent.drive;
-    return { ...intent, drive, aim: { kind: 'point', point: lookPoint() } };
+    lobbing = aimLobs(intent, seconds);
+    const fire = lobbing?.fire;
+    return {
+      ...intent,
+      drive,
+      aim: { kind: 'point', point: lobbing?.point ?? lookPoint() },
+      firePrimary: fire?.primary ?? intent.firePrimary,
+      fireSecondary: fire?.secondary ?? intent.fireSecondary,
+      fireUtility: fire?.utility ?? intent.fireUtility,
+    };
   };
   /** Points the renderer's camera for this frame. */
   const poseCamera = (): void => {
@@ -1750,8 +1807,7 @@ async function start(): Promise<void> {
       renderer.look(undefined);
       return;
     }
-    const walker = tank.def.locomotion.kind === 'legged';
-    const rig = rigFor(view, onFoot ? 'foot' : walker ? 'walker' : 'tank');
+    const rig = lookRig(view);
     const { heading } = lookAim;
     const pivot = tank.turretPivot();
     renderer.look({
@@ -1879,7 +1935,9 @@ async function start(): Promise<void> {
     }
     compass.update(undefined);
     steerDot.update(undefined);
-    renderer.markLanding(undefined);
+    const lobAt = padAim?.point ?? aimPoint ?? lastAim;
+    const shift = drawn.position.sub(tank.transform.position);
+    renderer.markLanding(landingSpot(lobbedMount(), lobAt, shift, false));
     if (padAim !== undefined) {
       showStickCrosshair(padAim, drawn.position);
       return;
@@ -1898,10 +1956,42 @@ async function start(): Promise<void> {
         : aimLineShape(mouseAim, reticle, toDrawn, 'mouse'),
     );
   };
+  /** The lobbed weapon being aimed, or the first one fitted. */
+  const lobbedMount = (): WeaponMount | undefined => {
+    const lobbed = session.playerTank.mounts.filter(
+      (mount) => mount.weapon.def.projectile.arc !== undefined,
+    );
+    return lobbed.find((mount) => mount.hardpoint.trigger === lobbing?.slot) ?? lobbed[0];
+  };
+  /** Where a shot from `mount` at `aim` would land, and whether an enemy you can see will be in its blast. */
+  const landingSpot = (
+    mount: WeaponMount | undefined,
+    aim: Vec2 | undefined,
+    toDrawn: Vec2,
+    tall: boolean,
+  ): LandingSpot | undefined => {
+    const tank = session.playerTank;
+    const { simulation } = session;
+    const preview = mount && aim && simulation.lobPreview(tank, mount, aim);
+    if (mount === undefined || preview === undefined) {
+      return undefined;
+    }
+    const radius = blastRadius(mount.weapon.def);
+    const { landing, flightTime } = preview;
+    const hits = simulation.queries
+      .vehicles()
+      .filter(({ id, faction }) => faction !== tank.faction && session.sees(id))
+      .some(({ transform, linearVelocity, def }) => {
+        const then = transform.position.add(linearVelocity.scale(flightTime));
+        return then.distanceTo(landing) <= radius + def.hull.width / 2;
+      });
+    const faint = mount.hardpoint.trigger === 'utility';
+    return { point: landing.add(toDrawn), radius, hits, tall, faint };
+  };
   /**
    * Chase and first person: the crosshair is where straight shots go,
-   * mid-screen; a lobbed weapon's landing is a ring on the floor instead, at
-   * the distance the up and down arrows set.
+   * mid-screen; a lobbed weapon's landing is marked on the floor instead: on
+   * an enemy near the look (`LobAim`), or level with the cursor.
    */
   const showLookCrosshair = (drawn: Transform): void => {
     const tank = session.playerTank;
@@ -1919,10 +2009,9 @@ async function start(): Promise<void> {
       compass.show(renderer.vehicleTopView(tank.def));
     }
     compass.update(onFoot ? undefined : drawn.heading - lookAim.heading);
-    const landing = lookPoint();
-    const lobbed = tank.mounts.find((mount) => mount.weapon.def.projectile.arc !== undefined);
-    const preview = lobbed && session.simulation.lobPreview(tank, lobbed, landing);
-    renderer.markLanding(preview?.landing.add(toDrawn));
+    const landing = lobbing?.point ?? lookPoint();
+    const lobbed = lobbedMount();
+    renderer.markLanding(landingSpot(lobbed, landing, toDrawn, true));
     aimLine.update(
       reticle === undefined
         ? undefined
@@ -1931,7 +2020,7 @@ async function start(): Promise<void> {
             // The arc crosses the crosshair on its way up: don't cut it there.
             ...(lobbed === undefined
               ? {}
-              : { stopRadius: 0, rangeLabel: `${Math.round(lookAim.range)} u` }),
+              : { stopRadius: 0, rangeLabel: `${Math.round(landing.distanceTo(pivot))} u` }),
           },
     );
   };

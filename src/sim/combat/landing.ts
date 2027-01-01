@@ -69,6 +69,21 @@ export function arcHeight(arc: ArcShape, t: number): number {
   return arc.launchHeight + (arc.landHeight - arc.launchHeight) * t + arc.apex * 4 * t * (1 - t);
 }
 
+/** What of a lobbed shot's `projectile.arc` says how long it flies. */
+export interface FlightArc {
+  readonly minRange: number;
+  readonly maxRange: number;
+  readonly flightTime: number;
+  readonly flightTimeAtMax?: number;
+}
+
+/** Seconds a lobbed shot is in the air to `range`: `flightTime` at the shortest, growing to `flightTimeAtMax`. */
+export function lobFlightTime(arc: FlightArc, range: number): number {
+  const { minRange, maxRange, flightTime } = arc;
+  const reach = maxRange > minRange ? clamp((range - minRange) / (maxRange - minRange), 0, 1) : 0;
+  return flightTime + ((arc.flightTimeAtMax ?? flightTime) - flightTime) * reach;
+}
+
 /** How high a lobbed shot's arc peaks (u) at `range`: `apex` at the shortest, growing to `apexAtMax`. */
 export function lobApex(
   arc: {

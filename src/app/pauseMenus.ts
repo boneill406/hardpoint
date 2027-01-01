@@ -15,7 +15,8 @@ const LIVE_LABELS: Readonly<Record<LiveSetting, string>> = {
 const LIVE_HINTS: Readonly<Record<LiveSetting, string>> = {
   shake: 'The camera shakes when you fire, are hit or destroy something close',
   hitstop: 'A split-second freeze when you destroy a tank',
-  assist: 'Controller, overhead view: your aim is drawn to enemies you can see',
+  assist:
+    'Controller, overhead view: your aim is drawn to enemies. Chase view: lobbed shots lock onto them',
 };
 
 type Screen = 'main' | 'settings' | 'controls' | 'crosshair';

@@ -58,7 +58,17 @@ export const LOOK_AIM = {
   rampSeconds: 0.4,
   stick: { curve: 1.6 },
   rangeRate: 9,
-  pointer: { still: 0.06, full: 0.8, curve: 1.6, reach: 0.7 },
+  pointer: { still: 0.06, full: 0.8, curve: 1.6 },
+} as const;
+
+/** Lobbing in the chase and first-person views (`LobAim`). First guesses: wide enough to only point roughly. */
+export const LOB_AIM = {
+  cone: (14 * Math.PI) / 180,
+  keepCone: (20 * Math.PI) / 180,
+  slack: 3,
+  steady: 0.25,
+  aligned: (4 * Math.PI) / 180,
+  patience: 0.3,
 } as const;
 
 /** Switches between the overhead and chase views. */

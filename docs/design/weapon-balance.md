@@ -1,6 +1,33 @@
-# Weapon rebalance — in discussion
+# Weapon rebalance
 
-_Started 2026-12-31. Brendan: "all the weapons need to be rebalanced and re-thought out so let's discuss that." Nothing here is decided and no number has changed. Families and slots: [`weapons.md`](weapons.md)._
+_Started 2026-12-31. Brendan: "all the weapons need to be rebalanced and re-thought out so let's discuss that." Agreed in outline the same day (below); no number has changed yet. Families and slots: [`weapons.md`](weapons.md)._
+
+## What Brendan said (2026-12-31)
+
+- **The rule below: yes.**
+- **More light weapons**, and the heavy machine gun moved to the machine gun's size.
+- Railgun and mortar: not worth picking. Missiles: not so far. Heavy cannon: should do more. Laser: cool, should do more damage. Autocannon: good, maybe a little overpowered. Flame projector: fun and looks great, but hard to use as a lob.
+- **Lobs:** hard to see where they land, and hard to set the distance in time against moving targets.
+
+**Order he agreed to:** 1. lob aiming (built, 1.13.0); 2. new numbers, the mortar's left until he has played the lob aiming; 3. three light weapons; 4. prices.
+
+**Numbers for step 2, proposed:**
+
+| Weapon | Change |
+|---|---|
+| Heavy machine gun | Medium to small mount, about 16 damage a second (was 24), heavier rounds, overheats sooner. The walker's arm carries it: make up the walker's loss |
+| Railgun | 70 → 110 |
+| Heavy cannon | 55 → 75 |
+| Heavy rocket | 48 → 75 |
+| Autocannon | Reload 2 → 2.5 s |
+| Laser | Full strength to 15 u (was 6) |
+| Missile pod, swarm launcher | About a third more |
+| Light missile pod | About double |
+| Plasma caster | Still ignores armor; slowed to about 5 s against a heavy from any side |
+| Flamethrower, flame projector | About half again the light cannon's damage, close in |
+| Mortar | 42 → 70, only after he has played the lob aiming |
+
+**Light weapons for step 3, proposed:** scatter gun (wide blast, close), light laser (shares the reactor), 20 mm cannon (bursts of three).
 
 ## Where they stand (1.12.0)
 
@@ -35,20 +62,18 @@ Measured by firing each real weapon at its best trigger rhythm, every shot hitti
 4. **Plasma stands alone:** any face, 2.3 s, so where you hit stops mattering (pillar 1).
 5. **Small mounts:** the grenade launcher does nearly twice the machine gun's damage; the light missile pod does less than the machine gun.
 
-## Proposed rule
+## The rule
 
 The light cannon stays as it is and is the yardstick. A weapon that is harder to use pays more **at its own job**, and is worse than the light cannon at something else.
 
 | Job | Weapons | What it should be able to do |
 |---|---|---|
-| All-round | Light cannon, autocannon, heavy machine gun | About today's numbers |
+| All-round | Light cannon, autocannon | About today's numbers |
 | One big hit | Heavy cannon, railgun, heavy rocket | Railgun: a light tank from the front in one shot. Heavy cannon and rocket: a heavy from the side in two |
 | Close in | Flamethrower, flame projector | About half again the light cannon's damage |
 | Over cover | Mortar, grenade launcher | Mortar: a light tank in two shells, wherever it hides. Grenades: a little less than now |
 | Groups | Missile pod, swarm launcher, gauss gun | Less than the light cannon on one target, clearly more on two or three |
 | Steady aim | Laser, chain gun | Beat the light cannon only while kept on the target |
 | Answers armor | Plasma caster | Best against a heavy's front, ordinary against everything else |
-
-First numbers to try, if the rule is agreed: railgun 70 → 110, heavy cannon 55 → 75, heavy rocket 48 → 75, mortar 42 → 70.
 
 **Watch out:** the enemies' guns are the player's, tuned down (`defs/enemyWeapons`), so the heavy cannon's rise needs their tuning lowered to leave them as they are. Prices are set again afterwards.

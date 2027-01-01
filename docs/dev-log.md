@@ -58,6 +58,18 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Lob aiming in the chase view — 2026-12-31 (1.13.0)
+
+Brendan: "it's hard to see where the lob will land and it's hard to control the lob distance in a timely manner with moving targets." First step of the weapon rebalance; the mortar's damage waits until he has played this.
+
+- **Lock** (`input/LobLock`): in the chase and first-person views, a lobbed weapon locks onto the enemy nearest the way you look (within 14°, kept to 20°), behind cover or not, and aims where it will be when the shot lands. Aim assist off turns it off (T-306).
+- **Sharing the turret** (`input/LobAim`, T-305): a lobbed main gun leads its target unless only a straight gun is firing. A lobbed second weapon turns the turret only while you press its trigger, and the shot waits up to 0.3 s for it.
+- **By hand:** with nobody to lock onto, the shot goes level with the cursor on the ground (`camera/groundRange`), instead of a distance scaled from the cursor's height.
+- **Landing mark** (`vfx/LandingMark`, `app/blastRadius`): a filled circle the size of the blast, through cover, with a 4.5 u post in the low views; cream, orange-red when an enemy will be caught. In the overhead view too, without the post; aiming there is unchanged.
+- **Measured**, looking straight at real enemy AI, with and without the lead: grenades hit light tanks 36 of 36 (30), heavies all either way, scouts 63 of 117 (27); mortar light 24 of 24 (21), heavy 9 of 9 (6), scouts 2 of 15 (0). The flame projector gains on scouts (14.9 damage a second, was 12.2) and loses a little on light tanks (13.6, was 15.7). A circling scout still dodges the mortar.
+- **Issue:** the first screenshots showed the old ring: a build had failed on a type error and the preview was serving the one before. Retaken after a clean build.
+- **Checked:** full tests; headless looks at the mortar locked and by hand, the flame projector, and the overhead mark. Not played by a person, and the pad not tried.
+
 ### Color pictures on the summary, a roomier Alcoves, playground kept apart — 2026-12-31 (1.12.0)
 
 - **Pictures:** the summary, Player stats and the Tab kill board showed flat side-on silhouettes. They now show the vehicles as the garage does, in color from the game's models: enemies in tan, yours in your paint, allies in green. One scale for vehicles; soldiers 2.5 times bigger, or they would be a few pixels. `VehicleProfiles` is gone.

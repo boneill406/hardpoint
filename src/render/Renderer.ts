@@ -11,8 +11,8 @@ import {
   Scene,
   Vector3,
 } from '@babylonjs/core';
-import { Constants, MeshBuilder, StandardMaterial, Texture } from '@babylonjs/core';
-import type { AbstractMesh, Mesh } from '@babylonjs/core';
+import { Texture } from '@babylonjs/core';
+import type { AbstractMesh } from '@babylonjs/core';
 import type { NavGrid } from '../sim/ai/NavGrid';
 import type { Arena } from '../sim/arena/Arena';
 import type { ArenaDef } from '../sim/arena/ArenaDef';
@@ -84,6 +84,7 @@ import { warmUpWreck } from './warmUpWreck';
 import type { Death } from './views/infantry/deaths';
 import { RagdollWorld } from './ragdoll/RagdollWorld';
 import type { MuzzlePose } from './views/muzzlePose';
+import { LandingMark, type LandingSpot } from './vfx/LandingMark';
 import { ModelPictures, type ListedPicture } from './pictures/ModelPictures';
 import { VehicleTopViews, type VehicleTopView } from './VehicleTopViews';
 import { FLIGHT_HEIGHT, ProjectileView } from './views/ProjectileView';
@@ -217,25 +218,6 @@ function groundBounds(arena: Arena): GroundBounds {
   return { minX: -edgeX, maxX: edgeX, minZ: -edgeZ, maxZ: edgeZ, edgeHeight };
 }
 
-/** A bright ring on the floor. */
-function landingRing(scene: Scene): Mesh {
-  const ring = MeshBuilder.CreateTorus(
-    'landing-mark',
-    { diameter: 1.4, thickness: 0.09, tessellation: 32 },
-    scene,
-  );
-  const material = new StandardMaterial('landing-mark-mat', scene);
-  material.emissiveColor = new Color3(0.95, 0.9, 0.72);
-  material.disableLighting = true;
-  material.alpha = 0.85;
-  // Over everything: a lob often lands behind the cover you're looking at.
-  material.depthFunction = Constants.ALWAYS;
-  ring.renderingGroupId = RENDER_GROUP.effects;
-  ring.material = material;
-  ring.isPickable = false;
-  return ring;
-}
-
 export class Renderer {
   private readonly engine: Engine;
   private readonly scene: Scene;
@@ -247,7 +229,7 @@ export class Renderer {
   private readonly lookCamera: LookCamera;
   private lookView: LookView | undefined;
   /** Where a lobbed shot will land, drawn on the floor (chase and first person only). */
-  private landingMark: Mesh | undefined;
+  private landingMark: LandingMark | undefined;
   private readonly bridge: RenderBridge;
   /** Whether soldiers wear the models (`?body=`), whose texture sheets `warmUp` loads. */
   private readonly wearsModels: boolean;
@@ -493,14 +475,11 @@ export class Renderer {
   }
 
   /** Marks where a lobbed shot would land, or hides the mark. */
-  markLanding(point: Vec2 | undefined): void {
-    if (point !== undefined && this.landingMark === undefined) {
-      this.landingMark = landingRing(this.scene);
+  markLanding(spot: LandingSpot | undefined): void {
+    if (spot !== undefined) {
+      this.landingMark ??= new LandingMark(this.scene);
     }
-    this.landingMark?.setEnabled(point !== undefined);
-    if (point !== undefined) {
-      this.landingMark?.position.copyFrom(toBabylonPosition(point, 0.06));
-    }
+    this.landingMark?.show(spot);
   }
 
   /** Dust and a print under every walker foot that came down this frame. */

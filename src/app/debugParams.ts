@@ -380,7 +380,7 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     group: 'Feel',
     kind: 'toggle',
     default: 'on',
-    help: 'Controller only',
+    help: "Pulls a controller's aim to enemies, and locks lobbed weapons onto them in the chase view",
   },
   {
     name: 'quality',

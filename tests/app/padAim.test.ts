@@ -62,6 +62,7 @@ describe('arcPoints', () => {
   const preview = {
     origin: Vec2.ZERO,
     landing: new Vec2(0, 12),
+    flightTime: 0.6,
     shape: { launchHeight: 1, landHeight: 0.2, apex: 4 },
   };
 
