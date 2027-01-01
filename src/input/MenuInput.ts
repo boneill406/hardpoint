@@ -15,6 +15,7 @@ import {
 export class MenuInput {
   private queue: MenuAction[] = [];
   private lastPad: PadMenuSnapshot | undefined;
+  private padActions: readonly MenuAction[] = [];
   private readonly abort = new AbortController();
 
   constructor() {
@@ -32,9 +33,15 @@ export class MenuInput {
   }
 
   read(): MenuAction[] {
-    const actions = [...this.queue, ...this.pollPad()];
+    this.padActions = this.pollPad();
+    const actions = [...this.queue, ...this.padActions];
     this.queue = [];
     return actions;
+  }
+
+  /** What of the last `read()` came from the pad: prompts in play answer to its A, but not to Space, which fires. */
+  get fromPad(): readonly MenuAction[] {
+    return this.padActions;
   }
 
   dispose(): void {

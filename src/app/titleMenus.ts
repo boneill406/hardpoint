@@ -213,6 +213,8 @@ export class TitleMenus {
   /** Which build this page runs, and whether it is the latest (`versionLine`), under the main menu's title. */
   private version: string | undefined;
   private stars: number | undefined;
+  /** A tip under the main menu's title (Safari on a phone: how to lose its bars). */
+  private tip: string | undefined;
   /** The Player stats page as it stands, from the app, which has the save and the pictures. */
   private stats: (page: StatsPage, back: string, selected?: number) => MenuContent = () => ({
     title: 'PLAYER STATS',
@@ -239,6 +241,8 @@ export class TitleMenus {
     private readonly multiplayer: Multiplayer = 'none',
     /** The pad layout in use, for the Controls screen. */
     private readonly padScheme: () => PadScheme = () => PAD_SCHEMES.triggers,
+    /** On a phone: Controls shows the touch ones. */
+    private readonly touch = false,
   ) {
     this.values = { ...values };
     this.settings = { ...settings };
@@ -265,6 +269,11 @@ export class TitleMenus {
   /** The stars to spend, shown on the main menu. */
   setStars(stars: number): void {
     this.stars = stars;
+  }
+
+  /** A tip for this kind of page, from the app. */
+  setTip(text: string): void {
+    this.tip = text;
   }
 
   /** The main menu's version line, from the app. */
@@ -314,6 +323,7 @@ export class TitleMenus {
               lines: [
                 ...(this.stars === undefined ? [] : [`${this.stars} ★`]),
                 ...(this.version === undefined ? [] : [this.version]),
+                ...(this.tip === undefined ? [] : [this.tip]),
                 ...this.noted(),
               ],
               items: this.mainItems(),
@@ -337,7 +347,7 @@ export class TitleMenus {
       case 'challenges':
         return this.challenges(BACK);
       case 'controls':
-        return controlsContent(this.padScheme(), BACK);
+        return controlsContent(this.padScheme(), BACK, this.touch);
       case 'credits':
         return creditsContent(BACK);
       case 'join':

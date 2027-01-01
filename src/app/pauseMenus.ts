@@ -47,6 +47,8 @@ export interface PauseOptions {
   readonly coop: boolean;
   /** Trying a weapon from the Garage: leaves back to it. */
   readonly trying?: boolean;
+  /** On a phone: Controls shows the touch ones. */
+  readonly touch?: boolean;
 }
 
 /**
@@ -89,11 +91,11 @@ export class PauseMenus {
           selected,
         };
       case 'controls':
-        return controlsContent(this.options.scheme(), BACK);
+        return controlsContent(this.options.scheme(), BACK, this.options.touch);
       case 'crosshair':
         return {
           title: 'CROSSHAIR',
-          lines: ['Change it in the panel on the right (mouse); it is saved as you go'],
+          lines: ['Change it in the panel on the right; it is saved as you go'],
           items: [BACK],
           selected,
         };

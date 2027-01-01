@@ -29,6 +29,15 @@ describe('LookAim', () => {
     expect(aim.range).toBe(4);
   });
 
+  it('a dragged finger turns the look by its travel, whatever the frame rate, and sets the lob range', () => {
+    const aim = new LookAim(LOOK_AIM);
+    aim.update({ ...STILL, drag: { x: 100, y: 20 } }, LIMITS, 1 / 30, rangeAt);
+    expect(aim.heading).toBeCloseTo(100 * LOOK_AIM.drag.turn);
+    expect(aim.range).toBeCloseTo(10 + 20 * LOOK_AIM.drag.range);
+    aim.update({ ...STILL, drag: { x: 0, y: 900 } }, LIMITS, 1 / 120, rangeAt);
+    expect(aim.range).toBe(LIMITS.max);
+  });
+
   it('turns faster the farther the cursor is from the middle, and not at all in the still zone', () => {
     const turned = (x: number): number => {
       const aim = new LookAim(LOOK_AIM);

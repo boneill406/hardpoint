@@ -13,7 +13,7 @@ import {
   type PadScheme,
   WALKER_PAD_SCHEME,
 } from '../input/bindings';
-import { aimAssistTurn, assistTarget } from '../input/aimAssist';
+import { aimAssistTurn, assistTarget, type AssistTarget } from '../input/aimAssist';
 import { LobAim, type LobAimed } from '../input/LobAim';
 import { LookAim, type RangeLimits } from '../input/LookAim';
 import { moveFacing } from '../input/moveFacing';
@@ -26,6 +26,7 @@ import { intentToCommand } from '../input/intentToCommand';
 import { KeyboardMouseDevice } from '../input/KeyboardMouseDevice';
 import { MenuInput } from '../input/MenuInput';
 import type { MenuAction } from '../input/menuMapping';
+import { TouchDevice } from '../input/TouchDevice';
 import { groundRange } from '../render/camera/groundRange';
 import { rigFor, type LookRig, type ViewMode } from '../render/camera/lookPose';
 import type { LandingSpot } from '../render/vfx/LandingMark';
@@ -81,8 +82,12 @@ import { teamRows } from '../ui/teamHud';
 import { KillBoard, type KillBoardRow } from '../ui/KillBoard';
 import { CardPick } from '../ui/CardPick';
 import { CheckpointPrompt } from '../ui/CheckpointPrompt';
-import { KILL_BOARD_KEY } from '../input/bindings';
+import { KILL_BOARD_KEY, TOUCH_ASSIST } from '../input/bindings';
 import { Toast } from '../ui/Toast';
+import { TouchControls, type TouchWeapon } from '../ui/TouchControls';
+import { applyPhoneLayout } from '../ui/phoneLayout';
+import { inSafariTab, usesTouch } from './touchScreen';
+import { WakeLock } from './WakeLock';
 import { WeaponPicker, type WeaponOption } from '../ui/WeaponPicker';
 import {
   MenuScreen,
@@ -229,6 +234,8 @@ const MOUSE_FIRE_TAG = { primary: 'LMB', secondary: 'RMB', utility: 'E' } as con
   WeaponSlot,
   string
 >;
+/** What you aim with. */
+type AimDevice = 'pad' | 'mouse' | 'touch';
 /** Each trigger's button in a pad scheme. */
 const FIRE_BUTTON = {
   primary: 'firePrimary',
@@ -246,6 +253,12 @@ const VIEW_LABEL: Readonly<Record<ViewMode, string>> = {
   top: 'Overhead view',
   chase: 'Chase view: trackpad or arrows look, up and down set lob distance',
   first: 'First person: trackpad or arrows look, up and down set lob distance',
+};
+/** With a pad or on a phone: no keys to name. */
+const SHORT_VIEW_LABEL: Readonly<Record<ViewMode, string>> = {
+  top: 'Overhead view',
+  chase: 'Chase view',
+  first: 'First person',
 };
 /** On foot, the keys too. */
 const FOOT_LABEL: Readonly<Record<ViewMode, string>> = {
@@ -680,6 +693,9 @@ async function start(): Promise<void> {
   let settings = parseSettings(localStorage.getItem(SETTINGS_KEY));
   const debug = coopParams(readDebugParams(withSettings(window.location.search, settings)));
   logDebug(debug);
+  // A phone (mobile plan): touch controls, and a layout that fits.
+  const touch = usesTouch(debug.touch, (query) => window.matchMedia(query));
+  applyPhoneLayout(touch);
   // Co-op (ADR-0010): join the relay at once, so the other page can pair while this one loads.
   const coopStatus = debug.coop === 'off' ? undefined : new CoopStatus(document.body);
   const coop =
@@ -787,7 +803,10 @@ async function start(): Promise<void> {
   const padScheme = (): PadScheme => (twinStick() ? WALKER_PAD_SCHEME : PAD_SCHEMES[debug.pad]);
   const gamepad = new GamepadDevice(padScheme);
   const keyboard = new KeyboardMouseDevice(canvas, (x, y) => renderer.screenToGround(x, y));
-  const input = new InputManager([keyboard, gamepad]);
+  const fingers = new TouchDevice();
+  const input = new InputManager([keyboard, gamepad, ...(touch ? [fingers] : [])]);
+  const controllerInUse = (): boolean => input.active === gamepad.name;
+  const wakeLock = new WakeLock();
   const menuInput = new MenuInput();
   const fpsCounter = new FpsCounter(document.body);
   // Every URL option in one place (` or the DEV tab); applying rewrites the URL and reloads.
@@ -877,7 +896,11 @@ async function start(): Promise<void> {
     },
     multiplayerHere(),
     padScheme,
+    touch,
   );
+  if (touch && inSafariTab(navigator)) {
+    titleMenus.setTip('Full screen: Share → Add to Home Screen');
+  }
   /** The settings that can change mid-run, as they stand (pause → Settings, garage plan step 1). */
   const live: Record<LiveSetting, boolean> = {
     shake: debug.shake,
@@ -885,7 +908,7 @@ async function start(): Promise<void> {
     assist: debug.assist,
   };
   const pauseMenus = new PauseMenus(
-    { scheme: padScheme, coop: coop !== undefined, trying: trying !== undefined },
+    { scheme: padScheme, coop: coop !== undefined, trying: trying !== undefined, touch },
     live,
   );
   const changeLive = (name: LiveSetting, on: boolean): void => {
@@ -1624,6 +1647,14 @@ async function start(): Promise<void> {
     }
   };
   window.addEventListener('blur', pauseOnLeave);
+  if (touch) {
+    // Held upright, the "turn your phone" cover is over everything.
+    window.matchMedia('(orientation: portrait)').addEventListener('change', ({ matches }) => {
+      if (matches) {
+        pauseOnLeave();
+      }
+    });
+  }
   /**
    * The main menu's version line: this build, and whether the site still serves
    * it, asked at start and each time the tab is looked at again. The dev server
@@ -1663,9 +1694,9 @@ async function start(): Promise<void> {
   const viewToast = new Toast(document.body);
   if (trying !== undefined) {
     const what = isSlot(trying.tab)
-      ? `${WEAPONS[trying.id]?.name ?? ''}: ${MOUSE_FIRE_TAG[trying.tab]} fires`
+      ? `${WEAPONS[trying.id]?.name ?? ''}${touch ? '' : `: ${MOUSE_FIRE_TAG[trying.tab]} fires`}`
       : vehicleLabel(drivenDef());
-    viewToast.show(`${what} · P, then Back to the Garage`);
+    viewToast.show(`${what} · ${touch ? 'Pause' : 'P'}, then Back to the Garage`);
   }
   const faceTurret = (): void => lookAim.face(session.playerTank.turret.heading);
   const setView = (next: ViewMode): void => {
@@ -1673,16 +1704,36 @@ async function start(): Promise<void> {
       faceTurret();
     }
     view = next;
-    keyboard.setLooking(view !== 'top');
+    setLooking();
   };
-  keyboard.setLooking(view !== 'top');
+  const setLooking = (): void => {
+    keyboard.setLooking(view !== 'top');
+    fingers.setLooking(view !== 'top');
+  };
+  setLooking();
   faceTurret();
+  /** V, the pad's View button, or the eye on a phone. */
+  const switchView = (): void => {
+    // First person only through `?view=first` in a tank: Brendan found it too hard to switch
+    // into by accident. On foot it is one of three.
+    setView(nextView(view, onFoot));
+    const keys = !touch && !controllerInUse();
+    viewToast.show(keys ? (onFoot ? FOOT_LABEL : VIEW_LABEL)[view] : SHORT_VIEW_LABEL[view]);
+  };
+  const touchControls = touch
+    ? new TouchControls(document.body, fingers, () => flow.pause(), switchView)
+    : undefined;
+  /** Your fitted weapons, for the fire buttons. */
+  const touchWeapons = (): Partial<Record<WeaponSlot, TouchWeapon>> =>
+    Object.fromEntries(
+      session.playerTank.mounts.map(({ hardpoint, weapon }) => [
+        hardpoint.trigger,
+        { name: weapon.def.name, picture: renderer.weaponPicture(weapon.def) },
+      ]),
+    );
   window.addEventListener('keydown', (event) => {
     if (event.code === VIEW_KEY && !event.repeat && flow.state === 'playing') {
-      // First person only through `?view=first` in a tank: Brendan found it too hard to switch
-      // into by accident. On foot it is one of three.
-      setView(nextView(view, onFoot));
-      viewToast.show((onFoot ? FOOT_LABEL : VIEW_LABEL)[view]);
+      switchView();
     }
     const kit = KIT_KEYS.indexOf(event.code);
     const picked = SOLDIER_KITS[kit];
@@ -1728,8 +1779,8 @@ async function start(): Promise<void> {
     const reach = Math.max(hit?.distanceTo(pivot) ?? LOOK_REACH, nearest);
     return pivot.add(direction.scale(reach));
   };
-  /** Whether the pad was looking around last: its crosshair has no steering dot, and its own button tags. */
-  let padLooking = false;
+  /** What looked around last: only the mouse has a steering dot, and each tags its own buttons. */
+  let lookingWith: AimDevice = 'mouse';
   const lobAim = new LobAim(LOB_AIM);
   /** This frame's aim with a lobbed weapon fitted; undefined with none, or not playing. */
   let lobbing: LobAimed | undefined;
@@ -1771,6 +1822,34 @@ async function start(): Promise<void> {
     const walker = session.playerTank.def.locomotion.kind === 'legged';
     return rigFor(from, onFoot ? 'foot' : walker ? 'walker' : 'tank');
   };
+  /** Enemies for aim assist, and whether the gun has a clear line to each. */
+  const assistTargets = (): readonly (AssistTarget & { readonly id: EntityId })[] => {
+    const tank = session.playerTank;
+    const from = tank.turretPivot();
+    const { queries } = session.simulation;
+    return queries
+      .vehicles()
+      .filter((vehicle) => vehicle.faction !== tank.faction)
+      .map((vehicle) => ({
+        id: vehicle.id,
+        position: vehicle.transform.position,
+        visible: queries.lineOfSight(from, vehicle.transform.position, {
+          viewer: tank.id,
+          target: vehicle.id,
+        }),
+      }));
+  };
+  /** Chase view: how far (rad) to ease the look toward an enemy it is nearly on, while the right thumb is down. */
+  const thumbAssist = (seconds: number): number =>
+    live.assist && fingers.aiming
+      ? aimAssistTurn(
+          lookAim.heading,
+          session.playerTank.turretPivot(),
+          assistTargets(),
+          TOUCH_ASSIST,
+          seconds,
+        )
+      : 0;
   const lookIntent = (intent: PlayerIntent, playing: boolean, seconds: number): PlayerIntent => {
     lobbing = undefined;
     if (view === 'top' || !playing) {
@@ -1779,12 +1858,16 @@ async function start(): Promise<void> {
     const rig = lookRig(view);
     if (intent.look !== undefined) {
       lookAim.update(intent.look, lobLimits() ?? NO_LOB, seconds, (y) => groundRange(rig, y));
-      padLooking = intent.look.stick !== undefined;
+      const { stick, drag } = intent.look;
+      lookingWith = stick !== undefined ? 'pad' : drag !== undefined ? 'touch' : 'mouse';
+      if (lookingWith === 'touch') {
+        lookAim.turn(thumbAssist(seconds));
+      }
     }
     // The pad's `direct` driving points where to go on the screen: from the camera, not from the north.
     const drive: DriveIntent =
       intent.drive.kind === 'direct' && !twinStick()
-        ? { kind: 'direct', direction: moveFacing(intent.drive.direction, lookAim.heading) }
+        ? { ...intent.drive, direction: moveFacing(intent.drive.direction, lookAim.heading) }
         : intent.drive;
     lobbing = aimLobs(intent, seconds);
     const fire = lobbing?.fire;
@@ -1815,6 +1898,16 @@ async function start(): Promise<void> {
       heading,
       pivot: pivot.sub(tank.transform.position),
     });
+  };
+
+  /** The pad's A and D-pad on what asks you something in play: a checkpoint, a campaign room's cards. */
+  const answerWithPad = (actions: readonly MenuAction[]): void => {
+    if (actions.includes('left')) cardPick.move(-1);
+    if (actions.includes('right')) cardPick.move(1);
+    if (actions.includes('confirm')) {
+      checkpoint.accept();
+      cardPick.accept();
+    }
   };
 
   const handleMenu = (actions: readonly MenuAction[]): void => {
@@ -1857,6 +1950,8 @@ async function start(): Promise<void> {
         break;
       case 'playing':
         if (has('back') || has('pause')) flow.pause();
+        if (has('view')) switchView();
+        answerWithPad(menuInput.fromPad);
         break;
       case 'paused':
         if (has('pause')) {
@@ -1874,8 +1969,8 @@ async function start(): Promise<void> {
         if (has('confirm')) menu.confirm();
         break;
       case 'summary':
-        if (has('up')) menu.move(-1);
-        if (has('down')) menu.move(1);
+        if (has('up') || has('left')) menu.move(-1); // on a phone its buttons are in a row
+        if (has('down') || has('right')) menu.move(1);
         if (has('confirm')) menu.confirm();
         break;
       case 'ending':
@@ -2002,7 +2097,7 @@ async function start(): Promise<void> {
     const reticle = renderer.groundToScreen(far.point.add(toDrawn), CROSSHAIR_HEIGHT);
     const barrel = barrelPoint(pivot.add(toDrawn), LOOK_REACH);
     crosshair.update(reticle, renderer.groundToScreen(barrel, CROSSHAIR_HEIGHT));
-    steerDot.update(padLooking ? undefined : keyboard.lookPointer);
+    steerDot.update(lookingWith === 'mouse' ? keyboard.lookPointer : undefined);
     // A soldier's body turns with his look: no hull to show.
     if (!onFoot && tank.def !== compassDef) {
       compassDef = tank.def; // your vehicle from above, made once per kind (C10)
@@ -2016,7 +2111,7 @@ async function start(): Promise<void> {
       reticle === undefined
         ? undefined
         : {
-            ...aimLineShape(far, reticle, toDrawn, padLooking ? 'pad' : 'mouse', landing),
+            ...aimLineShape(far, reticle, toDrawn, lookingWith, landing),
             // The arc crosses the crosshair on its way up: don't cut it there.
             ...(lobbed === undefined
               ? {}
@@ -2056,7 +2151,11 @@ async function start(): Promise<void> {
       reticle,
       renderer.groundToScreen(barrelPoint(drawnPosition, reach), CROSSHAIR_HEIGHT),
     );
-    aimLine.update(reticle === undefined ? undefined : aimLineShape(pad, reticle, toDrawn, 'pad'));
+    aimLine.update(
+      reticle === undefined
+        ? undefined
+        : aimLineShape(pad, reticle, toDrawn, controllerInUse() ? 'pad' : 'touch'),
+    );
   };
   /**
    * The aim lines (P6, P6b, P12): `aimLinePlan` picks them. A straight one
@@ -2070,7 +2169,7 @@ async function start(): Promise<void> {
     pad: PadAim,
     reticle: ScreenXY,
     toDrawn: Vec2,
-    device: 'pad' | 'mouse',
+    device: AimDevice,
     lobAt: Vec2 = pad.point,
   ): AimLineShape => {
     const tank = session.playerTank;
@@ -2092,17 +2191,20 @@ async function start(): Promise<void> {
       if (path === undefined) {
         return [];
       }
-      const tag = line.slots
-        .map((slot) =>
-          device === 'pad' ? padButtonName(padScheme()[FIRE_BUTTON[slot]]) : MOUSE_FIRE_TAG[slot],
-        )
-        .join(' ');
+      const tag = line.slots.map((slot) => fireTag(slot, device)).join(' ');
       return [{ ...path, tag }];
     });
     const rangeLabel =
       pad.locked === undefined && rangeShownFor > 0 ? `${padRange.value} u` : undefined;
     return { paths, to: reticle, stopRadius: crosshair.innerReach(), rangeLabel };
   };
+  /** The button that fires `slot`; on a phone it has the weapon's picture on it, so no tag. */
+  const fireTag = (slot: WeaponSlot, device: AimDevice): string =>
+    device === 'pad'
+      ? padButtonName(padScheme()[FIRE_BUTTON[slot]])
+      : device === 'mouse'
+        ? MOUSE_FIRE_TAG[slot]
+        : '';
   /** One weapon's path on screen (untagged), or undefined if its muzzle is off the view. */
   const aimPath = (
     mount: WeaponMount,
@@ -2184,23 +2286,13 @@ async function start(): Promise<void> {
     }
     const tank = session.playerTank;
     const from = tank.turretPivot();
-    const { queries } = session.simulation;
     let direction = intent.aim.direction;
     let locked: { readonly id: EntityId; readonly position: Vec2 } | undefined;
     if (live.assist) {
-      const targets = queries
-        .vehicles()
-        .filter((vehicle) => vehicle.faction !== tank.faction)
-        .map((vehicle) => ({
-          id: vehicle.id,
-          position: vehicle.transform.position,
-          visible: queries.lineOfSight(from, vehicle.transform.position, {
-            viewer: tank.id,
-            target: vehicle.id,
-          }),
-        }));
+      const targets = assistTargets();
       const turn = aimAssistTurn(direction.heading(), from, targets, AIM_ASSIST, seconds);
-      direction = (turn === 0 ? undefined : gamepad.nudgeAim(turn)) ?? direction;
+      const aimer = input.active === fingers.name ? fingers : gamepad;
+      direction = (turn === 0 ? undefined : aimer.nudgeAim(turn)) ?? direction;
       locked = assistTarget(direction.heading(), from, targets, AIM_ASSIST);
       const lobRange = Math.max(
         0,
@@ -2322,7 +2414,12 @@ async function start(): Promise<void> {
       view === 'top'
         ? padAimIntent(raw, steadyPlay, elapsedSeconds)
         : lookIntent(raw, steadyPlay, elapsedSeconds);
-    const wanted = intentToCommand(intent, session.playerTank.transform, twinStick());
+    const wanted = intentToCommand(
+      intent,
+      session.playerTank.transform,
+      twinStick(),
+      session.playerTank.def.locomotion.kind === 'wheeled',
+    );
     if (placeClicked) {
       placeClicked = false;
       const at = wanted.aimPoint;
@@ -2402,7 +2499,7 @@ async function start(): Promise<void> {
 
     if (flow.state !== shownState) {
       if (flow.state === 'playing') {
-        keyboard.setLooking(view !== 'top'); // the cursor was on a menu: wait for it to move
+        setLooking(); // the cursor was on a menu: wait for it to move
       }
       shownState = flow.state;
       pauseMenus.reset(); // paused anew, or play resumed (in co-op, by either player)
@@ -2471,6 +2568,11 @@ async function start(): Promise<void> {
     banner.update(run === undefined || !inPlay ? undefined : runHudState(run).banner);
     viewToast.update(elapsedSeconds);
     session.updateOverlays(paused ? 0 : elapsedSeconds);
+    wakeLock.update(inPlay);
+    touchControls?.update(flow.state === 'playing', controllerInUse());
+    if (flow.state === 'playing') {
+      touchControls?.setWeapons(touchWeapons());
+    }
     const status = session.status;
     checkpoint.update(
       inPlay && status !== undefined && !('kind' in status) && status.phase === 'checkpoint'

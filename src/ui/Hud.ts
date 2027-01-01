@@ -244,6 +244,7 @@ export class Hud {
       gauge.kind === 'heat' ? 'hud-heat' : gauge.kind === 'energy' ? 'hud-energy' : 'hud-reload',
       gauge.kind === 'charge' ? gauge.rounds.length : 0,
     );
+    row.root.classList.add('hud-weapon');
     this.weapons.push(row);
     return row;
   }

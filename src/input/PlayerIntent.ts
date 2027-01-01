@@ -8,7 +8,12 @@ import type { Vec2 } from '../sim/core/Vec2';
 export type DriveIntent =
   | { readonly kind: 'tank'; readonly throttle: number; readonly turn: number }
   /** `direction` is a world-space vector; its length (0..1) is how hard to drive. */
-  | { readonly kind: 'direct'; readonly direction: Vec2 };
+  | {
+      readonly kind: 'direct';
+      readonly direction: Vec2;
+      /** Pushed well behind the hull, back up rather than turn round (the touch stick). */
+      readonly backsUp?: boolean;
+    };
 
 /** Where the player wants the turret to point. `none` keeps the previous aim. */
 export type AimIntent =
@@ -33,6 +38,8 @@ export interface LookIntent {
   readonly pointer: { readonly x: number; readonly y: number } | undefined;
   /** The pad's right stick, sideways: -1 left … 1 right, how hard it is pushed; undefined from the keyboard and mouse. */
   readonly stick?: number;
+  /** A finger's travel since the last frame (px, right and up positive): the look turns with it. */
+  readonly drag?: { readonly x: number; readonly y: number };
 }
 
 /**

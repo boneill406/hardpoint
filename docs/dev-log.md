@@ -58,6 +58,19 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### Hardpoint on a phone — 2026-12-31 (1.15.0)
+
+The same site now plays on a phone, by touch or with an Xbox controller ([plan](plans/mobile.md); Brendan's iPhone 15 Pro, Liam's 15, Aidan's 17).
+
+- **Touch:** `input/TouchDevice` turns fingers into the same `PlayerIntent` as every device: the left thumb is a stick wherever it lands, the right one drags to look, and a fire button does both. It has no DOM, so it is tested; `ui/TouchControls` draws the controls and hands it the fingers. Overhead, the right thumb points the gun.
+- **Driving where you push** was the pad's `direct` scheme, with two additions: pushed well back, it reverses (`backsUp`, touch only), and a scout keeps rolling through a turn (it stood still with the stick 90° to the side, on the pad's `direct` scheme too, since wheels turn only while rolling).
+- **Aim:** the look turns by the finger's travel, not by time held. A light pull toward an enemy in sight while the right thumb is down (T-307). Lobs lock as with the mouse.
+- **Controller on a phone:** the touch controls fade out when the pad is used and come back at a touch. New for every pad: View switches the view, A goes on at a checkpoint, D-pad left / right and A pick a campaign card, which only the keyboard and mouse could do.
+- **Layout:** `ui/phoneLayout` is one sheet over every component (T-308): compact menus, the HUD at the top left without the weapon rows (the crosshair shows them), a cover when the phone is upright. Edge arrows stay clear of the camera cutout.
+- **Full screen:** iPhone Safari can't, so there is a manifest and an icon for Add to Home Screen, and a line on the main menu that says so (T-309). `app/WakeLock` keeps the screen on while you play.
+- **Issues:** the overlay's class was first `.touch`, the same as the one on the page's body, which laid every menu button out as a round fire button. Long pages (Controls, Challenges) opened scrolled to their Back button; only their tables scroll now, as on a computer.
+- **Checked:** unit tests, and the built game in headless Chrome at 852 × 393 with touch events and an emulated pad: menus, garage, driving, looking, firing, both views, pause, checkpoint, summary, upright. **Not checked:** a real iPhone, Safari, a real controller, or the frame rate; the iOS Simulator here doesn't respond.
+
 ### New weapon numbers — 2026-12-31 (1.14.0)
 
 Second step of the rebalance ([every number, before and after](design/weapon-balance.md)). The light cannon stays as it was; the slow and the close-up weapons now beat it at their own job.

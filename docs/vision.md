@@ -43,7 +43,7 @@ Modes share the same vehicles, combat and AI; they differ in spawning and win co
 
 ## Non-goals (for now)
 - Online/cloud multiplayer
-- Mobile/touch
+- ~~Mobile/touch~~ Asked for by Brendan 2026-12-31: the web game on a phone ([plan](plans/mobile.md))
 - Large weapon catalogs (cosmetic paint was here too, until the garage plan of 2026-12-28)
 - Story or campaign
 - Second faction (aliens) before the insurgent faction is fun

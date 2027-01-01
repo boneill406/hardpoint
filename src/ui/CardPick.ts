@@ -11,7 +11,7 @@ const CSS = `
 .card-pick button { font: inherit; width: 176px; min-height: 110px; padding: 10px; cursor: pointer;
   text-align: left; color: #e6e6dc; background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 3px; display: flex; flex-direction: column; gap: 6px; }
-.card-pick button:hover, .card-pick button:focus-visible { border-color: #9fef7a; background: rgba(159, 239, 122, 0.12); }
+.card-pick button:hover, .card-pick button:focus-visible, .card-pick button.marked { border-color: #9fef7a; background: rgba(159, 239, 122, 0.12); }
 .card-pick .key { color: #9fef7a; }
 .card-pick .name { font-weight: bold; font-size: 14px; }
 .card-pick .text { color: #c9c9bd; }
@@ -30,6 +30,8 @@ export class CardPick {
   private readonly row = document.createElement('div');
   private offer: CardOffer | undefined;
   private shown = '';
+  /** The card the pad is on; none until it moves. */
+  private marked: number | undefined;
   private readonly onKey = (event: KeyboardEvent): void => {
     const index = (CARD_KEYS as readonly string[]).indexOf(event.code);
     if (index < 0 || event.repeat || this.offer === undefined || this.offer.picked !== undefined) {
@@ -70,6 +72,7 @@ export class CardPick {
       return;
     }
     this.shown = key;
+    this.marked = undefined;
     const open = offer !== undefined && (offer.picked === undefined || waitingFor !== undefined);
     this.root.hidden = !open;
     if (offer === undefined || !open) {
@@ -81,7 +84,10 @@ export class CardPick {
       this.row.replaceChildren();
       return;
     }
-    this.text.textContent = 'Room taken. Pick a card (1, 2, 3):';
+    const hint = document.createElement('span');
+    hint.className = 'key-hint'; // not on a phone
+    hint.textContent = ' (1, 2, 3)';
+    this.text.replaceChildren('Room taken. Pick a card', hint, ':');
     this.row.replaceChildren(
       ...offer.cards.map((card, i) => {
         const button = document.createElement('button');
@@ -102,6 +108,27 @@ export class CardPick {
         return button;
       }),
     );
+  }
+
+  /** The pad's left / right: marks the next card that way, round. */
+  move(step: 1 | -1): void {
+    const count = this.offer?.picked === undefined ? (this.offer?.cards.length ?? 0) : 0;
+    if (count === 0) {
+      return;
+    }
+    const from = this.marked ?? (step === 1 ? -1 : count);
+    this.marked = (from + step + count) % count;
+    [...this.row.children].forEach((card, index) => {
+      card.classList.toggle('marked', index === this.marked);
+    });
+  }
+
+  /** The pad's A: takes the marked card. */
+  accept(): void {
+    const card = this.marked === undefined ? undefined : this.offer?.cards[this.marked];
+    if (card !== undefined) {
+      this.choose(card.id);
+    }
   }
 
   private choose(card: string): void {

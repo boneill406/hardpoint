@@ -57,3 +57,12 @@ describe('padMenuActions', () => {
     expect(padMenuActions(undefined, pad([PAD.buttons.a]))).toEqual(['any', 'confirm']);
   });
 });
+
+describe('the pad in play', () => {
+  it("View asks for the other view, once a press (a phone's pad has no V key)", () => {
+    const pressed = Array.from({ length: 17 }, (_, index) => index === 8);
+    const held = { pressed, stickX: 0, stickY: 0 };
+    expect(padMenuActions(undefined, held)).toContain('view');
+    expect(padMenuActions(held, held)).not.toContain('view');
+  });
+});

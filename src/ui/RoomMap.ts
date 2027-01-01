@@ -24,6 +24,7 @@ export class RoomMap {
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
+    this.root.className = 'room-map';
     Object.assign(this.root.style, {
       position: 'fixed',
       top: '30px', // under the fps line; the weapon picker has the right side

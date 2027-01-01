@@ -36,14 +36,32 @@ const fire = (codes: readonly string[], buttons: readonly number[]): string =>
 
 /**
  * The Controls screen (garage plan step 1), from the main menu and from
- * pause: read off the bindings themselves, so it can't fall behind them.
+ * pause: read off the bindings themselves, so it can't fall behind them. On
+ * a phone: the touch controls and the pad's, since there are no keys.
  */
-export function controlsContent(scheme: PadScheme, back: string): MenuContent {
+export function controlsContent(scheme: PadScheme, back: string, touch = false): MenuContent {
   return {
     title: 'CONTROLS',
-    tables: [keyboardTable(), padTable(scheme), viewTable()],
+    tables: touch
+      ? [touchTable(), padTable(scheme)]
+      : [keyboardTable(), padTable(scheme), viewTable()],
     items: [back],
     selected: 0,
+  };
+}
+
+function touchTable(): MenuTable {
+  return {
+    heading: 'Touch',
+    rows: [
+      ['Drive', 'Left thumb, anywhere: go where you push'],
+      ['Back up', 'Push back'],
+      ['Look around', 'Drag on the right half'],
+      ['Lob farther / nearer', 'Drag up / down'],
+      ['Fire', 'The round buttons; drag from one to look too'],
+      ['Chase or overhead', 'The eye, top right'],
+      ['Pause', 'Top right'],
+    ],
   };
 }
 
@@ -101,6 +119,9 @@ function padTable(scheme: PadScheme): MenuTable {
       ['Secondary weapon', padButtonName(scheme.fireSecondary)],
       ['Utility', padButtonName(scheme.fireUtility)],
       ['Lob farther / nearer', 'D-pad ↑ / ↓'],
+      ['Chase or overhead', padButtonName(PAD.buttons.view)],
+      ['Pick a card', `D-pad ← / →, then ${padButtonName(PAD.buttons.a)}`],
+      ['Checkpoint: go on', padButtonName(PAD.buttons.a)],
       ['Pause', padButtonName(PAD.buttons.start)],
     ],
   };

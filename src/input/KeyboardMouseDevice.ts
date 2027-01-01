@@ -112,12 +112,18 @@ export class KeyboardMouseDevice implements InputDevice {
   }
 
   private onPointerMove(event: PointerEvent): void {
+    if (event.pointerType === 'touch') {
+      return; // `TouchDevice`'s
+    }
     this.cursor = { x: event.offsetX, y: event.offsetY };
     this.pointerLooks = true;
     this.activityMs = event.timeStamp;
   }
 
   private onPointerButton(event: PointerEvent, down: boolean): void {
+    if (event.pointerType === 'touch') {
+      return;
+    }
     if (down) {
       this.mouseButtons.add(event.button);
       this.tappedButtons.add(event.button);

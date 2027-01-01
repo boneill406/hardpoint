@@ -11,6 +11,11 @@ export class InputManager {
 
   constructor(private readonly devices: readonly InputDevice[]) {}
 
+  /** The device in use as of the last `read`; undefined before any is touched. */
+  get active(): string | undefined {
+    return this.activeName;
+  }
+
   /** Polls every device (gamepads only report activity when polled) and returns the active one's intent. */
   read(nowMs: number): PlayerIntent {
     let active: { device: InputDevice; intent: PlayerIntent } | undefined;

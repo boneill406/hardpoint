@@ -43,8 +43,8 @@ export class CheckpointPrompt {
     document.head.append(this.style);
     this.root.className = 'checkpoint';
     this.root.hidden = true;
-    const go = this.button('Keep going (Enter)', 'go', () => this.answer(true));
-    const end = this.button('End run (Backspace)', '', () => this.answer(false));
+    const go = this.button('Keep going', ' (Enter)', 'go', () => this.answer(true));
+    const end = this.button('End run', ' (Backspace)', '', () => this.answer(false));
     this.root.append(this.text, go, end);
     for (const type of ['pointerdown', 'pointerup'] as const) {
       this.root.addEventListener(type, (event) => event.stopPropagation());
@@ -63,6 +63,11 @@ export class CheckpointPrompt {
     this.root.hidden = !open;
   }
 
+  /** The pad's A: keep going. Nothing while it isn't up. */
+  accept(): void {
+    this.answer(true);
+  }
+
   private answer(keepGoing: boolean): void {
     if (this.open) {
       this.open = false;
@@ -71,9 +76,17 @@ export class CheckpointPrompt {
     }
   }
 
-  private button(text: string, className: string, onClick: () => void): HTMLButtonElement {
+  private button(
+    text: string,
+    key: string,
+    className: string,
+    onClick: () => void,
+  ): HTMLButtonElement {
     const button = document.createElement('button');
-    button.textContent = text;
+    const hint = document.createElement('span');
+    hint.className = 'key-hint'; // not on a phone
+    hint.textContent = key;
+    button.append(text, hint);
     button.className = className;
     button.addEventListener('click', () => {
       onClick();

@@ -14,6 +14,8 @@ export type MenuAction =
   | 'pause'
   | 'tabBefore'
   | 'tabAfter'
+  /** The pad's View button, in play: overhead or chase. */
+  | 'view'
   | 'any';
 
 /** The parts of a pad the menus read, at one moment. */
@@ -97,5 +99,6 @@ export function padMenuActions(
   if (pressedNow(PAD.buttons.lb)) actions.push('tabBefore');
   if (pressedNow(PAD.buttons.rb)) actions.push('tabAfter');
   if (pressedNow(PAD.buttons.start)) actions.push('pause');
+  if (pressedNow(PAD.buttons.view)) actions.push('view');
   return actions;
 }

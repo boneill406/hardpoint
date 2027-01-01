@@ -57,6 +57,7 @@ export const LOOK_AIM = {
   fastTurn: 2.6,
   rampSeconds: 0.4,
   stick: { curve: 1.6 },
+  drag: { turn: 0.0065, range: 0.06 },
   rangeRate: 9,
   pointer: { still: 0.06, full: 0.8, curve: 1.6 },
 } as const;
@@ -91,6 +92,8 @@ export const PAD = {
     rb: 5,
     lt: 6,
     rt: 7,
+    /** The two squares left of the Xbox button. */
+    view: 8,
     start: 9,
     dpadUp: 12,
     dpadDown: 13,
@@ -203,6 +206,17 @@ export const STICK_AIM = { followFrom: 0.5, turnRate: 3 } as const;
  * you can always pull away). `?assist=off` turns it off.
  */
 export const AIM_ASSIST = { cone: (8 * Math.PI) / 180, range: 22, pullRate: 1 } as const;
+
+/**
+ * The on-screen stick (mobile plan): `radius` px is a full push; past it the
+ * stick's middle follows the thumb, so turning back is felt at once. In the
+ * overhead view the right thumb points the gun once `aimFrom` px from where
+ * it came down.
+ */
+export const TOUCH_STICK = { radius: 52, deadzone: 0.16, aimFrom: 14 } as const;
+
+/** Aim assist for a thumb in the chase view (mobile plan P5): only while the right thumb is down. */
+export const TOUCH_ASSIST = { cone: (7 * Math.PI) / 180, range: 24, pullRate: 0.7 } as const;
 
 /**
  * The pad's aim range when nothing is locked (P6, Brendan): starts at 8 u (the

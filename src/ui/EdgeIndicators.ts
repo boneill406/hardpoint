@@ -34,11 +34,21 @@ export class EdgeIndicators {
   /** Gate name → seconds of warning left. */
   private readonly gates = new Map<string, number>();
   private clock = 0;
+  /** How far (px) the layer starts from the left, and how wide it is. */
+  private area = { left: 0, width: 0 };
+  private readonly measure = (): void => {
+    this.area = { left: this.layer.offsetLeft, width: this.layer.clientWidth };
+  };
 
   constructor(parent: HTMLElement) {
     this.layer = document.createElement('div');
     Object.assign(this.layer.style, { position: 'fixed', inset: '0', pointerEvents: 'none' });
+    // A phone's rounded corners and camera cut into the sides: arrows stay clear of them.
+    this.layer.style.left = 'env(safe-area-inset-left, 0px)';
+    this.layer.style.right = 'env(safe-area-inset-right, 0px)';
     parent.append(this.layer);
+    this.measure();
+    window.addEventListener('resize', this.measure);
   }
 
   /** `GateWarning`: point at this gate (if off-screen) until its tanks are out. */
@@ -52,12 +62,7 @@ export class EdgeIndicators {
   }
 
   /** Once per frame, after rendering. */
-  update(
-    targets: readonly EdgeTarget[],
-    width: number,
-    height: number,
-    frameSeconds: number,
-  ): void {
+  update(targets: readonly EdgeTarget[], height: number, frameSeconds: number): void {
     this.clock += frameSeconds;
     for (const [gate, left] of this.gates) {
       const next = left - frameSeconds;
@@ -69,7 +74,9 @@ export class EdgeIndicators {
     }
     const shown = new Set<string>();
     for (const target of targets) {
-      const arrow = target.at && edgeArrow(target.at, width, height, MARGIN);
+      const { left, width } = this.area;
+      const at = target.at && { x: target.at.x - left, y: target.at.y };
+      const arrow = at && edgeArrow(at, width, height, MARGIN);
       if (arrow === undefined) {
         continue;
       }
@@ -87,6 +94,7 @@ export class EdgeIndicators {
   }
 
   dispose(): void {
+    window.removeEventListener('resize', this.measure);
     this.layer.remove();
     this.arrows.clear();
   }

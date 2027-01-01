@@ -9,6 +9,10 @@ import type { AimIntent, DriveIntent, PlayerIntent } from './PlayerIntent';
 const STICK_AIM_DISTANCE = 8;
 /** `direct` driving: the heading error (and above) at which the tank turns at full rate. */
 const DIRECT_FULL_TURN_ANGLE = degToRad(30);
+/** `backsUp` driving: pushed farther than this from the hull's front, it reverses. */
+const BACK_UP_ANGLE = degToRad(120);
+/** Wheels turn only while rolling, so they keep at least this much throttle however far they have to turn. */
+const ROLLING_THROTTLE = 0.45;
 
 /**
  * Turns a device-level intent into the sim's `VehicleCommand`. Runs in the app
@@ -19,12 +23,14 @@ const DIRECT_FULL_TURN_ANGLE = degToRad(30);
  * point, and the stabilized turret holds its heading.
  *
  * `twinStick` (walker spike): the drive becomes `move`, a world direction,
- * instead of throttle and turn.
+ * instead of throttle and turn. `wheeled`: it can't pivot, so `direct`
+ * driving keeps it rolling through a turn.
  */
 export function intentToCommand(
   intent: PlayerIntent,
   tank: Transform,
   twinStick = false,
+  wheeled = false,
 ): VehicleCommand {
   const aimPoint = aimToPoint(intent.aim, tank.position);
   const fire = {
@@ -35,7 +41,7 @@ export function intentToCommand(
   if (twinStick) {
     return { throttle: 0, turn: 0, aimPoint, ...fire, move: driveToMove(intent.drive) };
   }
-  const { throttle, turn } = driveToThrottleTurn(intent.drive, tank.heading);
+  const { throttle, turn } = driveToThrottleTurn(intent.drive, tank.heading, wheeled);
   return { throttle, turn, aimPoint, ...fire };
 }
 
@@ -53,6 +59,7 @@ function driveToMove(drive: DriveIntent): Vec2 {
 function driveToThrottleTurn(
   drive: DriveIntent,
   heading: number,
+  wheeled: boolean,
 ): { throttle: number; turn: number } {
   if (drive.kind === 'tank') {
     return { throttle: drive.throttle, turn: drive.turn };
@@ -63,9 +70,13 @@ function driveToThrottleTurn(
   }
   // Turn toward the stick direction; drive forward only as far as the hull already faces it,
   // so a target behind the tank makes it pivot first instead of driving off the wrong way.
-  const error = angleDelta(heading, drive.direction.heading());
+  const toStick = angleDelta(heading, drive.direction.heading());
+  // Backing up, it is the tail that swings toward the stick.
+  const reverse = drive.backsUp === true && Math.abs(toStick) > BACK_UP_ANGLE;
+  const error = reverse ? angleDelta(Math.PI, toStick) : toStick;
+  const least = wheeled ? ROLLING_THROTTLE : 0;
   return {
-    throttle: strength * Math.max(0, Math.cos(error)),
+    throttle: (reverse ? -1 : 1) * strength * Math.max(least, Math.cos(error)),
     turn: clamp(error / DIRECT_FULL_TURN_ANGLE, -1, 1),
   };
 }

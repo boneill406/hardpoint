@@ -11,6 +11,8 @@ export interface LookAimDef {
   readonly rampSeconds: number;
   /** The pad's right stick: fully pushed turns at `fastTurn`; `curve` above 1 keeps small pushes fine. */
   readonly stick: { readonly curve: number };
+  /** A finger dragged across the screen: rad turned and u of lob range for each px. */
+  readonly drag: { readonly turn: number; readonly range: number };
   /** u/s the lob range changes while held. */
   readonly rangeRate: number;
   /**
@@ -60,6 +62,11 @@ export class LookAim {
     this.heldFor = 0;
   }
 
+  /** Turns the look by `radians` at once: a finger's drag, aim assist. */
+  turn(radians: number): void {
+    this.yaw = wrapAngle(this.yaw + radians);
+  }
+
   /** `rangeAt`: how far out the ground is at a cursor height (-1 bottom … 1 top), which a lob set by hand goes to. */
   update(
     look: LookIntent,
@@ -74,6 +81,12 @@ export class LookAim {
       const { x, y } = look.pointer;
       this.yaw = wrapAngle(this.yaw + this.pointerTurn(x) * seconds);
       this.reach = clamp(rangeAt(y), limits.min, limits.max);
+      return;
+    }
+    if (look.drag !== undefined) {
+      const { turn: perPx, range: rangePerPx } = this.def.drag;
+      this.turn(look.drag.x * perPx);
+      this.reach = clamp(this.reach + look.drag.y * rangePerPx, limits.min, limits.max);
       return;
     }
     const { slowTurn, fastTurn, rampSeconds } = this.def;

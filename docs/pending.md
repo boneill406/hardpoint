@@ -2,6 +2,13 @@
 
 _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about these when he's back to playtesting (or at the start of any session where it fits). Tick items off here; move decisions into the GDD, plans or dev log as usual._
 
+## Hardpoint on a phone (Claude, 2026-12-31)
+Built while he was away ([plan](plans/mobile.md)); never seen on a real phone. Ask him, Liam and Aidan:
+- **Frame rate:** what does the summary's Performance table say (lowest fps, worst frame)? Does the phone get hot? Settings → Quality: low, or Resolution, if so.
+- **Touch:** is the look speed right? Is backing up when you push back what they expect, or should the tank turn round? Are the fire buttons in reach? Is the pull toward enemies helpful or annoying?
+- **Controller:** does it pair and work in Safari and from the Home Screen? Does the screen stay on?
+- **Layout:** is anything under the camera cutout or the bar at the bottom? Is any text too small?
+
 ## The garage plan, built while he was away (Claude, 2026-12-29)
 Playtest rows P135–P141. Ask him:
 - **Vehicles:** is each worth driving (scout 15★, heavy 25★, walker 35★)? Balanced only from numbers and AI pilots (T-300).

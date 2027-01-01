@@ -513,12 +513,7 @@ export class GameSession {
       frameSeconds,
       (shooter) => this.sees(shooter),
     );
-    this.edges.update(
-      this.edgeTargets(vehicles),
-      window.innerWidth,
-      window.innerHeight,
-      frameSeconds,
-    );
+    this.edges.update(this.edgeTargets(vehicles), window.innerHeight, frameSeconds);
   }
 
   /** Enemies, and gates in their spawn warning, for the off-screen arrows (M5-6b). */

@@ -57,6 +57,27 @@ describe('intentToCommand', () => {
       expect(command.throttle).toBeCloseTo(0.5 * Math.cos(degToRad(10)), 9);
     });
 
+    it('a stick that backs up reverses straight when pulled back, and swings the tail toward it', () => {
+      const back = (direction: Vec2): PlayerIntent =>
+        withDrive({ kind: 'direct', direction, backsUp: true });
+      const straight = intentToCommand(back(new Vec2(0, -1)), TANK);
+      expect(straight.throttle).toBeCloseTo(-1);
+      expect(straight.turn).toBeCloseTo(0);
+      // Pulled back and to the right: the tail goes right, so the nose goes left.
+      const aside = intentToCommand(back(new Vec2(0.3, -1)), TANK);
+      expect(aside.throttle).toBeLessThan(0);
+      expect(aside.turn).toBeLessThan(0);
+      // To the side it turns and goes forward, as without.
+      expect(intentToCommand(back(new Vec2(1, 0.2)), TANK).throttle).toBeGreaterThan(0);
+    });
+
+    it('keeps wheels rolling through a turn, since they cannot pivot', () => {
+      const command = intentToCommand(direct(new Vec2(1, 0)), TANK, false, true);
+      expect(command.throttle).toBeGreaterThan(0.3);
+      expect(command.turn).toBe(1);
+      expect(intentToCommand(direct(Vec2.ZERO), TANK, false, true).throttle).toBe(0);
+    });
+
     it('a released stick means no throttle and no turn', () => {
       const command = intentToCommand(direct(Vec2.ZERO), TANK);
       expect(command.throttle).toBe(0);

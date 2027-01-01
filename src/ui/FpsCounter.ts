@@ -11,6 +11,7 @@ export class FpsCounter {
 
   constructor(parent: HTMLElement) {
     this.element = document.createElement('div');
+    this.element.className = 'fps';
     Object.assign(this.element.style, {
       position: 'fixed',
       left: '10px',

@@ -67,3 +67,10 @@ describe('controls screen', () => {
     ]);
   });
 });
+
+describe('controls screen on a phone', () => {
+  it('shows the touch controls and the pad, and no keys', () => {
+    const tables = controlsContent(PAD_SCHEMES.triggers, 'Back', true).tables ?? [];
+    expect(tables.map(({ heading }) => heading)).toEqual(['Touch', 'Xbox controller']);
+  });
+});

@@ -25,6 +25,7 @@ export class HullCompass {
   private readonly turret: SVGGElement;
 
   constructor(parent: HTMLElement) {
+    this.root.className = 'hull-compass';
     Object.assign(this.root.style, {
       position: 'fixed',
       left: '300px', // beside the weapon panel, clear of the gun

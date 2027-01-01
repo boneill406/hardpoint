@@ -10,6 +10,7 @@ import { isLook, LOOKS, type Look } from '../render/toy/toyLook';
 import type { SilhouetteStyle } from '../render/views/tank/TankSilhouette';
 import { SOLDIER_BODIES, type SoldierBodies } from '../render/views/infantry/soldierModel';
 import { isCode, readCode } from './coop/roomCode';
+import { TOUCH_MODES, type TouchMode } from './touchScreen';
 
 /** Still targets in the sandbox (`?dummies=`): none, the armor dummies, or soldiers. */
 export const DUMMY_KINDS = ['off', 'on', 'soldiers'] as const;
@@ -45,6 +46,8 @@ export interface DebugParams {
   readonly cam: CameraPresetName;
   /** `?look=classic|modern` draws it all as plastic toys on a bedroom floor: one color a side, or painted. */
   readonly look: Look;
+  /** `?touch=on` plays as a phone does (touch controls, small-screen layout), `off` as a computer; `auto` asks the browser. */
+  readonly touch: TouchMode;
   /** The view a run starts in (`?view=top|chase|first`); V switches during play. */
   readonly view: ViewMode;
   /**
@@ -543,6 +546,15 @@ export const DEBUG_PARAM_SPECS: readonly DebugParamSpec[] = [
     default: 'triggers',
     help: 'Xbox driving controls',
   },
+  {
+    name: 'touch',
+    label: 'Touch controls',
+    group: 'Camera and controls',
+    kind: 'choice',
+    options: [...TOUCH_MODES],
+    default: 'auto',
+    help: 'The phone version: on-screen stick and buttons, and the small layout. auto: on phones and tablets',
+  },
 ];
 
 function isCampaignDoors(value: string): value is CampaignDoors {
@@ -644,6 +656,12 @@ export function readDebugParams(search: string): DebugParams {
   const viewValid = view !== null && isViewMode(view);
   if (view !== null && !viewValid) {
     warn('view', view, VIEW_MODES.join(' | '));
+  }
+
+  const touch = params.get('touch');
+  const touchValid = touch !== null && isTouchMode(touch);
+  if (touch !== null && !touchValid) {
+    warn('touch', touch, TOUCH_MODES.join(' | '));
   }
 
   const armor = params.get('armor');
@@ -774,6 +792,7 @@ export function readDebugParams(search: string): DebugParams {
     cam: camValid ? cam : 'slice',
     look: lookValid ? look : 'game',
     view: viewValid ? view : 'chase',
+    touch: touchValid ? touch : 'auto',
     armor: armorValid ? armor : undefined,
     hp: params.get('hp') !== 'off',
     fog: params.get('fog') === 'on',
@@ -822,6 +841,10 @@ function isCameraPresetName(value: string): value is CameraPresetName {
 }
 
 const VIEW_MODES: readonly ViewMode[] = ['top', 'chase', 'first'];
+
+function isTouchMode(value: string): value is TouchMode {
+  return (TOUCH_MODES as readonly string[]).includes(value);
+}
 
 function isViewMode(value: string): value is ViewMode {
   return (VIEW_MODES as readonly string[]).includes(value);

@@ -81,8 +81,10 @@ Escalation uses **count, enemy type, timing (staggered or together), clustering 
 | Fire cannon (primary) | LMB / Space | RB |
 | Fire machine gun (secondary) | RMB / F (hold) | LB (hold) |
 | Drop a mine (utility) | E | X |
-| Switch view (chase / overhead) | V | Main menu → Settings → Camera |
+| Switch view (chase / overhead) | V | View (since 1.15.0) |
 | Pause | P or Esc (in fullscreen the browser also exits fullscreen on Esc) | Start |
+
+**On a phone** (1.15.0, [plan](plans/mobile.md)): left thumb, a stick anywhere on the left half: go where you push, back to reverse · right thumb, drag to look, up and down for lob distance · a button for each weapon fitted · or an Xbox controller, as above.
 
 _Xbox: the `triggers` scheme, chosen by Brendan in play over `tank` (left stick Y throttle, X turn; fire on the triggers) and `direct` (left stick points where to go). The others stay available as `?pad=tank` / `?pad=direct`._
 
