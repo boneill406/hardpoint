@@ -44,7 +44,7 @@ export const SOLDIER_WEAPONS: Readonly<Record<SoldierKit, WeaponDef>> = {
     limiters: [{ kind: 'reload', seconds: 3 }],
   },
   flamer: {
-    ...tuneWeapon(FLAMETHROWER, { damage: 0.7, barrel: HAND_FLAMER.barrel }),
+    ...tuneWeapon(FLAMETHROWER, { damage: 21 / 45, barrel: HAND_FLAMER.barrel }),
     muzzles: HAND_FLAMER.muzzles,
     cone: { range: 5, angle: degToRad(24) },
     visualScale: 0.6,

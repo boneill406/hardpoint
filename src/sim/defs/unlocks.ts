@@ -44,7 +44,7 @@ export const WEAPON_LINES: Readonly<Record<string, string>> = {
   'smoke-launcher': 'A cloud no one sees through: break contact, or cover a push',
   barricade: 'Stands a wall where you aim it; one at a time',
   'grenade-launcher': 'Lobs grenades over cover; hold to pick when they go off',
-  'heavy-mg': 'A heavier machine gun: more damage a round, more heat',
+  'heavy-mg': 'Rides where the machine gun does: slower, harder rounds, more heat',
   'sentry-turret': 'Sets down a gun that fights on its own for a while',
   'light-missile-pod': 'Two quick missiles with a small blast, for a small hardpoint',
   autocannon: 'Bursts of six small shells, then a reload',
@@ -54,12 +54,12 @@ export const WEAPON_LINES: Readonly<Record<string, string>> = {
   'heavy-rocket': 'One big rocket you steer while the trigger is held',
   flamethrower: 'A wide gout of fire up close that leaves tanks burning',
   'missile-pod': 'A salvo of six missiles that blow up cover',
-  plasma: 'Heavy bolts with a wide splash, from the reactor',
+  plasma: 'Slow, heavy bolts that hit the thickest armor as hard as the thinnest',
   'heavy-cannon': 'Big shells that punch through soldiers and break cover',
   'flame-projector': 'Lobs burning fuel over cover and leaves the ground on fire',
   'swarm-launcher': 'Hold to paint up to three targets, let go and the swarm hunts them',
   'gauss-gun': 'A fast slug that goes on through its first target',
-  laser: 'A beam that hits the moment you fire, strongest up close',
+  laser: 'A beam that hits the moment you fire, at full strength to 15 u',
   railgun: 'Charge and release: a slug through a whole line of enemies',
 };
 

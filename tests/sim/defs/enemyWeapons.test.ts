@@ -8,6 +8,8 @@ import {
   LIGHT_TANK_CANNON,
   SCOUT_MG,
 } from '../../../src/sim/defs/enemyWeapons';
+import { HAND_FLAMER, SHOULDER_ROCKET } from '../../../src/sim/defs/infantry';
+import { SOLDIER_WEAPONS } from '../../../src/sim/defs/playerSoldier';
 
 /** What a gun comes to with its trigger held down for a minute. */
 function summary(def: WeaponDef): Record<string, number> {
@@ -65,6 +67,17 @@ describe('what the enemies’ guns come to', () => {
       spreadDegrees: 2.5,
       shotsPerMinute: 340, // 20-round bursts since playtest E15 (252 with 12)
     });
+  });
+
+  it('a flamer soldier’s and your own hand flamer', () => {
+    expect(HAND_FLAMER.damage).toBeCloseTo(4.2, 9);
+    expect(HAND_FLAMER.burn).toEqual({ seconds: 1, perSecond: 3 });
+    expect(SOLDIER_WEAPONS.flamer.damage).toBeCloseTo(21, 9);
+  });
+
+  it('a rocket soldier’s rocket', () => {
+    expect(SHOULDER_ROCKET.damage).toBe(14);
+    expect(SHOULDER_ROCKET.splash).toEqual({ radius: 1.2, damage: 6 });
   });
 
   it('enemy machine guns overheat, so their barrels glow when they have to stop', () => {

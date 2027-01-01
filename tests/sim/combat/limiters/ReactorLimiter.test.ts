@@ -7,6 +7,14 @@ import { LASER, PLASMA_CASTER } from '../../../../src/sim/defs/weapons';
 import { Reactor } from '../../../../src/sim/vehicles/Reactor';
 
 /** The laser without its charge-up, so it fires on the first tick. */
+/** Quick enough to run a full reactor short: 30 a bolt, two a second. */
+const QUICK_PLASMA: WeaponDef = {
+  ...PLASMA_CASTER,
+  limiters: [
+    { kind: 'reload', seconds: 0.5 },
+    { kind: 'reactor', drawPerShot: 30 },
+  ],
+};
 const DRAW_ONLY: WeaponDef = { ...LASER, limiters: [{ kind: 'reactor', drawPerSecond: 25 }] };
 
 describe('ReactorLimiter', () => {
@@ -42,9 +50,9 @@ describe('ReactorLimiter', () => {
     });
   });
 
-  it('a plasma caster takes 30 a bolt: 3 from a full reactor, then it waits for a refill', () => {
+  it('a caster taking 30 a bolt fires 3 from a full reactor, then it waits for a refill', () => {
     const reactor = new Reactor(DEFAULT_REACTOR);
-    const caster = new Weapon(PLASMA_CASTER, reactor);
+    const caster = new Weapon(QUICK_PLASMA, reactor);
     const fired: number[] = [];
     // 2 s held: bolts 0.5 s apart until there isn't a whole one left.
     for (let tick = 0; tick < 120; tick++) {
@@ -59,7 +67,7 @@ describe('ReactorLimiter', () => {
   it('a plasma bolt needs its whole 30 there: at 15 it waits, and the reactor does not lock', () => {
     const reactor = new Reactor(DEFAULT_REACTOR);
     reactor.draw(85);
-    const caster = new Weapon(PLASMA_CASTER, reactor);
+    const caster = new Weapon(QUICK_PLASMA, reactor);
     caster.update(TICK_SECONDS, true);
     expect(caster.tryFire()).toBe(false);
     expect(reactor.locked).toBe(false);
@@ -69,7 +77,7 @@ describe('ReactorLimiter', () => {
   it('a laser and a plasma caster drain the same reactor', () => {
     const reactor = new Reactor(DEFAULT_REACTOR);
     const laser = new Weapon(DRAW_ONLY, reactor);
-    const caster = new Weapon(PLASMA_CASTER, reactor);
+    const caster = new Weapon(QUICK_PLASMA, reactor);
     for (const weapon of [laser, caster]) {
       weapon.update(TICK_SECONDS, true);
       expect(weapon.tryFire()).toBe(true);

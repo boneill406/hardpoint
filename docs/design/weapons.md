@@ -53,8 +53,8 @@ Answered for the first version (§10 Energy): weapons lock at zero until 30%; si
 
 | Size | Low recoil | Medium recoil | High recoil |
 |---|---|---|---|
-| Small | Machine gun, light missile pod, grenade launcher, every deployable | | |
-| Medium | Heavy MG, chain gun, missile pod, flamethrower | Light cannon, autocannon, gauss gun | |
+| Small | Machine gun, heavy MG (since 1.14.0), light missile pod, grenade launcher, every deployable | | |
+| Medium | Chain gun, missile pod, flamethrower | Light cannon, autocannon, gauss gun | |
 | Large | Heavy rocket, swarm launcher, laser, plasma caster, flame projector | | Heavy cannon, mortar, railgun |
 
 | Vehicle | Hardpoints | Recoil limit |
@@ -384,6 +384,8 @@ To build:
 - **Beam delivery (as built):** each tick it fires, a thin cast from the muzzle until it touches something (`WeaponDef.beam`); damage `damage`/s × the tick × `beamIntensity` at the struck face (continuous `Hit`, one burst per hold).
 - **`ignoresFaces`** on the weapon def; `DamageResolver` uses ×1.0.
 - **Render:** beam mesh (shared with the railgun), glowing plasma bolts with a light.
+
+**Numbers in this file are from when each weapon was built; the current ones are in [`weapon-balance.md`](weapon-balance.md).**
 
 **Plasma caster, P30 (2026-12-16):** a bolt every **0.5 s** for **30 reactor**, so 3 from full: as first built, below, it beat every other weapon, the heavy tank above all (4 bolts from any side; that now takes a refill).
 

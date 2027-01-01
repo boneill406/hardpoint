@@ -8,7 +8,7 @@ import {
   LIGHT_TANK_CANNON,
   SCOUT_MG,
 } from './enemyWeapons';
-import { LIGHT_CANNON, HEAVY_MG, MACHINE_GUN, MINE_LAYER, MISSILE_POD } from './weapons';
+import { CHAIN_GUN, LIGHT_CANNON, MACHINE_GUN, MINE_LAYER, MISSILE_POD } from './weapons';
 
 // Vehicle tuning (GDD §3, §5; M2 plan D3, D4). Starting values: edit and save,
 // and Vite reloads the game with the new numbers.
@@ -224,7 +224,7 @@ export const SCOUT: VehicleDef = {
 /** The nearest point (u) a walker's arms turn in to meet at; aiming closer doesn't cross them further (P50). */
 const ARMS_MEET_FROM = 5;
 
-/** Walker spike: heavy MG on the right arm (primary), fixed to the torso, which turns with the aim. */
+/** Walker spike: chain gun on the right arm (primary; the heavy MG until it became a small gun), fixed to the torso, which turns with the aim. */
 const RIGHT_ARM: HardpointDef = {
   id: 'right-arm',
   on: 'turret',
@@ -276,5 +276,5 @@ export const WALKER: VehicleDef = {
   maxRecoil: 'medium',
   // Utility behind the hips, like the tank's (P71, Brendan).
   hardpoints: [RIGHT_ARM, LEFT_ARM, { ...REAR, at: { forward: -1.3, right: 0 } }],
-  loadout: { 'right-arm': HEAVY_MG, 'left-arm': MISSILE_POD, rear: MINE_LAYER },
+  loadout: { 'right-arm': CHAIN_GUN, 'left-arm': MISSILE_POD, rear: MINE_LAYER },
 };

@@ -183,15 +183,15 @@ describe('hudState, missile pod (walker spike)', () => {
       gun.weapon.update(TICK, true);
       if (gun.weapon.tryFire()) shots++;
     }
-    // Half the 2 s reload: three pips back, the rest still empty.
-    for (let i = 0; i < 60; i++) gun.weapon.update(TICK, false);
+    // Half the 2.5 s reload: three pips back, the rest still empty.
+    for (let i = 0; i < 75; i++) gun.weapon.update(TICK, false);
     expect(pips()).toEqual([1, 1, 1, 0, 0, 0]);
     // A quarter of a pip further on, the fourth is part filled.
-    for (let i = 0; i < 5; i++) gun.weapon.update(TICK, false);
-    expect(pips()).toEqual([1, 1, 1, 0.25, 0, 0]);
+    for (let i = 0; i < 6; i++) gun.weapon.update(TICK, false);
+    expect(pips()).toEqual([1, 1, 1, 0.24, 0, 0]);
     expect(hudState(tank).weapons[0]).toMatchObject({ reloading: true });
     // Reload done: all six back and no longer reloading (the pips light up together).
-    for (let i = 0; i < 55; i++) gun.weapon.update(TICK, false);
+    for (let i = 0; i < 69; i++) gun.weapon.update(TICK, false);
     expect(pips()).toEqual([1, 1, 1, 1, 1, 1]);
     expect(hudState(tank).weapons[0]).toMatchObject({ reloading: false, loaded: 6 });
   });

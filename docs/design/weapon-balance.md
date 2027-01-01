@@ -1,6 +1,6 @@
 # Weapon rebalance
 
-_Started 2026-12-31. Brendan: "all the weapons need to be rebalanced and re-thought out so let's discuss that." Agreed in outline the same day (below); no number has changed yet. Families and slots: [`weapons.md`](weapons.md)._
+_Started 2026-12-31. Brendan: "all the weapons need to be rebalanced and re-thought out so let's discuss that." Agreed in outline the same day (below); steps 1 and 2 are built. Families and slots: [`weapons.md`](weapons.md)._
 
 ## What Brendan said (2026-12-31)
 
@@ -11,21 +11,27 @@ _Started 2026-12-31. Brendan: "all the weapons need to be rebalanced and re-thou
 
 **Order he agreed to:** 1. lob aiming (built, 1.13.0); 2. new numbers, the mortar's left until he has played the lob aiming; 3. three light weapons; 4. prices.
 
-**Numbers for step 2, proposed:**
+**Step 2 as built (1.14.0, 2026-12-31).** Measured the same way as the table below; seconds to destroy.
 
-| Weapon | Change |
-|---|---|
-| Heavy machine gun | Medium to small mount, about 16 damage a second (was 24), heavier rounds, overheats sooner. The walker's arm carries it: make up the walker's loss |
-| Railgun | 70 → 110 |
-| Heavy cannon | 55 → 75 |
-| Heavy rocket | 48 → 75 |
-| Autocannon | Reload 2 → 2.5 s |
-| Laser | Full strength to 15 u (was 6) |
-| Missile pod, swarm launcher | About a third more |
-| Light missile pod | About double |
-| Plasma caster | Still ignores armor; slowed to about 5 s against a heavy from any side |
-| Flamethrower, flame projector | About half again the light cannon's damage, close in |
-| Mortar | 42 → 70, only after he has played the lob aiming |
+| Weapon | Change | Damage per second | Light tank, front (s) | Heavy tank, side (s) |
+|---|---|---|---|---|
+| Light cannon | None: the yardstick | 28.1 | 2.7 | 4.5 |
+| Railgun | 70 → 110 | 22.0 (14.0) | 1.2 (5.9) | 5.9 (10.6) |
+| Heavy cannon | 55 → 75 | 30.0 (22.0) | 2.5 | 2.5 (5.0) |
+| Heavy rocket | 48 → 75, blast the same | 15.0 (9.6) | 5.0 | 5.0 (10.0) |
+| Missile pod | 14 → 19, blast 10 → 13 | 28.5 (21.0) | 1.1 (4.0) | 4.3 (5.1) |
+| Swarm launcher | 5 → 7, blast 2 → 3 | 22.1 (15.8) | 0.6 (6.0) | 6.1 (6.4) |
+| Light missile pod | 9 → 18, blast 7 → 12 | 14.4 (7.2) | 5.3 (12.7) | 7.9 (18.0) |
+| Flamethrower | 30 → 45 a second | 33.3 (24.7) | 1.6 (2.2) | 2.6 (4.6) |
+| Flame projector | 22 → 36 a second | 32.2 (26.8) | 1.4 (1.7) | 2.8 (4.1) |
+| Laser | Full strength to 15 u (was 6) | 19.1, now to 15 u | 2.8 | 4.0 |
+| Autocannon | Reload 2 → 2.5 s | 21.6 (25.8) | 3.5 (3.0) | 4.2 (3.7) |
+| Plasma caster | 30 every 0.5 s → 26 every 1.2 s, 25 reactor (was 30) | 18.8 (19.5) | 2.4 (0.5) | 4.8 (2.3) |
+| Heavy machine gun | Medium → small mount; 5 a round, 5 a second, 18 to overheat | 16.9 (24.0) | 3.6 (3.1) | 5.6 (4.7) |
+
+- **Enemies are as strong as before:** the heavy tank's gun and the flame soldier's are retuned against the new numbers, and a test pins them.
+- **The playground's walker** has a chain gun on its right arm now, since the heavy machine gun became a small gun.
+- **Look at next:** a whole rack of swarm or missiles now destroys a light tank from the front in one go. The laser still only matches the light cannon; 48 a second would put it ahead while it stays on the target. Gauss, chain gun, grenades and mortar are unchanged.
 
 **Light weapons for step 3, proposed:** scatter gun (wide blast, close), light laser (shares the reactor), 20 mm cannon (bursts of three).
 

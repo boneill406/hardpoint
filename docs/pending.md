@@ -6,7 +6,7 @@ _Parked 2026-12-09 while Brendan is short on testing time. Claude asks about the
 Playtest rows P135–P141. Ask him:
 - **Vehicles:** is each worth driving (scout 15★, heavy 25★, walker 35★)? Balanced only from numbers and AI pilots (T-300).
 - **Weapons:** the rebalance is agreed in outline ([his answers and the order](design/weapon-balance.md)). Lob aiming is built (1.13.0): does it make the mortar, grenades and flame projector usable in the chase view? Does the lock pick the enemy he means? The mortar's damage waits for his answer.
-- **Plasma:** slower against heavies (about 5 s from any side) but still ignoring armor: all right?
+- **New numbers** (1.14.0): is each worth picking now? Too strong: heavy cannon, flamethrower, a full missile rack on a light tank? Is the laser still weak? Is plasma dull at one bolt every 1.2 s?
 - **Prices and pay:** paints 3–8★, decals 2–8★, ally Humvee 10★, ally medium tank 16★, 17 challenges paying 89★.
 - **Tanks breaking cover** (T-301): does cover go too fast? Nothing puts crates back.
 - **Menu battle:** does it hold the frame rate, now also behind the co-op lobby?

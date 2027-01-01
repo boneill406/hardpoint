@@ -134,7 +134,7 @@ describe('laser (real Rapier)', () => {
 
   it('weakens with distance: a far tank takes less a tick than a near one', async () => {
     const near = await lase({ targets: [{ at: new Vec2(0, 5) }] }, CHARGE_TICKS + 1);
-    const far = await lase({ targets: [{ at: new Vec2(0, 25) }] }, CHARGE_TICKS + 1);
+    const far = await lase({ targets: [{ at: new Vec2(0, 28) }] }, CHARGE_TICKS + 1);
     const nearDamage = near.hits[0]?.damage ?? 0;
     const farDamage = far.hits[0]?.damage ?? 0;
     expect(farDamage).toBeLessThan(nearDamage * 0.6);

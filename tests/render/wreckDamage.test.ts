@@ -30,11 +30,11 @@ function blow(force: number, blast = false): { force: number; blast: boolean; po
 }
 
 describe('deathDegree (wrecks plan W3)', () => {
-  it('scores the killing hit as the plan says: 0.03, 0.42, 0.92 on a light tank', () => {
+  it('scores the killing hit as the plan says: 0.03, 0.42, 1.25 on a light tank', () => {
     const light = INSURGENT_TANK.health;
     expect(deathScore(blow(MACHINE_GUN.damage), light)).toBeCloseTo(0.033, 2);
     expect(deathScore(blow(LIGHT_CANNON.damage), light)).toBeCloseTo(0.42, 2);
-    expect(deathScore(blow(HEAVY_CANNON.damage), light)).toBeCloseTo(0.92, 2);
+    expect(deathScore(blow(HEAVY_CANNON.damage), light)).toBeCloseTo(1.25, 2);
   });
 
   it('machine guns knock out, the light cannon brews up, the heavy cannon and rockets blow apart', () => {

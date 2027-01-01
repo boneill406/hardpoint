@@ -30,24 +30,24 @@ export const MACHINE_GUN: WeaponDef = {
 };
 
 /**
- * Machine gun family, heavy (.50 cal; weapons design §10): slower and punchier
- * than the light MG, drawn bigger, with a slight shake on firing. The design's
- * 8/s isn't a whole number of ticks (7.5), so 8 ticks: 7.5/s, 30 damage/s.
- * Medium hardpoint in the design; sizes are small/large until medium exists.
+ * Machine gun family, heavy (.50 cal; weapons design §10): for the light MG's
+ * hardpoint (Brendan, 2026-12-31; was medium, 24 damage/s), slower and
+ * punchier, drawn bigger, with a slight shake on firing. 5 rounds/s, 18 to
+ * overheat (3.6 s): about 17 damage/s kept up, half again the light MG's.
  */
 export const HEAVY_MG: WeaponDef = {
   name: 'Heavy machine gun',
-  size: 'medium',
+  size: 'small',
   recoil: 'low',
   barrel: { length: 0.7, radius: 0.07, look: 'thin-tube', model: 'heavy-mg', collides: true },
   muzzles: [{ right: 0 }],
-  damage: 4, // P27; was 6, when a heat bar killed two insurgents through the front
+  damage: 5,
   projectile: { speed: 95, radius: 0.05, lifetime: 2, look: 'tracer' },
   spread: degToRad(1.5),
   breaksCover: false,
   limiters: [
-    { kind: 'reload', seconds: 8 / 60 }, // 7.5 rounds/s
-    { kind: 'heat', roundsToOverheat: 36, coolPerSecond: 0.25, rearmAt: 0.3 },
+    { kind: 'reload', seconds: 12 / 60 }, // 5 rounds/s
+    { kind: 'heat', roundsToOverheat: 18, coolPerSecond: 0.25, rearmAt: 0.3 },
   ],
   visualScale: 1.4,
 };
@@ -97,7 +97,7 @@ export const MISSILE_POD: WeaponDef = {
   recoil: 'low',
   barrel: { length: 0.35, radius: 0.12, look: 'tube-brake', model: 'missile-pod', collides: false },
   muzzles: [{ right: -0.1 }, { right: 0.1 }],
-  damage: 14, // P45 (Brendan: needs more); was 10, with 8 splash
+  damage: 19, // rebalance (Brendan: not worth it); was 14, with 10 splash
   projectile: {
     speed: 38,
     launchSpeed: 5,
@@ -107,7 +107,7 @@ export const MISSILE_POD: WeaponDef = {
     lifetime: 1.5,
     look: 'missile',
   },
-  splash: { radius: 1.5, damage: 10 },
+  splash: { radius: 1.5, damage: 13 },
   spread: degToRad(6),
   breaksCover: true,
   limiters: [
@@ -133,8 +133,8 @@ export const LIGHT_MISSILE_POD: WeaponDef = {
   size: 'small',
   barrel: { ...MISSILE_POD.barrel, length: 0.3, radius: 0.08, model: 'light-missile-pod' },
   muzzles: [{ right: -0.06 }, { right: 0.06 }],
-  damage: 9,
-  splash: { radius: 1.2, damage: 7 },
+  damage: 18, // rebalance; was 9, with 7 splash, less than the machine gun beside it
+  splash: { radius: 1.2, damage: 12 },
   spread: degToRad(3),
   limiters: [
     {
@@ -154,7 +154,8 @@ export const LIGHT_MISSILE_POD: WeaponDef = {
  * steer in yourself. While the trigger stays held it turns toward the
  * crosshair at up to 2 rad/s; let go and it flies straight for good (no
  * re-grab, Brendan). Pops out at 3 u/s, coasts 0.25 s, then climbs to 25 u/s:
- * easy to see coming. 48 direct, 30 splash over 3 u, a hard shove. One per
+ * easy to see coming. 75 direct (was 48: two
+ * to a heavy tank's side), 30 splash over 3 u, a hard shove. One per
  * pull (holding to steer never fires a second); 5 s reload (Brendan: was
  * 40 / 25 and 3.5 s). Starting numbers.
  */
@@ -164,7 +165,7 @@ export const HEAVY_ROCKET: WeaponDef = {
   recoil: 'low',
   barrel: { length: 0.6, radius: 0.15, look: 'tube-brake', model: 'heavy-rocket', collides: false },
   muzzles: [{ right: 0 }],
-  damage: 48,
+  damage: 75,
   projectile: {
     speed: 25,
     launchSpeed: 3,
@@ -195,8 +196,7 @@ export const HEAVY_ROCKET: WeaponDef = {
  * a tapped salvo spread too wide). Each rocket leaves the tube slowly (3 u/s),
  * lights after 0.2 s and speeds up to 30 u/s over 0.45 s; once lit it homes,
  * its turn rate building from 0 to 5 rad/s over 0.4 s, so it flies out
- * straight and curves in rather than snapping onto the target (Brendan). 5 each + 2 splash (0.5 u) (Brendan: a little
- * more than the first 4 + 1.5). Each round reloads on its own in 6 s, like
+ * straight and curves in rather than snapping onto the target (Brendan). 7 each + 3 splash (0.5 u). Each round reloads on its own in 6 s, like
  * the pod's; a release fires what is loaded. Starting numbers.
  */
 export const SWARM_LAUNCHER: WeaponDef = {
@@ -211,7 +211,7 @@ export const SWARM_LAUNCHER: WeaponDef = {
     collides: false,
   },
   muzzles: [{ right: -0.12 }, { right: 0 }, { right: 0.12 }],
-  damage: 5,
+  damage: 7, // rebalance; was 5, with 2 splash
   projectile: {
     speed: 30,
     launchSpeed: 3,
@@ -222,7 +222,7 @@ export const SWARM_LAUNCHER: WeaponDef = {
     look: 'missile',
     homing: { turnRate: 5, rampSeconds: 0.4 },
   },
-  splash: { radius: 0.5, damage: 2 },
+  splash: { radius: 0.5, damage: 3 },
   spread: degToRad(10),
   breaksCover: false,
   paint: { range: 30, angle: degToRad(12), paintSeconds: 0.25, maxTargets: 3 },
@@ -243,7 +243,7 @@ export const SWARM_LAUNCHER: WeaponDef = {
  * Energy family, base (weapons design §10): hold 0.5 s to charge, then a
  * full-power red beam for as long as the trigger stays held (Brendan: no
  * ramp; "once it fires, it FIRES"). It runs until it touches something, but
- * weakens with distance (Brendan): 40/s out to 6 u, falling to 30% (12/s) at
+ * weakens with distance (Brendan): 40/s out to 15 u (was 6), falling to 30% (12/s) at
  * 30 u and beyond; at the struck face's multiplier (Brendan), so holding it
  * on a flank pays. Let go, or run the reactor dry, and it charges again.
  * Draws 25/s on the vehicle's reactor: 4 s of fire from full. Starting numbers.
@@ -259,7 +259,7 @@ export const LASER: WeaponDef = {
   // Unused (a beam fires no projectile) except `look`, for the render layer.
   projectile: { speed: 1200, radius: 0.03, lifetime: 1 / 60, look: 'laser' },
   // `range` only caps the cast: the beam always meets a wall first.
-  beam: { range: 100, falloff: { fullTo: 6, farAt: 30, farFraction: 0.3 } },
+  beam: { range: 100, falloff: { fullTo: 15, farAt: 30, farFraction: 0.3 } },
   spread: 0,
   breaksCover: false,
   limiters: [
@@ -270,13 +270,12 @@ export const LASER: WeaponDef = {
 
 /**
  * Energy family, plasma caster (weapons design §10): green teardrop bolts at
- * 40 u/s (was 25; Brendan: a little faster, still slower than any gun's
- * round so they can be dodged), 30 each at ×1.0 whatever face they hit, so it
- * answers armor, plus a 2 u splash of up to 18 (Brendan: make it different
- * enough; then 1.5 u / 12 was too weak). One every 0.4 s while held; 20 from the shared reactor per bolt,
- * and only with all 20 there (5 from full, then the reactor locks until 30%,
- * like the laser). Breaks crates until crates have health (Brendan).
- * Starting numbers.
+ * 40 u/s (slower than any gun's round, so they can be dodged), at ×1.0
+ * whatever face they hit, so it answers armor, plus a 2 u splash of up to 18.
+ * 26 each, one every 1.2 s while held: a heavy tank in about 5 s from any
+ * side (rebalance, 2026-12-31; 30 every 0.5 s took 2.3 s, and where you hit
+ * stopped mattering). 25 from the shared reactor per bolt, and only with all
+ * 25 there. Breaks crates until crates have health (Brendan).
  */
 export const PLASMA_CASTER: WeaponDef = {
   name: 'Plasma caster',
@@ -284,15 +283,15 @@ export const PLASMA_CASTER: WeaponDef = {
   recoil: 'low',
   barrel: { length: 0.7, radius: 0.09, look: 'thin-tube', model: 'plasma', collides: true },
   muzzles: [{ right: 0 }],
-  damage: 30,
+  damage: 26,
   projectile: { speed: 40, radius: 0.22, lifetime: 1.2, look: 'plasma' },
   splash: { radius: 2, damage: 18 },
   spread: degToRad(1),
   breaksCover: true,
   ignoresFaces: true,
   limiters: [
-    { kind: 'reload', seconds: 0.5 },
-    { kind: 'reactor', drawPerShot: 30 },
+    { kind: 'reload', seconds: 1.2 },
+    { kind: 'reactor', drawPerShot: 25 },
   ],
 };
 
@@ -327,7 +326,7 @@ export const HEAVY_CANNON: WeaponDef = {
   recoil: 'high',
   barrel: { length: 1.25, radius: 0.12, look: 'tube-brake', model: 'heavy-cannon', collides: true },
   muzzles: [{ right: 0 }],
-  damage: 55,
+  damage: 75, // rebalance (Brendan: should do more); was 55. Two to a heavy tank's side
   projectile: { speed: 110, radius: 0.08, lifetime: 2, look: 'shell' },
   spread: 0,
   breaksCover: true,
@@ -340,7 +339,7 @@ export const HEAVY_CANNON: WeaponDef = {
 
 /**
  * Cannon family, light end (weapons design §10): full auto while held, a
- * magazine of 6 at 6 rounds/s, then a 2 s reload, only once empty. Small
+ * magazine of 6 at 6 rounds/s, then a 2.5 s reload (was 2), only once empty. Small
  * explosive shells: a little splash. Commit to a burst, then you're exposed
  * while reloading. Starting numbers.
  */
@@ -356,7 +355,7 @@ export const AUTOCANNON: WeaponDef = {
   spread: degToRad(2),
   // Chips crates later, with crate health (weapons design §10); for now crates just stop it.
   breaksCover: false,
-  limiters: [{ kind: 'magazine', rounds: 6, interval: 10 / 60, reloadSeconds: 2 }],
+  limiters: [{ kind: 'magazine', rounds: 6, interval: 10 / 60, reloadSeconds: 2.5 }],
   visualScale: 0.6,
 };
 
@@ -493,7 +492,7 @@ export const RAILGUN: WeaponDef = {
   recoil: 'high',
   barrel: { length: 1.4, radius: 0.07, look: 'thin-tube', model: 'railgun', collides: true },
   muzzles: [{ right: 0 }],
-  damage: 70,
+  damage: 110, // rebalance; was 70. A light tank in one shot, front included
   // Hitscan: its 60 u range (3600 u/s × one tick) in the tick it fires.
   projectile: { speed: 3600, radius: 0.06, lifetime: 1 / 60, look: 'rail', hitscan: true },
   pierce: { count: 8, falloff: 0.7 },
@@ -519,7 +518,7 @@ export const RAILGUN: WeaponDef = {
 /**
  * Flamer family, base (weapons design §10): a wide, short gout of fire while
  * held. Every tank in a 25° cone out to 6 u that the nozzle can see takes
- * 30/s (side multiplier) and burns for 1.5 s at 8/s after the flame leaves it.
+ * 45/s (was 30; side multiplier) and burns for 1.5 s at 8/s after the flame leaves it.
  * Fuel is heat: 3 s of fire from full, recovered in 2.5 s. Starting numbers.
  */
 export const FLAMETHROWER: WeaponDef = {
@@ -529,7 +528,7 @@ export const FLAMETHROWER: WeaponDef = {
   barrel: { length: 0.7, radius: 0.09, look: 'tube-brake', model: 'flamethrower', collides: true },
   muzzles: [{ right: 0 }],
   // Per second (`cone`): 0.5 a tick.
-  damage: 30,
+  damage: 45,
   // Unused (a cone fires no projectile) except `look`, for the render layer.
   projectile: { speed: 26, radius: 0.1, lifetime: 0.25, look: 'flame' },
   // 35° looked unrealistically broad (Brendan).
@@ -545,7 +544,7 @@ export const FLAMETHROWER: WeaponDef = {
  * Flamer family, reach (weapons design §10), after the Vietnam-era armored
  * flamethrowers: a tight stream of burning fuel lobbed 4.5–15 u, up and over
  * cover its arc clears. Each tick it fires one droplet toward the aim point
- * (a little scatter); where a droplet lands it douses tanks within 1 u (22/s,
+ * (a little scatter); where a droplet lands it douses tanks within 1 u (36/s, was 22;
  * side multiplier, the shooter's too) and lights a fire patch (12/s to any
  * tank on it, 2.5 s after the last fuel landed). 2 s of fire from cold, slow
  * to cool; the turret turns at half speed while it fires. Toned down after
@@ -564,7 +563,7 @@ export const FLAME_PROJECTOR: WeaponDef = {
   },
   muzzles: [{ right: 0 }],
   // Per second, to tanks a droplet lands on (`napalm.douseRadius`).
-  damage: 22,
+  damage: 36,
   projectile: {
     // Unused: a lobbed shot's speed comes from its range and flight time.
     speed: 20,

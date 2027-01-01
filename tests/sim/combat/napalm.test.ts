@@ -162,7 +162,7 @@ describe('flame projector stream (real Rapier)', () => {
     atPillar.simulation.dispose();
   });
 
-  it('a droplet landing on a tank douses it for a tick at 22/s × side and sets it burning', async () => {
+  it('a droplet landing on a tank douses it for a tick at 36/s × side and sets it burning', async () => {
     // The target's hull is under the aim point.
     const { simulation, hits, run } = await projector({
       trigger: once,
@@ -171,7 +171,7 @@ describe('flame projector stream (real Rapier)', () => {
     run(60);
     const douse = hits.filter((hit) => hit.weapon === FLAME_PROJECTOR.name);
     expect(douse).toHaveLength(1);
-    expect(douse[0]?.damage).toBeCloseTo(22 * TICK_SECONDS * SIDE, 6);
+    expect(douse[0]?.damage).toBeCloseTo(36 * TICK_SECONDS * SIDE, 6);
     expect(douse[0]?.continuous).toBe(true);
     expect(douse[0]?.burst).toBeDefined();
     simulation.dispose();

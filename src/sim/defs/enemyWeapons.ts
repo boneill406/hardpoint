@@ -36,7 +36,8 @@ export const ALLY_TANK_CANNON: WeaponDef = tuneWeapon(LIGHT_CANNON, {
  * behind something.
  */
 export const HEAVY_TANK_CANNON: WeaponDef = tuneWeapon(HEAVY_CANNON, {
-  damage: 0.55,
+  // 30.25, as before the player's went from 55 to 75.
+  damage: 30.25 / 75,
   reload: 1.6,
   shotSpeed: 0.64,
   addSpread: degToRad(2),

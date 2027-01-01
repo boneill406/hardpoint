@@ -112,9 +112,9 @@ function at(distance: number, degrees: number, hullHalfWidth: number): Vec2 {
 }
 
 describe('flamethrower (real Rapier)', () => {
-  it('a tank in the cone takes 30/s at the side multiplier', async () => {
+  it('a tank in the cone takes 45/s at the side multiplier', async () => {
     const { hits } = await burn({ targets: [new Vec2(0, 5)] }, 60);
-    expect(flameDamage(hits, 2)).toBeCloseTo(30 * SIDE, 6);
+    expect(flameDamage(hits, 2)).toBeCloseTo(45 * SIDE, 6);
     expect(hits.every((hit) => hit.continuous === true)).toBe(true);
   });
 
@@ -154,8 +154,8 @@ describe('flamethrower (real Rapier)', () => {
   });
 
   it('an afterburn kill counts as the shooter’s', async () => {
-    const fragile: VehicleDef = { ...INSURGENT_TANK, health: 16 };
-    // 0.5 s of flame (15) leaves it on 1: the afterburn finishes it.
+    const fragile: VehicleDef = { ...INSURGENT_TANK, health: 23.5 };
+    // 0.5 s of flame (22.5) leaves it on 1: the afterburn finishes it.
     const { hits } = await burn(
       { targets: [new Vec2(0, 5)], target: fragile, trigger: (tick) => tick < 30 },
       200,

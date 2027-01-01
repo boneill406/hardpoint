@@ -142,7 +142,7 @@ export const PAD_SCHEMES: Readonly<Record<PadSchemeName, PadScheme>> = {
 
 /**
  * Walker spike: twin-stick. Left stick walks that way (`direct`), right stick
- * aims, and each trigger fires its own arm (RT right-arm heavy MG, LT left-arm
+ * aims, and each trigger fires its own arm (RT right-arm chain gun, LT left-arm
  * missiles). Used whatever `?pad=` says when `?chassis=walker`.
  */
 export const WALKER_PAD_SCHEME: PadScheme = {

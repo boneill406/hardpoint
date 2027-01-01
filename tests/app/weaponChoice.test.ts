@@ -96,7 +96,8 @@ describe('weapon picker choices (walker spike)', () => {
     expect(slotsOn(SCOUT, mortar)).toEqual([]);
     expect(slotsOn(SCOUT, MINE_LAYER)).toEqual([]);
     expect(refitsFor(build(PLAYER_TANK), 'secondary', 'mortar')).toEqual([]);
-    expect(refitsFor(build(HEAVY_TANK), 'secondary', 'heavy-mg')).toEqual([]);
+    expect(refitsFor(build(HEAVY_TANK), 'secondary', 'chain-gun')).toEqual([]);
+    expect(refitsFor(build(HEAVY_TANK), 'secondary', 'heavy-mg')).toHaveLength(1);
   });
 
   it('a scout takes only small guns (P56)', () => {
@@ -104,7 +105,7 @@ describe('weapon picker choices (walker spike)', () => {
       .filter(([, weapon]) => slotsOn(SCOUT, weapon).includes('primary'))
       .map(([id]) => id);
     expect(new Set(scout)).toEqual(
-      new Set(['machine-gun', 'light-missile-pod', 'grenade-launcher']),
+      new Set(['machine-gun', 'heavy-mg', 'light-missile-pod', 'grenade-launcher']),
     );
     expect(refitsFor(build(SCOUT), 'primary', 'light-cannon')).toEqual([]);
   });

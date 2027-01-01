@@ -174,7 +174,8 @@ export const SHOULDER_ROCKET: WeaponDef = {
 /** The flamethrower, carried: shorter, weaker, and it warns you. */
 export const HAND_FLAMER: WeaponDef = {
   ...tuneWeapon(FLAMETHROWER, {
-    damage: 0.14,
+    // 4.2 a second, as before the tank's went from 30 to 45.
+    damage: 4.2 / 45,
     heat: { capacity: 0.7, rearmAt: 0 },
     warning: { seconds: 0.4, burstGap: 0.3 },
     barrel: carried('flamer', 0.05).barrel,

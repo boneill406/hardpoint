@@ -58,6 +58,15 @@ Workarounds for Brendan's machine and Claude Code's sandbox, so they aren't redi
 
 ## Entries
 
+### New weapon numbers — 2026-12-31 (1.14.0)
+
+Second step of the rebalance ([every number, before and after](design/weapon-balance.md)). The light cannon stays as it was; the slow and the close-up weapons now beat it at their own job.
+
+- **Up:** railgun, heavy cannon, heavy rocket, all missiles, both flame weapons, the laser's range. **Down:** autocannon (reload), plasma (a heavy tank in 4.8 s, was 2.3). **Moved:** the heavy machine gun to the small mount, so it rides beside a main gun.
+- **Enemies unchanged:** their guns are tuned from the player's, so the heavy tank's cannon and the flame soldier's were retuned to land where they were. Tests pin both, and the rocket soldier's rocket.
+- The mortar waits for Brendan to play the lob aiming; prices come last.
+- **Checked:** every weapon measured against each enemy's armor; full tests. Not played.
+
 ### Soldiers stand up — 2026-12-31 (1.13.1)
 
 Brendan: "the constant kneeling pose of the soldiers gets a bit goofy. out in the field and in the icons."

@@ -42,14 +42,14 @@ describe('Walker def', () => {
     }
   });
 
-  it('builds with both arms and a utility fitted: heavy MG, missile pod, mines', () => {
+  it('builds with both arms and a utility fitted: chain gun, missile pod, mines', () => {
     const walker = createVehicle(WALKER, {
       transform: { position: Vec2.ZERO, heading: 0 },
       faction: 'player',
       controller: new ScriptedController(() => IDLE_COMMAND),
     });
     expect(walker.mounts.map((mount) => mount.weapon.def.name)).toEqual([
-      'Heavy machine gun',
+      'Chain gun',
       'Missile pod',
       'Mine layer',
     ]);

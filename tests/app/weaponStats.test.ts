@@ -21,7 +21,7 @@ import {
 describe('weapon stats', () => {
   it('counts reloads: a cannon by its reload, an autocannon by its magazine', () => {
     expect(shotsPerSecond(LIGHT_CANNON)).toBeCloseTo(1 / 0.9, 1);
-    const magazine = 5 * (10 / 60) + 2; // six rounds, then the reload
+    const magazine = 5 * (10 / 60) + 2.5; // six rounds, then the reload
     expect(shotsPerSecond(AUTOCANNON)).toBeCloseTo(6 / magazine, 1);
   });
 
